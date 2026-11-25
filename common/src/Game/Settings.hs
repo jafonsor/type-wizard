@@ -38,7 +38,7 @@ import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Lazy qualified as LBS
 import Data.Char (isHexDigit)
-import Data.Scientific (toRealFloat)
+import Data.Scientific (fromFloatDigits, toRealFloat)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8, encodeUtf8)
@@ -306,7 +306,7 @@ storageKey :: Text
 storageKey = "typewizard.settings"
 
 currentVersion :: Int
-currentVersion = 1
+currentVersion = 2
 
 settingsToValue :: Settings -> Value
 settingsToValue s = object (("version" .= currentVersion) : map pair fields)
@@ -339,10 +339,41 @@ settingsFromValue = \case
     , Just o' <- migrateWith migrations (round v) o -> fromObject o'
   _ -> defaultSettings
 
--- | Migrations, each taking an object of version @n@ to version @n + 1@. None
--- exists yet: version 1 is the first.
+-- | Migrations, each taking an object of version @n@ to version @n + 1@.
 migrations :: [(Int, Object -> Object)]
-migrations = []
+migrations = [(1, moveOldDefaults)]
+
+-- | Version 1 to 2: moves the defaults that changed. The page stores the whole
+-- record on every load, so a browser that ever ran version 1 holds its
+-- defaults. A stored value equal to the old default moves to the new one, each
+-- on its own; any other value stays. The exception is 'intervalStart', which
+-- stays if the new value is below the stored 'intervalEnd', because the clamp
+-- would then change that customised end.
+--
+-- Both columns are history: a later change of a default needs its own step.
+-- Numbers are compared as 'Double's, since version 1 wrote some as the exact
+-- binary value (@0.1000000000000000055511151231257827...@).
+moveOldDefaults :: Object -> Object
+moveOldDefaults o = foldl' move o changed
+  where
+    changed :: [(Text, Double, Double)] -- key, old default, new default
+    changed =
+      [ ("worldHeight", 20, 26)
+      , ("enemiesPerTier", 50, 100)
+      , ("intervalStart", 3, 2)
+      , ("intervalEnd", 1, 0.7)
+      , ("plusFlyDuration", 0.5, 1)
+      , ("plusHold", 0.1, 0.15)
+      ]
+    move acc (key, old, new)
+      | stored key == Just old, not (key == "intervalStart" && clampsEnd new) =
+          KeyMap.insert (Key.fromText key) (Number (fromFloatDigits new)) acc
+      | otherwise = acc
+    clampsEnd start = any (> start) (stored "intervalEnd")
+    stored :: Text -> Maybe Double
+    stored key = case KeyMap.lookup (Key.fromText key) o of
+      Just (Number x) -> Just (toRealFloat x)
+      _ -> Nothing
 
 -- | Walks an object from @from@ up to 'currentVersion' through the steps;
 -- 'Nothing' if a step is missing or the version is newer than this build.
