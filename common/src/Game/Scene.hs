@@ -6,8 +6,9 @@
 -- Round's settings. The dot grid is anchored to the world: the renderer takes
 -- its extent and offset from the Camera centre, so it scrolls with a pan. The
 -- background square follows the Camera; the HUD overlay does not. The world is, in draw order: the background, the
--- dot grid, the Player, then each Enemy (a square in its Tier colour) followed
--- by its Word.
+-- dot grid, the Player and Streak Meter, all Enemy squares, then all Words
+-- (Draw Order: farthest from the Player first, nearest on top, ties by Enemy
+-- id, each behind-plated), then the kill animations.
 --
 -- /Player side./ Right after the Player (before the Enemies) comes one
 -- 'Group' at the Player: the Streak Meter (a dim track and a fill, in the
@@ -32,6 +33,8 @@ module Game.Scene
   , hexColour
   ) where
 
+import Data.List (sortBy)
+import Data.Ord (Down (..), comparing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Numeric (readHex)
@@ -51,7 +54,9 @@ buildScene cfg frame st = Scene
       , DotGrid (realToFrac dotSpacing) (realToFrac dotRadius) (hexColour cfg.dotGridColour)
       , Square (at (v2 st.playerPos) (realToFrac playerSize) (realToFrac playerSize)) playerCol
       , meterNodes cfg frame.time st
-      ] <> concatMap (enemyNodes cfg st.focus) st.enemies
+      ] <> map (enemySquare cfg) st.enemies
+        <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
+        -- Ticket 04 (the Cursor) draws here: after the Words, before the kill animations.
         <> concatMap (killNodes cfg frame.time) st.killAnims
   , sceneOverlay = hudNodes cfg frame st <> hitFlashNodes cfg frame st
   }
@@ -210,18 +215,35 @@ shotColour cfg strk = Colour (lerp r0 r1) (lerp g0 g1) (lerp b0 b1) 1
     t = fromIntegral stop / 10 :: Float
     lerp a b = a * (1 - t) + b * t
 
--- | An Enemy square in its Tier colour and its Word centred 'wordOffset'
--- below the Enemy's centre. Letters are default-coloured, except on the
--- Focused Enemy: its first k are typed-coloured and, when Locked, letter k
--- (the expected one) is Lock-coloured.
-enemyNodes :: Settings -> Focus -> Enemy -> [Node]
-enemyNodes cfg foc e =
-  [ Square (at (v2 e.enemyPos) (realToFrac enemySize) (realToFrac enemySize)) (tierColour cfg e.enemyTier)
-  , Text (Transform (V2 x (y - realToFrac wordOffset)) 0 (V2 1 1)) AnchorCentre (realToFrac wordCapHeight)
+-- | An Enemy square in its Tier colour.
+enemySquare :: Settings -> Enemy -> Node
+enemySquare cfg e = Square (at (v2 e.enemyPos) (realToFrac enemySize) (realToFrac enemySize)) (tierColour cfg e.enemyTier)
+
+-- | The Enemies in Word draw order (Draw Order): farthest from the Player
+-- (Enemy centre to Player centre) first, nearest last so it is on top; ties
+-- (equal to a millionth of a unit, like the Focus choice) go to the lower
+-- Enemy id first. Evaluated each frame here, not in the state.
+wordsFarthestFirst :: GameState -> [Enemy]
+wordsFarthestFirst st = sortBy (comparing (Down . dist) <> comparing (.enemyId)) st.enemies
+  where
+    dist e = round (1e6 * hypot (e.enemyPos.vx - st.playerPos.vx) (e.enemyPos.vy - st.playerPos.vy)) :: Integer
+    hypot a b = sqrt (a * a + b * b)
+
+-- | A Word: an opaque backing plate in the background colour (sized to the
+-- text plus 'wordPlatePadding'), then the Word centred 'wordOffset' below the
+-- Enemy's centre. Letters are default-coloured, except on the Focused Enemy:
+-- its first k are typed-coloured and, when Locked, letter k (the expected
+-- one) is Lock-coloured.
+wordNodes :: Settings -> Focus -> Enemy -> [Node]
+wordNodes cfg foc e =
+  [ Square (at (V2 x wy) (realToFrac pw) (realToFrac ph)) (hexColour cfg.backgroundColour)
+  , Text (Transform (V2 x wy) 0 (V2 1 1)) AnchorCentre (realToFrac wordCapHeight)
       [ (c, letterColour i) | (i, c) <- zip [0 ..] (T.unpack e.enemyWord) ]
   ]
   where
     V2 x y = v2 e.enemyPos
+    wy = y - realToFrac wordOffset
+    (pw, ph) = wordPlateSize (T.length e.enemyWord)
     letterColour :: Int -> Colour
     letterColour i = hexColour $ case foc of
       Focused i' k | i' == e.enemyId, i < k -> cfg.letterTypedColour

@@ -8,6 +8,9 @@ module Game.Layout
   , contactDistance
   , wordOffset
   , wordCapHeight
+  , glyphAdvance
+  , wordPlatePadding
+  , wordPlateSize
   , dotSpacing
   , dotRadius
   , defaultAspect
@@ -59,6 +62,21 @@ wordOffset = 1.0
 -- | The Word's text height (cap height) argument.
 wordCapHeight :: Double
 wordCapHeight = 0.9
+
+-- | The renderer's glyph advance: a glyph cell is this wide per unit of text
+-- height (README, Renderer).
+glyphAdvance :: Double
+glyphAdvance = 0.6
+
+-- | The backing plate behind a Word extends this far past the text on each side.
+wordPlatePadding :: Double
+wordPlatePadding = 0.1
+
+-- | Width and height of the backing plate of a Word of this many letters.
+wordPlateSize :: Int -> (Double, Double)
+wordPlateSize n =
+  ( glyphAdvance * wordCapHeight * fromIntegral n + 2 * wordPlatePadding
+  , wordCapHeight + 2 * wordPlatePadding )
 
 -- | Dot grid spacing and dot radius.
 dotSpacing, dotRadius :: Double

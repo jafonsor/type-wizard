@@ -6,10 +6,23 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Within the world, Enemy squares are drawn first, then all Words, then kill animations, so flying Plus Signs and Shots are never hidden by a Word
-- [ ] Words are ordered farthest to nearest from the Player each frame, ties broken by Enemy id
-- [ ] Each Word has an opaque backing plate in the background colour sized to its text, so a nearer Word hides a farther one cleanly
-- [ ] Typed and Lock letter colouring on the Focused Word is unchanged
-- [ ] Scene tests cover the draw order, the plates and the tie-break
+- [x] Within the world, Enemy squares are drawn first, then all Words, then kill animations, so flying Plus Signs and Shots are never hidden by a Word
+- [x] Words are ordered farthest to nearest from the Player each frame, ties broken by Enemy id
+- [x] Each Word has an opaque backing plate in the background colour sized to its text, so a nearer Word hides a farther one cleanly
+- [x] Typed and Lock letter colouring on the Focused Word is unchanged
+- [x] Scene tests cover the draw order, the plates and the tie-break
+
+## Comments
+
+Criterion to mechanism (all in `common/test/SceneTests.hs` unless noted; `Game.Scene.buildScene`, `wordsFarthestFirst`, `wordNodes`; `Game.Layout.wordPlateSize`, `wordPlatePadding` = 0.1, `glyphAdvance` = 0.6):
+
+- Squares, then Words, then kill animations: "Draw Order: all Enemy squares, then all Words (plate then Text), in that order in the world" (kinds `SSS PTPTPT`) and "Draw Order: kill animations come after every Word, so a plate never hides a flying sign" (`SPT` then the kill nodes). The Cursor (ticket 04) goes at the marked spot between Words and kill nodes in `buildScene`.
+- Farthest to nearest, ties by Enemy id: "Draw Order: Words go farthest from the Player first, nearest last", "... ties on the distance go to the lower Enemy id first" (also with ids out of list order), "... the order is read from the Enemies' positions each frame, not from spawn order". Ties are distances equal to a millionth of a unit, as in the Focus choice.
+- Opaque plate sized to its text: "a backing plate precedes each Word: background colour, full alpha, sized to the text, centred on it" (width 0.6 x 0.9 x letters + 2 x 0.1, height 0.9 + 0.2, same centre as the Word) and "the plate follows the background colour setting".
+- Typed and Lock colouring unchanged: the existing "letters: ..." tests still pass, re-pointed at the Word by Enemy (`focusColoursWith`).
+- Existing per-Enemy interleaving tests were rewritten for the new order (counts are now 4 + 3 per Enemy; squares in spawn order; Words matched as a set of (word, position)).
+- Renderer: `static/src/js/renderer.js` writes `vec4(rgb * a, a)` and blends with `ONE, ONE_MINUS_SRC_ALPHA`; at alpha 1 that is a plain overwrite, so no renderer change was needed. Instances are drawn in packed order in one call, so list order is depth.
+
+Browser verification: headless Chrome 1200x800 over raw CDP, Enemies slowed and parked around the Player. A square overlapping another Enemy's Word and two overlapping Words were found from the hook state; the zoomed screenshot shows the Word plates hiding the squares and the Player behind them, and of two overlapping Words (biw nearer, koj farther) the nearer is whole and the farther is clipped by its plate. A Word's plate also hides the dot grid and the Player behind it (the plate is the background colour, as specified).
