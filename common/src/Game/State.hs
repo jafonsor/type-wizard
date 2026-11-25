@@ -146,6 +146,7 @@ module Game.State
   , spawnInterval
   , spawnRingRadius
   , distanceToPlayer
+  , distanceKey
   , spawnedIn
   , totalSpawned
   , accuracy
@@ -428,7 +429,7 @@ initialState = GameState
 -- if the Focused Enemy changed (see /Camera/ above) and the Cursor record is
 -- created, replaced or cleared to match the Focus (see /Cursor/ above).
 step :: Settings -> Words -> Input -> GameState -> GameState
-step settings ws input st = followCursor st (retarget st new)
+step settings ws input st = followCursor (retarget st new)
   where new = stepRules settings ws input st
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
@@ -564,8 +565,8 @@ data CursorAnim = CursorAnim
 -- clears it; Focus on an Enemy other than the record's (Focus begins, or a
 -- different Enemy gets it) makes a new record at 'lastTime'; the same Enemy
 -- keeps its record, so more letters, a Typo and a Lock never restart it.
-followCursor :: GameState -> GameState -> GameState
-followCursor _ new = case fst <$> focusInfo new.focus of
+followCursor :: GameState -> GameState
+followCursor new = case fst <$> focusInfo new.focus of
   Nothing -> new { cursor = Nothing }
   Just i
     | Just c <- new.cursor, c.cuEnemy == i -> new
@@ -707,6 +708,14 @@ distanceToPlayer st e = sqrt (dx * dx + dy * dy)
     dx = e.enemyPos.vx - st.playerPos.vx
     dy = e.enemyPos.vy - st.playerPos.vy
 
+-- | The distance to the Player as the game compares it, in whole millionths of
+-- a unit: parked Enemies sit at 'contactDistance' up to rounding, and that is a
+-- tie, not a win for whichever rounded lower. Used by the Focus choice and the
+-- Words' Draw Order. An 'Integer', because 'Int' has 32 bits in the wasm
+-- build, which millionths of a unit overflow past about 2147 units.
+distanceKey :: GameState -> Enemy -> Integer
+distanceKey st e = round (1e6 * distanceToPlayer st e)
+
 -- | Spawns every Enemy that is due. A Tick is at most @maxTickDt@ long and an
 -- interval at least 0.2 s, so this rarely loops; it stops at the first spawn
 -- that cannot be made (no Word available), leaving the time owed.
@@ -801,13 +810,12 @@ expected :: Enemy -> Int -> Char
 expected e k = T.index e.enemyWord k
 
 -- | The Enemy whose Word starts with the letter and whose centre is nearest
--- the Player; a tie goes to the earlier spawn (the smaller id). Distances
--- are compared to a millionth of a unit: parked Enemies sit at 'contactDistance'
--- up to rounding, and that is a tie, not a win for whichever rounded lower.
+-- the Player (by 'distanceKey'); a tie goes to the earlier spawn (the smaller
+-- id).
 closestMatching :: Char -> GameState -> Maybe Enemy
 closestMatching c st = case filter ((== Just c) . fmap fst . T.uncons . (.enemyWord)) st.enemies of
   [] -> Nothing
-  es -> Just (minimumBy (comparing (\e -> (round (distanceToPlayer st e * 1e6) :: Int, e.enemyId))) es)
+  es -> Just (minimumBy (comparing (\e -> (distanceKey st e, e.enemyId))) es)
 
 -- | k letters of the Enemy's Word are typed: at the Word's length it is a
 -- Kill, otherwise it is Focused.

@@ -3,9 +3,10 @@ module SceneTests (sceneTests) where
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Renderer
+import Renderer.Internal (glyphAspect)
 import Test.HUnit hiding (Node)
 
-import Game.Layout (wordPlatePadding)
+import Game.Layout (glyphAdvance, wordPlatePadX, wordPlatePadY)
 import Game.Save (Save (Save), emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
@@ -166,14 +167,33 @@ sceneTests = TestLabel "scene" $ TestList
             c @?= bgc
             (let Colour _ _ _ a = c in a) @?= 1
             pp @?= tp
-            w @?= realToFrac (0.6 * 0.9 * fromIntegral (length str) + 2 * wordPlatePadding)
-            h @?= realToFrac (0.9 + 2 * wordPlatePadding)
+            w @?= realToFrac (0.6 * 0.9 * fromIntegral (length str) + 2 * wordPlatePadX)
+            h @?= realToFrac (0.9 + 2 * wordPlatePadY)
         | (plate, tx) <- wordPairs sc ]
-      assertBool "the padding is small and positive" (wordPlatePadding > 0 && wordPlatePadding <= 0.3)
+      assertBool "the padding is small and positive"
+        (all (\p -> p > 0 && p <= 0.3) [wordPlatePadX, wordPlatePadY])
       -- the plate is wider than the glyph run and as tall as the cap height
       case wordPairs sc of
         (plate, _) : _ | Just (_, V2 w _, _) <- squareAt plate -> assertBool "wider than 4 letters" (w > 0.6 * 0.9 * 2)
         _ -> assertFailure "no plate"
+
+  , "a plate never covers its own Enemy's square" ~: do
+      let st = roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "ox"]
+          sc = sceneOf defaultSettings st
+      sequence_
+        [ do
+            Just (V2 _ y, V2 _ h, _) <- pure (squareAt plate)
+            let squareBottom = realToFrac e.enemyPos.vy - 0.5
+            assertBool ("the plate of " <> T.unpack e.enemyWord <> " reaches into its square")
+              (y + h / 2 <= squareBottom + 1e-5)
+        | e <- st.enemies
+        , (plate, tx) <- wordPairs sc
+        , Just (_, _, _, str, _) <- [textOf tx]
+        , str == T.unpack e.enemyWord ]
+      length (wordPairs sc) @?= 2
+
+  , "the plate's glyph advance is the renderer's" ~:
+      realToFrac glyphAdvance @?= glyphAspect
 
   , "the plate follows the background colour setting" ~: do
       let cfg = defaultSettings { backgroundColour = "#102030" }

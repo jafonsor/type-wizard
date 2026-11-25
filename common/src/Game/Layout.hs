@@ -9,7 +9,8 @@ module Game.Layout
   , wordOffset
   , wordCapHeight
   , glyphAdvance
-  , wordPlatePadding
+  , wordPlatePadX
+  , wordPlatePadY
   , wordPlateSize
   , dotSpacing
   , dotRadius
@@ -72,15 +73,19 @@ wordCapHeight = 0.9
 glyphAdvance :: Double
 glyphAdvance = 0.6
 
--- | The backing plate behind a Word extends this far past the text on each side.
-wordPlatePadding :: Double
-wordPlatePadding = 0.1
+-- | The backing plate behind a Word extends this far past the text, left and
+-- right, and above and below. The vertical one is small enough that the plate
+-- stops at the bottom of its own Enemy's square ('wordOffset' less half the
+-- plate's height is half of 'enemySize'), since plates draw over the squares.
+wordPlatePadX, wordPlatePadY :: Double
+wordPlatePadX = 0.1
+wordPlatePadY = 0.05
 
 -- | Width and height of the backing plate of a Word of this many letters.
 wordPlateSize :: Int -> (Double, Double)
 wordPlateSize n =
-  ( glyphAdvance * wordCapHeight * fromIntegral n + 2 * wordPlatePadding
-  , wordCapHeight + 2 * wordPlatePadding )
+  ( glyphAdvance * wordCapHeight * fromIntegral n + 2 * wordPlatePadX
+  , wordCapHeight + 2 * wordPlatePadY )
 
 -- | Dot grid spacing and dot radius.
 dotSpacing, dotRadius :: Double

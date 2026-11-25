@@ -41,3 +41,5 @@ Browser verification: headless Chrome 1200x800 over CDP against the built backen
 - Real clock, every frame recorded: the first frame after the Kill reads "Streak 400" with "Points 0"; the line then reads 6, 11, 17, 21, 22, 25, 28, 32, 40, 41 from 1.267 to 1.417 s after that frame.
 - Round end (1 starting Life, fly 2 s, hold 1 s, an Enemy about to Hit while another is killed): the last Running frame reads "Points 0" with 41 signs; the first Over frame, 0.3 s after the Kill, reads "Points 41", "Total 141", "Streak 400" with 41 signs still drawn, and the Round Summary shows 41 and 141; still so at 1.8 s with the signs in flight, and at 3.6 s after they are gone. Viewed `roundend-1-last-running.png`, `roundend-2-first-over.png`, `roundend-3-over-signs-flying.png`.
 - No console errors, renderer errors 0.
+
+**Code review (2026-11-25).** Declined: sharing the pending-signs comprehension between `Game.Scene.pointsCounter` and `Game.State.activePlusSigns`. They count different things (the hook's count starts at the Shot's arrival), and this ticket puts the counter in the builder.

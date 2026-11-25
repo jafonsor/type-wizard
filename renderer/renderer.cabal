@@ -2,7 +2,8 @@ cabal-version:      3.4
 -- The 2D renderer (spec section 5): a declarative node tree, a pure flatten, one
 -- packed buffer per frame, and a JS executor (static/src/js/renderer.js) that
 -- owns WebGL. `frontend` uses only the `Renderer` module; `Renderer.Internal`
--- is exposed for the tests of the pure layer and is not part of the interface.
+-- is exposed for tests (of the pure layer, and `common`'s check of the glyph
+-- advance) and is not part of the interface.
 name:               renderer
 version:            0.1.0.0
 license:            NONE

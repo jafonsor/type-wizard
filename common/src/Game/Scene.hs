@@ -46,7 +46,7 @@ import Game.Layout
 import Game.Settings (Settings (..))
 import Game.State
   ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), Phase (..), PlusSign (..), Vec2 (..)
-  , cameraCentreAt, cursorScaleAt, focusedEnemy, hitFlashAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
+  , cameraCentreAt, cursorScaleAt, distanceKey, focusedEnemy, hitFlashAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 buildScene :: Settings -> Frame -> GameState -> Scene
 buildScene cfg frame st = Scene
@@ -76,15 +76,15 @@ buildScene cfg frame st = Scene
 -- Locked.
 cursorNodes :: Settings -> Double -> GameState -> [Node]
 cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
-  (Just c, Just e) | c.cuEnemy == e.enemyId -> concatMap (bracket e) [-1, 1]
+  (Just c, Just e) | c.cuEnemy == e.enemyId -> concatMap (bracket c e) [-1, 1]
   _ -> []
   where
     col = hexColour $ case st.focus of
       Locked _ _ -> cfg.letterLockColour
       _ -> cfg.letterTypedColour
-    bracket e side = [bar, arm 1, arm (-1)]
+    bracket c e side = [bar, arm 1, arm (-1)]
       where
-        gapScale = maybe 1 (cursorScaleAt cfg t) st.cursor
+        gapScale = cursorScaleAt cfg t c
         V2 ex ey = v2 e.enemyPos
         f = realToFrac :: Double -> Float
         th = f cursorThickness
@@ -262,14 +262,11 @@ enemySquare cfg e = Square (at (v2 e.enemyPos) (realToFrac enemySize) (realToFra
 -- (equal to a millionth of a unit, like the Focus choice) go to the lower
 -- Enemy id first. Evaluated each frame here, not in the state.
 wordsFarthestFirst :: GameState -> [Enemy]
-wordsFarthestFirst st = sortBy (comparing (Down . dist) <> comparing (.enemyId)) st.enemies
-  where
-    dist e = round (1e6 * hypot (e.enemyPos.vx - st.playerPos.vx) (e.enemyPos.vy - st.playerPos.vy)) :: Integer
-    hypot a b = sqrt (a * a + b * b)
+wordsFarthestFirst st = sortBy (comparing (Down . distanceKey st) <> comparing (.enemyId)) st.enemies
 
 -- | A Word: an opaque backing plate in the background colour (sized to the
--- text plus 'wordPlatePadding'), then the Word centred 'wordOffset' below the
--- Enemy's centre. Letters are default-coloured, except on the Focused Enemy:
+-- text plus 'wordPlatePadX' and 'wordPlatePadY'), then the Word centred
+-- 'wordOffset' below the Enemy's centre. Letters are default-coloured, except on the Focused Enemy:
 -- its first k are typed-coloured and, when Locked, letter k (the expected
 -- one) is Lock-coloured.
 wordNodes :: Settings -> Focus -> Enemy -> [Node]

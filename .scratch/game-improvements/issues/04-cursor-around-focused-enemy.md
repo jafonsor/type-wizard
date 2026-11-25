@@ -27,3 +27,12 @@ Criterion to mechanism (`common/src/Game/State.hs` `CursorAnim`, `followCursor`,
 - Record created and cleared by the step, evaluated by the builder: `GameState.cursor :: Maybe CursorAnim` (`cuEnemy`, `cuStart` = `lastTime`, like the Camera). Tests: "the first Focus creates a record with the Enemy's id and the time Focus began", "more letters do not restart it", "a Typo and the Lock do not restart it ...", "Ticks and a moving Enemy leave the record alone". The hook gained `cursor` (`enemy`, `start`, `scale` at `lastTime`).
 
 Browser verification: headless Chrome 1200x800 over CDP (`check04.mjs`, `check03.mjs` base, in the session scratchpad), shipped build, `?hook`, seeded `cursorSnapTime: 1` and `cursorSnapScale: 3` so the spread is long enough to capture with a screenshot (defaults are 0.15 and 2.5; the evaluator is the same code). Viewed `04-a1-snap-start.png` (60 ms after the first letter: wide green brackets far outside the Enemy, hook scale 2.74), `04-a2-settled.png` (snug green brackets, scale 0.94 in the pulse), `04-b-follow.png` (1 s later the Enemy has moved from (17.1, -7.3) to (16.3, -7.0) and the brackets are still centred on it), `04-c1-lock-red.png` (after a wrong letter: red brackets, record start unchanged) and `04-c2-green-again.png` (after the correct letter: green again, start unchanged), `04-d1-killed.png` (after completing the Word: no brackets, the Kill's plus sign flying) and `04-d3-tab.png` (after Tab on a second Focused Enemy: no brackets). The hook's `cursor` was `null` in the same states.
+
+**Code review (2026-11-25).**
+
+- Accepted: `cursorNodes` takes the record it has already matched; `followCursor` lost its unused argument; a test pins `cameraFollow`'s default and range (ticket 03); the README's number count is 25.
+- Accepted: the Settings page showed `cursorPulseAmount` as `6.0e-2`. `Frontend.Page.renderNum` no longer uses exponent notation (checked in headless Chrome: 25 number boxes, none with an exponent).
+- Declined: `CursorTests` repeats small helpers (`roundOf`, `typeKeys`, `tickTo`, `near`) of other test modules; that is the existing habit of the test suite.
+- Declined: the `cursor` object in the `?hook` JSON is beyond the spec; it is dev-only and the hook reports the other records the same way.
+
+**Open for the author.** With the spec's geometry (bar height `enemySize + 0.5`, drawn after the Words) the lower arms of the brackets cross the top of the Focused Word's end letters, most visibly on short Words. Left as specified.

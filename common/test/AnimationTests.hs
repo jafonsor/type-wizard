@@ -44,7 +44,7 @@ sceneAt cfg t = buildScene cfg (Frame (Viewport 1600 900 (16 / 9)) t)
 
 -- | The world nodes after the Player, the meter and the Enemies: the animation nodes.
 animNodes :: Settings -> Double -> GameState -> [Node]
-animNodes cfg t st = drop (4 + 2 * length st.enemies) (sceneAt cfg t st).sceneWorld
+animNodes cfg t st = drop (4 + 3 * length st.enemies) (sceneAt cfg t st).sceneWorld
 
 near :: Float -> Float -> Bool
 near a b = abs (a - b) < 1e-4
@@ -68,7 +68,7 @@ cfg0 :: Settings
 cfg0 = tinyCfg
 
 animationTests :: Test
-animationTests = TestLabel "animation" $ TestList [recordRows, shotRows, plusRows, capRows, expiryRows, roundEndRows, counterRows]
+animationTests = TestLabel "animation" $ TestList [recordRows, shotRows, plusRows, perPointRows, expiryRows, roundEndRows, counterRows]
 
 recordRows :: Test
 recordRows = TestLabel "records" $ TestList
@@ -265,8 +265,8 @@ plusRows = TestLabel "plus signs" $ TestList
         other -> assertFailure (show other)
   ]
 
-capRows :: Test
-capRows = TestLabel "one sign per Point" $ TestList
+perPointRows :: Test
+perPointRows = TestLabel "one sign per Point" $ TestList
   [ "Bonus 40 (Streak 400) pays 41 Points and draws all 41 signs" ~: do
       let st = killed cfg0 399
       st.roundPoints @?= 41

@@ -26,3 +26,9 @@ Criterion to mechanism (all in `common/test/SceneTests.hs` unless noted; `Game.S
 - Renderer: `static/src/js/renderer.js` writes `vec4(rgb * a, a)` and blends with `ONE, ONE_MINUS_SRC_ALPHA`; at alpha 1 that is a plain overwrite, so no renderer change was needed. Instances are drawn in packed order in one call, so list order is depth.
 
 Browser verification: headless Chrome 1200x800 over raw CDP, Enemies slowed and parked around the Player. A square overlapping another Enemy's Word and two overlapping Words were found from the hook state; the zoomed screenshot shows the Word plates hiding the squares and the Player behind them, and of two overlapping Words (biw nearer, koj farther) the nearer is whole and the farther is clipped by its plate. A Word's plate also hides the dot grid and the Player behind it (the plate is the background colour, as specified).
+
+**Code review (2026-11-25).**
+
+- Accepted: each backing plate reached 0.05 units into the bottom of its own Enemy's square. The one padding is now two, `wordPlatePadX` 0.1 and `wordPlatePadY` 0.05, so the plate stops at the square's bottom edge (test "a plate never covers its own Enemy's square", seen red with the vertical padding at 0.1). This replaces `wordPlatePadding` above.
+- Accepted: the Words' order and the Focus choice now share `distanceKey`.
+- Accepted in part: `glyphAdvance` repeats the renderer's `glyphAspect`. A test now pins the two together. Declined: exporting it through `Renderer`, because that interface is fixed by the original spec and the game must not import `Renderer.Internal`.

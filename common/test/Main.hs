@@ -75,6 +75,10 @@ settingsTests = TestLabel "settings" $ TestList
       b "intervalStart" @?= (0.5, 10)
       b "intervalEnd" @?= (0.2, 2)
 
+  , "the Camera follow setting: default and range (spec section 3)" ~: do
+      defaultSettings.cameraFollow @?= 0.25
+      fieldBounds (num "cameraFollow") defaultSettings @?= (0, 0.6)
+
   , "the Cursor settings: defaults and ranges (spec section 4)" ~: do
       defaultSettings.cursorSnapTime @?= 0.15
       defaultSettings.cursorSnapScale @?= 2.5
