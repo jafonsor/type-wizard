@@ -6,10 +6,20 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Default world height is 26 (range 8 to 60), and Enemies still spawn just beyond the new view
-- [ ] Default Enemies per Tier is 100 (range unchanged) and the spawn ramp spans 100 spawns before it resets each Tier
-- [ ] Default spawn interval ramps from 2 s to 0.7 s
-- [ ] Settings tests and any state tests that assume the old defaults are updated
-- [ ] Notes what happens to browsers with already-saved settings (stored values win until Reset)
+- [x] Default world height is 26 (range 8 to 60), and Enemies still spawn just beyond the new view
+- [x] Default Enemies per Tier is 100 (range unchanged) and the spawn ramp spans 100 spawns before it resets each Tier
+- [x] Default spawn interval ramps from 2 s to 0.7 s
+- [x] Settings tests and any state tests that assume the old defaults are updated
+- [x] Notes what happens to browsers with already-saved settings (stored values win until Reset)
+
+## Comments
+
+**Saved settings (investigated).** `Frontend.Page` loads settings once via `Frontend.Storage.loadSettings` (`decodeSettings` on the `typewizard.settings` text) and writes the whole record back through `storeSettings` on every change of the settings signal. `Game.Settings.settingsFromValue` starts from `defaultSettings` and reads field by field (`fromObject`): a key that is present and well-typed wins (then clamped to its range), a missing or wrong-typed key keeps the new default. So there is no all-or-nothing override: a partial record gets the new defaults for the keys it lacks, and a complete record keeps every stored value. Because the page stores every field of the record on any edit (`settingsToValue` writes all of `fields`), a browser whose settings were ever saved holds all four values (`worldHeight` 20, `enemiesPerTier` 50, `intervalStart` 3, `intervalEnd` 1) and keeps playing with the old numbers until "Reset" (group or all) is pressed; a browser that never saved anything gets the new defaults. A stored `intervalEnd` above the stored `intervalStart` is clamped as before. No migration was built (`version` stays 1, `migrations` is empty).
+
+**Mechanisms per criterion.**
+- World height 26, range 8 to 60: `Main.hs` "the game-improvements defaults..." and "the new defaults sit inside their ranges"; the ring: `StateTests` "at the default world height 26 and aspect 16:9 the ring lies just outside the view's corner" and "an Enemy appears on the ring" (26-high formula). `spawnRingRadius` derives from `worldHeight`, so no code change.
+- Enemies per Tier 100 (range 10 to 200) and ramp: same `Main.hs` tests, plus `StateTests` "at the default settings the ramp spans 100 spawns: ..." which runs a Round at `defaultSettings` (Lives raised only so it survives) and pins `spawnInterval` 2 at spawn 1 and 0.7 at spawn 100, Tier 3 holding exactly 100 spawns, spawn 101 being Tier 4's first. The existing ramp/tier tests pin their own `tinyCfg`.
+- Interval 2 to 0.7: same `Main.hs` tests (bounds 0.5 to 10 and 0.2 to `intervalStart`).
+- Tests that assumed old defaults were updated: `Main.hs` (reset Camera 26, `intervalEnd` cap 2), `StateTests` (ring), `SceneTests` (Camera 26, HUD bounds derived from `worldHeight`), `CameraTests` (`cfg` pins `worldHeight = 20` to keep its round-number geometry).

@@ -62,6 +62,17 @@ settingsTests = TestLabel "settings" $ TestList
       defaultSettings.wordLookahead @?= 10
       defaultSettings.tier3Colour @?= "#5ec8e5"
       defaultSettings.shotEndColour @?= "#ff3b3b"
+  , "the game-improvements defaults: zoomed out, longer Tiers, denser spawning" ~: do
+      defaultSettings.worldHeight @?= 26
+      defaultSettings.enemiesPerTier @?= 100
+      defaultSettings.intervalStart @?= 2
+      defaultSettings.intervalEnd @?= 0.7
+  , "the new defaults sit inside their ranges (world height 8 to 60, per Tier 10 to 200)" ~: do
+      let b k = fieldBounds (num k) defaultSettings
+      b "worldHeight" @?= (8, 60)
+      b "enemiesPerTier" @?= (10, 200)
+      b "intervalStart" @?= (0.5, 10)
+      b "intervalEnd" @?= (0.2, 2)
 
   , "an edit above the max clamps to the max" ~: (edit "startingLives" 99 defaultSettings).startingLives @?= 10
   , "an edit below the min clamps to the min" ~: (edit "gracePeriod" 0 defaultSettings).gracePeriod @?= 0.5
@@ -74,7 +85,7 @@ settingsTests = TestLabel "settings" $ TestList
       let s = edit "intervalStart" 0.5 (edit "intervalEnd" 1 defaultSettings)
       in (s.intervalStart, s.intervalEnd) @?= (0.5, 0.5)
   , "intervalEnd cannot be set above intervalStart" ~:
-      (edit "intervalEnd" 9 defaultSettings).intervalEnd @?= 3
+      (edit "intervalEnd" 9 defaultSettings).intervalEnd @?= 2
   , "intervalEnd's max follows intervalStart" ~:
       snd (fieldBounds (num "intervalEnd") (edit "intervalStart" 7 defaultSettings)) @?= 7
   , "lastTier is raised to firstTier when firstTier rises past it" ~:
@@ -98,7 +109,7 @@ settingsTests = TestLabel "settings" $ TestList
   , "reset Camera, Animation, Timing, Colours" ~: do
       let s = edit "worldHeight" 30 $ edit "shotDuration" 0.9 $ edit "maxTickDt" 0.4
                 $ setColour (col "dotGridColour") "#123456" defaultSettings
-      (resetGroup Camera s).worldHeight @?= 20
+      (resetGroup Camera s).worldHeight @?= 26
       (resetGroup Camera s).shotDuration @?= 0.9
       (resetGroup Animation s).shotDuration @?= 0.12
       (resetGroup Timing s).maxTickDt @?= 0.1

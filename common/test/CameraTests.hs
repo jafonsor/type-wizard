@@ -2,7 +2,8 @@
 -- exponential easing record, the hold while Focused, the retarget on Kill,
 -- Tab and Round end, and what 'buildScene' draws from it. Rounds are
 -- hand-made (seed 1, injected word list); the view aspect is 2 (so the
--- default view is 40 by 20 at the default world height 20: half-width 20,
+-- view is 40 by 20 at the world height 20 that `cfg` pins (the shipped default
+-- is 26 since the game-improvements spec): half-width 20,
 -- half-height 10, and the inset rectangle is 18 by 8 around the Camera).
 module CameraTests (cameraTests) where
 
@@ -18,9 +19,10 @@ import ScoringTests (scoredRound)
 import StateTests (testWords, tinyCfg)
 import TypingTests (enemyAt)
 
--- | No spawns, slow Enemies (1 unit/s), long Ticks allowed, aspect 2 below.
+-- | No spawns, slow Enemies (1 unit/s), long Ticks allowed, aspect 2 below,
+-- world height pinned to 20 so the geometry below stays round numbers.
 cfg :: Settings
-cfg = tinyCfg { intervalStart = 1000, intervalEnd = 1000, maxTickDt = 5, enemySpeed = 1 }
+cfg = tinyCfg { worldHeight = 20, intervalStart = 1000, intervalEnd = 1000, maxTickDt = 5, enemySpeed = 1 }
 
 viewAsp :: Double
 viewAsp = 2

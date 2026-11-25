@@ -76,7 +76,7 @@ How a frame works:
 Serve the built page (see "Deploy") and open the Game page (Play). Check:
 
 1. A dark window with a white square in the middle and a dot grid; from the first Enemy on (see "Game network") coloured squares with Words arrive; the Menu button is clickable. (The ticket 15 demo text is gone.)
-2. Resize the window: the square stays centred and 1.2 world units wide (a 20-unit world height is the window height), the dots keep their 2-unit spacing, nothing stretches or stays blurry.
+2. Resize the window: the square stays centred and 1.2 world units wide (the default 26-unit world height is the window height; it was 20 before the game-improvements spec), the dots keep their 2-unit spacing, nothing stretches or stays blurry.
 3. Change the device pixel ratio (drag the window between screens, or browser zoom, or DevTools device toolbar DPR): the picture stays sharp and the same size in CSS pixels. `canvas.width` is CSS width times `devicePixelRatio`.
 4. Click Menu: `TypeWizardRenderer.stats.stopped` becomes 1 and `frames` stops growing. Play again: `started` is 2 and `frames` grows.
 5. WebGL unavailable (start Chrome with `--disable-gpu`, or run `HTMLCanvasElement.prototype.getContext = () => null` before load): the Game page shows `WebGL is not available in this browser...` and no blank canvas; Menu still works.

@@ -66,7 +66,7 @@ sceneTests = TestLabel "scene" $ TestList
         _ -> assertFailure "no Player"
 
   , "the Camera is fixed on the Player at the settings' world height" ~: do
-      (sceneOf defaultSettings stateWithBothTiers).sceneCamera @?= Camera (V2 0 0) 20
+      (sceneOf defaultSettings stateWithBothTiers).sceneCamera @?= Camera (V2 0 0) 26
       (sceneOf defaultSettings { worldHeight = 30 } stateWithBothTiers).sceneCamera @?= Camera (V2 0 0) 30
 
   , "there is one Square and one Text per Enemy" ~: do
@@ -202,7 +202,7 @@ sceneTests = TestLabel "scene" $ TestList
           (a1, a2, a3) @?= (AnchorRight, AnchorRight, AnchorCentre)
           assertBool "top-right" (x1 > 0 && y1 > 0 && x1 == x2 && y2 > 0 && y2 < y1)
           assertBool "bottom-centre" (x3 == 0 && y3 < 0)
-          assertBool "inside the view" (x1 < 10 * 16 / 9 && y1 < 10 && y3 > -10)
+          assertBool "inside the view" (x1 < halfW && y1 < halfH && y3 > -halfH)
         _ -> assertFailure "three HUD lines expected"
 
   , "the HUD text uses the letter default colour (the Esc hint is the muted one)" ~:
@@ -211,7 +211,7 @@ sceneTests = TestLabel "scene" $ TestList
 
   , "Lives: one 0.4 square per starting Life at the top-left, all white at full Lives" ~: do
       let st = scoredRound tinyCfg { startingLives = 3 } emptySave []
-      map fst (livesRow st) @?= [V2 (-halfW + 0.6 + 0.2) (10 - 0.6 - 0.2), V2 (-halfW + 0.6 + 0.2 + 0.6) (10 - 0.6 - 0.2), V2 (-halfW + 0.6 + 0.2 + 1.2) (10 - 0.6 - 0.2)]
+      map fst (livesRow st) @?= [V2 (-halfW + 0.6 + 0.2) (halfH - 0.6 - 0.2), V2 (-halfW + 0.6 + 0.2 + 0.6) (halfH - 0.6 - 0.2), V2 (-halfW + 0.6 + 0.2 + 1.2) (halfH - 0.6 - 0.2)]
       livesCounts st @?= (3, 0)
       assertBool "the sizes are 0.4" (all ((== V2 0.4 0.4) . sizeOf) (livesSquares st))
 
@@ -232,7 +232,7 @@ sceneTests = TestLabel "scene" $ TestList
       case [ (p, a, h) | n <- (sceneOf defaultSettings (scoredRound tinyCfg emptySave [])).sceneOverlay, Just (p, a, h, "Esc: menu", _) <- [textOf n] ] of
         [(V2 x y, a, h)] -> do
           a @?= AnchorLeft
-          assertBool "bottom-left, inside the view" (x < 0 && x > -halfW && y < 0 && y > -10)
+          assertBool "bottom-left, inside the view" (x < 0 && x > -halfW && y < 0 && y > -halfH)
           assertBool "smaller than the HUD" (h < 0.8)
         other -> assertFailure ("one hint expected: " <> show other)
 
@@ -294,8 +294,11 @@ focusColours st i = case drop i (enemyPairs (sceneOf defaultSettings st)) of
 
 -- Lives display ---------------------------------------------------------------
 
+halfH :: Float
+halfH = realToFrac defaultSettings.worldHeight / 2
+
 halfW :: Float
-halfW = 10 * 16 / 9
+halfW = halfH * 16 / 9
 
 livesSquares :: GameState -> [Node]
 livesSquares st = [ n | n@(Square {}) <- (sceneOf defaultSettings st).sceneOverlay ]
