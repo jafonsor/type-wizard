@@ -169,6 +169,24 @@ tierTests = TestLabel "tiers" $ TestList
           map (T.length . (.enemyWord)) c.enemies @?= replicate 10 3 <> [4]
         _ -> assertFailure "not enough spawns"
 
+  , "at the default settings the ramp spans 100 spawns: 2 s at the first, 0.7 s at the 100th, then Tier 4 starts again at 2 s" ~: do
+      let cfg = defaultSettings { startingLives = 100, gracePeriod = 10 }
+          ws = mkWords (combos 3 "abcdefgh" <> combos 4 "abcdefgh")
+          sts = trace cfg ws 5 0.1 2500
+          afterN n = [ st | st <- sts, totalSpawned st == n ]
+      assertNear "spawn 1" 1e-12 2 (spawnInterval defaultSettings 1)
+      assertNear "spawn 100" 1e-9 0.7 (spawnInterval defaultSettings 100)
+      assertNear "spawn 101 is the next Tier's first" 1e-12 2 (spawnInterval defaultSettings 1)
+      case (afterN 99, afterN 100, afterN 101) of
+        (a : _, b : _, c : _) -> do
+          a.currentTier @?= 3
+          b.currentTier @?= 4
+          spawnedIn b 3 @?= 100
+          c.currentTier @?= 4
+          spawnedIn c 4 @?= 1
+          map (.enemyTier) (drop 100 c.enemies) @?= [4]
+        _ -> assertFailure "not enough spawns"
+
   , "the ramp restarts at each Tier" ~: do
       let sts = trace tinyCfg testWords 5 0.01 4000
           ts = map fromIntegral (spawnTimes sts) :: [Double]
@@ -199,12 +217,19 @@ tierTests = TestLabel "tiers" $ TestList
 movementTests :: Test
 movementTests = TestLabel "movement" $ TestList
   [ "an Enemy appears on the ring: half-diagonal of the default view plus spawnRadius" ~: do
-      let ring = sqrt ((20 * 16 / 9) ^ (2 :: Int) + 20 ^ (2 :: Int)) / 2 + 1
+      let ring = sqrt ((26 * 16 / 9) ^ (2 :: Int) + 26 ^ (2 :: Int)) / 2 + 1
           at = firstWithEnemy (trace tinyCfg testWords 1 0.01 400)
       assertNear "ring formula" 1e-9 ring (spawnRingRadius tinyCfg (16 / 9))
       case at.enemies of
         [e] -> assertNear "distance at spawn" 1e-9 ring (distanceToPlayer at e)
         _ -> assertFailure "one Enemy at the first spawn"
+
+  , "at the default world height 26 and aspect 16:9 the ring lies just outside the view's corner" ~: do
+      let hh = defaultSettings.worldHeight / 2
+          halfDiagonal = sqrt ((hh * 16 / 9) ^ (2 :: Int) + hh ^ (2 :: Int))
+          ring = spawnRingRadius defaultSettings (16 / 9)
+      assertNear "half-diagonal of the 26-high view plus spawnRadius" 1e-9 (halfDiagonal + defaultSettings.spawnRadius) ring
+      assertBool "outside the view corner" (ring > halfDiagonal)
 
   , "the ring follows the aspect, the world height and spawnRadius" ~: do
       let cfg = tinyCfg { spawnRadius = 3, worldHeight = 10 }

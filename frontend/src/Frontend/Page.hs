@@ -13,6 +13,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Language.Javascript.JSaddle (liftJSM)
+import Numeric (showFFloat)
 import Reflex.Dom.Core
 import Text.Read (readMaybe)
 
@@ -191,10 +192,12 @@ savedProgress = elAttr "div" ("data-group" =: "Saved progress") do
   where
     bool no yes c = if c then yes else no :: Text
 
+-- | A number as a control shows it: whole numbers without a point, and no
+-- exponent notation ('show' would give @6.0e-2@ for 0.06).
 renderNum :: Double -> Text
 renderNum x
   | x == fromIntegral r = T.pack (show r)
-  | otherwise = T.pack (show x)
+  | otherwise = T.pack (showFFloat Nothing x "")
   where r = round x :: Int
 
 parseNum :: Text -> Maybe Double

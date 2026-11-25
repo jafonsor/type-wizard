@@ -63,6 +63,8 @@ stateSummary st = object
       [ "start" .= st.camera.caStart, "from" .= vec st.camera.caFrom
       , "target" .= vec st.camera.caTarget, "tau" .= st.camera.caTau
       , "centre" .= vec (cameraNow st) ]
+  , "cursor" .= fmap (\c -> object [ "enemy" .= c.cuEnemy, "start" .= c.cuStart
+                                    , "scale" .= cursorScaleAt st.roundSettings (fromMaybe 0 st.lastTime) c ]) st.cursor
   , "roundResult" .= fmap resultSummary st.roundResult
   , "enemies" .=
       [ object

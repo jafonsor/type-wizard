@@ -1,9 +1,12 @@
 module SceneTests (sceneTests) where
 
+import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Renderer
+import Renderer.Internal (glyphAspect)
 import Test.HUnit hiding (Node)
 
+import Game.Layout (glyphAdvance, wordPlatePadX, wordPlatePadY)
 import Game.Save (Save (Save), emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
@@ -25,13 +28,26 @@ sceneOf cfg = buildScene cfg frame
 
 -- Query helpers ---------------------------------------------------------------
 
--- | The Enemy part of the world: after the background, the dot grid, the
--- Player and the meter group, each Enemy is a Square then a Text.
-enemyPairs :: Scene -> [(Node, Node)]
-enemyPairs sc = pairs (drop 4 sc.sceneWorld)
+-- | The Enemy part of the world (Draw Order): after the background, the dot
+-- grid, the Player and the meter group come all Enemy squares (as many as
+-- there are Words), then each Word as a backing plate and its Text.
+enemySquares :: Scene -> [Node]
+enemySquares sc = take (length (wordTexts sc)) (drop 4 sc.sceneWorld)
+
+-- | The Words' Text nodes, in draw order (farthest Enemy first).
+wordTexts :: Scene -> [Node]
+wordTexts sc = [ n | n@(Text {}) <- sc.sceneWorld ]
+
+-- | The Words as (plate, Text) pairs, in draw order.
+wordPairs :: Scene -> [(Node, Node)]
+wordPairs sc = go (drop (4 + length (wordTexts sc)) sc.sceneWorld)
   where
-    pairs (a : b : rest) = (a, b) : pairs rest
-    pairs _ = []
+    go (a@(Square {}) : b@(Text {}) : rest) = (a, b) : go rest
+    go _ = []
+
+-- | The Word's text of a Text node.
+wordStr :: Node -> String
+wordStr n = maybe "" (\(_, _, _, s, _) -> s) (textOf n)
 
 squareAt :: Node -> Maybe (V2, V2, Colour)
 squareAt (Square (Transform p _ sz) c) = Just (p, sz, c)
@@ -66,13 +82,16 @@ sceneTests = TestLabel "scene" $ TestList
         _ -> assertFailure "no Player"
 
   , "the Camera is fixed on the Player at the settings' world height" ~: do
-      (sceneOf defaultSettings stateWithBothTiers).sceneCamera @?= Camera (V2 0 0) 20
+      (sceneOf defaultSettings stateWithBothTiers).sceneCamera @?= Camera (V2 0 0) 26
       (sceneOf defaultSettings { worldHeight = 30 } stateWithBothTiers).sceneCamera @?= Camera (V2 0 0) 30
 
-  , "there is one Square and one Text per Enemy" ~: do
+  , "there is one Square, one plate and one Text per Enemy" ~: do
       let sc = sceneOf defaultSettings stateWithBothTiers
-      length (enemyPairs sc) @?= length stateWithBothTiers.enemies
-      length sc.sceneWorld @?= 4 + 2 * length stateWithBothTiers.enemies
+      let n = length stateWithBothTiers.enemies
+      length (enemySquares sc) @?= n
+      length (wordTexts sc) @?= n
+      length (wordPairs sc) @?= n
+      length sc.sceneWorld @?= 4 + 3 * n
       assertBool "Enemies of two Tiers" (length (filter ((== 4) . (.enemyTier)) stateWithBothTiers.enemies) > 0)
 
   , "an Enemy is a 1.0 square at its position in its Tier's colour" ~:
@@ -82,12 +101,12 @@ sceneTests = TestLabel "scene" $ TestList
             p @?= V2 (realToFrac e.enemyPos.vx) (realToFrac e.enemyPos.vy)
             sz @?= V2 1 1
             c @?= hexColour (if e.enemyTier == 3 then defaultSettings.tier3Colour else defaultSettings.tier4Colour)
-        | (e, (sq, _)) <- zip stateWithBothTiers.enemies (enemyPairs (sceneOf defaultSettings stateWithBothTiers)) ]
+        | (e, sq) <- zip stateWithBothTiers.enemies (enemySquares (sceneOf defaultSettings stateWithBothTiers)) ]
 
   , "the Tier colours follow the settings" ~: do
       let cfg = defaultSettings { tier3Colour = "#010203", tier4Colour = "#a0b0c0" }
           st = stateWithBothTiers { roundSettings = cfg }
-          colours = [ c | (sq, _) <- enemyPairs (sceneOf cfg st), Just (_, _, c) <- [squareAt sq] ]
+          colours = [ c | sq <- enemySquares (sceneOf cfg st), Just (_, _, c) <- [squareAt sq] ]
       assertBool "tier 3 colour present" (hexColour "#010203" `elem` colours)
       assertBool "tier 4 colour present" (hexColour "#a0b0c0" `elem` colours)
       assertBool "default colours gone" (hexColour defaultSettings.tier3Colour `notElem` colours)
@@ -98,21 +117,97 @@ sceneTests = TestLabel "scene" $ TestList
         [cfg.tier3Colour, cfg.tier4Colour, cfg.tier5Colour, cfg.tier6Colour, cfg.tier7Colour, cfg.tier8Colour]
       assertBool "they differ" (length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] (map (tierColour cfg) [3 .. 8])) == 6)
 
-  , "the Word is centred, 1.0 below the Enemy centre, 0.9 high, in the default letter colour" ~:
+  , "the Word is centred, 1.0 below the Enemy centre, 0.9 high, in the default letter colour" ~: do
+      let sc = sceneOf defaultSettings stateWithBothTiers
+          expected = [ (T.unpack e.enemyWord, realToFrac e.enemyPos.vx, realToFrac e.enemyPos.vy - 1 :: Float) | e <- stateWithBothTiers.enemies ]
+          got = [ (str, x, y) | tx <- wordTexts sc, Just (V2 x y, _, _, str, _) <- [textOf tx] ]
+      sortOn' got @?= sortOn' expected
       sequence_
-        [ case textOf tx of
-            Just (V2 x y, anchor, h, str, cols) -> do
-              (x, y) @?= (realToFrac e.enemyPos.vx, realToFrac e.enemyPos.vy - 1)
-              anchor @?= AnchorCentre
-              h @?= 0.9
-              str @?= T.unpack e.enemyWord
-              cols @?= replicate (length str) (hexColour defaultSettings.letterDefaultColour)
-            Nothing -> assertFailure "not text"
-        | (e, (_, tx)) <- zip stateWithBothTiers.enemies (enemyPairs (sceneOf defaultSettings stateWithBothTiers)) ]
+        [ do
+            anchor @?= AnchorCentre
+            h @?= 0.9
+            cols @?= replicate (length str) (hexColour defaultSettings.letterDefaultColour)
+        | tx <- wordTexts sc, Just (_, anchor, h, str, cols) <- [textOf tx] ]
 
-  , "Enemies are drawn after the Player (on top of it) and in spawn order" ~:
-      map (\e -> T.unpack e.enemyWord) stateWithBothTiers.enemies
-        @?= [ s | (_, tx) <- enemyPairs (sceneOf defaultSettings stateWithBothTiers), Just (_, _, _, s, _) <- [textOf tx] ]
+  , "Enemy squares are drawn after the Player (on top of it) and in spawn order" ~:
+      [ p | sq <- enemySquares (sceneOf defaultSettings stateWithBothTiers), Just (p, _, _) <- [squareAt sq] ]
+        @?= [ V2 (realToFrac e.enemyPos.vx) (realToFrac e.enemyPos.vy) | e <- stateWithBothTiers.enemies ]
+
+  , "Draw Order: all Enemy squares, then all Words (plate then Text), in that order in the world" ~: do
+      let st = roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "dust", enemyAt 2 (3, 3) "ring"]
+          kinds = kindsOf (drop 4 (sceneOf defaultSettings st).sceneWorld)
+      kinds @?= replicate 3 'S' <> concat (replicate 3 "PT")
+
+  , "Draw Order: Words go farthest from the Player first, nearest last" ~: do
+      let st = roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "dust", enemyAt 2 (3, 3) "ring", enemyAt 3 (-7, 0) "moon"]
+      -- distances 6, 9, 4.24, 7
+      map wordStr (wordTexts (sceneOf defaultSettings st)) @?= ["dust", "moon", "cats", "ring"]
+
+  , "Draw Order: ties on the distance go to the lower Enemy id first (so the higher id is on top)" ~: do
+      let st = roundWith [enemyAt 0 (5, 0) "cats", enemyAt 1 (0, 5) "dust", enemyAt 2 (-5, 0) "ring"]
+      map wordStr (wordTexts (sceneOf defaultSettings st)) @?= ["cats", "dust", "ring"]
+      let st' = roundWith [enemyAt 2 (5, 0) "cats", enemyAt 0 (0, 5) "dust", enemyAt 1 (-5, 0) "ring"]
+      map wordStr (wordTexts (sceneOf defaultSettings st')) @?= ["dust", "ring", "cats"]
+
+  , "Draw Order: the order is read from the Enemies' positions each frame, not from spawn order" ~: do
+      let near = roundWith [enemyAt 0 (2, 0) "cats", enemyAt 1 (8, 0) "dust"]
+          far = roundWith [enemyAt 0 (8, 0) "cats", enemyAt 1 (2, 0) "dust"]
+      map wordStr (wordTexts (sceneOf defaultSettings near)) @?= ["dust", "cats"]
+      map wordStr (wordTexts (sceneOf defaultSettings far)) @?= ["cats", "dust"]
+
+  , "a backing plate precedes each Word: background colour, full alpha, sized to the text, centred on it" ~: do
+      let st = roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "ox"]
+          sc = sceneOf defaultSettings st
+          bgc = hexColour defaultSettings.backgroundColour
+      length (wordPairs sc) @?= 2
+      sequence_
+        [ do
+            Just (pp, V2 w h, c) <- pure (squareAt plate)
+            Just (tp, _, _, str, _) <- pure (textOf tx)
+            c @?= bgc
+            (let Colour _ _ _ a = c in a) @?= 1
+            pp @?= tp
+            w @?= realToFrac (0.6 * 0.9 * fromIntegral (length str) + 2 * wordPlatePadX)
+            h @?= realToFrac (0.9 + 2 * wordPlatePadY)
+        | (plate, tx) <- wordPairs sc ]
+      assertBool "the padding is small and positive"
+        (all (\p -> p > 0 && p <= 0.3) [wordPlatePadX, wordPlatePadY])
+      -- the plate is wider than the glyph run and as tall as the cap height
+      case wordPairs sc of
+        (plate, _) : _ | Just (_, V2 w _, _) <- squareAt plate -> assertBool "wider than 4 letters" (w > 0.6 * 0.9 * 2)
+        _ -> assertFailure "no plate"
+
+  , "a plate never covers its own Enemy's square" ~: do
+      let st = roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "ox"]
+          sc = sceneOf defaultSettings st
+      sequence_
+        [ do
+            Just (V2 _ y, V2 _ h, _) <- pure (squareAt plate)
+            let squareBottom = realToFrac e.enemyPos.vy - 0.5
+            assertBool ("the plate of " <> T.unpack e.enemyWord <> " reaches into its square")
+              (y + h / 2 <= squareBottom + 1e-5)
+        | e <- st.enemies
+        , (plate, tx) <- wordPairs sc
+        , Just (_, _, _, str, _) <- [textOf tx]
+        , str == T.unpack e.enemyWord ]
+      length (wordPairs sc) @?= 2
+
+  , "the plate's glyph advance is the renderer's" ~:
+      realToFrac glyphAdvance @?= glyphAspect
+
+  , "the plate follows the background colour setting" ~: do
+      let cfg = defaultSettings { backgroundColour = "#102030" }
+          st = (roundWith [enemyAt 0 (6, 0) "cats"]) { roundSettings = cfg }
+      [ c | (plate, _) <- wordPairs (sceneOf cfg st), Just (_, _, c) <- [squareAt plate] ] @?= [hexColour "#102030"]
+
+  , "Draw Order: kill animations come after every Word, so a plate never hides a flying sign" ~: do
+      let st = keys "cats" (roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "dust"])
+          sc = (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) (fromMaybe 0 st.lastTime)) st)
+          kinds = kindsOf (drop 4 sc.sceneWorld)
+      assertBool "a kill animation is on show" (not (null st.killAnims))
+      -- one Enemy left: S, then PT, then the kill nodes (squares/triangle/groups)
+      take 3 kinds @?= "SPT"
+      assertBool "kill nodes follow" (length kinds > 3)
 
   , "an empty field draws only the background, grid, Player and the meter group" ~:
       length (sceneOf defaultSettings (runTicks tinyCfg testWords 5 0.05 5)).sceneWorld @?= 4
@@ -140,15 +235,14 @@ sceneTests = TestLabel "scene" $ TestList
   , "letters: the three colours come from the settings and differ" ~: do
       let cfg = defaultSettings { letterDefaultColour = "#010101", letterTypedColour = "#020202", letterLockColour = "#030303" }
           st = (keys "cax" fourLetters) { roundSettings = cfg }
-          cols = case drop 4 (sceneOf cfg st).sceneWorld of
-            _ : t : _ | Just (_, _, _, _, cs) <- textOf t -> cs
-            _ -> []
+          cols = focusColoursWith cfg st 0
       cols @?= map hexColour ["#020202", "#020202", "#030303", "#010101"]
       assertBool "the defaults differ" (deflt /= typed && typed /= lock && deflt /= lock)
 
   , "a Killed Enemy is no longer drawn" ~: do
       let st = keys "cats" fourLetters
-      length (enemyPairs (sceneOf defaultSettings st)) @?= 1
+      length (wordTexts (sceneOf defaultSettings st)) @?= 1
+      length (enemySquares (sceneOf defaultSettings st)) @?= 1
 
   , "the meter group follows the Player: a dim 2 x 0.25 track 1.6 above its centre" ~:
       case meterOf (scoredRound tinyCfg emptySave []) of
@@ -202,7 +296,7 @@ sceneTests = TestLabel "scene" $ TestList
           (a1, a2, a3) @?= (AnchorRight, AnchorRight, AnchorCentre)
           assertBool "top-right" (x1 > 0 && y1 > 0 && x1 == x2 && y2 > 0 && y2 < y1)
           assertBool "bottom-centre" (x3 == 0 && y3 < 0)
-          assertBool "inside the view" (x1 < 10 * 16 / 9 && y1 < 10 && y3 > -10)
+          assertBool "inside the view" (x1 < halfW && y1 < halfH && y3 > -halfH)
         _ -> assertFailure "three HUD lines expected"
 
   , "the HUD text uses the letter default colour (the Esc hint is the muted one)" ~:
@@ -211,7 +305,7 @@ sceneTests = TestLabel "scene" $ TestList
 
   , "Lives: one 0.4 square per starting Life at the top-left, all white at full Lives" ~: do
       let st = scoredRound tinyCfg { startingLives = 3 } emptySave []
-      map fst (livesRow st) @?= [V2 (-halfW + 0.6 + 0.2) (10 - 0.6 - 0.2), V2 (-halfW + 0.6 + 0.2 + 0.6) (10 - 0.6 - 0.2), V2 (-halfW + 0.6 + 0.2 + 1.2) (10 - 0.6 - 0.2)]
+      map fst (livesRow st) @?= [V2 (-halfW + 0.6 + 0.2) (halfH - 0.6 - 0.2), V2 (-halfW + 0.6 + 0.2 + 0.6) (halfH - 0.6 - 0.2), V2 (-halfW + 0.6 + 0.2 + 1.2) (halfH - 0.6 - 0.2)]
       livesCounts st @?= (3, 0)
       assertBool "the sizes are 0.4" (all ((== V2 0.4 0.4) . sizeOf) (livesSquares st))
 
@@ -232,7 +326,7 @@ sceneTests = TestLabel "scene" $ TestList
       case [ (p, a, h) | n <- (sceneOf defaultSettings (scoredRound tinyCfg emptySave [])).sceneOverlay, Just (p, a, h, "Esc: menu", _) <- [textOf n] ] of
         [(V2 x y, a, h)] -> do
           a @?= AnchorLeft
-          assertBool "bottom-left, inside the view" (x < 0 && x > -halfW && y < 0 && y > -10)
+          assertBool "bottom-left, inside the view" (x < 0 && x > -halfW && y < 0 && y > -halfH)
           assertBool "smaller than the HUD" (h < 0.8)
         other -> assertFailure ("one hint expected: " <> show other)
 
@@ -288,14 +382,35 @@ fourLetters = roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "dust"]
 
 -- | The letter colours of the Word of Enemy number i (by spawn order).
 focusColours :: GameState -> Int -> [Colour]
-focusColours st i = case drop i (enemyPairs (sceneOf defaultSettings st)) of
-  (_, t) : _ | Just (_, _, _, _, cs) <- textOf t -> cs
-  _ -> []
+focusColours = focusColoursWith defaultSettings
+
+-- | ... with the given Settings (Words are looked up by their Enemy's Word).
+focusColoursWith :: Settings -> GameState -> Int -> [Colour]
+focusColoursWith cfg st i = case drop i st.enemies of
+  e : _ -> concat [ cs | t <- wordTexts (sceneOf cfg st), Just (_, _, _, str, cs) <- [textOf t], str == T.unpack e.enemyWord ]
+  [] -> []
+
+-- | S for a square, P for a plate (a square right before a Text), T for text, G for others.
+kindsOf :: [Node] -> String
+kindsOf (Square {} : Text {} : rest) = 'P' : 'T' : kindsOf rest
+kindsOf (Square {} : rest) = 'S' : kindsOf rest
+kindsOf (Text {} : rest) = 'T' : kindsOf rest
+kindsOf (_ : rest) = 'G' : kindsOf rest
+kindsOf [] = []
+
+sortOn' :: Ord a => [a] -> [a]
+sortOn' = foldr ins []
+  where ins x [] = [x]
+        ins x (y : ys) | x <= y = x : y : ys
+                       | otherwise = y : ins x ys
 
 -- Lives display ---------------------------------------------------------------
 
+halfH :: Float
+halfH = realToFrac defaultSettings.worldHeight / 2
+
 halfW :: Float
-halfW = 10 * 16 / 9
+halfW = halfH * 16 / 9
 
 livesSquares :: GameState -> [Node]
 livesSquares st = [ n | n@(Square {}) <- (sceneOf defaultSettings st).sceneOverlay ]

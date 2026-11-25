@@ -8,6 +8,10 @@ module Game.Layout
   , contactDistance
   , wordOffset
   , wordCapHeight
+  , glyphAdvance
+  , wordPlatePadX
+  , wordPlatePadY
+  , wordPlateSize
   , dotSpacing
   , dotRadius
   , defaultAspect
@@ -37,6 +41,10 @@ module Game.Layout
   , labelPopTime
   , labelPopScale
   , typoFadeTime
+  , cursorBarHeight
+  , cursorRestHalfGap
+  , cursorArmLength
+  , cursorThickness
   ) where
 
 -- | The Player is a square of this side.
@@ -59,6 +67,25 @@ wordOffset = 1.0
 -- | The Word's text height (cap height) argument.
 wordCapHeight :: Double
 wordCapHeight = 0.9
+
+-- | The renderer's glyph advance: a glyph cell is this wide per unit of text
+-- height (README, Renderer).
+glyphAdvance :: Double
+glyphAdvance = 0.6
+
+-- | The backing plate behind a Word extends this far past the text, left and
+-- right, and above and below. The vertical one is small enough that the plate
+-- stops at the bottom of its own Enemy's square ('wordOffset' less half the
+-- plate's height is half of 'enemySize'), since plates draw over the squares.
+wordPlatePadX, wordPlatePadY :: Double
+wordPlatePadX = 0.1
+wordPlatePadY = 0.05
+
+-- | Width and height of the backing plate of a Word of this many letters.
+wordPlateSize :: Int -> (Double, Double)
+wordPlateSize n =
+  ( glyphAdvance * wordCapHeight * fromIntegral n + 2 * wordPlatePadX
+  , wordCapHeight + 2 * wordPlatePadY )
 
 -- | Dot grid spacing and dot radius.
 dotSpacing, dotRadius :: Double
@@ -143,3 +170,14 @@ meterEmptyTime = 0.25
 labelPopTime = 0.2
 labelPopScale = 1.4
 typoFadeTime = 0.2
+
+-- | The Cursor (two square brackets around the Focused Enemy): each bar is
+-- 'cursorBarHeight' tall; at rest its centre line is 'cursorRestHalfGap' from
+-- the Enemy's centre (the animation scales only this gap); the two arms of a
+-- bracket point towards the Enemy, 'cursorArmLength' long from the bar's outer
+-- edge; every part is 'cursorThickness' thick.
+cursorBarHeight, cursorRestHalfGap, cursorArmLength, cursorThickness :: Double
+cursorBarHeight = enemySize + 0.5
+cursorRestHalfGap = enemySize / 2 + 0.25
+cursorArmLength = 0.25
+cursorThickness = 0.1

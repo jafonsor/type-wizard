@@ -64,6 +64,9 @@
 -- the endpoints, durations and per-sign random parameters, all fixed at the
 -- Kill; the scene builder evaluates and eases it at its own @Frame.time@. The
 -- step only creates records (at a Kill) and drops expired ones (on a Tick).
+-- 'roundPoints' rises at the Kill; the HUD's Points Counter lags it until the
+-- signs end, which the builder also works out from these records (see
+-- "Game.Scene"), so the state holds nothing for it.
 --
 -- /Time base./ The record's start is 'lastTime', the previous Tick's raw
 -- timestamp: the same clock as the builder's @Frame.time@ (both are the rAF
@@ -95,6 +98,13 @@
 -- starts up to one frame early (the key event is between two frames). 'Start'
 -- resets the Camera to rest on the Player. The spawn ring does not read the
 -- Camera.
+--
+-- /Cursor./ 'cursor' is a start-time record ('CursorAnim': the Focused
+-- Enemy's id and the 'lastTime' at which Focus on it began, up to one frame
+-- early like the Camera's). 'step' makes it when an Enemy gets Focus, replaces
+-- it when a different Enemy gets Focus and clears it when Focus ends (Kill,
+-- Tab, Round end); more letters, a Typo and a Lock keep it. The builder
+-- evaluates it at @Frame.time@ ('cursorScaleAt').
 --
 -- /Hit and Streak feedback./ Two more start-time records on the same clock
 -- ('lastTime'). 'hitAt' is the Tick clock of the latest Hit (the Tick that
@@ -136,6 +146,7 @@ module Game.State
   , spawnInterval
   , spawnRingRadius
   , distanceToPlayer
+  , distanceKey
   , spawnedIn
   , totalSpawned
   , accuracy
@@ -157,6 +168,9 @@ module Game.State
   , cameraCentreAt
   , cameraNow
   , restingCamera
+    -- * Cursor
+  , CursorAnim (..)
+  , cursorScaleAt
     -- * Hit and Streak feedback
   , MeterKind (..)
   , MeterView (..)
@@ -276,6 +290,8 @@ data GameState = GameState
   , roundResult :: Maybe RoundResult -- ^ set when the Round ends ('Over')
   , killAnims :: [KillAnim] -- ^ the Shots and Plus Signs in flight, oldest first
   , camera :: CameraAnim -- ^ the Camera's current easing record
+  , cursor :: Maybe CursorAnim
+    -- ^ the Cursor's start-time record while an Enemy has Focus (see /Cursor/ above)
   , hitAt :: Maybe Double
     -- ^ the Tick clock at the latest Hit (start-time record of the Hit feedback:
     -- the Player's blink and the red flash are evaluated from it)
@@ -301,7 +317,7 @@ data KillAnim = KillAnim
   , kaShotDur :: Double
   , kaHold :: Double
   , kaFly :: Double -- ^ the three durations, from the Round's settings snapshot
-  , kaSigns :: [PlusSign] -- ^ one per Point, at most @plusDrawCap@
+  , kaSigns :: [PlusSign] -- ^ one per Point
   }
   deriving stock (Eq, Show)
 
@@ -403,15 +419,18 @@ initialState = GameState
   , roundResult = Nothing
   , killAnims = []
   , camera = restingCamera defaultSettings.cameraTimeConstant (Vec2 0 0)
+  , cursor = Nothing
   , hitAt = Nothing
   , meterAnim = Nothing
   , animRng = Rng (mkSMGen 0)
   }
 
 -- | One input. The rules are 'stepRules'; afterwards the Camera is retargeted
--- if the Focused Enemy changed (see /Camera/ above).
+-- if the Focused Enemy changed (see /Camera/ above) and the Cursor record is
+-- created, replaced or cleared to match the Focus (see /Cursor/ above).
 step :: Settings -> Words -> Input -> GameState -> GameState
-step settings ws input st = retarget st (stepRules settings ws input st)
+step settings ws input st = followCursor (retarget st new)
+  where new = stepRules settings ws input st
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of
@@ -477,26 +496,38 @@ cameraCentreAt t c
 cameraNow :: GameState -> Vec2
 cameraNow st = cameraCentreAt (fromMaybe 0 st.lastTime) st.camera
 
--- | Where the Camera should rest for an Enemy at a position (spec section 9).
--- The default view is the Camera centred on the Player: half-height
--- @worldHeight / 2@, half-width that times the aspect. An Enemy inside it
--- leaves the target on the Player. Outside it, each axis is shifted by the
--- smallest amount that puts the Enemy inside the visible rectangle inset by
--- @cameraInset@ (an axis already inside the inset is not shifted), then the
--- shift is clamped per axis so the Player stays at least @playerMargin@ from
+-- | Where the Camera should rest for an Enemy at a position (spec sections 9
+-- and 3 of the game improvements). The default view is the Camera centred on
+-- the Player: half-height @worldHeight / 2@, half-width that times the aspect.
+-- Per axis the shift towards the Enemy is the larger in magnitude of two:
+--
+-- * the follow shift, @cameraFollow * offset@ (so a closer Enemy slides the
+--   Camera less, with no minimum), and
+-- * the bring-into-view shift: zero while the Enemy is inside the default view
+--   (edges inclusive); outside it, the smallest amount that puts the axis
+--   inside the visible rectangle inset by @cameraInset@ (an axis already
+--   inside the inset is not shifted).
+--
+-- Both point towards the Enemy, so the larger magnitude is the shift. It is
+-- then clamped per axis so the Player stays at least @playerMargin@ from
 -- every edge (the margin wins over the inset when they conflict; the Enemy
 -- may then stay outside its inset, or even off the screen for a very far one).
+-- With @cameraFollow = 0@ this is the bring-into-view rule alone.
 cameraTarget :: Settings -> Double -> Vec2 -> Vec2 -> Vec2
-cameraTarget cfg aspect player p
-  | abs dx <= hw && abs dy <= hh = player
-  | otherwise = Vec2 (player.vx + axis hw dx) (player.vy + axis hh dy)
+cameraTarget cfg aspect player p = Vec2 (player.vx + axis hw dx) (player.vy + axis hh dy)
   where
     hh = cfg.worldHeight / 2
     hw = hh * aspect
     dx = p.vx - player.vx
     dy = p.vy - player.vy
-    axis half d = max (negate lim) (min lim (signum d * max 0 (abs d - max 0 (half - cfg.cameraInset))))
-      where lim = max 0 (half - cfg.playerMargin)
+    inView = abs dx <= hw && abs dy <= hh
+    axis half d = max (negate lim) (min lim (signum d * max follow intoView))
+      where
+        lim = max 0 (half - cfg.playerMargin)
+        follow = cfg.cameraFollow * abs d
+        intoView
+          | inView = 0
+          | otherwise = max 0 (abs d - max 0 (half - cfg.cameraInset))
 
 -- | After an input: when the Focused Enemy (its id, not the typed count)
 -- differs from the one before, point the Camera at the new target, starting
@@ -519,6 +550,39 @@ retarget old new
       , caTarget = target
       , caTau = cfg.cameraTimeConstant
       }
+
+-- Cursor ----------------------------------------------------------------------
+
+-- | The Cursor's start-time record: the Focused Enemy's id and the time
+-- (the Tick clock, as for the Camera) at which Focus on it began.
+data CursorAnim = CursorAnim
+  { cuEnemy :: Int
+  , cuStart :: Double
+  }
+  deriving stock (Eq, Show)
+
+-- | After an input, keep the Cursor record in step with the Focus: no Focus
+-- clears it; Focus on an Enemy other than the record's (Focus begins, or a
+-- different Enemy gets it) makes a new record at 'lastTime'; the same Enemy
+-- keeps its record, so more letters, a Typo and a Lock never restart it.
+followCursor :: GameState -> GameState
+followCursor new = case fst <$> focusInfo new.focus of
+  Nothing -> new { cursor = Nothing }
+  Just i
+    | Just c <- new.cursor, c.cuEnemy == i -> new
+    | otherwise -> new { cursor = Just CursorAnim { cuEnemy = i, cuStart = fromMaybe 0 new.lastTime } }
+
+-- | The factor on the Cursor's rest half-gap at time @t@: from
+-- @cursorSnapScale@ closing to 1 over @cursorSnapTime@ (quadratic ease-out),
+-- then @1 + cursorPulseAmount * sin (2 pi s / cursorPulsePeriod)@ with @s@ the
+-- time since the snap ended (so the two parts meet at 1).
+cursorScaleAt :: Settings -> Double -> CursorAnim -> Double
+cursorScaleAt cfg t c
+  | cfg.cursorSnapTime > 0 && u < cfg.cursorSnapTime = cfg.cursorSnapScale + (1 - cfg.cursorSnapScale) * (1 - (1 - p) * (1 - p))
+  | otherwise = 1 + cfg.cursorPulseAmount * sin (2 * pi * (u - max 0 cfg.cursorSnapTime) / cfg.cursorPulsePeriod)
+  where
+    u = max 0 (t - c.cuStart)
+    p = u / cfg.cursorSnapTime
 
 -- | Drops the records that are over at this Tick's timestamp.
 expire :: Double -> GameState -> GameState
@@ -644,6 +708,14 @@ distanceToPlayer st e = sqrt (dx * dx + dy * dy)
     dx = e.enemyPos.vx - st.playerPos.vx
     dy = e.enemyPos.vy - st.playerPos.vy
 
+-- | The distance to the Player as the game compares it, in whole millionths of
+-- a unit: parked Enemies sit at 'contactDistance' up to rounding, and that is a
+-- tie, not a win for whichever rounded lower. Used by the Focus choice and the
+-- Words' Draw Order. An 'Integer', because 'Int' has 32 bits in the wasm
+-- build, which millionths of a unit overflow past about 2147 units.
+distanceKey :: GameState -> Enemy -> Integer
+distanceKey st e = round (1e6 * distanceToPlayer st e)
+
 -- | Spawns every Enemy that is due. A Tick is at most @maxTickDt@ long and an
 -- interval at least 0.2 s, so this rarely loops; it stops at the first spawn
 -- that cannot be made (no Word available), leaving the time owed.
@@ -738,13 +810,12 @@ expected :: Enemy -> Int -> Char
 expected e k = T.index e.enemyWord k
 
 -- | The Enemy whose Word starts with the letter and whose centre is nearest
--- the Player; a tie goes to the earlier spawn (the smaller id). Distances
--- are compared to a millionth of a unit: parked Enemies sit at 'contactDistance'
--- up to rounding, and that is a tie, not a win for whichever rounded lower.
+-- the Player (by 'distanceKey'); a tie goes to the earlier spawn (the smaller
+-- id).
 closestMatching :: Char -> GameState -> Maybe Enemy
 closestMatching c st = case filter ((== Just c) . fmap fst . T.uncons . (.enemyWord)) st.enemies of
   [] -> Nothing
-  es -> Just (minimumBy (comparing (\e -> (round (distanceToPlayer st e * 1e6) :: Int, e.enemyId))) es)
+  es -> Just (minimumBy (comparing (\e -> (distanceKey st e, e.enemyId))) es)
 
 -- | k letters of the Enemy's Word are typed: at the Word's length it is a
 -- Kill, otherwise it is Focused.
@@ -781,7 +852,7 @@ onKill e st = st
     points = 1 + streak' `div` size
     run = st.runKills + 1
     cfg = st.roundSettings
-    (signs, g') = drawSigns cfg.plusSpreadRadius (min points (max 0 cfg.plusDrawCap)) (unRng st.animRng)
+    (signs, g') = drawSigns cfg.plusSpreadRadius points (unRng st.animRng)
     anim = KillAnim
       { kaStart = fromMaybe 0 st.lastTime
       , kaFrom = st.playerPos

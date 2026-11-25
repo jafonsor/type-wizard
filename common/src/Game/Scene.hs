@@ -6,8 +6,10 @@
 -- Round's settings. The dot grid is anchored to the world: the renderer takes
 -- its extent and offset from the Camera centre, so it scrolls with a pan. The
 -- background square follows the Camera; the HUD overlay does not. The world is, in draw order: the background, the
--- dot grid, the Player, then each Enemy (a square in its Tier colour) followed
--- by its Word.
+-- dot grid, the Player and Streak Meter, all Enemy squares, then all Words
+-- (Draw Order: farthest from the Player first, nearest on top, ties by Enemy
+-- id, each behind-plated), then the Cursor (brackets around the Focused
+-- Enemy), then the kill animations.
 --
 -- /Player side./ Right after the Player (before the Enemies) comes one
 -- 'Group' at the Player: the Streak Meter (a dim track and a fill, in the
@@ -18,13 +20,14 @@
 -- label pops or fades.
 --
 -- /HUD./ The overlay (screen-fixed, in world-height units): top-right
--- "Points N" (this Round) and "Total N" (Total Points) as two lines,
--- bottom-centre "Streak N". Top-left is the Lives row: one 0.4 square per
--- starting Life, white while kept and dim (the meter track's grey) once lost.
--- Bottom-left is the small "Esc: menu" hint. (The DOM Menu control is at the
--- top-centre, so nothing overlaps the Lives.) After the HUD, last (on top),
--- comes the red Hit overlay (only while its alpha is above 0). The Player's
--- colour carries the blink's alpha.
+-- "Points N" (the Points Counter: this Round's Points less the Plus Signs that
+-- have not reached the Player yet, see 'pointsCounter') and "Total N" (Total
+-- Points) as two lines, bottom-centre "Streak N". Top-left is the Lives row:
+-- one 0.4 square per starting Life, white while kept and dim (the meter track's
+-- grey) once lost. Bottom-left is the small "Esc: menu" hint. (The DOM Menu
+-- control is at the top-centre, so nothing overlaps the Lives.) After the HUD,
+-- last (on top), comes the red Hit overlay (only while its alpha is above 0).
+-- The Player's colour carries the blink's alpha.
 module Game.Scene
   ( buildScene
   , shotColour
@@ -32,6 +35,8 @@ module Game.Scene
   , hexColour
   ) where
 
+import Data.List (sortBy)
+import Data.Ord (Down (..), comparing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Numeric (readHex)
@@ -40,8 +45,8 @@ import Renderer
 import Game.Layout
 import Game.Settings (Settings (..))
 import Game.State
-  ( Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), PlusSign (..), Vec2 (..)
-  , cameraCentreAt, hitFlashAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
+  ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), Phase (..), PlusSign (..), Vec2 (..)
+  , cameraCentreAt, cursorScaleAt, distanceKey, focusedEnemy, hitFlashAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 buildScene :: Settings -> Frame -> GameState -> Scene
 buildScene cfg frame st = Scene
@@ -51,7 +56,9 @@ buildScene cfg frame st = Scene
       , DotGrid (realToFrac dotSpacing) (realToFrac dotRadius) (hexColour cfg.dotGridColour)
       , Square (at (v2 st.playerPos) (realToFrac playerSize) (realToFrac playerSize)) playerCol
       , meterNodes cfg frame.time st
-      ] <> concatMap (enemyNodes cfg st.focus) st.enemies
+      ] <> map (enemySquare cfg) st.enemies
+        <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
+        <> cursorNodes cfg frame.time st
         <> concatMap (killNodes cfg frame.time) st.killAnims
   , sceneOverlay = hudNodes cfg frame st <> hitFlashNodes cfg frame st
   }
@@ -60,6 +67,31 @@ buildScene cfg frame st = Scene
     playerCol = Colour pr pg pb (realToFrac (playerAlphaAt st frame.time))
     worldH = realToFrac cfg.worldHeight
     centre = v2 (cameraCentreAt frame.time st.camera)
+
+-- | The Cursor: two square brackets around the Focused Enemy's current
+-- position (nothing without a Cursor record or a Focused Enemy). Each is a bar
+-- plus two arms pointing at the Enemy, as 'Square's; the bars' centre lines are
+-- 'cursorRestHalfGap' times 'cursorScaleAt' from the Enemy's centre, the bars'
+-- size and the arms do not scale. Typed colour while Focused, Lock colour while
+-- Locked.
+cursorNodes :: Settings -> Double -> GameState -> [Node]
+cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
+  (Just c, Just e) | c.cuEnemy == e.enemyId -> concatMap (bracket c e) [-1, 1]
+  _ -> []
+  where
+    col = hexColour $ case st.focus of
+      Locked _ _ -> cfg.letterLockColour
+      _ -> cfg.letterTypedColour
+    bracket c e side = [bar, arm 1, arm (-1)]
+      where
+        gapScale = cursorScaleAt cfg t c
+        V2 ex ey = v2 e.enemyPos
+        f = realToFrac :: Double -> Float
+        th = f cursorThickness
+        bx = ex + side * f (cursorRestHalfGap * gapScale)
+        bar = Square (at (V2 bx ey) th (f cursorBarHeight)) col
+        -- the arm starts at the bar's outer edge and runs towards the Enemy
+        arm up = Square (at (V2 (bx + side * (th / 2 - f cursorArmLength / 2)) (ey + up * (f cursorBarHeight / 2 - th / 2))) (f cursorArmLength) th) col
 
 -- | The animations of one Kill at time @t@ (the frame time; the builder's
 -- clock is the records' clock, see "Game.State"), in draw order: the dying
@@ -153,7 +185,7 @@ trackColour = hexColour "#2a3140"
 hudNodes :: Settings -> Frame -> GameState -> [Node]
 hudNodes cfg frame st =
   livesNodes cfg frame st <>
-  [ line AnchorRight (halfW - m) (halfH - m - h / 2) ("Points " <> show st.roundPoints)
+  [ line AnchorRight (halfW - m) (halfH - m - h / 2) ("Points " <> show (pointsCounter frame.time st))
   , line AnchorRight (halfW - m) (halfH - m - h * 1.75) ("Total " <> show st.totalPoints)
   , line AnchorCentre 0 (negate halfH + m + h / 2) ("Streak " <> show st.streak)
   , Text (Transform (V2 (negate halfW + m) (negate halfH + m + hh / 2)) 0 (V2 1 1)) AnchorLeft hh
@@ -167,6 +199,17 @@ hudNodes cfg frame st =
     hh = realToFrac hintTextHeight
     line anchor x y str =
       Text (Transform (V2 x y) 0 (V2 1 1)) anchor h [ (ch, hexColour cfg.letterDefaultColour) | ch <- str ]
+
+-- | The Points Counter at time @t@ (the frame time), the number on the HUD's
+-- "Points" line: 'roundPoints' less the Plus Signs, over every Kill record,
+-- that have not ended. A sign is pending from its Kill (while the Shot is still
+-- flying too) until 'signEnd', so the line rises by one as each sign reaches
+-- the Player. In 'Over' it is 'roundPoints' at once, however many signs still
+-- fly.
+pointsCounter :: Double -> GameState -> Int
+pointsCounter t st
+  | st.phase == Over = st.roundPoints
+  | otherwise = st.roundPoints - length [ () | k <- st.killAnims, p <- k.kaSigns, t < signEnd k p ]
 
 -- | The text of the bottom-left hint.
 escHint :: String
@@ -210,18 +253,32 @@ shotColour cfg strk = Colour (lerp r0 r1) (lerp g0 g1) (lerp b0 b1) 1
     t = fromIntegral stop / 10 :: Float
     lerp a b = a * (1 - t) + b * t
 
--- | An Enemy square in its Tier colour and its Word centred 'wordOffset'
--- below the Enemy's centre. Letters are default-coloured, except on the
--- Focused Enemy: its first k are typed-coloured and, when Locked, letter k
--- (the expected one) is Lock-coloured.
-enemyNodes :: Settings -> Focus -> Enemy -> [Node]
-enemyNodes cfg foc e =
-  [ Square (at (v2 e.enemyPos) (realToFrac enemySize) (realToFrac enemySize)) (tierColour cfg e.enemyTier)
-  , Text (Transform (V2 x (y - realToFrac wordOffset)) 0 (V2 1 1)) AnchorCentre (realToFrac wordCapHeight)
+-- | An Enemy square in its Tier colour.
+enemySquare :: Settings -> Enemy -> Node
+enemySquare cfg e = Square (at (v2 e.enemyPos) (realToFrac enemySize) (realToFrac enemySize)) (tierColour cfg e.enemyTier)
+
+-- | The Enemies in Word draw order (Draw Order): farthest from the Player
+-- (Enemy centre to Player centre) first, nearest last so it is on top; ties
+-- (equal to a millionth of a unit, like the Focus choice) go to the lower
+-- Enemy id first. Evaluated each frame here, not in the state.
+wordsFarthestFirst :: GameState -> [Enemy]
+wordsFarthestFirst st = sortBy (comparing (Down . distanceKey st) <> comparing (.enemyId)) st.enemies
+
+-- | A Word: an opaque backing plate in the background colour (sized to the
+-- text plus 'wordPlatePadX' and 'wordPlatePadY'), then the Word centred
+-- 'wordOffset' below the Enemy's centre. Letters are default-coloured, except on the Focused Enemy:
+-- its first k are typed-coloured and, when Locked, letter k (the expected
+-- one) is Lock-coloured.
+wordNodes :: Settings -> Focus -> Enemy -> [Node]
+wordNodes cfg foc e =
+  [ Square (at (V2 x wy) (realToFrac pw) (realToFrac ph)) (hexColour cfg.backgroundColour)
+  , Text (Transform (V2 x wy) 0 (V2 1 1)) AnchorCentre (realToFrac wordCapHeight)
       [ (c, letterColour i) | (i, c) <- zip [0 ..] (T.unpack e.enemyWord) ]
   ]
   where
     V2 x y = v2 e.enemyPos
+    wy = y - realToFrac wordOffset
+    (pw, ph) = wordPlateSize (T.length e.enemyWord)
     letterColour :: Int -> Colour
     letterColour i = hexColour $ case foc of
       Focused i' k | i' == e.enemyId, i < k -> cfg.letterTypedColour

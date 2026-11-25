@@ -38,7 +38,7 @@ import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Lazy qualified as LBS
 import Data.Char (isHexDigit)
-import Data.Scientific (toRealFloat)
+import Data.Scientific (fromFloatDigits, toRealFloat)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8, encodeUtf8)
@@ -63,12 +63,16 @@ data Settings = Settings
   , cameraTimeConstant :: Double
   , cameraInset :: Double
   , playerMargin :: Double
+  , cameraFollow :: Double
     -- Animation
   , shotDuration :: Double
   , plusFlyDuration :: Double
   , plusHold :: Double
   , plusSpreadRadius :: Double
-  , plusDrawCap :: Int
+  , cursorSnapTime :: Double
+  , cursorSnapScale :: Double
+  , cursorPulseAmount :: Double
+  , cursorPulsePeriod :: Double
     -- Timing
   , maxTickDt :: Double
     -- Colours, as @#rrggbb@
@@ -94,24 +98,28 @@ defaultSettings :: Settings
 defaultSettings = Settings
   { startingLives = 3
   , gracePeriod = 2
-  , enemiesPerTier = 50
+  , enemiesPerTier = 100
   , firstTier = 3
   , lastTier = 8
   , streakGroupSize = 10
-  , intervalStart = 3
-  , intervalEnd = 1
+  , intervalStart = 2
+  , intervalEnd = 0.7
   , spawnRadius = 1
   , enemySpeed = 1
   , wordLookahead = 10
-  , worldHeight = 20
+  , worldHeight = 26
   , cameraTimeConstant = 0.25
   , cameraInset = 2
   , playerMargin = 3
+  , cameraFollow = 0.25
   , shotDuration = 0.12
-  , plusFlyDuration = 0.5
-  , plusHold = 0.1
+  , plusFlyDuration = 1
+  , plusHold = 0.15
   , plusSpreadRadius = 0.6
-  , plusDrawCap = 30
+  , cursorSnapTime = 0.15
+  , cursorSnapScale = 2.5
+  , cursorPulseAmount = 0.06
+  , cursorPulsePeriod = 0.8
   , maxTickDt = 0.1
   , tier3Colour = "#5ec8e5"
   , tier4Colour = "#6fd68a"
@@ -210,12 +218,16 @@ fields =
   , real "cameraTimeConstant" "Camera time constant (s)" Camera (.cameraTimeConstant) (\v s -> s {cameraTimeConstant = v}) (const 0.05) (const 2)
   , real "cameraInset" "Camera inset (units)" Camera (.cameraInset) (\v s -> s {cameraInset = v}) (const 0) (const 6)
   , real "playerMargin" "Player margin (units)" Camera (.playerMargin) (\v s -> s {playerMargin = v}) (const 1) (const 8)
+  , real "cameraFollow" "Camera follow" Camera (.cameraFollow) (\v s -> s {cameraFollow = v}) (const 0) (const 0.6)
 
   , real "shotDuration" "Shot duration (s)" Animation (.shotDuration) (\v s -> s {shotDuration = v}) (const 0.05) (const 1)
   , real "plusFlyDuration" "Plus Sign fly duration (s)" Animation (.plusFlyDuration) (\v s -> s {plusFlyDuration = v}) (const 0.1) (const 2)
   , real "plusHold" "Plus Sign hold (s)" Animation (.plusHold) (\v s -> s {plusHold = v}) (const 0) (const 1)
   , real "plusSpreadRadius" "Plus Sign spread radius (units)" Animation (.plusSpreadRadius) (\v s -> s {plusSpreadRadius = v}) (const 0) (const 2)
-  , whole "plusDrawCap" "Plus Sign draw cap" Animation (.plusDrawCap) (\v s -> s {plusDrawCap = v}) (const 1) (const 200)
+  , real "cursorSnapTime" "Cursor snap time (s)" Animation (.cursorSnapTime) (\v s -> s {cursorSnapTime = v}) (const 0.05) (const 1)
+  , real "cursorSnapScale" "Cursor snap scale" Animation (.cursorSnapScale) (\v s -> s {cursorSnapScale = v}) (const 1) (const 5)
+  , real "cursorPulseAmount" "Cursor pulse amount" Animation (.cursorPulseAmount) (\v s -> s {cursorPulseAmount = v}) (const 0) (const 0.3)
+  , real "cursorPulsePeriod" "Cursor pulse period (s)" Animation (.cursorPulsePeriod) (\v s -> s {cursorPulsePeriod = v}) (const 0.2) (const 3)
 
   , real "maxTickDt" "Longest tick (s)" Timing (.maxTickDt) (\v s -> s {maxTickDt = v}) (const 0.02) (const 0.5)
 
@@ -294,7 +306,7 @@ storageKey :: Text
 storageKey = "typewizard.settings"
 
 currentVersion :: Int
-currentVersion = 1
+currentVersion = 2
 
 settingsToValue :: Settings -> Value
 settingsToValue s = object (("version" .= currentVersion) : map pair fields)
@@ -327,10 +339,41 @@ settingsFromValue = \case
     , Just o' <- migrateWith migrations (round v) o -> fromObject o'
   _ -> defaultSettings
 
--- | Migrations, each taking an object of version @n@ to version @n + 1@. None
--- exists yet: version 1 is the first.
+-- | Migrations, each taking an object of version @n@ to version @n + 1@.
 migrations :: [(Int, Object -> Object)]
-migrations = []
+migrations = [(1, moveOldDefaults)]
+
+-- | Version 1 to 2: moves the defaults that changed. The page stores the whole
+-- record on every load, so a browser that ever ran version 1 holds its
+-- defaults. A stored value equal to the old default moves to the new one, each
+-- on its own; any other value stays. The exception is 'intervalStart', which
+-- stays if the new value is below the stored 'intervalEnd', because the clamp
+-- would then change that customised end.
+--
+-- Both columns are history: a later change of a default needs its own step.
+-- Numbers are compared as 'Double's, since version 1 wrote some as the exact
+-- binary value (@0.1000000000000000055511151231257827...@).
+moveOldDefaults :: Object -> Object
+moveOldDefaults o = foldl' move o changed
+  where
+    changed :: [(Text, Double, Double)] -- key, old default, new default
+    changed =
+      [ ("worldHeight", 20, 26)
+      , ("enemiesPerTier", 50, 100)
+      , ("intervalStart", 3, 2)
+      , ("intervalEnd", 1, 0.7)
+      , ("plusFlyDuration", 0.5, 1)
+      , ("plusHold", 0.1, 0.15)
+      ]
+    move acc (key, old, new)
+      | stored key == Just old, not (key == "intervalStart" && clampsEnd new) =
+          KeyMap.insert (Key.fromText key) (Number (fromFloatDigits new)) acc
+      | otherwise = acc
+    clampsEnd start = any (> start) (stored "intervalEnd")
+    stored :: Text -> Maybe Double
+    stored key = case KeyMap.lookup (Key.fromText key) o of
+      Just (Number x) -> Just (toRealFloat x)
+      _ -> Nothing
 
 -- | Walks an object from @from@ up to 'currentVersion' through the steps;
 -- 'Nothing' if a step is missing or the version is newer than this build.

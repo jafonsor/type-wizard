@@ -40,7 +40,12 @@ Distance is Enemy centre to Player centre, evaluated each frame in `buildScene` 
 
 - `enemiesPerTier` default 50 to **100** (range 10 to 200 unchanged). The Tier ramp is now 100 spawns long and resets each Tier as before.
 - Spawn rate: `intervalStart` 3 to **2**, `intervalEnd` 1 to **0.7**.
-- Saved settings: stored values win over defaults, so a browser with settings already saved keeps the old numbers for every default changed in this spec until "Reset" is pressed. The implementer should check how `Frontend.Storage` and `Game.Settings` load a partial or complete record and say what happens; no migration is planned.
+- Saved settings: stored values win over defaults, and the page writes the whole record on every load, so every browser that ever opened the old game holds all its old defaults. The record therefore moves to `version` 2 with a one-time migration (decided 2026-11-25, ticket 07): in a version 1 record a stored value that still equals an old default moves to the new one, and a changed value is kept.
+  - The six, each on its own: `worldHeight` 20 to 26, `enemiesPerTier` 50 to 100, `intervalStart` 3 to 2, `intervalEnd` 1 to 0.7, `plusFlyDuration` 0.5 to 1.0, `plusHold` 0.1 to 0.15.
+  - Any other stored value is kept, for these six and for every other setting; a missing key takes the current default and `plusDrawCap` is ignored.
+  - The migration never changes a customised value indirectly: `intervalStart` stays at 3 when the stored `intervalEnd` is above 2, because moving it would clamp that end.
+  - A version 2 record is not migrated, so a value set back to an old default afterwards stays.
+  - The `typewizard.save` record does not change.
 
 ## 6. Plus Signs and the Points Counter
 
@@ -57,6 +62,7 @@ Distance is Enemy centre to Player centre, evaluated each frame in `buildScene` 
 - `SceneTests`: Word draw order and plates (farthest first, ties by id), Words after squares and before kill nodes, Cursor nodes before and after snap and in Lock, none without Focus.
 - `AnimationTests`: signs equal Points with no cap (remove the cap cases), new fly and hold defaults, counter value at times before Shot arrival, mid-flight, after the last sign, and at Round end.
 - Settings tests: new fields, removed `plusDrawCap`, changed defaults; `Debug.hs` JSON if it names the removed setting.
+- Migration tests (section 5): the stored version 2, each of the six old defaults moving on its own, customised and other values kept, a missing key and `plusDrawCap`, the `intervalStart` exception, and a version 2 record left alone.
 
 ## Out of scope
 

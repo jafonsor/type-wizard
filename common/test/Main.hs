@@ -1,7 +1,7 @@
 module Main (main) where
 
 import Control.Monad (unless)
-import Data.Aeson (Value (..), decode)
+import Data.Aeson (Value (..), decode, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Text (Text)
@@ -14,6 +14,7 @@ import Game.Save qualified as Save
 import Game.Settings
 import AnimationTests (animationTests)
 import CameraTests (cameraTests)
+import CursorTests (cursorTests)
 import FeedbackTests (feedbackTests)
 import HitTests (hitTests)
 import SceneTests (sceneTests)
@@ -24,7 +25,7 @@ import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, sceneTests, animationTests, cameraTests, feedbackTests])
+  result <- runTestTT (TestList [settingsTests, migrationTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field
@@ -52,8 +53,8 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 21 numbers and 14 colours (spec section 11)" ~:
-      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (21, 14)
+  , "there are 25 numbers and 14 colours (spec section 11)" ~:
+      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (25, 14)
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "defaults match spec sections 9 and 11" ~: do
       defaultSettings.startingLives @?= 3
@@ -62,6 +63,32 @@ settingsTests = TestLabel "settings" $ TestList
       defaultSettings.wordLookahead @?= 10
       defaultSettings.tier3Colour @?= "#5ec8e5"
       defaultSettings.shotEndColour @?= "#ff3b3b"
+  , "the game-improvements defaults: zoomed out, longer Tiers, denser spawning" ~: do
+      defaultSettings.worldHeight @?= 26
+      defaultSettings.enemiesPerTier @?= 100
+      defaultSettings.intervalStart @?= 2
+      defaultSettings.intervalEnd @?= 0.7
+  , "the new defaults sit inside their ranges (world height 8 to 60, per Tier 10 to 200)" ~: do
+      let b k = fieldBounds (num k) defaultSettings
+      b "worldHeight" @?= (8, 60)
+      b "enemiesPerTier" @?= (10, 200)
+      b "intervalStart" @?= (0.5, 10)
+      b "intervalEnd" @?= (0.2, 2)
+
+  , "the Camera follow setting: default and range (spec section 3)" ~: do
+      defaultSettings.cameraFollow @?= 0.25
+      fieldBounds (num "cameraFollow") defaultSettings @?= (0, 0.6)
+
+  , "the Cursor settings: defaults and ranges (spec section 4)" ~: do
+      defaultSettings.cursorSnapTime @?= 0.15
+      defaultSettings.cursorSnapScale @?= 2.5
+      defaultSettings.cursorPulseAmount @?= 0.06
+      defaultSettings.cursorPulsePeriod @?= 0.8
+      let b k = fieldBounds (num k) defaultSettings
+      b "cursorSnapTime" @?= (0.05, 1)
+      b "cursorSnapScale" @?= (1, 5)
+      b "cursorPulseAmount" @?= (0, 0.3)
+      b "cursorPulsePeriod" @?= (0.2, 3)
 
   , "an edit above the max clamps to the max" ~: (edit "startingLives" 99 defaultSettings).startingLives @?= 10
   , "an edit below the min clamps to the min" ~: (edit "gracePeriod" 0 defaultSettings).gracePeriod @?= 0.5
@@ -74,7 +101,7 @@ settingsTests = TestLabel "settings" $ TestList
       let s = edit "intervalStart" 0.5 (edit "intervalEnd" 1 defaultSettings)
       in (s.intervalStart, s.intervalEnd) @?= (0.5, 0.5)
   , "intervalEnd cannot be set above intervalStart" ~:
-      (edit "intervalEnd" 9 defaultSettings).intervalEnd @?= 3
+      (edit "intervalEnd" 9 defaultSettings).intervalEnd @?= 2
   , "intervalEnd's max follows intervalStart" ~:
       snd (fieldBounds (num "intervalEnd") (edit "intervalStart" 7 defaultSettings)) @?= 7
   , "lastTier is raised to firstTier when firstTier rises past it" ~:
@@ -98,7 +125,7 @@ settingsTests = TestLabel "settings" $ TestList
   , "reset Camera, Animation, Timing, Colours" ~: do
       let s = edit "worldHeight" 30 $ edit "shotDuration" 0.9 $ edit "maxTickDt" 0.4
                 $ setColour (col "dotGridColour") "#123456" defaultSettings
-      (resetGroup Camera s).worldHeight @?= 20
+      (resetGroup Camera s).worldHeight @?= 26
       (resetGroup Camera s).shotDuration @?= 0.9
       (resetGroup Animation s).shotDuration @?= 0.12
       (resetGroup Timing s).maxTickDt @?= 0.1
@@ -113,53 +140,59 @@ settingsTests = TestLabel "settings" $ TestList
 
   , "codec round trip, defaults" ~: decodeSettings (encodeSettings defaultSettings) @?= defaultSettings
   , "codec round trip, edited" ~:
-      let s = edit "intervalStart" 4.25 $ edit "wordLookahead" 0 $ edit "plusDrawCap" 77
+      let s = edit "intervalStart" 4.25 $ edit "wordLookahead" 0 $ edit "plusSpreadRadius" 1.5
                 $ setColour (col "tier5Colour") "#102030" defaultSettings
       in decodeSettings (encodeSettings s) @?= s
-  , "the stored JSON carries version 1" ~:
-      lookupKey "version" (encodeSettings defaultSettings) @?= Just (Number 1)
+  , "the stored JSON carries version 2" ~:
+      lookupKey "version" (encodeSettings defaultSettings) @?= Just (Number 2)
   , "whole-number fields are stored as integers" ~:
       T.isInfixOf "\"startingLives\":3," (encodeSettings defaultSettings) @?= True
 
+  , "a saved record that still holds the removed plusDrawCap loads, ignoring it" ~:
+      decodeSettings "{\"version\":1,\"plusDrawCap\":5,\"startingLives\":5,\"plusHold\":0.3}"
+        @?= (edit "plusHold" 0.3 (edit "startingLives" 5 defaultSettings))
   , "garbage text gives the defaults" ~: decodeSettings "not json{" @?= defaultSettings
   , "a non-object gives the defaults" ~: decodeSettings "[1,2]" @?= defaultSettings
   , "an empty object (no version) gives the defaults" ~: decodeSettings "{}" @?= defaultSettings
   , "a missing field falls back to its default" ~:
-      let s = decodeSettings "{\"version\":1,\"startingLives\":5}"
+      let s = decodeSettings "{\"version\":2,\"startingLives\":5}"
       in (s.startingLives, s.gracePeriod, s.playerColour) @?= (5, 2, "#f5f5f5")
   , "a wrong-typed number falls back to its default" ~:
-      (decodeSettings "{\"version\":1,\"startingLives\":\"five\",\"gracePeriod\":true,\"enemySpeed\":null}")
-        `seq` let s = decodeSettings "{\"version\":1,\"startingLives\":\"five\",\"gracePeriod\":true,\"enemySpeed\":null}"
+      (decodeSettings "{\"version\":2,\"startingLives\":\"five\",\"gracePeriod\":true,\"enemySpeed\":null}")
+        `seq` let s = decodeSettings "{\"version\":2,\"startingLives\":\"five\",\"gracePeriod\":true,\"enemySpeed\":null}"
               in (s.startingLives, s.gracePeriod, s.enemySpeed) @?= (3, 2, 1)
   , "a wrong-typed colour falls back to its default" ~:
-      (decodeSettings "{\"version\":1,\"playerColour\":12,\"tier3Colour\":\"blue\"}").playerColour @?= "#f5f5f5"
+      (decodeSettings "{\"version\":2,\"playerColour\":12,\"tier3Colour\":\"blue\"}").playerColour @?= "#f5f5f5"
   , "an invalid colour string falls back to its default" ~:
-      (decodeSettings "{\"version\":1,\"tier3Colour\":\"blue\"}").tier3Colour @?= "#5ec8e5"
+      (decodeSettings "{\"version\":2,\"tier3Colour\":\"blue\"}").tier3Colour @?= "#5ec8e5"
   , "a fractional value in a whole-number field falls back" ~:
-      (decodeSettings "{\"version\":1,\"startingLives\":4.5}").startingLives @?= 3
+      (decodeSettings "{\"version\":2,\"startingLives\":4.5}").startingLives @?= 3
   , "an out-of-range stored value is clamped" ~:
-      let s = decodeSettings "{\"version\":1,\"startingLives\":99,\"gracePeriod\":-3,\"worldHeight\":1e999}"
+      let s = decodeSettings "{\"version\":2,\"startingLives\":99,\"gracePeriod\":-3,\"worldHeight\":1e999}"
       in (s.startingLives, s.gracePeriod, s.worldHeight) @?= (10, 0.5, 60)
   , "a stored cross-field violation clamps the dependent field" ~:
-      let s = decodeSettings "{\"version\":1,\"intervalStart\":2,\"intervalEnd\":5,\"firstTier\":7,\"lastTier\":4}"
+      let s = decodeSettings "{\"version\":2,\"intervalStart\":2,\"intervalEnd\":5,\"firstTier\":7,\"lastTier\":4}"
       in (s.intervalEnd, s.lastTier) @?= (2, 7)
   , "an upper-case stored colour is normalised" ~:
-      (decodeSettings "{\"version\":1,\"playerColour\":\"#ABCDEF\"}").playerColour @?= "#abcdef"
+      (decodeSettings "{\"version\":2,\"playerColour\":\"#ABCDEF\"}").playerColour @?= "#abcdef"
   , "version mismatch (older, no migration) gives defaults, ignoring the fields" ~:
       decodeSettings "{\"version\":0,\"startingLives\":5}" @?= defaultSettings
   , "version mismatch (newer) gives defaults" ~:
-      decodeSettings "{\"version\":2,\"startingLives\":5}" @?= defaultSettings
+      decodeSettings "{\"version\":3,\"startingLives\":5}" @?= defaultSettings
   , "a non-numeric version gives defaults" ~:
       decodeSettings "{\"version\":\"1\",\"startingLives\":5}" @?= defaultSettings
 
   , "migrateWith: current version passes through" ~:
-      migrateWith [] 1 KeyMap.empty @?= Just KeyMap.empty
+      migrateWith [] 2 KeyMap.empty @?= Just KeyMap.empty
   , "migrateWith: a known step runs" ~:
-      fmap (KeyMap.member "migrated") (migrateWith [(0, KeyMap.insert "migrated" Null)] 0 KeyMap.empty) @?= Just True
+      fmap (KeyMap.member "migrated") (migrateWith [(1, KeyMap.insert "migrated" Null)] 1 KeyMap.empty) @?= Just True
+  , "migrateWith: steps run in turn from the stored version" ~:
+      let steps = [(1, \o -> KeyMap.insert "second" (Bool (KeyMap.member "first" o)) o), (0, KeyMap.insert "first" Null)]
+      in (migrateWith steps 0 KeyMap.empty >>= KeyMap.lookup "second") @?= Just (Bool True)
   , "migrateWith: a missing step gives Nothing" ~:
       fmap (const ()) (migrateWith [] 0 KeyMap.empty) @?= Nothing
   , "migrateWith: a newer version gives Nothing" ~:
-      fmap (const ()) (migrateWith [] 2 KeyMap.empty) @?= Nothing
+      fmap (const ()) (migrateWith [] 3 KeyMap.empty) @?= Nothing
   ]
   where
     uniq = foldr (\x acc -> if x `elem` acc then acc else x : acc) []
@@ -168,6 +201,117 @@ lookupKey :: Text -> Text -> Maybe Value
 lookupKey k t = case decode (LBS.fromStrict (T.encodeUtf8 t)) of
   Just (Object o) -> KeyMap.lookup (Key.fromText k) o
   _ -> Nothing
+
+-- | The settings read from a stored record of this version holding just these
+-- numbers.
+stored :: Int -> [(Text, Double)] -> Settings
+stored v kvs = settingsFromValue (object (("version" .= v) : [Key.fromText k .= x | (k, x) <- kvs]))
+
+numberOf :: Text -> Settings -> Double
+numberOf k = (num k).getNum
+
+-- | The defaults the game-improvements spec changed: key, version 1 default,
+-- version 2 default and a customised value.
+movedDefaults :: [(Text, Double, Double, Double)]
+movedDefaults =
+  [ ("worldHeight", 20, 26, 30)
+  , ("enemiesPerTier", 50, 100, 60)
+  , ("intervalStart", 3, 2, 4)
+  , ("intervalEnd", 1, 0.7, 1.5)
+  , ("plusFlyDuration", 0.5, 1, 0.8)
+  , ("plusHold", 0.1, 0.15, 0.3)
+  ]
+
+nearOldDefaults :: [(Text, Double)]
+nearOldDefaults =
+  [ ("worldHeight", 20.5), ("enemiesPerTier", 51), ("intervalStart", 3.01)
+  , ("intervalEnd", 0.99), ("plusFlyDuration", 0.51), ("plusHold", 0.1001) ]
+
+-- | What the version 1 build (commit 35c99a8) stored on a first visit with no
+-- edit, copied from a browser: every setting, some numbers written out as the
+-- exact binary value.
+versionOneRecord :: Text
+versionOneRecord =
+  "{\"backgroundColour\":\"#0e1117\",\"cameraInset\":2,\"cameraTimeConstant\":0.25,\
+  \\"dotGridColour\":\"#2a3140\",\"enemiesPerTier\":50,\"enemySpeed\":1,\"firstTier\":3,\
+  \\"gracePeriod\":2,\"intervalEnd\":1,\"intervalStart\":3,\"lastTier\":8,\
+  \\"letterDefaultColour\":\"#e6e6e6\",\"letterLockColour\":\"#ff5c5c\",\
+  \\"letterTypedColour\":\"#6fe08a\",\
+  \\"maxTickDt\":0.1000000000000000055511151231257827021181583404541015625,\
+  \\"playerColour\":\"#f5f5f5\",\"playerMargin\":3,\"plusDrawCap\":30,\"plusFlyDuration\":0.5,\
+  \\"plusHold\":0.1000000000000000055511151231257827021181583404541015625,\
+  \\"plusSpreadRadius\":0.59999999999999997779553950749686919152736663818359375,\
+  \\"shotDuration\":0.11999999999999999555910790149937383830547332763671875,\
+  \\"shotEndColour\":\"#ff3b3b\",\"shotStartColour\":\"#4aa3ff\",\"spawnRadius\":1,\"startingLives\":3,\
+  \\"streakGroupSize\":10,\"tier3Colour\":\"#5ec8e5\",\"tier4Colour\":\"#6fd68a\",\
+  \\"tier5Colour\":\"#d6e06a\",\"tier6Colour\":\"#f2b45a\",\"tier7Colour\":\"#ee7f5c\",\
+  \\"tier8Colour\":\"#e0577f\",\"version\":1,\"wordLookahead\":10,\"worldHeight\":20}"
+
+migrationTests :: Test
+migrationTests = TestLabel "settings migration" $ TestList
+  [ "each old default moves to its new default" ~:
+      sequence_ [ assertEqual (T.unpack k) new (numberOf k (stored 1 [(k, old)])) | (k, old, new, _) <- movedDefaults ]
+  , "each moves on its own, whatever the other five hold" ~:
+      sequence_
+        [ assertEqual (T.unpack (moving <> " old, reading " <> k)) (if k == moving then new else custom) (numberOf k s)
+        | (moving, was, _, _) <- movedDefaults
+        , let s = stored 1 ((moving, was) : [ (k, c) | (k, _, _, c) <- movedDefaults, k /= moving ])
+        , (k, _, new, custom) <- movedDefaults ]
+  , "each customised value is kept, whatever the other five hold" ~:
+      sequence_
+        [ assertEqual (T.unpack (kept <> " customised, reading " <> k)) (if k == kept then custom else new) (numberOf k s)
+        | (kept, _, _, mine) <- movedDefaults
+        , let s = stored 1 ((kept, mine) : [ (k, old) | (k, old, _, _) <- movedDefaults, k /= kept ])
+        , (k, _, new, custom) <- movedDefaults ]
+  , "a value near an old default is not the old default" ~:
+      sequence_ [ assertEqual (T.unpack k) near (numberOf k (stored 1 [(k, near)]))
+                | (k, near) <- nearOldDefaults ]
+  , "the record a version 1 build stored on a first visit loads as the current defaults" ~:
+      decodeSettings versionOneRecord @?= defaultSettings
+
+  , "every other setting is kept: a fully customised record" ~:
+      let custom = foldl' (\s f -> case f.fieldSpec of
+                             Num n -> let (lo, hi) = fieldBounds n s in setNumber n ((lo + hi) / 2) s
+                             Colour c -> setColour c "#010203" s) defaultSettings fields
+      in case settingsToValue custom of
+           Object o -> settingsFromValue (Object (KeyMap.insert "version" (Number 1) o)) @?= custom
+           _ -> assertFailure "not an object"
+  , "every other number is kept, even when it equals one of the old defaults" ~:
+      sequence_
+        [ assertEqual (show x) (stored 2 others) (stored 1 others)
+        | (_, x, _, _) <- movedDefaults
+        , let others = [ (f.fieldKey, x) | f <- fields, Num _ <- [f.fieldSpec]
+                       , f.fieldKey `notElem` [ k | (k, _, _, _) <- movedDefaults ] ] ]
+
+  , "a missing key takes the current default" ~: do
+      stored 1 [] @?= defaultSettings
+      stored 1 [("startingLives", 5)] @?= edit "startingLives" 5 defaultSettings
+  , "plusDrawCap in a version 1 record is ignored" ~:
+      stored 1 [("plusDrawCap", 30), ("startingLives", 5)] @?= edit "startingLives" 5 defaultSettings
+
+  , "intervalStart stays at 3 when moving it would clamp a customised intervalEnd" ~:
+      sequence_ [ assertEqual (show end) (3, end) (intervals (stored 1 [("intervalStart", 3), ("intervalEnd", end)]))
+                | end <- [2.01, 2.5, 3] ]
+  , "intervalStart moves when the new default clamps nothing" ~: do
+      intervals (stored 1 [("intervalStart", 3), ("intervalEnd", 2)]) @?= (2, 2)
+      intervals (stored 1 [("intervalStart", 3), ("intervalEnd", 1.5)]) @?= (2, 1.5)
+      intervals (stored 1 [("intervalStart", 3), ("intervalEnd", 1)]) @?= (2, 0.7)
+      intervals (stored 1 [("intervalStart", 3)]) @?= (2, 0.7)
+  , "the other settings still move when intervalStart stays" ~:
+      let record = [ (k, if k == "intervalEnd" then 2.5 else old) | (k, old, _, _) <- movedDefaults ]
+      in stored 1 record @?= defaultSettings {intervalStart = 3, intervalEnd = 2.5}
+
+  , "a version 2 record is not migrated" ~:
+      let s = stored 2 [ (k, old) | (k, old, _, _) <- movedDefaults ]
+      in [ numberOf k s | (k, _, _, _) <- movedDefaults ] @?= [ old | (_, old, _, _) <- movedDefaults ]
+  , "a value set back to an old default after the migration stays" ~:
+      let migrated = decodeSettings versionOneRecord
+          back = foldl' (\s (k, old, _, _) -> edit k old s) migrated movedDefaults
+          reloaded = decodeSettings (encodeSettings back)
+      in [ numberOf k reloaded | (k, _, _, _) <- movedDefaults ] @?= [ old | (_, old, _, _) <- movedDefaults ]
+  ]
+  where
+    intervals s = (s.intervalStart, s.intervalEnd)
 
 saveTests :: Test
 saveTests = TestLabel "save" $ TestList
