@@ -70,7 +70,7 @@ recordRows = TestLabel "records" $ TestList
       length oneKill.killAnims @?= 1
       let k = anim oneKill
       (k.kaStart, k.kaFrom, k.kaTo) @?= (10, Vec2 0 0, Vec2 6 0)
-      (k.kaShotDur, k.kaHold, k.kaFly) @?= (0.12, 0.1, 0.5)
+      (k.kaShotDur, k.kaHold, k.kaFly) @?= (0.12, 0.15, 1)
       (k.kaStreak, k.kaPoints, length k.kaSigns) @?= (1, 1, 1)
 
   , "no Kill, no record; two Kills, two records" ~: do
@@ -194,7 +194,7 @@ plusRows = TestLabel "plus signs" $ TestList
   , "the offsets are the record's, deterministic for the seed, and not all alike" ~: do
       let ks = (anim (killed cfg0 399)).kaSigns
           offs = map (.psOffset) ks
-      length ks @?= 30
+      length ks @?= 41
       assertBool "spread over several places" (length (filter (/= head offs) offs) > 20)
       (anim (killed cfg0 399)).kaSigns @?= ks
       assertBool "a zero radius puts all on the Enemy" (all ((== Vec2 0 0) . (.psOffset)) (anim (killed cfg0 { plusSpreadRadius = 0 } 399)).kaSigns)
@@ -204,9 +204,9 @@ plusRows = TestLabel "plus signs" $ TestList
       assertBool "within 0 to 0.15" (all (\d -> d >= 0 && d <= 0.15) ds)
       assertBool "not all equal" (length (filter (/= head ds) ds) > 20)
 
-  , "hold: until 0.1 s after arrival every sign stays where it started" ~: do
+  , "hold: until 0.15 s after arrival every sign stays where it started" ~: do
       let at0 = signs (animNodes cfg0 10.12 two)
-          atHold = signs (animNodes cfg0 10.2199 two)
+          atHold = signs (animNodes cfg0 10.2699 two)
       map (\(p, _, _) -> p) atHold @?= map (\(p, _, _) -> p) at0
 
   , "fly: quadratic ease-in from the start position to the Player after the sign's own delay" ~: do
@@ -217,13 +217,13 @@ plusRows = TestLabel "plus signs" $ TestList
           startX = 6 + ox
           startY = oy
           pos t = [ q | (q, _, _) <- take 1 (signs (animNodes cfg0 t two)) ]
-      case pos (t0 + 0.25) of
+      case pos (t0 + 0.5) of
         [V2 x y] -> do
           -- halfway through the flight the ease-in has covered a quarter
           assertNear "x" (realToFrac (startX * 0.75)) x
           assertNear "y" (realToFrac (startY * 0.75)) y
         other -> assertFailure (show other)
-      case pos (t0 + 0.1) of
+      case pos (t0 + 0.2) of
         [V2 x _] -> assertNear "x at 20 percent" (realToFrac (startX * (1 - 0.04))) x
         other -> assertFailure (show other)
 
@@ -260,23 +260,24 @@ plusRows = TestLabel "plus signs" $ TestList
   ]
 
 capRows :: Test
-capRows = TestLabel "draw cap" $ TestList
-  [ "Bonus 40 (Streak 400) pays 41 Points but draws 30 signs" ~: do
+capRows = TestLabel "one sign per Point" $ TestList
+  [ "Bonus 40 (Streak 400) pays 41 Points and draws all 41 signs" ~: do
       let st = killed cfg0 399
       st.roundPoints @?= 41
       (anim st).kaPoints @?= 41
-      length (anim st).kaSigns @?= 30
-      length (signs (animNodes cfg0 (shotArrival (anim st)) st)) @?= 30
+      length (anim st).kaSigns @?= 41
+      length (signs (animNodes cfg0 (shotArrival (anim st)) st)) @?= 41
 
-  , "the cap is the setting, and Points do not change with it" ~: do
-      let st = killed cfg0 { plusDrawCap = 5 } 399
-      length (anim st).kaSigns @?= 5
-      st.roundPoints @?= 41
-      (killed cfg0 { plusDrawCap = 200 } 399).roundPoints @?= 41
-      length (anim (killed cfg0 { plusDrawCap = 200 } 399)).kaSigns @?= 41
+  , "there is one sign per Point at every Streak" ~: do
+      mapM_ (\(strk, n) -> length (anim (killed cfg0 strk)).kaSigns @?= n) ([(0, 1), (9, 2), (19, 3), (28, 3), (29, 4), (999, 101)] :: [(Int, Int)])
 
-  , "below the cap there is one sign per Point" ~: do
-      mapM_ (\(strk, n) -> length (anim (killed cfg0 strk)).kaSigns @?= n) ([(0, 1), (9, 2), (19, 3), (28, 3), (29, 4)] :: [(Int, Int)])
+  , "the default timings are fly 1.0 s, hold 0.15 s and a stagger of up to 0.15 s" ~: do
+      defaultSettings.plusFlyDuration @?= 1
+      defaultSettings.plusHold @?= 0.15
+      let k = anim (killed defaultSettings 399)
+      (k.kaFly, k.kaHold) @?= (1, 0.15)
+      assertBool "stagger within 0 to 0.15" (all (\p -> p.psDelay >= 0 && p.psDelay <= 0.15) k.kaSigns)
+      assertBool "each sign lives hold + delay + fly after arrival" (all (\p -> abs (signEnd k p - (shotArrival k + 0.15 + p.psDelay + 1)) < 1e-9) k.kaSigns)
   ]
 
 expiryRows :: Test
@@ -289,7 +290,7 @@ expiryRows = TestLabel "expiry" $ TestList
   , "the end is the last sign's end: arrival + hold + its delay + fly" ~: do
       let k = anim two
       killAnimEnd k @?= maximum (map (signEnd k) k.kaSigns)
-      assertBool "inside the bounds" (killAnimEnd k >= 10 + 0.12 + 0.1 + 0.5 && killAnimEnd k <= 10 + 0.12 + 0.1 + 0.15 + 0.5 + 1e-9)
+      assertBool "inside the bounds" (killAnimEnd k >= 10 + 0.12 + 0.15 + 1 && killAnimEnd k <= 10 + 0.12 + 0.15 + 0.15 + 1 + 1e-9)
 
   , "records expire while paused (Ticks still come) and the state is otherwise only moved as before" ~: do
       let p = step cfg0 testWords Blur two

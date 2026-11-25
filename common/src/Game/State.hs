@@ -313,7 +313,7 @@ data KillAnim = KillAnim
   , kaShotDur :: Double
   , kaHold :: Double
   , kaFly :: Double -- ^ the three durations, from the Round's settings snapshot
-  , kaSigns :: [PlusSign] -- ^ one per Point, at most @plusDrawCap@
+  , kaSigns :: [PlusSign] -- ^ one per Point
   }
   deriving stock (Eq, Show)
 
@@ -841,7 +841,7 @@ onKill e st = st
     points = 1 + streak' `div` size
     run = st.runKills + 1
     cfg = st.roundSettings
-    (signs, g') = drawSigns cfg.plusSpreadRadius (min points (max 0 cfg.plusDrawCap)) (unRng st.animRng)
+    (signs, g') = drawSigns cfg.plusSpreadRadius points (unRng st.animRng)
     anim = KillAnim
       { kaStart = fromMaybe 0 st.lastTime
       , kaFrom = st.playerPos

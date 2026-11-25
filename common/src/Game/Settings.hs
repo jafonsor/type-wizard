@@ -69,7 +69,6 @@ data Settings = Settings
   , plusFlyDuration :: Double
   , plusHold :: Double
   , plusSpreadRadius :: Double
-  , plusDrawCap :: Int
   , cursorSnapTime :: Double
   , cursorSnapScale :: Double
   , cursorPulseAmount :: Double
@@ -114,10 +113,9 @@ defaultSettings = Settings
   , playerMargin = 3
   , cameraFollow = 0.25
   , shotDuration = 0.12
-  , plusFlyDuration = 0.5
-  , plusHold = 0.1
+  , plusFlyDuration = 1
+  , plusHold = 0.15
   , plusSpreadRadius = 0.6
-  , plusDrawCap = 30
   , cursorSnapTime = 0.15
   , cursorSnapScale = 2.5
   , cursorPulseAmount = 0.06
@@ -226,7 +224,6 @@ fields =
   , real "plusFlyDuration" "Plus Sign fly duration (s)" Animation (.plusFlyDuration) (\v s -> s {plusFlyDuration = v}) (const 0.1) (const 2)
   , real "plusHold" "Plus Sign hold (s)" Animation (.plusHold) (\v s -> s {plusHold = v}) (const 0) (const 1)
   , real "plusSpreadRadius" "Plus Sign spread radius (units)" Animation (.plusSpreadRadius) (\v s -> s {plusSpreadRadius = v}) (const 0) (const 2)
-  , whole "plusDrawCap" "Plus Sign draw cap" Animation (.plusDrawCap) (\v s -> s {plusDrawCap = v}) (const 1) (const 200)
   , real "cursorSnapTime" "Cursor snap time (s)" Animation (.cursorSnapTime) (\v s -> s {cursorSnapTime = v}) (const 0.05) (const 1)
   , real "cursorSnapScale" "Cursor snap scale" Animation (.cursorSnapScale) (\v s -> s {cursorSnapScale = v}) (const 1) (const 5)
   , real "cursorPulseAmount" "Cursor pulse amount" Animation (.cursorPulseAmount) (\v s -> s {cursorPulseAmount = v}) (const 0) (const 0.3)

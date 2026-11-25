@@ -53,8 +53,8 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 26 numbers and 14 colours (spec section 11)" ~:
-      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (26, 14)
+  , "there are 25 numbers and 14 colours (spec section 11)" ~:
+      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (25, 14)
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "defaults match spec sections 9 and 11" ~: do
       defaultSettings.startingLives @?= 3
@@ -136,7 +136,7 @@ settingsTests = TestLabel "settings" $ TestList
 
   , "codec round trip, defaults" ~: decodeSettings (encodeSettings defaultSettings) @?= defaultSettings
   , "codec round trip, edited" ~:
-      let s = edit "intervalStart" 4.25 $ edit "wordLookahead" 0 $ edit "plusDrawCap" 77
+      let s = edit "intervalStart" 4.25 $ edit "wordLookahead" 0 $ edit "plusSpreadRadius" 1.5
                 $ setColour (col "tier5Colour") "#102030" defaultSettings
       in decodeSettings (encodeSettings s) @?= s
   , "the stored JSON carries version 1" ~:
@@ -144,6 +144,9 @@ settingsTests = TestLabel "settings" $ TestList
   , "whole-number fields are stored as integers" ~:
       T.isInfixOf "\"startingLives\":3," (encodeSettings defaultSettings) @?= True
 
+  , "a saved record that still holds the removed plusDrawCap loads, ignoring it" ~:
+      decodeSettings "{\"version\":1,\"plusDrawCap\":5,\"startingLives\":5,\"plusHold\":0.3}"
+        @?= (edit "plusHold" 0.3 (edit "startingLives" 5 defaultSettings))
   , "garbage text gives the defaults" ~: decodeSettings "not json{" @?= defaultSettings
   , "a non-object gives the defaults" ~: decodeSettings "[1,2]" @?= defaultSettings
   , "an empty object (no version) gives the defaults" ~: decodeSettings "{}" @?= defaultSettings
