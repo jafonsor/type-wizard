@@ -17,7 +17,7 @@ The lowercase a–z string, 3 to 8 letters long, shown below an Enemy and typed 
 _Avoid_: Text, label
 
 **Tier**:
-The Word length (3 to 8) of an Enemy, which sets its colour. The Tier of new Enemies rises by one after every 50 Enemies of the current Tier have spawned, up to 8. At 8 it stays, and the Round is endless.
+The Word length (3 to 8) of an Enemy, which sets its colour. The Tier of new Enemies rises by one after every 100 Enemies of the current Tier have spawned, up to 8. At 8 it stays, and the Round is endless.
 _Avoid_: Level, difficulty
 
 **Focus**:
@@ -101,12 +101,24 @@ The data structure describing everything to draw in a frame, built each frame fr
 _Avoid_: World state, frame
 
 **Camera**:
-The top-down view onto the world. It pans, animated, to bring the Focused Enemy into view without the Player leaving the screen, stays fixed while that Enemy is typed, and eases back to the Player when Focus ends.
+The top-down view onto the world. When Focus begins it pans, animated, part of the way towards the Focused Enemy (less the closer the Enemy is to the Player), and further if needed to bring the Enemy into view, never letting the Player leave the screen. It stays fixed while that Enemy is typed and eases back to the Player when Focus ends.
 _Avoid_: Viewport
 
 **Plus Sign**:
-A "+" spawned at a killed Enemy for each point earned. The signs are slightly spread, overlap, and animate towards the Player.
+A "+" spawned at a killed Enemy for each point earned, with no limit on their number. The signs are slightly spread, overlap, and animate slowly towards the Player.
 _Avoid_: Coin, particle
+
+**Cursor**:
+The pair of brackets animated around the Focused Enemy. It appears when Focus begins, follows the Enemy, turns red during Lock, and disappears when Focus ends.
+_Avoid_: Reticle, selection box
+
+**Points Counter**:
+The Round Points line of the HUD. The Points of a Kill are added to the score at once, but the Points Counter rises by one each time one of that Kill's Plus Signs reaches the Player.
+_Avoid_: Score display
+
+**Draw Order**:
+Within the world, Enemy squares are drawn first and Words above all of them. Of two overlapping Words, the one whose Enemy is closer to the Player is on top.
+_Avoid_: Z-index, layers
 
 **Phase**:
 Where a Round is: Idle (no Round yet), Running, or Over (the last Life is lost and the Round Summary is shown).
