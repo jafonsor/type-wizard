@@ -20,13 +20,14 @@
 -- label pops or fades.
 --
 -- /HUD./ The overlay (screen-fixed, in world-height units): top-right
--- "Points N" (this Round) and "Total N" (Total Points) as two lines,
--- bottom-centre "Streak N". Top-left is the Lives row: one 0.4 square per
--- starting Life, white while kept and dim (the meter track's grey) once lost.
--- Bottom-left is the small "Esc: menu" hint. (The DOM Menu control is at the
--- top-centre, so nothing overlaps the Lives.) After the HUD, last (on top),
--- comes the red Hit overlay (only while its alpha is above 0). The Player's
--- colour carries the blink's alpha.
+-- "Points N" (the Points Counter: this Round's Points less the Plus Signs that
+-- have not reached the Player yet, see 'pointsCounter') and "Total N" (Total
+-- Points) as two lines, bottom-centre "Streak N". Top-left is the Lives row:
+-- one 0.4 square per starting Life, white while kept and dim (the meter track's
+-- grey) once lost. Bottom-left is the small "Esc: menu" hint. (The DOM Menu
+-- control is at the top-centre, so nothing overlaps the Lives.) After the HUD,
+-- last (on top), comes the red Hit overlay (only while its alpha is above 0).
+-- The Player's colour carries the blink's alpha.
 module Game.Scene
   ( buildScene
   , shotColour
@@ -44,7 +45,7 @@ import Renderer
 import Game.Layout
 import Game.Settings (Settings (..))
 import Game.State
-  ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), PlusSign (..), Vec2 (..)
+  ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), Phase (..), PlusSign (..), Vec2 (..)
   , cameraCentreAt, cursorScaleAt, focusedEnemy, hitFlashAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 buildScene :: Settings -> Frame -> GameState -> Scene
@@ -184,7 +185,7 @@ trackColour = hexColour "#2a3140"
 hudNodes :: Settings -> Frame -> GameState -> [Node]
 hudNodes cfg frame st =
   livesNodes cfg frame st <>
-  [ line AnchorRight (halfW - m) (halfH - m - h / 2) ("Points " <> show st.roundPoints)
+  [ line AnchorRight (halfW - m) (halfH - m - h / 2) ("Points " <> show (pointsCounter frame.time st))
   , line AnchorRight (halfW - m) (halfH - m - h * 1.75) ("Total " <> show st.totalPoints)
   , line AnchorCentre 0 (negate halfH + m + h / 2) ("Streak " <> show st.streak)
   , Text (Transform (V2 (negate halfW + m) (negate halfH + m + hh / 2)) 0 (V2 1 1)) AnchorLeft hh
@@ -198,6 +199,17 @@ hudNodes cfg frame st =
     hh = realToFrac hintTextHeight
     line anchor x y str =
       Text (Transform (V2 x y) 0 (V2 1 1)) anchor h [ (ch, hexColour cfg.letterDefaultColour) | ch <- str ]
+
+-- | The Points Counter at time @t@ (the frame time), the number on the HUD's
+-- "Points" line: 'roundPoints' less the Plus Signs, over every Kill record,
+-- that have not ended. A sign is pending from its Kill (while the Shot is still
+-- flying too) until 'signEnd', so the line rises by one as each sign reaches
+-- the Player. In 'Over' it is 'roundPoints' at once, however many signs still
+-- fly.
+pointsCounter :: Double -> GameState -> Int
+pointsCounter t st
+  | st.phase == Over = st.roundPoints
+  | otherwise = st.roundPoints - length [ () | k <- st.killAnims, p <- k.kaSigns, t < signEnd k p ]
 
 -- | The text of the bottom-left hint.
 escHint :: String

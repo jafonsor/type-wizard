@@ -4,6 +4,8 @@
 -- "cat" at Tick time 10, so a record starts at 10.
 module AnimationTests (animationTests) where
 
+import Data.List (isPrefixOf, sort)
+import Data.Maybe (fromMaybe)
 import Renderer
 import Test.HUnit hiding (Node)
 
@@ -36,9 +38,13 @@ anim st = case st.killAnims of
   k : _ -> k
   [] -> error "no record"
 
+-- | The Scene of a state at a frame time (16:9).
+sceneAt :: Settings -> Double -> GameState -> Scene
+sceneAt cfg t = buildScene cfg (Frame (Viewport 1600 900 (16 / 9)) t)
+
 -- | The world nodes after the Player, the meter and the Enemies: the animation nodes.
 animNodes :: Settings -> Double -> GameState -> [Node]
-animNodes cfg t st = drop (4 + 2 * length st.enemies) (buildScene cfg (Frame (Viewport 1600 900 (16 / 9)) t) st).sceneWorld
+animNodes cfg t st = drop (4 + 2 * length st.enemies) (sceneAt cfg t st).sceneWorld
 
 near :: Float -> Float -> Bool
 near a b = abs (a - b) < 1e-4
@@ -62,7 +68,7 @@ cfg0 :: Settings
 cfg0 = tinyCfg
 
 animationTests :: Test
-animationTests = TestLabel "animation" $ TestList [recordRows, shotRows, plusRows, capRows, expiryRows, roundEndRows]
+animationTests = TestLabel "animation" $ TestList [recordRows, shotRows, plusRows, capRows, expiryRows, roundEndRows, counterRows]
 
 recordRows :: Test
 recordRows = TestLabel "records" $ TestList
@@ -348,4 +354,109 @@ roundEndRows = TestLabel "round end" $ TestList
           st0 = foldl' (flip (step cfg testWords . Key)) (roundAt cfg 0 [cat, enemyAt 1 (0, 2.4) "dog"]) ("cat" :: String)
           over = head [ s | s <- scanl (\s i -> step cfg testWords (Tick (10 + 0.1 * i)) s) st0 [1 .. 60], s.phase == Over ]
       (step cfg testWords (Tick 500) over).lastTime @?= over.lastTime
+  ]
+
+-- | The overlay's text lines at a frame time.
+hudLines :: Settings -> Double -> GameState -> [String]
+hudLines cfg t st = [ map fst cs | Text _ _ _ cs <- (sceneAt cfg t st).sceneOverlay ]
+
+-- | The HUD's "Points N" line (the Points Counter) at a frame time.
+pointsLine :: Settings -> Double -> GameState -> String
+pointsLine cfg t st = concat [ l | l <- hudLines cfg t st, "Points " `isPrefixOf` l ]
+
+pts :: Int -> String
+pts n = "Points " <> show n
+
+-- | The line just before and exactly at each of these sign ends (soonest
+-- first) goes from n - 1 to n.
+assertCountsUp :: GameState -> [Double] -> Assertion
+assertCountsUp st ends = do
+  assertBool "distinct ends" (and (zipWith (\a b -> b - a > 1e-6) ends (drop 1 ends)))
+  sequence_
+    [ (pointsLine cfg0 (e - 1e-9) st, pointsLine cfg0 e st) @?= (pts (n - 1), pts n)
+    | (n, e) <- zip [1 ..] ends ]
+
+signEnds :: GameState -> [Double]
+signEnds st = sort [ signEnd k p | k <- st.killAnims, p <- k.kaSigns ]
+
+-- | One Kill at Streak 34: 4 Points, 4 signs.
+fourSigns :: GameState
+fourSigns = killed cfg0 34
+
+-- | Two "cat" Enemies at Streak 9; the first is killed at Tick 10 (2 Points)
+-- and the second after a Tick at the given time (2 more).
+secondKillAt :: Double -> GameState
+secondKillAt t = typeCat (step cfg0 testWords (Tick t) (typeCat (roundAt cfg0 9 [cat, enemyAt 1 (0, 6) "cat"])))
+  where typeCat st = foldl' (flip (step cfg0 testWords . Key)) st ("cat" :: String)
+
+-- | The Points Counter (game-improvements spec section 6, second half), read
+-- from the HUD of the built Scene.
+counterRows :: Test
+counterRows = TestLabel "points counter" $ TestList
+  [ "from the Kill until the Shot arrives the line has not moved, though roundPoints has" ~: do
+      let k = anim fourSigns
+      (fourSigns.roundPoints, length k.kaSigns) @?= (4, 4)
+      mapM_ (\t -> pointsLine cfg0 t fourSigns @?= "Points 0") [k.kaStart, shotArrival k - 1e-3, shotArrival k]
+
+  , "mid-flight, with every sign on its way, nothing has been added yet" ~: do
+      let k = anim fourSigns
+          t = shotArrival k + k.kaHold + 0.5
+      activePlusSigns t fourSigns @?= 4
+      pointsLine cfg0 t fourSigns @?= "Points 0"
+
+  , "it rises by one exactly as each sign ends: not just before, already at its end" ~:
+      assertCountsUp fourSigns (signEnds fourSigns)
+
+  , "after the last sign the line is roundPoints, with the record still held or expired" ~: do
+      let end = killAnimEnd (anim fourSigns)
+          expired = step cfg0 testWords (Tick end) fourSigns
+      pointsLine cfg0 end fourSigns @?= "Points 4"
+      pointsLine cfg0 (end + 5) fourSigns @?= "Points 4"
+      expired.killAnims @?= []
+      pointsLine cfg0 end expired @?= "Points 4"
+
+  , "several Kills overlapping: each sign of either Kill is pending until its own end" ~: do
+      let st = secondKillAt 10.05
+      (length st.killAnims, st.roundPoints, length (signEnds st)) @?= (2, 4, 4)
+      pointsLine cfg0 10.06 st @?= "Points 0"
+      assertCountsUp st (signEnds st)
+
+  , "a later Kill defers only its own Points; landed ones stay counted" ~: do
+      -- the first Kill's signs end by 11.42, the second's (killed at 10.5) from 11.77
+      let st = secondKillAt 10.5
+      length st.killAnims @?= 2
+      pointsLine cfg0 10.5 st @?= "Points 0"
+      pointsLine cfg0 11.6 st @?= "Points 2"
+      pointsLine cfg0 12 st @?= "Points 4"
+      -- a Kill after the first record has expired leaves the line where it was
+      let late = secondKillAt 11.6
+      (length late.killAnims, late.roundPoints) @?= (1, 4)
+      pointsLine cfg0 11.6 late @?= "Points 2"
+
+  , "at Round end the line is the true roundPoints at once, signs still flying; Total and Summary too" ~: do
+      let cfg = cfg0 { startingLives = 1, gracePeriod = 10, plusFlyDuration = 2, plusHold = 1 }
+          st0 = foldl' (flip (step cfg testWords . Key)) (roundAt cfg 9 [cat, enemyAt 1 (0, 2.4) "dog"]) ("cat" :: String)
+          ticks = scanl (\s i -> step cfg testWords (Tick (10 + 0.1 * i)) s) st0 [1 .. 60]
+      case span ((== Running) . (.phase)) ticks of
+        (running@(_ : _), over : _) -> do
+          let before = last running
+              tOver = fromMaybe 0 over.lastTime
+          over.phase @?= Over
+          pointsLine cfg (fromMaybe 0 before.lastTime) before @?= "Points 0"
+          activePlusSigns tOver over @?= 2
+          length (signs (animNodes cfg tOver over)) @?= 2
+          hudLines cfg tOver over @?= ["Points 2", "Total 2", "Streak 10", "Esc: menu"]
+          pointsLine cfg (tOver + 0.2) over @?= "Points 2"
+          fmap (.resPoints) over.roundResult @?= Just 2
+        _ -> assertFailure "the Round should run, then end"
+
+  , "only the Points line is deferred: Total, Streak, Streak Meter and Bonus label are immediate" ~: do
+      let st = (killed cfg0 9) { totalPoints = 321 }
+          k = anim st
+          -- the Group after the Player: the Streak Meter and the "+N" label
+          meterAt t s = take 1 (drop 3 (sceneAt cfg0 t s).sceneWorld)
+      hudLines cfg0 k.kaStart st @?= ["Points 0", "Total 321", "Streak 10", "Esc: menu"]
+      [ map fst cs | Group _ ns <- meterAt k.kaStart st, Text _ _ _ cs <- ns ] @?= ["+1"]
+      -- the same with the signs pending as with none
+      mapM_ (\t -> meterAt t st @?= meterAt t st { killAnims = [] }) [k.kaStart, shotArrival k, k.kaStart + 0.5]
   ]

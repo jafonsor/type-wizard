@@ -64,6 +64,9 @@
 -- the endpoints, durations and per-sign random parameters, all fixed at the
 -- Kill; the scene builder evaluates and eases it at its own @Frame.time@. The
 -- step only creates records (at a Kill) and drops expired ones (on a Tick).
+-- 'roundPoints' rises at the Kill; the HUD's Points Counter lags it until the
+-- signs end, which the builder also works out from these records (see
+-- "Game.Scene"), so the state holds nothing for it.
 --
 -- /Time base./ The record's start is 'lastTime', the previous Tick's raw
 -- timestamp: the same clock as the builder's @Frame.time@ (both are the rAF
