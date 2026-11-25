@@ -70,6 +70,10 @@ data Settings = Settings
   , plusHold :: Double
   , plusSpreadRadius :: Double
   , plusDrawCap :: Int
+  , cursorSnapTime :: Double
+  , cursorSnapScale :: Double
+  , cursorPulseAmount :: Double
+  , cursorPulsePeriod :: Double
     -- Timing
   , maxTickDt :: Double
     -- Colours, as @#rrggbb@
@@ -114,6 +118,10 @@ defaultSettings = Settings
   , plusHold = 0.1
   , plusSpreadRadius = 0.6
   , plusDrawCap = 30
+  , cursorSnapTime = 0.15
+  , cursorSnapScale = 2.5
+  , cursorPulseAmount = 0.06
+  , cursorPulsePeriod = 0.8
   , maxTickDt = 0.1
   , tier3Colour = "#5ec8e5"
   , tier4Colour = "#6fd68a"
@@ -219,6 +227,10 @@ fields =
   , real "plusHold" "Plus Sign hold (s)" Animation (.plusHold) (\v s -> s {plusHold = v}) (const 0) (const 1)
   , real "plusSpreadRadius" "Plus Sign spread radius (units)" Animation (.plusSpreadRadius) (\v s -> s {plusSpreadRadius = v}) (const 0) (const 2)
   , whole "plusDrawCap" "Plus Sign draw cap" Animation (.plusDrawCap) (\v s -> s {plusDrawCap = v}) (const 1) (const 200)
+  , real "cursorSnapTime" "Cursor snap time (s)" Animation (.cursorSnapTime) (\v s -> s {cursorSnapTime = v}) (const 0.05) (const 1)
+  , real "cursorSnapScale" "Cursor snap scale" Animation (.cursorSnapScale) (\v s -> s {cursorSnapScale = v}) (const 1) (const 5)
+  , real "cursorPulseAmount" "Cursor pulse amount" Animation (.cursorPulseAmount) (\v s -> s {cursorPulseAmount = v}) (const 0) (const 0.3)
+  , real "cursorPulsePeriod" "Cursor pulse period (s)" Animation (.cursorPulsePeriod) (\v s -> s {cursorPulsePeriod = v}) (const 0.2) (const 3)
 
   , real "maxTickDt" "Longest tick (s)" Timing (.maxTickDt) (\v s -> s {maxTickDt = v}) (const 0.02) (const 0.5)
 

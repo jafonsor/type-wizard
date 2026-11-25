@@ -8,7 +8,8 @@
 -- background square follows the Camera; the HUD overlay does not. The world is, in draw order: the background, the
 -- dot grid, the Player and Streak Meter, all Enemy squares, then all Words
 -- (Draw Order: farthest from the Player first, nearest on top, ties by Enemy
--- id, each behind-plated), then the kill animations.
+-- id, each behind-plated), then the Cursor (brackets around the Focused
+-- Enemy), then the kill animations.
 --
 -- /Player side./ Right after the Player (before the Enemies) comes one
 -- 'Group' at the Player: the Streak Meter (a dim track and a fill, in the
@@ -43,8 +44,8 @@ import Renderer
 import Game.Layout
 import Game.Settings (Settings (..))
 import Game.State
-  ( Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), PlusSign (..), Vec2 (..)
-  , cameraCentreAt, hitFlashAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
+  ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), PlusSign (..), Vec2 (..)
+  , cameraCentreAt, cursorScaleAt, focusedEnemy, hitFlashAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 buildScene :: Settings -> Frame -> GameState -> Scene
 buildScene cfg frame st = Scene
@@ -56,7 +57,7 @@ buildScene cfg frame st = Scene
       , meterNodes cfg frame.time st
       ] <> map (enemySquare cfg) st.enemies
         <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
-        -- Ticket 04 (the Cursor) draws here: after the Words, before the kill animations.
+        <> cursorNodes cfg frame.time st
         <> concatMap (killNodes cfg frame.time) st.killAnims
   , sceneOverlay = hudNodes cfg frame st <> hitFlashNodes cfg frame st
   }
@@ -65,6 +66,31 @@ buildScene cfg frame st = Scene
     playerCol = Colour pr pg pb (realToFrac (playerAlphaAt st frame.time))
     worldH = realToFrac cfg.worldHeight
     centre = v2 (cameraCentreAt frame.time st.camera)
+
+-- | The Cursor: two square brackets around the Focused Enemy's current
+-- position (nothing without a Cursor record or a Focused Enemy). Each is a bar
+-- plus two arms pointing at the Enemy, as 'Square's; the bars' centre lines are
+-- 'cursorRestHalfGap' times 'cursorScaleAt' from the Enemy's centre, the bars'
+-- size and the arms do not scale. Typed colour while Focused, Lock colour while
+-- Locked.
+cursorNodes :: Settings -> Double -> GameState -> [Node]
+cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
+  (Just c, Just e) | c.cuEnemy == e.enemyId -> concatMap (bracket e) [-1, 1]
+  _ -> []
+  where
+    col = hexColour $ case st.focus of
+      Locked _ _ -> cfg.letterLockColour
+      _ -> cfg.letterTypedColour
+    bracket e side = [bar, arm 1, arm (-1)]
+      where
+        gapScale = maybe 1 (cursorScaleAt cfg t) st.cursor
+        V2 ex ey = v2 e.enemyPos
+        f = realToFrac :: Double -> Float
+        th = f cursorThickness
+        bx = ex + side * f (cursorRestHalfGap * gapScale)
+        bar = Square (at (V2 bx ey) th (f cursorBarHeight)) col
+        -- the arm starts at the bar's outer edge and runs towards the Enemy
+        arm up = Square (at (V2 (bx + side * (th / 2 - f cursorArmLength / 2)) (ey + up * (f cursorBarHeight / 2 - th / 2))) (f cursorArmLength) th) col
 
 -- | The animations of one Kill at time @t@ (the frame time; the builder's
 -- clock is the records' clock, see "Game.State"), in draw order: the dying

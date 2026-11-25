@@ -96,6 +96,13 @@
 -- resets the Camera to rest on the Player. The spawn ring does not read the
 -- Camera.
 --
+-- /Cursor./ 'cursor' is a start-time record ('CursorAnim': the Focused
+-- Enemy's id and the 'lastTime' at which Focus on it began, up to one frame
+-- early like the Camera's). 'step' makes it when an Enemy gets Focus, replaces
+-- it when a different Enemy gets Focus and clears it when Focus ends (Kill,
+-- Tab, Round end); more letters, a Typo and a Lock keep it. The builder
+-- evaluates it at @Frame.time@ ('cursorScaleAt').
+--
 -- /Hit and Streak feedback./ Two more start-time records on the same clock
 -- ('lastTime'). 'hitAt' is the Tick clock of the latest Hit (the Tick that
 -- noticed it, so a re-Hit at the scheduled Grace end is up to one frame late;
@@ -157,6 +164,9 @@ module Game.State
   , cameraCentreAt
   , cameraNow
   , restingCamera
+    -- * Cursor
+  , CursorAnim (..)
+  , cursorScaleAt
     -- * Hit and Streak feedback
   , MeterKind (..)
   , MeterView (..)
@@ -276,6 +286,8 @@ data GameState = GameState
   , roundResult :: Maybe RoundResult -- ^ set when the Round ends ('Over')
   , killAnims :: [KillAnim] -- ^ the Shots and Plus Signs in flight, oldest first
   , camera :: CameraAnim -- ^ the Camera's current easing record
+  , cursor :: Maybe CursorAnim
+    -- ^ the Cursor's start-time record while an Enemy has Focus (see /Cursor/ above)
   , hitAt :: Maybe Double
     -- ^ the Tick clock at the latest Hit (start-time record of the Hit feedback:
     -- the Player's blink and the red flash are evaluated from it)
@@ -403,15 +415,18 @@ initialState = GameState
   , roundResult = Nothing
   , killAnims = []
   , camera = restingCamera defaultSettings.cameraTimeConstant (Vec2 0 0)
+  , cursor = Nothing
   , hitAt = Nothing
   , meterAnim = Nothing
   , animRng = Rng (mkSMGen 0)
   }
 
 -- | One input. The rules are 'stepRules'; afterwards the Camera is retargeted
--- if the Focused Enemy changed (see /Camera/ above).
+-- if the Focused Enemy changed (see /Camera/ above) and the Cursor record is
+-- created, replaced or cleared to match the Focus (see /Cursor/ above).
 step :: Settings -> Words -> Input -> GameState -> GameState
-step settings ws input st = retarget st (stepRules settings ws input st)
+step settings ws input st = followCursor st (retarget st new)
+  where new = stepRules settings ws input st
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of
@@ -531,6 +546,39 @@ retarget old new
       , caTarget = target
       , caTau = cfg.cameraTimeConstant
       }
+
+-- Cursor ----------------------------------------------------------------------
+
+-- | The Cursor's start-time record: the Focused Enemy's id and the time
+-- (the Tick clock, as for the Camera) at which Focus on it began.
+data CursorAnim = CursorAnim
+  { cuEnemy :: Int
+  , cuStart :: Double
+  }
+  deriving stock (Eq, Show)
+
+-- | After an input, keep the Cursor record in step with the Focus: no Focus
+-- clears it; Focus on an Enemy other than the record's (Focus begins, or a
+-- different Enemy gets it) makes a new record at 'lastTime'; the same Enemy
+-- keeps its record, so more letters, a Typo and a Lock never restart it.
+followCursor :: GameState -> GameState -> GameState
+followCursor _ new = case fst <$> focusInfo new.focus of
+  Nothing -> new { cursor = Nothing }
+  Just i
+    | Just c <- new.cursor, c.cuEnemy == i -> new
+    | otherwise -> new { cursor = Just CursorAnim { cuEnemy = i, cuStart = fromMaybe 0 new.lastTime } }
+
+-- | The factor on the Cursor's rest half-gap at time @t@: from
+-- @cursorSnapScale@ closing to 1 over @cursorSnapTime@ (quadratic ease-out),
+-- then @1 + cursorPulseAmount * sin (2 pi s / cursorPulsePeriod)@ with @s@ the
+-- time since the snap ended (so the two parts meet at 1).
+cursorScaleAt :: Settings -> Double -> CursorAnim -> Double
+cursorScaleAt cfg t c
+  | cfg.cursorSnapTime > 0 && u < cfg.cursorSnapTime = cfg.cursorSnapScale + (1 - cfg.cursorSnapScale) * (1 - (1 - p) * (1 - p))
+  | otherwise = 1 + cfg.cursorPulseAmount * sin (2 * pi * (u - max 0 cfg.cursorSnapTime) / cfg.cursorPulsePeriod)
+  where
+    u = max 0 (t - c.cuStart)
+    p = u / cfg.cursorSnapTime
 
 -- | Drops the records that are over at this Tick's timestamp.
 expire :: Double -> GameState -> GameState

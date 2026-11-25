@@ -40,6 +40,10 @@ module Game.Layout
   , labelPopTime
   , labelPopScale
   , typoFadeTime
+  , cursorBarHeight
+  , cursorRestHalfGap
+  , cursorArmLength
+  , cursorThickness
   ) where
 
 -- | The Player is a square of this side.
@@ -161,3 +165,14 @@ meterEmptyTime = 0.25
 labelPopTime = 0.2
 labelPopScale = 1.4
 typoFadeTime = 0.2
+
+-- | The Cursor (two square brackets around the Focused Enemy): each bar is
+-- 'cursorBarHeight' tall; at rest its centre line is 'cursorRestHalfGap' from
+-- the Enemy's centre (the animation scales only this gap); the two arms of a
+-- bracket point towards the Enemy, 'cursorArmLength' long from the bar's outer
+-- edge; every part is 'cursorThickness' thick.
+cursorBarHeight, cursorRestHalfGap, cursorArmLength, cursorThickness :: Double
+cursorBarHeight = enemySize + 0.5
+cursorRestHalfGap = enemySize / 2 + 0.25
+cursorArmLength = 0.25
+cursorThickness = 0.1

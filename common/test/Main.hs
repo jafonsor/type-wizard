@@ -14,6 +14,7 @@ import Game.Save qualified as Save
 import Game.Settings
 import AnimationTests (animationTests)
 import CameraTests (cameraTests)
+import CursorTests (cursorTests)
 import FeedbackTests (feedbackTests)
 import HitTests (hitTests)
 import SceneTests (sceneTests)
@@ -24,7 +25,7 @@ import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, sceneTests, animationTests, cameraTests, feedbackTests])
+  result <- runTestTT (TestList [settingsTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field
@@ -52,8 +53,8 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 22 numbers and 14 colours (spec section 11)" ~:
-      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (22, 14)
+  , "there are 26 numbers and 14 colours (spec section 11)" ~:
+      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (26, 14)
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "defaults match spec sections 9 and 11" ~: do
       defaultSettings.startingLives @?= 3
@@ -73,6 +74,17 @@ settingsTests = TestLabel "settings" $ TestList
       b "enemiesPerTier" @?= (10, 200)
       b "intervalStart" @?= (0.5, 10)
       b "intervalEnd" @?= (0.2, 2)
+
+  , "the Cursor settings: defaults and ranges (spec section 4)" ~: do
+      defaultSettings.cursorSnapTime @?= 0.15
+      defaultSettings.cursorSnapScale @?= 2.5
+      defaultSettings.cursorPulseAmount @?= 0.06
+      defaultSettings.cursorPulsePeriod @?= 0.8
+      let b k = fieldBounds (num k) defaultSettings
+      b "cursorSnapTime" @?= (0.05, 1)
+      b "cursorSnapScale" @?= (1, 5)
+      b "cursorPulseAmount" @?= (0, 0.3)
+      b "cursorPulsePeriod" @?= (0.2, 3)
 
   , "an edit above the max clamps to the max" ~: (edit "startingLives" 99 defaultSettings).startingLives @?= 10
   , "an edit below the min clamps to the min" ~: (edit "gracePeriod" 0 defaultSettings).gracePeriod @?= 0.5
