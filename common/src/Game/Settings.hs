@@ -63,6 +63,7 @@ data Settings = Settings
   , cameraTimeConstant :: Double
   , cameraInset :: Double
   , playerMargin :: Double
+  , cameraFollow :: Double
     -- Animation
   , shotDuration :: Double
   , plusFlyDuration :: Double
@@ -107,6 +108,7 @@ defaultSettings = Settings
   , cameraTimeConstant = 0.25
   , cameraInset = 2
   , playerMargin = 3
+  , cameraFollow = 0.25
   , shotDuration = 0.12
   , plusFlyDuration = 0.5
   , plusHold = 0.1
@@ -210,6 +212,7 @@ fields =
   , real "cameraTimeConstant" "Camera time constant (s)" Camera (.cameraTimeConstant) (\v s -> s {cameraTimeConstant = v}) (const 0.05) (const 2)
   , real "cameraInset" "Camera inset (units)" Camera (.cameraInset) (\v s -> s {cameraInset = v}) (const 0) (const 6)
   , real "playerMargin" "Player margin (units)" Camera (.playerMargin) (\v s -> s {playerMargin = v}) (const 1) (const 8)
+  , real "cameraFollow" "Camera follow" Camera (.cameraFollow) (\v s -> s {cameraFollow = v}) (const 0) (const 0.6)
 
   , real "shotDuration" "Shot duration (s)" Animation (.shotDuration) (\v s -> s {shotDuration = v}) (const 0.05) (const 1)
   , real "plusFlyDuration" "Plus Sign fly duration (s)" Animation (.plusFlyDuration) (\v s -> s {plusFlyDuration = v}) (const 0.1) (const 2)

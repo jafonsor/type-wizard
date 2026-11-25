@@ -21,8 +21,14 @@ import TypingTests (enemyAt)
 
 -- | No spawns, slow Enemies (1 unit/s), long Ticks allowed, aspect 2 below,
 -- world height pinned to 20 so the geometry below stays round numbers.
+-- 'cameraFollow' is 0 so these rows test the bring-into-view rule alone; the
+-- follow rows use 'cfgF'.
 cfg :: Settings
-cfg = tinyCfg { worldHeight = 20, intervalStart = 1000, intervalEnd = 1000, maxTickDt = 5, enemySpeed = 1 }
+cfg = tinyCfg { worldHeight = 20, cameraFollow = 0, intervalStart = 1000, intervalEnd = 1000, maxTickDt = 5, enemySpeed = 1 }
+
+-- | 'cfg' with the shipped follow fraction.
+cfgF :: Settings
+cfgF = cfg { cameraFollow = 0.25 }
 
 viewAsp :: Double
 viewAsp = 2
@@ -74,7 +80,7 @@ assertCam what (x, y) s =
   in assertBool (what <> ": want " <> show (x, y) <> ", got " <> show (cx, cy)) (near x cx && near y cy)
 
 cameraTests :: Test
-cameraTests = TestLabel "camera" $ TestList [targetRows, marginRows, easingRows, holdRows, retargetRows, sceneRows]
+cameraTests = TestLabel "camera" $ TestList [targetRows, followRows, marginRows, easingRows, holdRows, retargetRows, sceneRows]
 
 targetRows :: Test
 targetRows = TestLabel "target" $ TestList
@@ -113,6 +119,64 @@ targetRows = TestLabel "target" $ TestList
       -- height 30: half 15 by 30, inset boundary 28 from the centre in x, 13 in y
       assertV "inside the larger view" (0, 0) (target cfg { worldHeight = 30 } (30, 0))
       assertV "outside it" (12, 0) (target cfg { worldHeight = 30 } (40, 0))
+  ]
+
+followRows :: Test
+followRows = TestLabel "follow" $ TestList
+  [ "inside the default view the Camera slides by the follow fraction of the offset, on both axes" ~: do
+      assertV "x and y" (1.25, 0.75) (target cfgF (5, 3))
+      assertV "negative" (-1.25, -0.75) (target cfgF (-5, -3))
+      assertV "x only" (3, 0) (target cfgF (12, 0))
+      assertV "y only" (0, 2) (target cfgF (0, 8))
+
+  , "per axis the larger of follow and bring-into-view: Enemy outside the view on x only" ~: do
+      -- x: follow 0.25*30 = 7.5 < into-view 12, so 12. y: follow 0.25*4 = 1, into-view 0, so 1
+      assertV "into-view wins on x" (12, 1) (target cfgF (30, 4))
+      -- inset 0: into-view is 10 on x, follow 0.4*30 = 12 wins; y follows 1.6
+      assertV "follow wins on x" (12, 1.6) (target cfgF { cameraInset = 0, cameraFollow = 0.4 } (30, 4))
+      assertV "follow 0.5" (15, 2) (target cfgF { cameraFollow = 0.5 } (30, 4))
+
+  , "the margin clamp still applies to the combined shift" ~: do
+      assertV "x" (17, 0) (target cfgF { cameraFollow = 0.6 } (200, 0))
+      assertV "y" (0, 7) (target cfgF { cameraFollow = 0.6 } (0, 200))
+      assertV "inside the view, clamp on a large follow and a big margin" (7, 0) (target cfgF { cameraFollow = 0.6, playerMargin = 13 } (19, 0))
+
+  , "cameraFollow 0 equals the bring-into-view rule alone (old behaviour)" ~: do
+      assertV "inside the view" (0, 0) (target cfg (5, 3))
+      assertV "outside" (12, 6) (target cfg (30, 14))
+
+  , "a closer Enemy slides less than a farther one, down to nothing at the Player" ~: do
+      let xOf (Vec2 x _) = x
+      assertBool "nearer is smaller" (xOf (target cfgF (4, 0)) < xOf (target cfgF (8, 0)))
+      assertBool "no minimum" (xOf (target cfgF (0.1, 0)) < 0.05)
+      assertV "on the Player" (0, 0) (target cfgF (0, 0))
+
+  , "Focus on an in-view Enemy now creates a record towards the follow target" ~: do
+      let st = typeKeys cfgF "c" (roundOf cfgF [enemyAt 0 (12, 5) "cat"])
+      st.camera @?= CameraAnim { caStart = 10, caFrom = Vec2 0 0, caTarget = Vec2 3 1.25, caTau = 0.25 }
+
+  , "Tab eases back from the current centre, a new Focus retargets to its follow target, Focus end eases back" ~: do
+      let two = [enemyAt 0 (12, 0) "cat", enemyAt 1 (0, 8) "dog"]
+          st = tickTo cfgF 10.25 (typeKeys cfgF "c" (roundOf cfgF two))
+      st.camera.caTarget @?= Vec2 3 0
+      let tabbed = tickTo cfgF 10.5 (step cfgF testWords Tab st)
+      tabbed.camera.caTarget @?= Vec2 0 0
+      let again = typeKeys cfgF "d" tabbed
+      again.camera.caTarget @?= Vec2 0 1.875 -- the Enemy has moved to y 7.5 by then
+      assertV "continuous" (let Vec2 x y = centreAt 10.5 tabbed in (x, y)) (centreAt 10.5 again)
+      let done = typeKeys cfgF "og" again
+      done.focus @?= NoFocus
+      done.camera.caTarget @?= Vec2 0 0
+
+  , "the follow target holds while typing and Locking, with the Enemy moving" ~: do
+      let st0 = typeKeys cfgF "c" (roundOf cfgF [enemyAt 0 (12, 0) "cat"])
+          later = tickTo cfgF 12 (typeKeys cfgF "x" (tickTo cfgF 11 (typeKeys cfgF "a" st0)))
+      later.camera @?= st0.camera
+      assertBool "the Enemy moved" ((firstEnemy later).enemyPos /= (firstEnemy st0).enemyPos)
+
+  , "the Enemy is not centred: the target is short of the Enemy" ~: do
+      let Vec2 x _ = target cfgF (12, 0)
+      assertBool "short of it" (x > 0 && x < 12)
   ]
 
 -- | Every Enemy position on a grid, over several aspects and settings: the Player

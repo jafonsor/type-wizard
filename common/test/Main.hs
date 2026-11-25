@@ -52,8 +52,8 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 21 numbers and 14 colours (spec section 11)" ~:
-      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (21, 14)
+  , "there are 22 numbers and 14 colours (spec section 11)" ~:
+      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (22, 14)
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "defaults match spec sections 9 and 11" ~: do
       defaultSettings.startingLives @?= 3

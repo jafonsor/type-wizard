@@ -477,26 +477,38 @@ cameraCentreAt t c
 cameraNow :: GameState -> Vec2
 cameraNow st = cameraCentreAt (fromMaybe 0 st.lastTime) st.camera
 
--- | Where the Camera should rest for an Enemy at a position (spec section 9).
--- The default view is the Camera centred on the Player: half-height
--- @worldHeight / 2@, half-width that times the aspect. An Enemy inside it
--- leaves the target on the Player. Outside it, each axis is shifted by the
--- smallest amount that puts the Enemy inside the visible rectangle inset by
--- @cameraInset@ (an axis already inside the inset is not shifted), then the
--- shift is clamped per axis so the Player stays at least @playerMargin@ from
+-- | Where the Camera should rest for an Enemy at a position (spec sections 9
+-- and 3 of the game improvements). The default view is the Camera centred on
+-- the Player: half-height @worldHeight / 2@, half-width that times the aspect.
+-- Per axis the shift towards the Enemy is the larger in magnitude of two:
+--
+-- * the follow shift, @cameraFollow * offset@ (so a closer Enemy slides the
+--   Camera less, with no minimum), and
+-- * the bring-into-view shift: zero while the Enemy is inside the default view
+--   (edges inclusive); outside it, the smallest amount that puts the axis
+--   inside the visible rectangle inset by @cameraInset@ (an axis already
+--   inside the inset is not shifted).
+--
+-- Both point towards the Enemy, so the larger magnitude is the shift. It is
+-- then clamped per axis so the Player stays at least @playerMargin@ from
 -- every edge (the margin wins over the inset when they conflict; the Enemy
 -- may then stay outside its inset, or even off the screen for a very far one).
+-- With @cameraFollow = 0@ this is the bring-into-view rule alone.
 cameraTarget :: Settings -> Double -> Vec2 -> Vec2 -> Vec2
-cameraTarget cfg aspect player p
-  | abs dx <= hw && abs dy <= hh = player
-  | otherwise = Vec2 (player.vx + axis hw dx) (player.vy + axis hh dy)
+cameraTarget cfg aspect player p = Vec2 (player.vx + axis hw dx) (player.vy + axis hh dy)
   where
     hh = cfg.worldHeight / 2
     hw = hh * aspect
     dx = p.vx - player.vx
     dy = p.vy - player.vy
-    axis half d = max (negate lim) (min lim (signum d * max 0 (abs d - max 0 (half - cfg.cameraInset))))
-      where lim = max 0 (half - cfg.playerMargin)
+    inView = abs dx <= hw && abs dy <= hh
+    axis half d = max (negate lim) (min lim (signum d * max follow intoView))
+      where
+        lim = max 0 (half - cfg.playerMargin)
+        follow = cfg.cameraFollow * abs d
+        intoView
+          | inView = 0
+          | otherwise = max 0 (abs d - max 0 (half - cfg.cameraInset))
 
 -- | After an input: when the Focused Enemy (its id, not the typed count)
 -- differs from the one before, point the Camera at the new target, starting
