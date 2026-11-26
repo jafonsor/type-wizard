@@ -211,6 +211,21 @@ sceneRows = TestLabel "scene" $ TestList
       assertBool "the first six after the Words are the Cursor" (take 6 afterWords == take 6 (cursorOf (scene 10.02 again)) && length (cursorOf (scene 10.02 again)) == 6)
       assertBool "the kill nodes follow" (length afterWords > 6)
 
+  , "the brackets end above the top of the Focused Word's text at every moment of the snap-in and pulse" ~: do
+      let steps = ceiling ((cfg.cursorSnapTime + cfg.cursorPulsePeriod) / 0.01) :: Int
+          times = map (\i -> 10 + 0.01 * fromIntegral i) ([0 .. steps] :: [Int])
+      sequence_
+        [ do
+            let sc = scene t focused
+                bottoms = [ y - h / 2 | (_, y, _, h, _) <- parts (cursorOf sc) ]
+            case [ y + h / 2 | Text (Transform (V2 _ y) _ _) _ h cs <- sc.sceneWorld, map fst cs == "cat" ] of
+              [textTop] -> do
+                length bottoms @?= 6
+                assertBool ("at " <> show t <> " the brackets reach " <> show (minimum bottoms) <> ", the text's top is " <> show textTop)
+                  (all (> textTop + 1e-4) bottoms)
+              other -> assertFailure ("one Focused Word expected: " <> show other)
+        | t <- times ]
+
   , "none for a dying Enemy (the Kill draws its square without brackets)" ~: do
       let killed = typeKeys "cat" (typeKeys "c" (roundOf two))
       length killed.killAnims @?= 1

@@ -43,3 +43,5 @@ Browser verification: headless Chrome 1200x800 over CDP against the built backen
 - No console errors, renderer errors 0.
 
 **Code review (2026-11-25).** Declined: sharing the pending-signs comprehension between `Game.Scene.pointsCounter` and `Game.State.activePlusSigns`. They count different things (the hook's count starts at the Shot's arrival), and this ticket puts the counter in the builder.
+
+**Superseded in part (2026-11-26, ticket 09).** The note above that all of a Kill's Points land within 0.15 s, 1.27 to 1.42 s after the Kill, no longer holds: the signs leave one by one, 0.08 s apart and squeezed into 1.5 s for a big Bonus, so at the default timings the line climbs from 1.27 s to at most 2.77 s after the Kill, and several rises per frame need a very large Bonus. The landing times in the browser verification above are those of the old random stagger. The counter's rule and its mechanism are unchanged.

@@ -11,7 +11,7 @@
 - [x] `[` and `]` brackets appear left and right of the Focused Enemy's square, follow it as it moves, and are drawn after the Words and before kill animations
 - [x] On Focus they snap in from `cursorSnapScale` times the rest gap to rest over `cursorSnapTime` (quadratic ease-out), then breathe by `cursorPulseAmount` with period `cursorPulsePeriod`
 - [x] Typed colour while Focused, Lock colour while Locked, gone immediately when Focus ends, and no Cursor on a dying Enemy
-- [x] Tab to another Enemy restarts the animation on the new Enemy
+- [x] A new Focus after a Tab restarts the animation on its Enemy
 - [x] The four new Animation settings exist with defaults 0.15 / 2.5 / 0.06 / 0.8 and the ranges in the spec
 - [x] The Cursor start is a start-time record in the game state, created and cleared by the step and evaluated by the builder, with tests at chosen times
 
@@ -36,3 +36,5 @@ Browser verification: headless Chrome 1200x800 over CDP (`check04.mjs`, `check03
 - Declined: the `cursor` object in the `?hook` JSON is beyond the spec; it is dev-only and the hook reports the other records the same way.
 
 **Open for the author.** With the spec's geometry (bar height `enemySize + 0.5`, drawn after the Words) the lower arms of the brackets cross the top of the Focused Word's end letters, most visibly on short Words. Left as specified.
+
+**2026-11-26.** The "Open for the author" overlap above is resolved by ticket 08 (`08-lower-words-see-through-plates.md`): a Word is centred 1.25 below its Enemy (was 1.0), so the brackets end above the top of the Focused Word's text. The Cursor's geometry is unchanged.

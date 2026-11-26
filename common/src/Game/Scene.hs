@@ -8,8 +8,8 @@
 -- background square follows the Camera; the HUD overlay does not. The world is, in draw order: the background, the
 -- dot grid, the Player and Streak Meter, all Enemy squares, then all Words
 -- (Draw Order: farthest from the Player first, nearest on top, ties by Enemy
--- id, each behind-plated), then the Cursor (brackets around the Focused
--- Enemy), then the kill animations.
+-- id, each over a see-through backing plate), then the Cursor (brackets around
+-- the Focused Enemy), then the kill animations.
 --
 -- /Player side./ Right after the Player (before the Enemies) comes one
 -- 'Group' at the Player: the Streak Meter (a dim track and a fill, in the
@@ -102,9 +102,10 @@ cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
 -- Player to the Enemy's position with quadratic ease-out, pointing along
 -- travel) in the 'shotColour' of the Streak after the Kill. When it arrives
 -- the Enemy square goes and the signs appear at the Enemy's position plus
--- their offset, hold, then fly to the Player with quadratic ease-in after
--- their own delay, shrinking to 'plusShrinkScale' and fading over the last
--- 'plusShrinkTime' of the flight, and go on reaching the Player.
+-- their offset, hold, then fly to the Player with quadratic ease-in, each
+-- after its own delay (so one after another), shrinking to 'plusShrinkScale'
+-- and fading over the last 'plusShrinkTime' of the flight, and are gone on
+-- reaching the Player.
 killNodes :: Settings -> Double -> KillAnim -> [Node]
 killNodes cfg t k = dying <> shot <> concatMap sign k.kaSigns
   where
@@ -264,14 +265,15 @@ enemySquare cfg e = Square (at (v2 e.enemyPos) (realToFrac enemySize) (realToFra
 wordsFarthestFirst :: GameState -> [Enemy]
 wordsFarthestFirst st = sortBy (comparing (Down . distanceKey st) <> comparing (.enemyId)) st.enemies
 
--- | A Word: an opaque backing plate in the background colour (sized to the
--- text plus 'wordPlatePadX' and 'wordPlatePadY'), then the Word centred
--- 'wordOffset' below the Enemy's centre. Letters are default-coloured, except on the Focused Enemy:
+-- | A Word: a backing plate in the background colour at the settings'
+-- 'wordPlateOpacity' (sized to the text plus 'wordPlatePadX' and
+-- 'wordPlatePadY'), then the Word, fully opaque, centred 'wordOffset' below the
+-- Enemy's centre. Letters are default-coloured, except on the Focused Enemy:
 -- its first k are typed-coloured and, when Locked, letter k (the expected
 -- one) is Lock-coloured.
 wordNodes :: Settings -> Focus -> Enemy -> [Node]
 wordNodes cfg foc e =
-  [ Square (at (V2 x wy) (realToFrac pw) (realToFrac ph)) (hexColour cfg.backgroundColour)
+  [ Square (at (V2 x wy) (realToFrac pw) (realToFrac ph)) (Colour r g b (realToFrac cfg.wordPlateOpacity))
   , Text (Transform (V2 x wy) 0 (V2 1 1)) AnchorCentre (realToFrac wordCapHeight)
       [ (c, letterColour i) | (i, c) <- zip [0 ..] (T.unpack e.enemyWord) ]
   ]
@@ -279,6 +281,7 @@ wordNodes cfg foc e =
     V2 x y = v2 e.enemyPos
     wy = y - realToFrac wordOffset
     (pw, ph) = wordPlateSize (T.length e.enemyWord)
+    Colour r g b _ = hexColour cfg.backgroundColour
     letterColour :: Int -> Colour
     letterColour i = hexColour $ case foc of
       Focused i' k | i' == e.enemyId, i < k -> cfg.letterTypedColour

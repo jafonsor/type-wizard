@@ -68,6 +68,8 @@ data Settings = Settings
   , shotDuration :: Double
   , plusFlyDuration :: Double
   , plusHold :: Double
+  , plusStagger :: Double -- ^ the gap between two of a Kill's Plus Signs leaving
+  , plusStaggerMax :: Double -- ^ the longest time from the first leaving to the last
   , plusSpreadRadius :: Double
   , cursorSnapTime :: Double
   , cursorSnapScale :: Double
@@ -84,6 +86,7 @@ data Settings = Settings
   , tier8Colour :: Text
   , playerColour :: Text
   , backgroundColour :: Text
+  , wordPlateOpacity :: Double -- ^ of a Word's backing plate (background colour), 0 to 1
   , dotGridColour :: Text
   , letterDefaultColour :: Text
   , letterTypedColour :: Text
@@ -115,6 +118,8 @@ defaultSettings = Settings
   , shotDuration = 0.12
   , plusFlyDuration = 1
   , plusHold = 0.15
+  , plusStagger = 0.08
+  , plusStaggerMax = 1.5
   , plusSpreadRadius = 0.6
   , cursorSnapTime = 0.15
   , cursorSnapScale = 2.5
@@ -129,6 +134,7 @@ defaultSettings = Settings
   , tier8Colour = "#e0577f"
   , playerColour = "#f5f5f5"
   , backgroundColour = "#0e1117"
+  , wordPlateOpacity = 0.5
   , dotGridColour = "#2a3140"
   , letterDefaultColour = "#e6e6e6"
   , letterTypedColour = "#6fe08a"
@@ -223,6 +229,8 @@ fields =
   , real "shotDuration" "Shot duration (s)" Animation (.shotDuration) (\v s -> s {shotDuration = v}) (const 0.05) (const 1)
   , real "plusFlyDuration" "Plus Sign fly duration (s)" Animation (.plusFlyDuration) (\v s -> s {plusFlyDuration = v}) (const 0.1) (const 2)
   , real "plusHold" "Plus Sign hold (s)" Animation (.plusHold) (\v s -> s {plusHold = v}) (const 0) (const 1)
+  , real "plusStagger" "Plus Sign gap (s)" Animation (.plusStagger) (\v s -> s {plusStagger = v}) (const 0) (const 0.5)
+  , real "plusStaggerMax" "Plus Sign longest stagger (s)" Animation (.plusStaggerMax) (\v s -> s {plusStaggerMax = v}) (const 0) (const 5)
   , real "plusSpreadRadius" "Plus Sign spread radius (units)" Animation (.plusSpreadRadius) (\v s -> s {plusSpreadRadius = v}) (const 0) (const 2)
   , real "cursorSnapTime" "Cursor snap time (s)" Animation (.cursorSnapTime) (\v s -> s {cursorSnapTime = v}) (const 0.05) (const 1)
   , real "cursorSnapScale" "Cursor snap scale" Animation (.cursorSnapScale) (\v s -> s {cursorSnapScale = v}) (const 1) (const 5)
@@ -239,6 +247,7 @@ fields =
   , colour "tier8Colour" "Tier 8" (.tier8Colour) (\v s -> s {tier8Colour = v})
   , colour "playerColour" "Player" (.playerColour) (\v s -> s {playerColour = v})
   , colour "backgroundColour" "Background" (.backgroundColour) (\v s -> s {backgroundColour = v})
+  , real "wordPlateOpacity" "Word plate opacity" Colours (.wordPlateOpacity) (\v s -> s {wordPlateOpacity = v}) (const 0) (const 1)
   , colour "dotGridColour" "Dot grid" (.dotGridColour) (\v s -> s {dotGridColour = v})
   , colour "letterDefaultColour" "Letter" (.letterDefaultColour) (\v s -> s {letterDefaultColour = v})
   , colour "letterTypedColour" "Letter typed" (.letterTypedColour) (\v s -> s {letterTypedColour = v})
