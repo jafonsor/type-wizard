@@ -60,9 +60,12 @@ enemySize = 1.0
 contactDistance :: Double
 contactDistance = (playerSize + enemySize) / 2
 
--- | A Word is centred this far below its Enemy's centre.
+-- | A Word is centred this far below its Enemy's centre: far enough that the
+-- top of its text is below the lower ends of the Cursor's brackets
+-- ('wordOffset' less half of 'wordCapHeight' is more than half of
+-- 'cursorBarHeight').
 wordOffset :: Double
-wordOffset = 1.0
+wordOffset = 1.25
 
 -- | The Word's text height (cap height) argument.
 wordCapHeight :: Double
@@ -74,9 +77,9 @@ glyphAdvance :: Double
 glyphAdvance = 0.6
 
 -- | The backing plate behind a Word extends this far past the text, left and
--- right, and above and below. The vertical one is small enough that the plate
--- stops at the bottom of its own Enemy's square ('wordOffset' less half the
--- plate's height is half of 'enemySize'), since plates draw over the squares.
+-- right, and above and below. Plates draw over the squares; at 'wordOffset' a
+-- Word's plate stays clear of its own Enemy's square, its top level with the
+-- lower ends of the Cursor's brackets.
 wordPlatePadX, wordPlatePadY :: Double
 wordPlatePadX = 0.1
 wordPlatePadY = 0.05

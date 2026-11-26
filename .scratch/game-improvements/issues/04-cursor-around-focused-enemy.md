@@ -36,3 +36,5 @@ Browser verification: headless Chrome 1200x800 over CDP (`check04.mjs`, `check03
 - Declined: the `cursor` object in the `?hook` JSON is beyond the spec; it is dev-only and the hook reports the other records the same way.
 
 **Open for the author.** With the spec's geometry (bar height `enemySize + 0.5`, drawn after the Words) the lower arms of the brackets cross the top of the Focused Word's end letters, most visibly on short Words. Left as specified.
+
+**2026-11-26.** The "Open for the author" overlap above is resolved by ticket 08 (`08-lower-words-see-through-plates.md`): a Word is centred 1.25 below its Enemy (was 1.0), so the brackets end above the top of the Focused Word's text. The Cursor's geometry is unchanged.

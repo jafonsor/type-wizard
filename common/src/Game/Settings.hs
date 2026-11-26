@@ -84,6 +84,9 @@ data Settings = Settings
   , tier8Colour :: Text
   , playerColour :: Text
   , backgroundColour :: Text
+    -- How opaque the backing plate behind a Word (in the background colour) is,
+    -- 0 to 1
+  , wordPlateOpacity :: Double
   , dotGridColour :: Text
   , letterDefaultColour :: Text
   , letterTypedColour :: Text
@@ -129,6 +132,7 @@ defaultSettings = Settings
   , tier8Colour = "#e0577f"
   , playerColour = "#f5f5f5"
   , backgroundColour = "#0e1117"
+  , wordPlateOpacity = 0.5
   , dotGridColour = "#2a3140"
   , letterDefaultColour = "#e6e6e6"
   , letterTypedColour = "#6fe08a"
@@ -239,6 +243,7 @@ fields =
   , colour "tier8Colour" "Tier 8" (.tier8Colour) (\v s -> s {tier8Colour = v})
   , colour "playerColour" "Player" (.playerColour) (\v s -> s {playerColour = v})
   , colour "backgroundColour" "Background" (.backgroundColour) (\v s -> s {backgroundColour = v})
+  , real "wordPlateOpacity" "Word plate opacity" Colours (.wordPlateOpacity) (\v s -> s {wordPlateOpacity = v}) (const 0) (const 1)
   , colour "dotGridColour" "Dot grid" (.dotGridColour) (\v s -> s {dotGridColour = v})
   , colour "letterDefaultColour" "Letter" (.letterDefaultColour) (\v s -> s {letterDefaultColour = v})
   , colour "letterTypedColour" "Letter typed" (.letterTypedColour) (\v s -> s {letterTypedColour = v})

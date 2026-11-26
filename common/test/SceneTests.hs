@@ -117,9 +117,9 @@ sceneTests = TestLabel "scene" $ TestList
         [cfg.tier3Colour, cfg.tier4Colour, cfg.tier5Colour, cfg.tier6Colour, cfg.tier7Colour, cfg.tier8Colour]
       assertBool "they differ" (length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] (map (tierColour cfg) [3 .. 8])) == 6)
 
-  , "the Word is centred, 1.0 below the Enemy centre, 0.9 high, in the default letter colour" ~: do
+  , "the Word is centred, 1.25 below the Enemy centre, 0.9 high, in the default letter colour" ~: do
       let sc = sceneOf defaultSettings stateWithBothTiers
-          expected = [ (T.unpack e.enemyWord, realToFrac e.enemyPos.vx, realToFrac e.enemyPos.vy - 1 :: Float) | e <- stateWithBothTiers.enemies ]
+          expected = [ (T.unpack e.enemyWord, realToFrac e.enemyPos.vx, realToFrac e.enemyPos.vy - 1.25 :: Float) | e <- stateWithBothTiers.enemies ]
           got = [ (str, x, y) | tx <- wordTexts sc, Just (V2 x y, _, _, str, _) <- [textOf tx] ]
       sortOn' got @?= sortOn' expected
       sequence_
@@ -155,7 +155,7 @@ sceneTests = TestLabel "scene" $ TestList
       map wordStr (wordTexts (sceneOf defaultSettings near)) @?= ["dust", "cats"]
       map wordStr (wordTexts (sceneOf defaultSettings far)) @?= ["cats", "dust"]
 
-  , "a backing plate precedes each Word: background colour, full alpha, sized to the text, centred on it" ~: do
+  , "a backing plate precedes each Word: background colour at half opacity, sized to the text, centred on it" ~: do
       let st = roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "ox"]
           sc = sceneOf defaultSettings st
           bgc = hexColour defaultSettings.backgroundColour
@@ -164,8 +164,7 @@ sceneTests = TestLabel "scene" $ TestList
         [ do
             Just (pp, V2 w h, c) <- pure (squareAt plate)
             Just (tp, _, _, str, _) <- pure (textOf tx)
-            c @?= bgc
-            (let Colour _ _ _ a = c in a) @?= 1
+            c @?= withAlpha 0.5 bgc
             pp @?= tp
             w @?= realToFrac (0.6 * 0.9 * fromIntegral (length str) + 2 * wordPlatePadX)
             h @?= realToFrac (0.9 + 2 * wordPlatePadY)
@@ -198,7 +197,29 @@ sceneTests = TestLabel "scene" $ TestList
   , "the plate follows the background colour setting" ~: do
       let cfg = defaultSettings { backgroundColour = "#102030" }
           st = (roundWith [enemyAt 0 (6, 0) "cats"]) { roundSettings = cfg }
-      [ c | (plate, _) <- wordPairs (sceneOf cfg st), Just (_, _, c) <- [squareAt plate] ] @?= [hexColour "#102030"]
+      [ c | (plate, _) <- wordPairs (sceneOf cfg st), Just (_, _, c) <- [squareAt plate] ] @?= [withAlpha 0.5 (hexColour "#102030")]
+
+  , "the plate's alpha is the wordPlateOpacity setting; its size, place and the Draw Order do not change" ~: do
+      let st = keys "cax" fourLetters
+          at' o = sceneOf defaultSettings { wordPlateOpacity = o } st
+          plates sc = [ q | (plate, _) <- wordPairs sc, Just q <- [squareAt plate] ]
+          shape sc = [ (p, sz) | (p, sz, _) <- plates sc ]
+      sequence_
+        [ do
+            [ c | (_, _, c) <- plates (at' o) ] @?= replicate 2 (withAlpha (realToFrac o) (hexColour defaultSettings.backgroundColour))
+            shape (at' o) @?= shape (at' 0.5)
+            kindsOf (drop 4 (at' o).sceneWorld) @?= kindsOf (drop 4 (at' 0.5).sceneWorld)
+        | o <- [0, 0.2, 1] ]
+
+  , "the letters stay fully opaque whatever the plate opacity: default, typed and Lock colours" ~: do
+      let st = keys "cax" fourLetters
+      sequence_
+        [ do
+            let cfg = defaultSettings { wordPlateOpacity = o }
+            focusColoursWith cfg st 0 @?= [typed, typed, lock, deflt]
+            focusColoursWith cfg st 1 @?= replicate 4 deflt
+            [ a | t <- wordTexts (sceneOf cfg st), Just (_, _, _, _, cs) <- [textOf t], Colour _ _ _ a <- cs ] @?= replicate 8 1
+        | o <- [0, 0.5, 1] ]
 
   , "Draw Order: kill animations come after every Word, so a plate never hides a flying sign" ~: do
       let st = keys "cats" (roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "dust"])
@@ -397,6 +418,9 @@ kindsOf (Square {} : rest) = 'S' : kindsOf rest
 kindsOf (Text {} : rest) = 'T' : kindsOf rest
 kindsOf (_ : rest) = 'G' : kindsOf rest
 kindsOf [] = []
+
+withAlpha :: Float -> Colour -> Colour
+withAlpha a (Colour r g b _) = Colour r g b a
 
 sortOn' :: Ord a => [a] -> [a]
 sortOn' = foldr ins []

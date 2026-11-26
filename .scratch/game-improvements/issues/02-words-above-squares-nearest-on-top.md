@@ -32,3 +32,5 @@ Browser verification: headless Chrome 1200x800 over raw CDP, Enemies slowed and 
 - Accepted: each backing plate reached 0.05 units into the bottom of its own Enemy's square. The one padding is now two, `wordPlatePadX` 0.1 and `wordPlatePadY` 0.05, so the plate stops at the square's bottom edge (test "a plate never covers its own Enemy's square", seen red with the vertical padding at 0.1). This replaces `wordPlatePadding` above.
 - Accepted: the Words' order and the Focus choice now share `distanceKey`.
 - Accepted in part: `glyphAdvance` repeats the renderer's `glyphAspect`. A test now pins the two together. Declined: exporting it through `Renderer`, because that interface is fixed by the original spec and the game must not import `Renderer.Internal`.
+
+**2026-11-26.** "Opaque" is superseded by ticket 08 (`08-lower-words-see-through-plates.md`): a plate is the background colour at `wordPlateOpacity` (default 0.5), so a nearer Word dims what is behind it instead of hiding it, and a Word is centred 1.25 below its Enemy. The order and the plate's size are unchanged.

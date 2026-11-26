@@ -53,8 +53,8 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 25 numbers and 14 colours (spec section 11)" ~:
-      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (25, 14)
+  , "there are 26 numbers and 14 colours (spec section 11)" ~:
+      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (26, 14)
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "defaults match spec sections 9 and 11" ~: do
       defaultSettings.startingLives @?= 3
@@ -90,6 +90,19 @@ settingsTests = TestLabel "settings" $ TestList
       b "cursorPulseAmount" @?= (0, 0.3)
       b "cursorPulsePeriod" @?= (0.2, 3)
 
+  , "the Word plate opacity setting: a Colours number, default 0.5, range 0 to 1" ~: do
+      let f = field "wordPlateOpacity"
+      (f.fieldLabel, f.fieldGroup) @?= ("Word plate opacity", Colours)
+      (num "wordPlateOpacity").integral @?= False
+      defaultSettings.wordPlateOpacity @?= 0.5
+      fieldBounds (num "wordPlateOpacity") defaultSettings @?= (0, 1)
+  , "a saved record without wordPlateOpacity loads with the default, keeping the rest" ~:
+      decodeSettings "{\"version\":2,\"startingLives\":5}"
+        @?= (edit "startingLives" 5 defaultSettings) { wordPlateOpacity = 0.5 }
+  , "a stored wordPlateOpacity is read, and clamped to 0 to 1" ~:
+      [ (decodeSettings ("{\"version\":2,\"wordPlateOpacity\":" <> x <> "}")).wordPlateOpacity | x <- ["0", "0.2", "1", "3", "-1"] ]
+        @?= ([0, 0.2, 1, 1, 0] :: [Double])
+
   , "an edit above the max clamps to the max" ~: (edit "startingLives" 99 defaultSettings).startingLives @?= 10
   , "an edit below the min clamps to the min" ~: (edit "gracePeriod" 0 defaultSettings).gracePeriod @?= 0.5
   , "a whole-number field rounds" ~: (edit "enemiesPerTier" 20.6 defaultSettings).enemiesPerTier @?= 21
@@ -124,12 +137,14 @@ settingsTests = TestLabel "settings" $ TestList
       in (r.startingLives, r.enemySpeed) @?= (7, 1)
   , "reset Camera, Animation, Timing, Colours" ~: do
       let s = edit "worldHeight" 30 $ edit "shotDuration" 0.9 $ edit "maxTickDt" 0.4
-                $ setColour (col "dotGridColour") "#123456" defaultSettings
+                $ edit "wordPlateOpacity" 0.9 $ setColour (col "dotGridColour") "#123456" defaultSettings
       (resetGroup Camera s).worldHeight @?= 26
       (resetGroup Camera s).shotDuration @?= 0.9
       (resetGroup Animation s).shotDuration @?= 0.12
       (resetGroup Timing s).maxTickDt @?= 0.1
       (resetGroup Colours s).dotGridColour @?= "#2a3140"
+      (resetGroup Colours s).wordPlateOpacity @?= 0.5
+      (resetGroup Camera s).wordPlateOpacity @?= 0.9
       (resetGroup Colours s).worldHeight @?= 30
   , "every group reset, applied to a fully edited record, gives the defaults back" ~:
       let wild = foldr (\f s -> case f.fieldSpec of
@@ -141,7 +156,7 @@ settingsTests = TestLabel "settings" $ TestList
   , "codec round trip, defaults" ~: decodeSettings (encodeSettings defaultSettings) @?= defaultSettings
   , "codec round trip, edited" ~:
       let s = edit "intervalStart" 4.25 $ edit "wordLookahead" 0 $ edit "plusSpreadRadius" 1.5
-                $ setColour (col "tier5Colour") "#102030" defaultSettings
+                $ edit "wordPlateOpacity" 0.75 $ setColour (col "tier5Colour") "#102030" defaultSettings
       in decodeSettings (encodeSettings s) @?= s
   , "the stored JSON carries version 2" ~:
       lookupKey "version" (encodeSettings defaultSettings) @?= Just (Number 2)

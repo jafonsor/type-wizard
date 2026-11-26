@@ -9,15 +9,18 @@ Six changes to the shipped Type Wizard game. Vocabulary is in `GLOSSARY.md` (upd
 
 ## 2. Draw Order (Words above squares, nearer Words on top)
 
-Words keep their position below the Enemy. Only depth changes. The world is drawn in this order:
+Words stay below their Enemy, centred **1.25** below its centre (was 1.0), so the Cursor's brackets (section 4) end above the top of the Word's text. The world is drawn in this order:
 
 1. background, dot grid, Player, Streak Meter and its label
 2. all Enemy squares
-3. all Words, **farthest from the Player first, nearest last** (so the nearest is on top). Ties break by Enemy id. Each Word is preceded by an opaque **backing plate** in `backgroundColour`, the size of the Word's text, so a nearer Word hides a farther one cleanly. The Word is the one currently on the Enemy, including its typed and Lock colouring.
+3. all Words, **farthest from the Player first, nearest last** (so the nearest is on top). Ties break by Enemy id. Each Word is preceded by a see-through **backing plate**, `backgroundColour` at the opacity `wordPlateOpacity`, the size of the Word's text, so a nearer Word dims what is behind it (the Player, squares, farther Words) instead of hiding it. The Word is the one currently on the Enemy, including its typed and Lock colouring, and its letters are fully opaque.
 4. the Cursor (section 4)
 5. kill animations (dying square, Shot, Plus Signs), so flying signs are never hidden by a plate
 
 Distance is Enemy centre to Player centre, evaluated each frame in `buildScene` (the sort happens in the builder, not the state). The plate's width comes from the renderer's glyph advance and `wordCapHeight`; the implementer picks a small padding.
+
+- New Colours setting `wordPlateOpacity` ("Word plate opacity"), default **0.5**, range 0 to 1. A saved record without it loads with the default; the settings version does not change.
+- Decided on 2026-11-26, after the author played the feature (ticket 08): the lower Words and the see-through plates replace the offset of 1.0 and the opaque plates. The plate's size and the Draw Order are as before.
 
 ## 3. Camera slide on every Focus
 
@@ -31,6 +34,7 @@ Distance is Enemy centre to Player centre, evaluated each frame in `buildScene` 
 
 - State gains a start-time record for the Cursor: the Focused Enemy's id and the time Focus on it began. Like the other animations, the step creates and clears it and the builder evaluates it at the frame time. A new Focus restarts it, including the first letter after a Tab.
 - Shape: **two square brackets, "[" on the left and "]" on the right of the Enemy's square**, each made of a vertical bar plus two short arms, drawn around the Enemy's current position every frame (it follows the Enemy).
+- The brackets' lower ends are 0.75 below the Enemy's centre and the top of the Word's text is 0.8 below it (section 2), so the Cursor never crosses the Focused Word, at any moment of the snap-in or pulse.
 - Geometry at rest: bar height `enemySize + 0.5`, half-gap from the centre `enemySize / 2 + 0.25`, arm length 0.25, thickness 0.1.
 - Snap-in: the brackets start spread out to `cursorSnapScale` times the rest half-gap and close to rest over `cursorSnapTime` with a quadratic ease-out. After that the half-gap breathes: `1 + cursorPulseAmount * sin(2π t / cursorPulsePeriod)` times rest.
 - Colour: `letterTypedColour` while Focused, `letterLockColour` while Locked. It vanishes immediately when Focus ends (Kill or Tab). A Kill draws the dying square without a Cursor.
@@ -59,9 +63,10 @@ Distance is Enemy centre to Player centre, evaluated each frame in `buildScene` 
 ## Tests to change or add
 
 - `CameraTests`: slide fraction, per-axis max with bring-into-view, margin clamp, zero follow equals old behaviour, closer Enemy slides less.
-- `SceneTests`: Word draw order and plates (farthest first, ties by id), Words after squares and before kill nodes, Cursor nodes before and after snap and in Lock, none without Focus.
+- `SceneTests`: Word draw order and plates (farthest first, ties by id), Words after squares and before kill nodes, Cursor nodes before and after snap and in Lock, none without Focus. The Word 1.25 below its Enemy, the plate's alpha following `wordPlateOpacity`, the letters opaque.
+- `CursorTests`: the brackets end above the Focused Word's text through the snap-in and a pulse.
 - `AnimationTests`: signs equal Points with no cap (remove the cap cases), new fly and hold defaults, counter value at times before Shot arrival, mid-flight, after the last sign, and at Round end.
-- Settings tests: new fields, removed `plusDrawCap`, changed defaults; `Debug.hs` JSON if it names the removed setting.
+- Settings tests: new fields, removed `plusDrawCap`, changed defaults; `Debug.hs` JSON if it names the removed setting. `wordPlateOpacity`: default, range, and a saved record without it.
 - Migration tests (section 5): the stored version 2, each of the six old defaults moving on its own, customised and other values kept, a missing key and `plusDrawCap`, the `intervalStart` exception, and a version 2 record left alone.
 
 ## Out of scope
