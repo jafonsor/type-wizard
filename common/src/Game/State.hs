@@ -161,7 +161,6 @@ module Game.State
   , shotArrival
   , signFlyStart
   , signEnd
-  , signGap
   , activeShots
   , activePlusSigns
     -- * Camera

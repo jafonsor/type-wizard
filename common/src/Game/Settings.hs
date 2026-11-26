@@ -86,9 +86,7 @@ data Settings = Settings
   , tier8Colour :: Text
   , playerColour :: Text
   , backgroundColour :: Text
-    -- How opaque the backing plate behind a Word (in the background colour) is,
-    -- 0 to 1
-  , wordPlateOpacity :: Double
+  , wordPlateOpacity :: Double -- ^ of a Word's backing plate (background colour), 0 to 1
   , dotGridColour :: Text
   , letterDefaultColour :: Text
   , letterTypedColour :: Text
