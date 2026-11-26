@@ -26,11 +26,12 @@ module Game.Words
   , recentCap
   ) where
 
+import Data.Containers.ListUtils (nubOrd)
 import Data.Foldable (find)
 import Data.Maybe (fromMaybe)
 import Data.IntMap.Strict (IntMap)
 import Data.IntMap.Strict qualified as IntMap
-import Data.List (delete, mapAccumL, nub, partition, sortOn)
+import Data.List (delete, mapAccumL, partition, sortOn)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -43,8 +44,13 @@ newtype Words = Words (IntMap [Text])
 
 -- | Builds the buckets. Blank entries and repeated Words are dropped; order
 -- inside a bucket is the list's order.
+--
+-- The list has some 24,000 Words and this runs in the browser, so nothing here
+-- may be quadratic: repeats are found through a set, and each bucket is built
+-- back to front (appending to its end would walk it once per Word).
 mkWords :: [Text] -> Words
-mkWords ws = Words (IntMap.fromListWith (flip (<>)) [ (T.length w, [w]) | w <- nub (filter (not . T.null) ws) ])
+mkWords ws = Words (IntMap.fromListWith (<>) [ (T.length w, [w]) | w <- reverse unique ])
+  where unique = nubOrd (filter (not . T.null) ws)
 
 -- | The Words of one length (empty when there are none).
 bucket :: Words -> Int -> [Text]

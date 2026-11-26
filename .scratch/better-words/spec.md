@@ -12,6 +12,16 @@ The cause of the gibberish: `frontend/words/words.txt` is still the placeholder 
 - **Pipeline:** an offline script, `tools/make-words.sh`, writes the committed `words.txt` (one word per line, sorted by length). SCOWL's `Copyright` text and a rewritten `SOURCES.md` sit beside it, with credit for LDNOOBW (CC BY 4.0). The game build needs no network.
 - **Embedding:** unchanged (`file-embed`, the three rules in `Frontend.Words`).
 
+Decided while building the list (ticket 01):
+
+- **Revisions:** SCOWL `v2` at `1e5b7d3a72f47a71da5d28686c1dd4b397178485`, LDNOOBW at `5faf2ba42d7b1c0977169ec3611df25a3c08eb13`. "Offline" means outside the game build: `tools/make-words.sh` fetches both when it runs.
+- **SCOWL query:** its own `word-list` command, size 35, spelling `A`, variant level 1 (the level of its default dictionaries), `--wo-poses=abbr`, `--categories=`. The last drops the `roman-numerals` category (the only one at size 35); real words such as `mix` and `civic` have ordinary entries and stay.
+- **Tags:** a word SCOWL tags `offensive-*` or `vulgar-*` in any sense, size or spelling is removed.
+- **Exact words:** LDNOOBW and `frontend/words/exclude.txt` remove only the words they list. Other forms (plurals and the like) stay; excluding one is the author's call.
+- **Checks:** `tools/check-words.sh` checks the list (shape, order, no repeats, exclusions, Roman numerals, samples of each filter); the script runs it before writing, and it runs alone on the committed file.
+- **Size:** the result is 24,031 words (not the 19,000 the research estimated).
+- **Start-up:** `Game.Words.mkWords` must not be quadratic in the list's length.
+
 Research, including licences and approximate counts: `.scratch/type-wizard/research/03-word-list-source.md`.
 
 ## 2. Start letters

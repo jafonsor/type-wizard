@@ -32,6 +32,11 @@ wordsTests = TestLabel "words" $ TestList
       bucket ws 4 @?= ["frog"]
       bucket ws 5 @?= []
 
+  , "mkWords keeps the list's order inside a bucket, the first of repeats counting" ~: do
+      let ws = mkWords ["dog", "wolf", "cat", "", "bear", "dog", "ant", "wolf", "cat"]
+      bucket ws 3 @?= ["dog", "cat", "ant"]
+      bucket ws 4 @?= ["wolf", "bear"]
+
   , "shuffle is a permutation and depends only on the generator" ~: do
       let xs = [1 .. 20 :: Int]
           (a, _) = shuffle (mkSMGen 7) xs

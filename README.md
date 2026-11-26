@@ -10,7 +10,7 @@ A top-down typing game in Haskell compiled to wasm (reflex-dom, Obelisk v2). The
 - `backend`: a stub that serves the page and its files. No game logic.
 - `static/src`: static files (CSS) served as is. `static/generated` is Obelisk's generated package; cabal rewrites `static/generated/src/Obelisk/Generated/Static.hs`, so revert it, never commit changes to it.
 - `config`: Obelisk config.
-- `frontend/words/words.txt`: the embedded word list (currently a placeholder, see `frontend/words/SOURCES.md`).
+- `frontend/words/words.txt`: the embedded word list, generated from SCOWL (see "Word list" and `frontend/words/SOURCES.md`).
 - `deps/obelisk`: git submodule (fork `jafonsor/obelisk`, same commit as `type-solution`). `deps/nix-haskell`, `deps/nixpkgs` and `deps/reflex-dom` are symlinks into it.
 
 ## Setup
@@ -191,6 +191,15 @@ Open the Game page with `?bench` in the URL (for example `http://localhost:8765/
 3. `Frontend.Words` uses `makeRelativeToProject "words/words.txt" >>= embedFile`, and `file-embed` and `bytestring` are in the library's main `build-depends`.
 
 The Start page shows `Words: N`, the line count of the embedded file.
+
+The file is generated: real English words (SCOWL version 2, size 35, US spelling), `[a-z]{3,8}`, sorted by length, with offensive words filtered out. `frontend/words/SOURCES.md` names the sources, their pinned revisions, the filters and the licences; SCOWL's `Copyright` is beside it.
+
+```
+tools/make-words.sh    # rebuild words.txt and Copyright (needs the network, git, python3, sqlite3)
+tools/check-words.sh   # check the committed list; no network
+```
+
+The game build runs neither and needs no network. To exclude a word, add it to `frontend/words/exclude.txt` (exact words: list each form) and run `tools/make-words.sh`, which fails, leaving `words.txt` as it was, if the list breaks a rule `check-words.sh` knows.
 
 ## Deploy (GitHub Pages sub-path)
 
