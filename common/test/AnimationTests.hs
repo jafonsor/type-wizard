@@ -4,7 +4,7 @@
 -- "cat" at Tick time 10, so a record starts at 10.
 module AnimationTests (animationTests) where
 
-import Data.List (isPrefixOf, sort)
+import Data.List (isPrefixOf, nub, sort)
 import Data.Maybe (fromMaybe)
 import Renderer
 import Test.HUnit hiding (Node)
@@ -68,7 +68,7 @@ cfg0 :: Settings
 cfg0 = tinyCfg
 
 animationTests :: Test
-animationTests = TestLabel "animation" $ TestList [recordRows, shotRows, plusRows, perPointRows, expiryRows, roundEndRows, counterRows]
+animationTests = TestLabel "animation" $ TestList [recordRows, shotRows, plusRows, perPointRows, staggerRows, expiryRows, roundEndRows, counterRows]
 
 recordRows :: Test
 recordRows = TestLabel "records" $ TestList
@@ -106,7 +106,7 @@ recordRows = TestLabel "records" $ TestList
   , "Start clears the records" ~: do
       (step cfg0 testWords (Start 2 emptySave) oneKill).killAnims @?= []
 
-  , "the sign parameters are deterministic for a seed and use their own generator" ~: do
+  , "the sign records are deterministic for a seed and their places use their own generator" ~: do
       (killed cfg0 9).killAnims @?= (killed cfg0 9).killAnims
       (killed cfg0 9).rng @?= (roundAt cfg0 9 [cat]).rng
   ]
@@ -205,24 +205,21 @@ plusRows = TestLabel "plus signs" $ TestList
       (anim (killed cfg0 399)).kaSigns @?= ks
       assertBool "a zero radius puts all on the Enemy" (all ((== Vec2 0 0) . (.psOffset)) (anim (killed cfg0 { plusSpreadRadius = 0 } 399)).kaSigns)
 
-  , "each sign's delay is 0 to 0.15 s and they differ" ~: do
-      let ds = map (.psDelay) (anim (killed cfg0 399)).kaSigns
-      assertBool "within 0 to 0.15" (all (\d -> d >= 0 && d <= 0.15) ds)
-      assertBool "not all equal" (length (filter (/= head ds) ds) > 20)
-
   , "hold: until 0.15 s after arrival every sign stays where it started" ~: do
       let at0 = signs (animNodes cfg0 10.12 two)
           atHold = signs (animNodes cfg0 10.2699 two)
       map (\(p, _, _) -> p) atHold @?= map (\(p, _, _) -> p) at0
 
   , "fly: quadratic ease-in from the start position to the Player after the sign's own delay" ~: do
+      -- the second sign, which waits one gap after the first
       let k = anim two
-          p = head k.kaSigns
+          p = k.kaSigns !! 1
           t0 = signFlyStart k p
           Vec2 ox oy = p.psOffset
           startX = 6 + ox
           startY = oy
-          pos t = [ q | (q, _, _) <- take 1 (signs (animNodes cfg0 t two)) ]
+          pos t = [ q | (q, _, _) <- take 1 (drop 1 (signs (animNodes cfg0 t two))) ]
+      assertBool "it has a delay of its own" (p.psDelay > 0)
       case pos (t0 + 0.5) of
         [V2 x y] -> do
           -- halfway through the flight the ease-in has covered a quarter
@@ -277,13 +274,157 @@ perPointRows = TestLabel "one sign per Point" $ TestList
   , "there is one sign per Point at every Streak" ~: do
       mapM_ (\(strk, n) -> length (anim (killed cfg0 strk)).kaSigns @?= n) ([(0, 1), (9, 2), (19, 3), (28, 3), (29, 4), (999, 101)] :: [(Int, Int)])
 
-  , "the default timings are fly 1.0 s, hold 0.15 s and a stagger of up to 0.15 s" ~: do
+  , "the default timings are fly 1.0 s and hold 0.15 s" ~: do
       defaultSettings.plusFlyDuration @?= 1
       defaultSettings.plusHold @?= 0.15
       let k = anim (killed defaultSettings 399)
       (k.kaFly, k.kaHold) @?= (1, 0.15)
-      assertBool "stagger within 0 to 0.15" (all (\p -> p.psDelay >= 0 && p.psDelay <= 0.15) k.kaSigns)
       assertBool "each sign lives hold + delay + fly after arrival" (all (\p -> abs (signEnd k p - (shotArrival k + 0.15 + p.psDelay + 1)) < 1e-9) k.kaSigns)
+  ]
+
+assertNears :: String -> [Double] -> [Double] -> Assertion
+assertNears what want got =
+  assertBool (what <> ": want " <> show want <> ", got " <> show got)
+    (length want == length got && and (zipWith (\a b -> abs (a - b) < 1e-9) want got))
+
+-- | The delays of the first Kill's signs, in creation order.
+delays :: GameState -> [Double]
+delays st = map (.psDelay) (anim st).kaSigns
+
+-- | The Streak to carry in so that the Kill pays @n@ Points (group size 10).
+streakFor :: Int -> Int
+streakFor n = max 0 (10 * (n - 1) - 1)
+
+-- | A Kill of @n@ signs under these rules.
+signsOf :: Settings -> Int -> GameState
+signsOf cfg n = killed cfg (streakFor n)
+
+-- | The delays of @n@ signs a gap apart.
+apart :: Double -> Int -> [Double]
+apart gap n = [ gap * fromIntegral i | i <- [0 .. n - 1] ]
+
+-- | A gap and a cap that binary fractions hold exactly: five signs take the cap.
+quarter :: Settings
+quarter = cfg0 { plusStagger = 0.25, plusStaggerMax = 1 }
+
+-- | Which of the drawn signs have left the place they appeared at, at time @t@.
+departed :: Settings -> Double -> GameState -> [Bool]
+departed cfg t st = zipWith moved (places (shotArrival (anim st))) (places t)
+  where
+    places u = [ p | (p, _, _) <- signs (animNodes cfg u st) ]
+    moved (V2 ax ay) (V2 bx bY) = not (near ax bx && near ay bY)
+
+-- | The Plus Signs leave one by one (game-improvements spec section 6).
+staggerRows :: Test
+staggerRows = TestLabel "stagger" $ TestList
+  [ "by default the signs leave in creation order, 0.08 s apart, the first as the hold ends" ~: do
+      let st = signsOf cfg0 4
+          k = anim st
+      assertNears "delays" [0, 0.08, 0.16, 0.24] (delays st)
+      assertNears "leaving" [10.27, 10.35, 10.43, 10.51] (map (signFlyStart k) k.kaSigns)
+
+  , "on screen each sign stays at its place until its turn, then flies" ~: do
+      let st = signsOf cfg0 4
+      departed cfg0 10.2699 st @?= [False, False, False, False]
+      departed cfg0 10.31 st @?= [True, False, False, False]
+      departed cfg0 10.39 st @?= [True, True, False, False]
+      departed cfg0 10.47 st @?= [True, True, True, False]
+      departed cfg0 10.55 st @?= [True, True, True, True]
+
+  , "the gap is the Round's plusStagger" ~: do
+      assertNears "0.3 apart" (apart 0.3 4) (delays (signsOf cfg0 { plusStagger = 0.3 } 4))
+      assertNears "0.01 apart" (apart 0.01 4) (delays (signsOf cfg0 { plusStagger = 0.01 } 4))
+
+  , "a single sign leaves at once, whatever the gap and the cap" ~:
+      sequence_
+        [ do let st = signsOf cfg0 { plusStagger = gap, plusStaggerMax = cap } 1
+                 k = anim st
+             delays st @?= [0]
+             map (signFlyStart k) k.kaSigns @?= [shotArrival k + k.kaHold]
+        | (gap, cap) <- [(0.08, 1.5), (0.5, 5), (0.5, 0), (0, 5), (0, 0)] ]
+
+  , "within the cap the gap is plusStagger, never stretched to fill the cap" ~: do
+      assertNears "four signs end 0.25 s short of the cap" (apart 0.25 4) (delays (signsOf quarter 4))
+      assertNears "five signs under a cap of 1.1" (apart 0.25 5) (delays (signsOf quarter { plusStaggerMax = 1.1 } 5))
+      assertNears "two signs" [0, 0.25] (delays (signsOf quarter 2))
+
+  , "at the boundary, (n - 1) gaps equal to the cap, the gap is still plusStagger and the last leaves at the cap" ~: do
+      assertNears "five signs" [0, 0.25, 0.5, 0.75, 1] (delays (signsOf quarter 5))
+      assertNears "two signs, a cap of one gap" [0, 0.25] (delays (signsOf quarter { plusStaggerMax = 0.25 } 2))
+
+  , "past the cap the gaps squeeze evenly, so the last leaves exactly at the cap" ~: do
+      assertNears "one past the boundary" [0, 0.2, 0.4, 0.6, 0.8, 1] (delays (signsOf quarter 6))
+      assertNears "eleven" (apart 0.1 11) (delays (signsOf quarter 11))
+      assertNears "two signs, a cap under one gap" [0, 0.1] (delays (signsOf quarter { plusStaggerMax = 0.1 } 2))
+
+  , "at the defaults 19 signs keep 0.08 s and from 20 they squeeze into 1.5 s (Streak 399: 41 signs)" ~: do
+      assertNears "19" (apart 0.08 19) (delays (signsOf cfg0 19))
+      assertNears "20" (apart (1.5 / 19) 20) (delays (signsOf cfg0 20))
+      assertNears "41" (apart 0.0375 41) (delays (signsOf cfg0 41))
+      assertNears "101" (apart 0.015 101) (delays (signsOf cfg0 101))
+
+  , "a gap of 0 or a cap of 0 sends all the signs together" ~: do
+      delays (signsOf cfg0 { plusStagger = 0 } 4) @?= [0, 0, 0, 0]
+      delays (signsOf cfg0 { plusStaggerMax = 0 } 4) @?= [0, 0, 0, 0]
+
+  , "the places stay random and do not depend on the gap or the cap" ~: do
+      let offs cfg = map (.psOffset) (anim (signsOf cfg 41)).kaSigns
+      offs cfg0 { plusStagger = 0.5, plusStaggerMax = 5 } @?= offs cfg0
+      offs cfg0 { plusStagger = 0 } @?= offs cfg0
+      assertBool "spread over the disc" (length (nub (offs cfg0)) > 20)
+
+  , "each Kill has its own turns, counted from its own signs" ~: do
+      let st = secondKillAt 10.05
+      length st.killAnims @?= 2
+      sequence_ [ assertNears "delays" [0, 0.08] (map (.psDelay) k.kaSigns) | k <- st.killAnims ]
+
+  , "the delays are fixed at the Kill from the Round's settings: later settings change nothing" ~: do
+      let kill cfg later = foldl' (flip (step later testWords . Key)) (roundAt cfg (streakFor 4) [cat]) ("cat" :: String)
+          round1 = cfg0 { plusStagger = 0.2, plusStaggerMax = 5 }
+          other = cfg0 { plusStagger = 0.5, plusStaggerMax = 0.1 }
+          st = kill round1 other
+          end = 10.12 + 0.15 + 0.6 + 1
+      assertNears "the Round's gap" (apart 0.2 4) (delays st)
+      assertNears "the Round's cap" (apart 0.05 4) (delays (kill cfg0 { plusStaggerMax = 0.15 } other))
+      assertNears "end" [end] [killAnimEnd (anim st)]
+      -- the builder and the expiry read the record, not the settings they are given
+      mapM_ (\t -> do signs (animNodes other t st) @?= signs (animNodes round1 t st)
+                      pointsLine other t st @?= pointsLine round1 t st) [10.5, 11.5, 11.8]
+      length (step other testWords (Tick (end - 0.001)) st).killAnims @?= 1
+      (step other testWords (Tick (end + 0.001)) st).killAnims @?= []
+
+  , "the Points Counter rises a gap apart, as each sign in turn reaches the Player" ~: do
+      let st = signsOf cfg0 4
+      sequence_
+        [ (pointsLine cfg0 (e - 0.001) st, pointsLine cfg0 (e + 0.001) st) @?= (pts (n - 1), pts n)
+        | (n, e) <- zip [1 ..] [11.27, 11.35, 11.43, 11.51] ]
+
+  , "with 41 signs the Points land over the 1.5 s from 11.27" ~: do
+      let st = signsOf cfg0 41
+      pointsLine cfg0 11.269 st @?= "Points 0"
+      pointsLine cfg0 11.271 st @?= "Points 1"
+      pointsLine cfg0 (11.27 + 0.75 + 0.001) st @?= "Points 21"
+      pointsLine cfg0 12.769 st @?= "Points 40"
+      pointsLine cfg0 12.771 st @?= "Points 41"
+
+  , "the record is held until the last sign to leave has landed" ~: do
+      let held st t = length (step cfg0 testWords (Tick t) st).killAnims
+      (held (signsOf cfg0 4) 11.509, held (signsOf cfg0 4) 11.511) @?= (1, 0)
+      (held (signsOf cfg0 41) 12.769, held (signsOf cfg0 41) 12.771) @?= (1, 0)
+
+  , "signs still waiting for their turn at Round end leave and finish behind the Summary" ~: do
+      let cfg = cfg0 { startingLives = 1, gracePeriod = 10, plusHold = 1, plusFlyDuration = 2, plusStagger = 0.5, plusStaggerMax = 5 }
+          st0 = foldl' (flip (step cfg testWords . Key)) (roundAt cfg (streakFor 4) [cat, enemyAt 1 (0, 2.4) "dog"]) ("cat" :: String)
+          ticks = scanl (\s i -> step cfg testWords (Tick (10 + 0.1 * i)) s) st0 [1 .. 60]
+      case filter ((== Over) . (.phase)) ticks of
+        over : _ -> do
+          assertBool "Over before the third sign's turn at 12.12" (fromMaybe 0 over.lastTime < 12)
+          assertNears "turns" (apart 0.5 4) (delays over)
+          departed cfg 12 over @?= [True, True, False, False]
+          departed cfg 12.7 over @?= [True, True, True, True]
+          length (step cfg testWords (Tick 14.619) over).killAnims @?= 1
+          (step cfg testWords (Tick 14.621) over).killAnims @?= []
+        [] -> assertFailure "the Round should end"
   ]
 
 expiryRows :: Test
@@ -295,8 +436,8 @@ expiryRows = TestLabel "expiry" $ TestList
 
   , "the end is the last sign's end: arrival + hold + its delay + fly" ~: do
       let k = anim two
-      killAnimEnd k @?= maximum (map (signEnd k) k.kaSigns)
-      assertBool "inside the bounds" (killAnimEnd k >= 10 + 0.12 + 0.15 + 1 && killAnimEnd k <= 10 + 0.12 + 0.15 + 0.15 + 1 + 1e-9)
+      killAnimEnd k @?= signEnd k (last k.kaSigns)
+      assertNears "the second of two signs, one gap after the first" [10 + 0.12 + 0.15 + 0.08 + 1] [killAnimEnd k]
 
   , "records expire while paused (Ticks still come) and the state is otherwise only moved as before" ~: do
       let p = step cfg0 testWords Blur two
@@ -422,7 +563,7 @@ counterRows = TestLabel "points counter" $ TestList
       assertCountsUp st (signEnds st)
 
   , "a later Kill defers only its own Points; landed ones stay counted" ~: do
-      -- the first Kill's signs end by 11.42, the second's (killed at 10.5) from 11.77
+      -- the first Kill's signs end by 11.35, the second's (killed at 10.5) from 11.77
       let st = secondKillAt 10.5
       length st.killAnims @?= 2
       pointsLine cfg0 10.5 st @?= "Points 0"

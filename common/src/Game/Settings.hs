@@ -68,6 +68,8 @@ data Settings = Settings
   , shotDuration :: Double
   , plusFlyDuration :: Double
   , plusHold :: Double
+  , plusStagger :: Double -- ^ the gap between two of a Kill's Plus Signs leaving
+  , plusStaggerMax :: Double -- ^ the longest time from the first leaving to the last
   , plusSpreadRadius :: Double
   , cursorSnapTime :: Double
   , cursorSnapScale :: Double
@@ -118,6 +120,8 @@ defaultSettings = Settings
   , shotDuration = 0.12
   , plusFlyDuration = 1
   , plusHold = 0.15
+  , plusStagger = 0.08
+  , plusStaggerMax = 1.5
   , plusSpreadRadius = 0.6
   , cursorSnapTime = 0.15
   , cursorSnapScale = 2.5
@@ -227,6 +231,8 @@ fields =
   , real "shotDuration" "Shot duration (s)" Animation (.shotDuration) (\v s -> s {shotDuration = v}) (const 0.05) (const 1)
   , real "plusFlyDuration" "Plus Sign fly duration (s)" Animation (.plusFlyDuration) (\v s -> s {plusFlyDuration = v}) (const 0.1) (const 2)
   , real "plusHold" "Plus Sign hold (s)" Animation (.plusHold) (\v s -> s {plusHold = v}) (const 0) (const 1)
+  , real "plusStagger" "Plus Sign gap (s)" Animation (.plusStagger) (\v s -> s {plusStagger = v}) (const 0) (const 0.5)
+  , real "plusStaggerMax" "Plus Sign longest stagger (s)" Animation (.plusStaggerMax) (\v s -> s {plusStaggerMax = v}) (const 0) (const 5)
   , real "plusSpreadRadius" "Plus Sign spread radius (units)" Animation (.plusSpreadRadius) (\v s -> s {plusSpreadRadius = v}) (const 0) (const 2)
   , real "cursorSnapTime" "Cursor snap time (s)" Animation (.cursorSnapTime) (\v s -> s {cursorSnapTime = v}) (const 0.05) (const 1)
   , real "cursorSnapScale" "Cursor snap scale" Animation (.cursorSnapScale) (\v s -> s {cursorSnapScale = v}) (const 1) (const 5)

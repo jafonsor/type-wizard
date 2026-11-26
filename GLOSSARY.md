@@ -105,7 +105,7 @@ The top-down view onto the world. When Focus begins it pans, animated, part of t
 _Avoid_: Viewport
 
 **Plus Sign**:
-A "+" spawned at a killed Enemy for each point earned, with no limit on their number. The signs are slightly spread, overlap, and animate slowly towards the Player.
+A "+" spawned at a killed Enemy for each point earned, with no limit on their number. The signs are slightly spread, overlap, and leave one after another, animating slowly towards the Player.
 _Avoid_: Coin, particle
 
 **Cursor**:

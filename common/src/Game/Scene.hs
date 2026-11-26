@@ -102,9 +102,10 @@ cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
 -- Player to the Enemy's position with quadratic ease-out, pointing along
 -- travel) in the 'shotColour' of the Streak after the Kill. When it arrives
 -- the Enemy square goes and the signs appear at the Enemy's position plus
--- their offset, hold, then fly to the Player with quadratic ease-in after
--- their own delay, shrinking to 'plusShrinkScale' and fading over the last
--- 'plusShrinkTime' of the flight, and go on reaching the Player.
+-- their offset, hold, then fly to the Player with quadratic ease-in, each
+-- after its own delay (so one after another), shrinking to 'plusShrinkScale'
+-- and fading over the last 'plusShrinkTime' of the flight, and are gone on
+-- reaching the Player.
 killNodes :: Settings -> Double -> KillAnim -> [Node]
 killNodes cfg t k = dying <> shot <> concatMap sign k.kaSigns
   where

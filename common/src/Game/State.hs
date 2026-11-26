@@ -61,9 +61,10 @@
 --
 -- /Kill animations./ A Kill also appends one 'KillAnim' record (the Shot and
 -- the Plus Signs of that Kill) to 'killAnims'. A record is a start time plus
--- the endpoints, durations and per-sign random parameters, all fixed at the
--- Kill; the scene builder evaluates and eases it at its own @Frame.time@. The
--- step only creates records (at a Kill) and drops expired ones (on a Tick).
+-- the endpoints, durations and each sign's random place and delay, all fixed at
+-- the Kill; the scene builder evaluates and eases it at its own @Frame.time@.
+-- The step only creates records (at a Kill) and drops expired ones (on a Tick).
+-- The signs leave their hold one by one, in creation order, 'signGap' apart.
 -- 'roundPoints' rises at the Kill; the HUD's Points Counter lags it until the
 -- signs end, which the builder also works out from these records (see
 -- "Game.Scene"), so the state holds nothing for it.
@@ -160,6 +161,7 @@ module Game.State
   , shotArrival
   , signFlyStart
   , signEnd
+  , signGap
   , activeShots
   , activePlusSigns
     -- * Camera
@@ -206,7 +208,7 @@ import System.Random.SplitMix (SMGen, mkSMGen, nextDouble, unseedSMGen)
 
 import Game.Layout
   ( blinkDimAlpha, blinkPeriod, contactDistance, defaultAspect, hitFlashAlpha, hitFlashTime
-  , labelPopScale, labelPopTime, meterEmptyTime, meterFlashTime, meterGrowTime, plusMaxDelay
+  , labelPopScale, labelPopTime, meterEmptyTime, meterFlashTime, meterGrowTime
   , typoFadeTime )
 import Game.Save (Save)
 import Game.Save qualified as Save
@@ -298,7 +300,7 @@ data GameState = GameState
   , meterAnim :: Maybe MeterAnim
     -- ^ the Streak Meter's current animation record (see /Hit and Streak feedback/)
   , animRng :: Rng
-    -- ^ the generator for the Plus Signs' random parameters, derived from the
+    -- ^ the generator for the Plus Signs' random places, derived from the
     -- Round's seed; separate from 'rng' so animations never change the Words
     -- or spawn angles of a seed
   }
@@ -321,13 +323,20 @@ data KillAnim = KillAnim
   }
   deriving stock (Eq, Show)
 
--- | One Plus Sign: where it starts around the Enemy and how long it waits
--- after its hold before flying.
+-- | One Plus Sign: where it starts around the Enemy (random) and how long it
+-- waits after its hold before flying (its turn: see 'signGap').
 data PlusSign = PlusSign
   { psOffset :: Vec2
   , psDelay :: Double
   }
   deriving stock (Eq, Show)
+
+-- | The time between two of a Kill's @n@ Plus Signs leaving their hold:
+-- @plusStagger@, or @plusStaggerMax / (n - 1)@ when that is less, so that the
+-- last leaves at most @plusStaggerMax@ after the first. The i-th sign (from 0)
+-- waits @i@ gaps, so a single sign leaves at once.
+signGap :: Settings -> Int -> Double
+signGap cfg n = min cfg.plusStagger (cfg.plusStaggerMax / fromIntegral (max 1 (n - 1)))
 
 -- | When the Shot arrives: the Enemy square goes and the Plus Signs appear.
 shotArrival :: KillAnim -> Double
@@ -852,7 +861,7 @@ onKill e st = st
     points = 1 + streak' `div` size
     run = st.runKills + 1
     cfg = st.roundSettings
-    (signs, g') = drawSigns cfg.plusSpreadRadius points (unRng st.animRng)
+    (signs, g') = drawSigns cfg.plusSpreadRadius (signGap cfg points) points (unRng st.animRng)
     anim = KillAnim
       { kaStart = fromMaybe 0 st.lastTime
       , kaFrom = st.playerPos
@@ -866,19 +875,21 @@ onKill e st = st
       , kaSigns = signs
       }
 
--- | n signs: an offset uniform in the disc of the spread radius and a delay
--- uniform in 0 to 'plusMaxDelay', three draws each.
-drawSigns :: Double -> Int -> SMGen -> ([PlusSign], SMGen)
-drawSigns radius n g0 = go n g0 []
+-- | n signs in the order they leave: each with an offset uniform in the disc of
+-- the spread radius (two draws) and a delay of one gap more than the sign
+-- before it, from 0.
+drawSigns :: Double -> Double -> Int -> SMGen -> ([PlusSign], SMGen)
+drawSigns radius gap n = go 0
   where
-    go 0 g acc = (reverse acc, g)
-    go i g acc =
-      let (a, g1) = nextDouble g
-          (b, g2) = nextDouble g1
-          (c, g3) = nextDouble g2
-          r = radius * sqrt b
-          ang = 2 * pi * a
-      in go (i - 1 :: Int) g3 (PlusSign (Vec2 (r * cos ang) (r * sin ang)) (c * plusMaxDelay) : acc)
+    go i g
+      | i >= n = ([], g)
+      | otherwise =
+          let (a, g1) = nextDouble g
+              (b, g2) = nextDouble g1
+              r = radius * sqrt b
+              ang = 2 * pi * a
+              (later, g') = go (i + 1) g2
+          in (PlusSign (Vec2 (r * cos ang) (r * sin ang)) (fromIntegral i * gap) : later, g')
 
 -- | A Typo at letter k of Enemy i: the Word locks, expecting the same letter,
 -- and the Streak (so the Bonus and the meter) clears at once. 'longestStreak'

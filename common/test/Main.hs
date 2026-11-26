@@ -53,8 +53,8 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 26 numbers and 14 colours (spec section 11)" ~:
-      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (26, 14)
+  , "there are 28 numbers and 14 colours (spec section 11)" ~:
+      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (28, 14)
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "defaults match spec sections 9 and 11" ~: do
       defaultSettings.startingLives @?= 3
@@ -89,6 +89,25 @@ settingsTests = TestLabel "settings" $ TestList
       b "cursorSnapScale" @?= (1, 5)
       b "cursorPulseAmount" @?= (0, 0.3)
       b "cursorPulsePeriod" @?= (0.2, 3)
+
+  , "the Plus Sign stagger settings: Animation numbers, defaults 0.08 and 1.5, ranges 0 to 0.5 and 0 to 5" ~: do
+      sequence_ [ ((field k).fieldGroup, (num k).integral) @?= (Animation, False) | k <- ["plusStagger", "plusStaggerMax"] ]
+      map (\k -> (field k).fieldLabel) ["plusStagger", "plusStaggerMax"] @?= ["Plus Sign gap (s)", "Plus Sign longest stagger (s)"]
+      (defaultSettings.plusStagger, defaultSettings.plusStaggerMax) @?= (0.08, 1.5)
+      fieldBounds (num "plusStagger") defaultSettings @?= (0, 0.5)
+      fieldBounds (num "plusStaggerMax") defaultSettings @?= (0, 5)
+  , "a saved record without the stagger keys loads with their defaults, keeping the rest" ~:
+      sequence_
+        [ decodeSettings ("{\"version\":" <> v <> ",\"plusHold\":0.3}")
+            @?= (edit "plusHold" 0.3 defaultSettings) { plusStagger = 0.08, plusStaggerMax = 1.5 }
+        | v <- ["1", "2"] ]
+  , "stored stagger settings are read, and clamped to their ranges" ~: do
+      let load k x = numberOf k (decodeSettings ("{\"version\":2,\"" <> k <> "\":" <> x <> "}"))
+      map (load "plusStagger") ["0", "0.2", "0.5", "3", "-1"] @?= [0, 0.2, 0.5, 0.5, 0]
+      map (load "plusStaggerMax") ["0", "2.5", "5", "9", "-1"] @?= [0, 2.5, 5, 5, 0]
+  , "reset Animation restores the stagger settings" ~:
+      let s = resetGroup Animation (edit "plusStagger" 0.4 (edit "plusStaggerMax" 4 defaultSettings))
+      in (s.plusStagger, s.plusStaggerMax) @?= (0.08, 1.5)
 
   , "the Word plate opacity setting: a Colours number, default 0.5, range 0 to 1" ~: do
       let f = field "wordPlateOpacity"
@@ -156,6 +175,7 @@ settingsTests = TestLabel "settings" $ TestList
   , "codec round trip, defaults" ~: decodeSettings (encodeSettings defaultSettings) @?= defaultSettings
   , "codec round trip, edited" ~:
       let s = edit "intervalStart" 4.25 $ edit "wordLookahead" 0 $ edit "plusSpreadRadius" 1.5
+                $ edit "plusStagger" 0.31 $ edit "plusStaggerMax" 3.25
                 $ edit "wordPlateOpacity" 0.75 $ setColour (col "tier5Colour") "#102030" defaultSettings
       in decodeSettings (encodeSettings s) @?= s
   , "the stored JSON carries version 2" ~:

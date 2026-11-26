@@ -28,7 +28,6 @@ module Game.Layout
   , shotWidth
   , plusSize
   , plusBarThickness
-  , plusMaxDelay
   , plusShrinkTime
   , plusShrinkScale
   , blinkPeriod
@@ -139,11 +138,6 @@ shotWidth = 0.3
 plusSize, plusBarThickness :: Double
 plusSize = 0.5
 plusBarThickness = 0.2
-
--- | Each Plus Sign's random extra wait before it flies is 0 to this many
--- seconds (spec section 9; fixed, not a setting).
-plusMaxDelay :: Double
-plusMaxDelay = 0.15
 
 -- | Over the last 'plusShrinkTime' seconds of its flight a Plus Sign shrinks
 -- to 'plusShrinkScale' times its size and fades out.

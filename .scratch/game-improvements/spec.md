@@ -53,7 +53,10 @@ Distance is Enemy centre to Player centre, evaluated each frame in `buildScene` 
 
 ## 6. Plus Signs and the Points Counter
 
-- `plusFlyDuration` 0.5 to **1.0**, `plusHold` 0.1 to **0.15**. The random stagger (up to 0.15 s) is unchanged.
+- `plusFlyDuration` 0.5 to **1.0**, `plusHold` 0.1 to **0.15**.
+- **The signs leave one by one** (decided on 2026-11-26, ticket 09; it replaces the random stagger of up to 0.15 s, whose constant is gone). A Kill's n signs are numbered from 0 in the order they are created, and sign i leaves its hold after `i * gap`, with `gap = plusStagger` when `(n - 1) * plusStagger` is within `plusStaggerMax`, and `plusStaggerMax / (n - 1)` otherwise: a big Bonus squeezes the gaps so that the last sign leaves `plusStaggerMax` after the first. A single sign leaves at once. Each sign keeps its random place around the Enemy, and a seed's Words and spawn angles are unchanged.
+  - New Animation settings: `plusStagger` ("Plus Sign gap (s)"), default **0.08**, range 0 to 0.5, and `plusStaggerMax` ("Plus Sign longest stagger (s)"), default **1.5**, range 0 to 5. With either at 0 the signs leave together. A saved record without them loads with the defaults; the settings version does not change.
+  - The delays are fixed at the Kill from the Round's settings, and the Points Counter, the record's expiry and the signs still flying at Round end follow them.
 - **Remove the draw cap.** Delete the `plusDrawCap` setting, its field, its min/max and the `min points (max 0 cfg.plusDrawCap)` clamp in `State.hs` (kill creation). One sign per Point always (a Streak of 400 draws 41 signs). Loading a saved record that still holds `plusDrawCap` must ignore the unknown key.
 - Points stay exact internally: `roundPoints` rises at the Kill as now, and the Round Summary and banking read it.
 - **Points Counter** (the HUD "Points" line): displayed value = `roundPoints` minus the number of Plus Signs not yet finished at the frame time. For each Kill record in flight, every sign counts as pending until the moment it ends (`t >= signEnd`), including the time before the Shot arrives. This is computed purely in the builder from the Kill records and the frame time, so no new state is needed. Each arriving sign raises the counter by one.
@@ -66,6 +69,7 @@ Distance is Enemy centre to Player centre, evaluated each frame in `buildScene` 
 - `SceneTests`: Word draw order and plates (farthest first, ties by id), Words after squares and before kill nodes, Cursor nodes before and after snap and in Lock, none without Focus. The Word 1.25 below its Enemy, the plate's alpha following `wordPlateOpacity`, the letters opaque.
 - `CursorTests`: the brackets end above the Focused Word's text through the snap-in and a pulse.
 - `AnimationTests`: signs equal Points with no cap (remove the cap cases), new fly and hold defaults, counter value at times before Shot arrival, mid-flight, after the last sign, and at Round end.
+- `AnimationTests`, the stagger (ticket 09; the random delay cases go): signs leaving in creation order a gap apart, a single sign at once, the gap not stretched within the cap, the boundary where `(n - 1) * plusStagger` equals the cap, the squeeze past it, 0 gap and 0 cap, places independent of the stagger, delays fixed from the Round's settings, and the counter, expiry and Round end following them. Settings tests: the two new fields (defaults, ranges, reset, a saved record without them).
 - Settings tests: new fields, removed `plusDrawCap`, changed defaults; `Debug.hs` JSON if it names the removed setting. `wordPlateOpacity`: default, range, and a saved record without it.
 - Migration tests (section 5): the stored version 2, each of the six old defaults moving on its own, customised and other values kept, a missing key and `plusDrawCap`, the `intervalStart` exception, and a version 2 record left alone.
 
