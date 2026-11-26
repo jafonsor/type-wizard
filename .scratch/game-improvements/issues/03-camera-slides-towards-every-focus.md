@@ -10,7 +10,7 @@
 
 - [x] New Camera setting `cameraFollow`, default 0.25, range 0 to 0.6
 - [x] On each change of Focused Enemy, per axis the shift is the larger of the follow shift (fraction of the Player-to-Enemy offset) and the existing bring-into-view shift, clamped so the Player keeps its margin
-- [x] The target is fixed at the moment Focus begins, holds while the Word is typed, retargets on Tab to another Enemy, and eases back when Focus ends
+- [x] The target is fixed at the moment Focus begins, holds while the Word is typed, eases back when Focus ends (Kill or Tab), and retargets on the next Focus
 - [x] A closer Enemy produces a smaller slide, with no minimum
 - [x] With `cameraFollow` 0 the behaviour equals today's, and the camera tests are updated to match the new rule
 

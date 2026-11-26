@@ -11,7 +11,7 @@
 - [x] `[` and `]` brackets appear left and right of the Focused Enemy's square, follow it as it moves, and are drawn after the Words and before kill animations
 - [x] On Focus they snap in from `cursorSnapScale` times the rest gap to rest over `cursorSnapTime` (quadratic ease-out), then breathe by `cursorPulseAmount` with period `cursorPulsePeriod`
 - [x] Typed colour while Focused, Lock colour while Locked, gone immediately when Focus ends, and no Cursor on a dying Enemy
-- [x] Tab to another Enemy restarts the animation on the new Enemy
+- [x] A new Focus after a Tab restarts the animation on its Enemy
 - [x] The four new Animation settings exist with defaults 0.15 / 2.5 / 0.06 / 0.8 and the ranges in the spec
 - [x] The Cursor start is a start-time record in the game state, created and cleared by the step and evaluated by the builder, with tests at chosen times
 

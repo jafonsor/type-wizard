@@ -51,7 +51,7 @@ Each prints `Cases: N  Tried: N  Errors: 0  Failures: 0`. New test files need `g
 
 AGENTS.md names no gates; the ones used for each ticket are:
 
-1. `git add -N <new files>`, then `nix build .#haskell-nix --cores 4 -L` (wasm and native). Read `nix log` for `warning: [GHC` lines from our modules: the cabal files carry `-Wall` and `-Werror` flags for the important warnings, and the policy is none.
+1. `git add -N <new files>`, then `nix build .#haskell-nix --cores 4 -L` (wasm and native). Search `nix log` for warnings from our modules with `\.hs:[0-9]+:[0-9]+.*warning` (the lines carry terminal link escapes, so `warning: [GHC` matches nothing): the cabal files carry `-Wall` and `-Werror` flags for the important warnings, and the policy is none.
 2. `nix build .#checks.<system>.common-test --cores 4` and `.renderer-test`.
 3. Browser behaviour is driven in headless Chrome against the built page (see "Renderer" below).
 

@@ -53,3 +53,5 @@ A hand-written version 1 record without `intervalStart` but with an `intervalEnd
 - A profile from the old build with Lives changed to 5 opened in the new build with version 2, the six new defaults and Lives 5 (before the cleanup, which does not touch `Game.Settings`).
 
 **Second review (2026-11-25, `09bb697...9d325b1`: this ticket and the cleanup).** Accepted, folded into the cleanup commit: `distanceKey` had become an `Int`, which has 32 bits in the wasm build, so it is an `Integer` again (no native test can show this; the type is the guard); the README and `renderer.cabal` comments on who imports `Renderer.Internal`; an alias and a long comment line in `Game.Scene`. Declined: the string-keyed `intervalStart` exception in `moveOldDefaults` (a migration step is frozen); repetition and naming in the migration tests (`movedDefaults` tuples, `nearOldDefaults`, `stored`), which cost nothing outside the tests; the clamp of a hand-written partial record, noted above, since no build writes one.
+
+**Author (2026-11-26).** The second known limit (an older build overwriting a version 2 record) is accepted for now.

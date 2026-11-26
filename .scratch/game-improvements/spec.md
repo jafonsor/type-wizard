@@ -24,16 +24,16 @@ Distance is Enemy centre to Player centre, evaluated each frame in `buildScene` 
 - New Camera setting `cameraFollow`, default **0.25**, range 0 to 0.6.
 - On a change of Focused Enemy (the existing `retarget` trigger), the target shift from the Player is, **per axis**, the larger in magnitude of (a) `cameraFollow * (enemyPos - playerPos)` on that axis and (b) the existing bring-into-view shift (`cameraTarget`), then clamped as today so the Player stays at least `playerMargin` from every edge. Both shifts point towards the Enemy, so they never conflict.
 - Because (a) is proportional to the offset, the slide is smaller the closer the Enemy is. There is no minimum slide.
-- Everything else is unchanged: the target is fixed when Focus begins (the Enemy then keeps moving), it holds while the Word is typed, Tab to another Enemy retargets, and Focus ending eases back to the Player.
+- Everything else is unchanged: the target is fixed when Focus begins (the Enemy then keeps moving), it holds while the Word is typed, and Focus ending (Kill or Tab) eases back to the Player. Tab only ends Focus; the next letter starts a new Focus, which retargets.
 - `cameraFollow = 0` reproduces today's behaviour. `CameraTests` that assert "inside the default view leaves the target on the Player" need to use that setting or be rewritten.
 
 ## 4. Cursor
 
-- State gains a start-time record for the Cursor: the Focused Enemy's id and the time Focus on it began. Like the other animations, the step creates and clears it and the builder evaluates it at the frame time. A new Focus (including Tab to another Enemy) restarts it.
+- State gains a start-time record for the Cursor: the Focused Enemy's id and the time Focus on it began. Like the other animations, the step creates and clears it and the builder evaluates it at the frame time. A new Focus restarts it, including the first letter after a Tab.
 - Shape: **two square brackets, "[" on the left and "]" on the right of the Enemy's square**, each made of a vertical bar plus two short arms, drawn around the Enemy's current position every frame (it follows the Enemy).
 - Geometry at rest: bar height `enemySize + 0.5`, half-gap from the centre `enemySize / 2 + 0.25`, arm length 0.25, thickness 0.1.
 - Snap-in: the brackets start spread out to `cursorSnapScale` times the rest half-gap and close to rest over `cursorSnapTime` with a quadratic ease-out. After that the half-gap breathes: `1 + cursorPulseAmount * sin(2π t / cursorPulsePeriod)` times rest.
-- Colour: `letterTypedColour` while Focused, `letterLockColour` while Locked. It vanishes immediately when Focus ends (Kill or Tab with no new Focus). A Kill draws the dying square without a Cursor.
+- Colour: `letterTypedColour` while Focused, `letterLockColour` while Locked. It vanishes immediately when Focus ends (Kill or Tab). A Kill draws the dying square without a Cursor.
 - New Animation settings: `cursorSnapTime` 0.15 (0.05 to 1), `cursorSnapScale` 2.5 (1 to 5), `cursorPulseAmount` 0.06 (0 to 0.3), `cursorPulsePeriod` 0.8 (0.2 to 3).
 
 ## 5. Spawning
