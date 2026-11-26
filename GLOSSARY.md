@@ -16,6 +16,14 @@ _Avoid_: Monster, target, mob
 The lowercase a–z string, 3 to 8 letters long, shown below an Enemy and typed to kill it.
 _Avoid_: Text, label
 
+**Available Letter**:
+A letter that no Word on screen starts with. A new Enemy's Word starts with an Available Letter whenever there is one.
+_Avoid_: Free letter, unused letter
+
+**Repeated Letter**:
+A letter that two Words on screen start with. A letter becomes repeated only when none is available, and no letter starts more than two Words on screen.
+_Avoid_: Duplicate letter
+
 **Tier**:
 The Word length (3 to 8) of an Enemy, which sets its colour. The Tier of new Enemies rises by one after every 100 Enemies of the current Tier have spawned, up to 8. At 8 it stays, and the Round is endless.
 _Avoid_: Level, difficulty
