@@ -4,6 +4,7 @@ import Control.Monad (unless)
 import Data.Aeson (Value (..), decode, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Char (isUpper)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as T
@@ -57,6 +58,14 @@ settingsTests = TestLabel "settings" $ TestList
   , "there are 27 numbers and 14 colours (spec section 11, less the Word lookahead)" ~:
       (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (27, 14)
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
+  , "every field has a description (ADR 0005)" ~:
+      [ f.fieldKey | f <- fields, T.null (T.strip f.fieldDescription) ] @?= []
+  , "every description is one short sentence" ~:
+      [ f.fieldKey | f <- fields, not (oneShortSentence f.fieldDescription) ] @?= []
+  , "no two fields share a description" ~:
+      length (uniq (map (.fieldDescription) fields)) @?= length fields
+  , "no description names a stored key" ~:
+      [ (f.fieldKey, k) | f <- fields, k <- map (.fieldKey) fields, k `T.isInfixOf` f.fieldDescription ] @?= []
   , "defaults match spec sections 9 and 11" ~: do
       defaultSettings.startingLives @?= 3
       defaultSettings.shotDuration @?= 0.12
@@ -244,7 +253,16 @@ settingsTests = TestLabel "settings" $ TestList
       fmap (const ()) (migrateWith [] 4 KeyMap.empty) @?= Nothing
   ]
   where
+    uniq :: Eq a => [a] -> [a]
     uniq = foldr (\x acc -> if x `elem` acc then acc else x : acc) []
+    -- A capital first, one full stop at the end and none before it, no line
+    -- break, and at most 'sentenceLimit' characters.
+    oneShortSentence d =
+      T.length d <= sentenceLimit
+        && T.any isUpper (T.take 1 d)
+        && T.count "." d == 1 && "." `T.isSuffixOf` d
+        && not (T.any (`elem` ['!', '?', '\n']) d)
+    sentenceLimit = 125
 
 lookupKey :: Text -> Text -> Maybe Value
 lookupKey k t = case decode (LBS.fromStrict (T.encodeUtf8 t)) of
