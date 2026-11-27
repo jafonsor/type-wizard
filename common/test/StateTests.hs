@@ -1,7 +1,7 @@
 module StateTests (stateTests, testWords, runTicks, tinyCfg) where
 
 import Data.IntMap.Strict qualified as IntMap
-import Data.List (nub)
+import Data.List (nub, sort, sortOn)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Test.HUnit
@@ -12,14 +12,18 @@ import Game.Settings (Settings (..), defaultSettings)
 import Game.State
 import Game.Words (Words, mkWords)
 
--- | Words of length n from the given letters (every combination, in order).
-combos :: Int -> [Char] -> [Text]
-combos n letters = map T.pack (sequence (replicate n letters))
+-- | Words that start with each of the letters, one for each ending.
+lettered :: [Char] -> [Text] -> [Text]
+lettered letters ends = [ T.cons c e | c <- letters, e <- ends ]
 
--- | A tiny injected list: 64 three-letter Words (first letters a to d), 64
--- four-letter Words, and 8 five-letter Words.
+-- | A tiny injected list: 104 three-letter and 104 four-letter Words (four for
+-- each start letter a to z, so up to 52 Enemies fit on screen), and 8
+-- five-letter Words (one for each of a to h).
 testWords :: Words
-testWords = mkWords (combos 3 "abcd" <> take 64 (combos 4 "efgh") <> take 8 (combos 5 "ijklmnop"))
+testWords = mkWords
+  ( lettered ['a' .. 'z'] ["aa", "ab", "ba", "bb"]
+  <> lettered ['a' .. 'z'] ["aaa", "aab", "aba", "abb"]
+  <> lettered ['a' .. 'h'] ["aaaa"] )
 
 -- | Quick rules: 10 Enemies per Tier, intervals 2 s down to 1 s, Tiers 3 to 4.
 -- Lives and Grace are generous (100 Lives, 10 s) so a long scripted Round with
@@ -27,7 +31,7 @@ testWords = mkWords (combos 3 "abcd" <> take 64 (combos 4 "efgh") <> take 8 (com
 tinyCfg :: Settings
 tinyCfg = defaultSettings
   { enemiesPerTier = 10, firstTier = 3, lastTier = 4
-  , intervalStart = 2, intervalEnd = 1, enemySpeed = 1, wordLookahead = 0
+  , intervalStart = 2, intervalEnd = 1, enemySpeed = 1
   , startingLives = 100, gracePeriod = 10 }
 
 -- | Start with a seed, then Ticks every dt seconds from t = 100 for n steps
@@ -63,7 +67,7 @@ assertNear msg eps expected actual =
 
 stateTests :: Test
 stateTests = TestLabel "state" $ TestList
-  [ startTests, tickTests, rampTests, tierTests, movementTests, wordTests, determinismTests ]
+  [ startTests, tickTests, rampTests, tierTests, movementTests, wordTests, startLetterTests, owedTests, determinismTests ]
 
 startTests :: Test
 startTests = TestLabel "start" $ TestList
@@ -97,6 +101,7 @@ startTests = TestLabel "start" $ TestList
       again.currentTier @?= 4
       again.nextEnemyId @?= 0
       again.sinceSpawn @?= 0
+      again.spawnOwed @?= False
       again.lastTime @?= Nothing
       again.viewAspect @?= 2
 
@@ -171,8 +176,11 @@ tierTests = TestLabel "tiers" $ TestList
 
   , "at the default settings the ramp spans 100 spawns: 2 s at the first, 0.7 s at the 100th, then Tier 4 starts again at 2 s" ~: do
       let cfg = defaultSettings { startingLives = 100, gracePeriod = 10 }
-          ws = mkWords (combos 3 "abcdefgh" <> combos 4 "abcdefgh")
-          sts = trace cfg ws 5 0.1 2500
+          -- No letter starts more than two Words on screen, so 100 Enemies
+          -- never fit: the field is emptied after every Tick (all Killed).
+          cleared st = st { enemies = [] }
+          sts = scanl (\st i -> step cfg testWords i (cleared st)) (step cfg testWords (Start 5 emptySave) initialState)
+            (ticksOf (\i -> 100 + 0.1 * i) 2500)
           afterN n = [ st | st <- sts, totalSpawned st == n ]
       assertNear "spawn 1" 1e-12 2 (spawnInterval defaultSettings 1)
       assertNear "spawn 100" 1e-9 0.7 (spawnInterval defaultSettings 100)
@@ -184,7 +192,7 @@ tierTests = TestLabel "tiers" $ TestList
           spawnedIn b 3 @?= 100
           c.currentTier @?= 4
           spawnedIn c 4 @?= 1
-          map (.enemyTier) (drop 100 c.enemies) @?= [4]
+          map (.enemyTier) c.enemies @?= [4]
         _ -> assertFailure "not enough spawns"
 
   , "the ramp restarts at each Tier" ~: do
@@ -303,14 +311,14 @@ wordTests = TestLabel "words in play" $ TestList
       assertBool "Enemies" (length st.enemies > 10)
       mapM_ (\e -> T.length e.enemyWord @?= e.enemyTier) st.enemies
 
-  , "a bucket smaller than the Enemies needed defers the spawn: never a duplicate, never a crash" ~: do
+  , "a bucket smaller than the Enemies needed owes the spawn: never a duplicate, never a crash" ~: do
       let cfg = tinyCfg { firstTier = 5, lastTier = 5, intervalStart = 0.5, intervalEnd = 0.5 }
           sts = trace cfg testWords 3 0.05 2000
           final = last sts
       length final.enemies @?= 8 -- the 8 five-letter Words
       length (nub (map (.enemyWord) final.enemies)) @?= 8
       totalSpawned final @?= 8
-      assertBool "time keeps being owed" (final.sinceSpawn > 0.5)
+      final.spawnOwed @?= True
 
   , "a Tier with no Words spawns nothing and does not crash" ~: do
       let cfg = tinyCfg { firstTier = 7, lastTier = 7 }
@@ -328,30 +336,288 @@ wordTests = TestLabel "words in play" $ TestList
           (gone, st1) = freed
           st2 = foldl' (flip (step cfg testWords)) st1 (ticksOf (\i -> 1000 + i * 0.05) 60)
       assertBool "respawned the freed Word" (gone `elem` map (.enemyWord) st2.enemies)
+  ]
 
-  , "first letters on screen are distinct when the lookahead allows it" ~: do
-      let letters = "abcdefgh"
-          ws = mkWords (concat [ [ T.pack (c : s) | s <- ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh"] ] | c <- letters ])
-          cfg = tinyCfg { firstTier = 3, lastTier = 3, enemiesPerTier = 200, intervalStart = 0.5, intervalEnd = 0.5, wordLookahead = 50 }
-          st = runTicks cfg ws 11 0.05 84
-          firsts = map (T.take 1 . (.enemyWord)) st.enemies
-      length firsts @?= 8
-      length (nub firsts) @?= 8
+-- | The three places (first spawned, middle, last) for a letter's Word.
+orders :: [(Text, Text, Text)]
+orders = [("ant", "bee", "cat"), ("cat", "ant", "bee"), ("bee", "cat", "ant")]
 
-  , "with wordLookahead 0 (off) the same Round repeats first letters" ~: do
-      let letters = "abcdefgh"
-          ws = mkWords (concat [ [ T.pack (c : s) | s <- ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh"] ] | c <- letters ])
-          cfg = tinyCfg { firstTier = 3, lastTier = 3, enemiesPerTier = 200, intervalStart = 0.5, intervalEnd = 0.5, wordLookahead = 0 }
-          st = runTicks cfg ws 11 0.05 84
-          firsts = map (T.take 1 . (.enemyWord)) st.enemies
-      length firsts @?= 8
-      assertBool "some first letter repeats" (length (nub firsts) < 8)
+-- | Three-letter Words, four for each of the letters a, b and c, and four-letter
+-- Words for a to d.
+abcWords :: Words
+abcWords = mkWords
+  ( ["ant", "apt", "arm", "ash", "bat", "bed", "bee", "bud", "cab", "cat", "cow", "cub"]
+  <> ["axle", "bear", "cart", "door"] )
+
+-- | One Tier, a spawn every second.
+ruleCfg :: Settings
+ruleCfg = tinyCfg { firstTier = 3, lastTier = 3, intervalStart = 1, intervalEnd = 1 }
+
+-- | An Enemy at a distance to the right of the Player.
+enemyOn :: Int -> Double -> Text -> Enemy
+enemyOn i d w = Enemy i (Vec2 d 0) w (T.length w)
+
+-- | A Round with these Enemies on screen and a spawn falling due at the Tick
+-- time 100.
+dueWith :: Seed -> [Enemy] -> GameState
+dueWith seed es = (step ruleCfg abcWords (Start seed emptySave) initialState)
+  { enemies = es, nextEnemyId = 100, lastTime = Just 100, sinceSpawn = 1 }
+
+-- | The start letter of the Word spawned by a Tick ('Nothing': no spawn).
+spawnedLetter :: Double -> GameState -> Maybe Char
+spawnedLetter t st = case drop (length st.enemies) (step ruleCfg abcWords (Tick t) st).enemies of
+  [e] -> Just (T.head e.enemyWord)
+  _ -> Nothing
+
+-- | The start letters spawned over several seeds with these Enemies on screen.
+lettersOver :: [Enemy] -> [Maybe Char]
+lettersOver es = nub [ spawnedLetter 100 (dueWith seed es) | seed <- [1 .. 30] ]
+
+-- | Types the Word of the Enemy a first letter Focuses (the closest with it).
+killClosest :: Settings -> Words -> Char -> GameState -> GameState
+killClosest cfg ws c st = case focusedEnemy focused of
+  Just e -> foldl' (flip (step cfg ws . Key)) focused (T.unpack (T.drop 1 e.enemyWord))
+  Nothing -> st
+  where focused = step cfg ws (Key c) st
+
+firstLetters :: GameState -> [Char]
+firstLetters st = map (T.head . (.enemyWord)) st.enemies
+
+-- | At most two Words on screen start with a letter, and no two are equal.
+screenHolds :: GameState -> Bool
+screenHolds st =
+  all (\c -> length (filter (== c) (firstLetters st)) <= 2) (firstLetters st)
+  && length (nub ws) == length ws
+  where ws = map (.enemyWord) st.enemies
+
+startLetterTests :: Test
+startLetterTests = TestLabel "start letters" $ TestList
+  [ "an Available Letter is taken before any repeat, however close the others" ~:
+      lettersOver [ enemyOn 0 20 "ant", enemyOn 1 3 "bee" ] @?= [Just 'c']
+
+  , "the letter repeated is the closest Enemy's, neither the first nor the last spawned" ~:
+      sequence_
+        [ lettersOver [ enemyOn 0 20 first, enemyOn 1 5 closest, enemyOn 2 12 lastOne ] @?= [Just (T.head closest)]
+        | (first, closest, lastOne) <- orders ]
+
+  , "the closest is read from the positions, not from the order of the Enemies" ~:
+      lettersOver [ enemyOn 2 12 "cat", enemyOn 1 5 "bee", enemyOn 0 20 "ant" ] @?= [Just 'b']
+
+  , "a tie in the distance goes to the earlier spawn" ~: do
+      let tie i w j v = [ enemyOn 0 20 "ant", Enemy i (Vec2 5 0) w 3, Enemy j (Vec2 0 (-5)) v 3 ]
+      lettersOver (tie 1 "bee" 2 "cat") @?= [Just 'b']
+      lettersOver (tie 1 "cat" 2 "bee") @?= [Just 'c']
+      -- and the list's order does not decide
+      lettersOver (tie 2 "cat" 1 "bee") @?= [Just 'b']
+
+  , "distances equal to a millionth of a unit tie, as for Focus" ~:
+      lettersOver [ enemyOn 0 20 "ant", enemyOn 1 (5 + 1e-9) "bee", enemyOn 2 5 "cat" ] @?= [Just 'b']
+
+  , "the distance is the one at the spawn, after the Tick's movement" ~: do
+      -- Enemy 2 is parked; Enemy 1 reaches contact in this Tick, so they tie
+      let es = [ enemyOn 0 20 "ant", enemyOn 1 1.15 "bee", enemyOn 2 contactDistance "cat" ]
+          due seed = (dueWith seed es) { sinceSpawn = 0.9375 }
+      nub [ spawnedLetter 100.0625 (due seed) | seed <- [1 .. 30] ] @?= [Just 'b']
+
+  , "a letter with no Word of the Tier's length is skipped for the next closest" ~:
+      lettersOver [ enemyOn 0 20 "ant", enemyOn 1 3 "door", enemyOn 2 5 "bee", enemyOn 3 12 "cat" ] @?= [Just 'b']
+
+  , "Words of every Tier on screen count" ~: do
+      lettersOver [ enemyOn 0 20 "bear", enemyOn 1 3 "cart" ] @?= [Just 'a']
+      lettersOver [ enemyOn 0 3 "bear", enemyOn 1 4 "bush", enemyOn 2 9 "cart", enemyOn 3 12 "ant" ] @?= [Just 'c']
+
+  , "no letter starts more than two Words: nothing spawns" ~:
+      lettersOver [ enemyOn 0 3 "ant", enemyOn 1 4 "apt", enemyOn 2 5 "bat", enemyOn 3 6 "bee", enemyOn 4 7 "cat", enemyOn 5 8 "cow" ]
+        @?= [Nothing]
+
+  , "first letters are distinct until they run out, then repeat the closest first, up to the limit" ~:
+      sequence_
+        [ do
+            let ws = mkWords (lettered "abcdefgh" ["aa", "bb", "cc"])
+                cfg = tinyCfg { firstTier = 3, lastTier = 3, enemiesPerTier = 200, intervalStart = 0.5, intervalEnd = 0.5 }
+                st = runTicks cfg ws seed 0.05 600
+                (once, again) = splitAt 8 (firstLetters st)
+            sort once @?= "abcdefgh"
+            -- without Kills the closest Enemy is the earliest spawned
+            again @?= once
+            assertBool "no equal Words" (screenHolds st)
+        | seed <- [1 .. 20] ]
+
+  , "the same holds with the closest Enemies parked on the Player" ~:
+      sequence_
+        [ do
+            let ws = mkWords (lettered "abcdefgh" ["aa", "bb"])
+                cfg = tinyCfg { firstTier = 3, lastTier = 3, enemiesPerTier = 200, intervalStart = 5, intervalEnd = 5, enemySpeed = 5 }
+                st = runTicks cfg ws seed 0.1 1000
+                (once, again) = splitAt 8 (firstLetters st)
+            length st.enemies @?= 16
+            assertBool "the first eight are parked" (all (\e -> distanceToPlayer st e < contactDistance + 1e-6) (take 8 st.enemies))
+            again @?= once
+        | seed <- [1 .. 5] ]
+
+  , "after a Kill a Repeated Letter can be repeated again" ~: do
+      -- a is used twice; of the others b is the closest
+      let st = dueWith 1 [ enemyOn 0 3 "ant", enemyOn 1 2 "apt", enemyOn 2 6 "bee", enemyOn 3 9 "cat" ]
+          killed = killClosest ruleCfg abcWords 'a' st
+      spawnedLetter 100 st @?= Just 'b'
+      map (.enemyWord) killed.enemies @?= ["ant", "bee", "cat"]
+      nub [ spawnedLetter 100 (killClosest ruleCfg abcWords 'a' (dueWith seed st.enemies)) | seed <- [1 .. 30] ] @?= [Just 'a']
+
+  , "after a Kill a letter with no Word left on screen is available again" ~: do
+      -- b, the closest, would be repeated; killing the only a-Word frees a
+      let es = [ enemyOn 0 9 "ant", enemyOn 1 2 "bee", enemyOn 2 6 "cat" ]
+          killed seed = killClosest ruleCfg abcWords 'a' (dueWith seed es)
+      lettersOver es @?= [Just 'b']
+      map (.enemyWord) (killed 1).enemies @?= ["bee", "cat"]
+      nub [ spawnedLetter 100 (killed seed) | seed <- [1 .. 30] ] @?= [Just 'a']
+
+  , "a Repeated Letter is available only when both its Words are gone" ~: do
+      let es = [ enemyOn 0 3 "ant", enemyOn 1 2 "apt", enemyOn 2 6 "bee", enemyOn 3 9 "bud", enemyOn 4 12 "cat" ]
+          both seed = killClosest ruleCfg abcWords 'a' (killClosest ruleCfg abcWords 'a' (dueWith seed es))
+      lettersOver es @?= [Just 'c']
+      nub [ spawnedLetter 100 (both seed) | seed <- [1 .. 30] ] @?= [Just 'a']
+
+  , "every spawn of Rounds with Kills follows the rule (an independent reading of it)" ~: do
+      let tallies = [ checkRound seed | seed <- [1 .. 25] ]
+      mapM_ (\(bad, _) -> bad @?= []) tallies
+      -- the Rounds reach every case
+      let total f = sum (map (f . snd) tallies)
+      assertBool "Available Letter spawns" (total (\(a, _, _) -> a) > 100)
+      assertBool "repeat spawns" (total (\(_, r, _) -> r) > 100)
+      assertBool "Ticks with a spawn owed" (total (\(_, _, o) -> o) > 100)
+  ]
+
+-- | The list of 'checkRound': seven start letters with one to five Words of each
+-- length, so letters run out, have no Word and exhaust the bag.
+unevenList :: [Text]
+unevenList = concat
+  [ lettered "a" ["aa", "bb", "cc", "dd", "ee"], lettered "b" ["aa", "bb", "cc", "dd"]
+  , lettered "c" ["aa", "bb", "cc"], lettered "d" ["aa", "bb"], lettered "e" ["aa"]
+  , lettered "a" ["aaa"], lettered "d" ["aaa", "bbb"], lettered "f" ["aaa", "bbb"]
+  , lettered "g" ["aaa"] ]
+
+-- | A Round of two Tiers with a Kill every few Ticks, checking every Tick
+-- against the rule as the spec words it. Gives the breaches, and how many
+-- spawns took an Available Letter, how many repeated one and how many Ticks
+-- ended with a spawn owed.
+checkRound :: Seed -> ([String], (Int, Int, Int))
+checkRound seed = go (0 :: Int) (step cfg ws (Start seed emptySave) initialState) [] (0, 0, 0)
+  where
+    ws = mkWords unevenList
+    cfg = tinyCfg { firstTier = 3, lastTier = 4, enemiesPerTier = 40, intervalStart = 0.5, intervalEnd = 0.5, enemySpeed = 3 }
+    go i st bad tally@(a, r, o)
+      | i > 1500 = (bad, tally)
+      | otherwise =
+          let ticked = step cfg ws (Tick (100 + 0.125 * fromIntegral i)) st
+              new = drop (length st.enemies) ticked.enemies
+              -- the other Enemies where they are at the spawn
+              others = take (length st.enemies) ticked.enemies
+              used = map (T.head . (.enemyWord)) others
+              words' = map (.enemyWord) others
+              tierList = [ w | w <- unevenList, T.length w == st.currentTier ]
+              free c = any (\w -> T.head w == c && w `notElem` words') tierList
+              available = [ c | c <- nub (map T.head tierList), c `notElem` used ]
+              repeats = [ T.head e.enemyWord
+                        | e <- sortOn (\e -> (distanceKey ticked e, e.enemyId)) others
+                        , let c = T.head e.enemyWord, length (filter (== c) used) == 1, free c ]
+              allowed c
+                | not (null available) = c `elem` available
+                | otherwise = take 1 repeats == [c]
+              breach msg = [ "seed " <> show seed <> " tick " <> show i <> ": " <> msg ]
+              (bad', tally') = case new of
+                [e] ->
+                  let c = T.head e.enemyWord
+                  in ( [ b | not (allowed c && e.enemyWord `elem` tierList && e.enemyWord `notElem` words'), b <- breach ("spawned " <> T.unpack e.enemyWord) ]
+                     , if null available then (a, r + 1, o) else (a + 1, r, o) )
+                [] ->
+                  ( [ b | ticked.spawnOwed, not (null available && null repeats), b <- breach "owed though a Word could be drawn" ]
+                  , if ticked.spawnOwed then (a, r, o + 1) else tally )
+                _ -> (breach "two spawns in a Tick", tally)
+              -- Kill one Enemy now and then, a different place in the list each time
+              killed = case drop ((i * 7) `mod` max 1 (length ticked.enemies)) ticked.enemies of
+                e : _ | i `mod` 6 == 5 -> killClosest cfg ws (T.head e.enemyWord) ticked
+                _ -> ticked
+              held = [ b | not (screenHolds killed), b <- breach "three Words of a letter, or equal Words" ]
+          in go (i + 1) killed (bad <> bad' <> held) tally'
+
+-- | Six Enemies fill the letters a, b and c; Tiers of seven.
+owedCfg :: Settings
+owedCfg = tinyCfg { firstTier = 3, lastTier = 4, enemiesPerTier = 7, intervalStart = 1, intervalEnd = 1, maxTickDt = 0.5 }
+
+-- | A Round that has had a spawn owed for a long time, and its last Tick time.
+blocked :: (GameState, Double)
+blocked = (runTicks owedCfg abcWords 3 0.125 320, 140)
+
+-- | Ticks 0.125 s apart after a time; gives the states.
+tickOn :: Double -> Int -> GameState -> [GameState]
+tickOn t0 n st = drop 1 (scanl (\s i -> step owedCfg abcWords (Tick (t0 + 0.125 * fromIntegral i)) s) st [1 .. n])
+
+owedTests :: Test
+owedTests = TestLabel "owed spawns" $ TestList
+  [ "while nothing can spawn the Tier counters, ids, bags and generator stay" ~: do
+      let (st, t) = blocked
+          later = last (tickOn t 400 st)
+      length st.enemies @?= 6
+      sort (firstLetters st) @?= "aabbcc"
+      st.spawnOwed @?= True
+      later.spawnOwed @?= True
+      (totalSpawned later, spawnedIn later 3, later.currentTier, later.nextEnemyId) @?= (6, 6, 3, 6)
+      later.bags @?= st.bags
+      later.rng @?= st.rng
+
+  , "the owed spawn is made on the first Tick a Word can be drawn, and not by the Kill itself" ~: do
+      let (st, t) = blocked
+          killed = killClosest owedCfg abcWords 'b' st
+      length killed.enemies @?= 5
+      totalSpawned killed @?= 6
+      -- even a Tick with dt 0
+      let next = step owedCfg abcWords (Tick t) killed
+      totalSpawned next @?= 7
+      next.spawnOwed @?= False
+      next.sinceSpawn @?= 0
+      (next.currentTier, spawnedIn next 3) @?= (4, 7)
+
+  , "only one spawn is owed: the next comes a full interval after it, not in a burst" ~: do
+      let (st, t) = blocked
+          freed = foldl' (flip (killClosest owedCfg abcWords)) st ("abc" :: String)
+          -- 24 Ticks: the third spawn ends Tier 3, and a fourth would be due on
+          -- the 25th with Tier 4's letter d free
+          sts = freed : tickOn t 24 freed
+          totals = map totalSpawned sts
+          spawnTicks = [ i | (i, a, b) <- zip3 [1 :: Int ..] totals (drop 1 totals), b > a ]
+      length freed.enemies @?= 3
+      -- 1 s is 8 Ticks
+      spawnTicks @?= [1, 9, 17]
+
+  , "a spawn made on time keeps the time past its wait" ~: do
+      let sts = trace ruleCfg { maxTickDt = 0.5 } testWords 1 0.375 12
+      -- due at 1, 2, 3 and 4 s; Tick i is at 0.375 i s
+      spawnTimes sts @?= [3, 6, 8, 11]
+
+  , "a paused Round does not make the owed spawn" ~: do
+      let (st, t) = blocked
+          killed = step owedCfg abcWords Blur (killClosest owedCfg abcWords 'a' st)
+      totalSpawned (last (tickOn t 20 killed)) @?= 6
   ]
 
 determinismTests :: Test
 determinismTests = TestLabel "determinism" $ TestList
   [ "the same seed and inputs give the same states" ~:
       trace tinyCfg testWords 77 0.05 1500 @?= trace tinyCfg testWords 77 0.05 1500
+
+  , "a seed gives a fixed sequence of Words, with Kills freeing letters on the way" ~: do
+      let cfg = ruleCfg { intervalStart = 0.5, intervalEnd = 0.5 }
+          play seed = go (0 :: Int) (step cfg abcWords (Start seed emptySave) initialState)
+          go i st
+            | i > 800 = []
+            | otherwise =
+                let ticked = step cfg abcWords (Tick (100 + 0.125 * fromIntegral i)) st
+                    new = map (.enemyWord) (drop (length st.enemies) ticked.enemies)
+                    next = if i `mod` 9 == 8 then killClosest cfg abcWords ("abc" !! (i `mod` 3)) ticked else ticked
+                in new <> go (i + 1) next
+      assertBool "many spawns" (length (play 5) > 50)
+      play 5 @?= play 5
+      assertBool "another seed, another sequence" (play 5 /= play 6)
 
   , "another seed gives another game" ~: do
       let a = runTicks tinyCfg testWords 1 0.05 1500

@@ -53,14 +53,13 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 28 numbers and 14 colours (spec section 11)" ~:
-      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (28, 14)
+  , "there are 27 numbers and 14 colours (spec section 11, less the Word lookahead)" ~:
+      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (27, 14)
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "defaults match spec sections 9 and 11" ~: do
       defaultSettings.startingLives @?= 3
       defaultSettings.shotDuration @?= 0.12
       defaultSettings.maxTickDt @?= 0.1
-      defaultSettings.wordLookahead @?= 10
       defaultSettings.tier3Colour @?= "#5ec8e5"
       defaultSettings.shotEndColour @?= "#ff3b3b"
   , "the game-improvements defaults: zoomed out, longer Tiers, denser spawning" ~: do
@@ -174,7 +173,7 @@ settingsTests = TestLabel "settings" $ TestList
 
   , "codec round trip, defaults" ~: decodeSettings (encodeSettings defaultSettings) @?= defaultSettings
   , "codec round trip, edited" ~:
-      let s = edit "intervalStart" 4.25 $ edit "wordLookahead" 0 $ edit "plusSpreadRadius" 1.5
+      let s = edit "intervalStart" 4.25 $ edit "spawnRadius" 0 $ edit "plusSpreadRadius" 1.5
                 $ edit "plusStagger" 0.31 $ edit "plusStaggerMax" 3.25
                 $ edit "wordPlateOpacity" 0.75 $ setColour (col "tier5Colour") "#102030" defaultSettings
       in decodeSettings (encodeSettings s) @?= s
@@ -186,6 +185,14 @@ settingsTests = TestLabel "settings" $ TestList
   , "a saved record that still holds the removed plusDrawCap loads, ignoring it" ~:
       decodeSettings "{\"version\":1,\"plusDrawCap\":5,\"startingLives\":5,\"plusHold\":0.3}"
         @?= (edit "plusHold" 0.3 (edit "startingLives" 5 defaultSettings))
+  , "the Word lookahead setting is gone: no field, and not in the stored record" ~: do
+      [ f.fieldKey | f <- fields, f.fieldKey == "wordLookahead" || f.fieldLabel == "Word lookahead" ] @?= []
+      lookupKey "wordLookahead" (encodeSettings defaultSettings) @?= Nothing
+  , "a saved record that still holds the removed wordLookahead loads, ignoring it" ~:
+      sequence_
+        [ decodeSettings ("{\"version\":" <> v <> ",\"wordLookahead\":" <> x <> ",\"startingLives\":5,\"plusHold\":0.3}")
+            @?= edit "plusHold" 0.3 (edit "startingLives" 5 defaultSettings)
+        | v <- ["1", "2"], x <- ["0", "10", "50", "\"ten\""] ]
   , "garbage text gives the defaults" ~: decodeSettings "not json{" @?= defaultSettings
   , "a non-object gives the defaults" ~: decodeSettings "[1,2]" @?= defaultSettings
   , "an empty object (no version) gives the defaults" ~: decodeSettings "{}" @?= defaultSettings

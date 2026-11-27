@@ -45,6 +45,11 @@ With the real list hardly any Word starts with "x", so the limit is about 50 Ene
 
 **Setting removed.** `wordLookahead` ("Word lookahead") goes, with its field and range. A saved settings record that still holds it loads, ignoring the key; the settings version does not change.
 
+Decided while building (ticket 02):
+
+- **"At the moment of the spawn"** is after the Enemies have moved in that Tick; distances are compared as for Focus (to a millionth of a unit, then the earlier spawn).
+- **Paused.** A paused Round makes no spawn, an owed one included; the first running Tick that can draw a Word does.
+
 ## Unchanged
 
 No two equal Words on screen. The closest Enemy wins when a key matches several Words. Selection is deterministic for a seed, and the word list is a parameter of `step`. How Words are drawn does not change.

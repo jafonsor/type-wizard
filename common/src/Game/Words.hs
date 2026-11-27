@@ -1,20 +1,30 @@
--- | Word selection (spec section 10): the word list as per-length buckets, and
--- one shuffled bag per Tier. Pure: the shuffle runs on a splitmix generator
--- that the caller threads, so a fixed seed gives a fixed sequence.
+-- | Word selection (better-words spec section 2): the word list as per-length
+-- buckets, and one shuffled bag per Tier. Pure: the shuffle runs on a splitmix
+-- generator that the caller threads, so a fixed seed gives a fixed sequence.
 --
--- Rules of 'drawWord', in order:
+-- A Word's start letter is its first letter. 'drawWord' picks a Word of the
+-- Tier's length by the start letters of the Words on screen (of every Tier):
 --
--- 1. Words already on screen are skipped (they stay in the bag for later).
--- 2. Among the next @1 + lookahead@ eligible Words, the first whose first
---    letter matches no on-screen Word wins; if none does, the first eligible
---    Word wins (best effort). @lookahead = 0@ turns this off.
--- 3. A bag with no eligible Word is reshuffled from the whole bucket. The
---    reshuffle moves the 'recentCap' most recent draws (at most the bucket
---    size less one) to the back, so a Word is not drawn again right away
---    (the guard is best effort: step 2 may still reach back into them).
--- 4. If even a fresh bag has no eligible Word (every Word of that length is
---    on screen, or there are none) the draw fails with 'Nothing' and the
---    caller defers the spawn. A duplicate on screen never happens.
+-- 1. /Available Letters/ (no Word on screen starts with them): the next Word in
+--    the bag that starts with any of them. This picks letter and Word in one
+--    step, so a letter with more Words comes up more often.
+-- 2. Otherwise a letter is repeated: of the letters that start exactly one Word
+--    on screen, the one of the closest Enemy, and the next Word in the bag with
+--    that letter. A letter with no Word of this length off screen is skipped for
+--    the next closest. This step is also taken when there are Available Letters
+--    but none has a Word of this length.
+-- 3. No letter starts more than two Words on screen. If no letter can be used,
+--    the draw fails with 'Nothing' and the caller owes the spawn. Two equal
+--    Words are never on screen.
+--
+-- Nothing but the Words on screen records which letters are in use, so a Word
+-- that leaves the screen releases its letter by itself.
+--
+-- /The bag./ The Words passed over stay in the queue, in order. When the queue
+-- holds no Word for the letters being tried but the Tier's list does, the whole
+-- bucket is reshuffled. The reshuffle moves the 'recentCap' most recent draws
+-- (at most the bucket size less one) to the back, so a Word is not drawn again
+-- right away (best effort: a draw may still reach them when only they fit).
 module Game.Words
   ( Words
   , mkWords
@@ -28,10 +38,11 @@ module Game.Words
 
 import Data.Containers.ListUtils (nubOrd)
 import Data.Foldable (find)
-import Data.Maybe (fromMaybe)
 import Data.IntMap.Strict (IntMap)
 import Data.IntMap.Strict qualified as IntMap
-import Data.List (delete, mapAccumL, partition, sortOn)
+import Data.List (mapAccumL, partition, sortOn)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -39,7 +50,17 @@ import Data.Text qualified as T
 import System.Random.SplitMix (SMGen, nextWord64)
 
 -- | The word list, as buckets by length (the Tier).
-newtype Words = Words (IntMap [Text])
+newtype Words = Words (IntMap Bucket)
+  deriving stock (Eq, Show)
+
+-- | The Words of one length, in the list's order, and the same Words by start
+-- letter. The second is built on the first draw that needs it and answers "has
+-- this letter a Word off screen?" without walking the bucket, which a spawn that
+-- cannot be made asks on every Tick.
+data Bucket = Bucket
+  { bucketWords :: [Text]
+  , bucketByLetter :: Map Char [Text]
+  }
   deriving stock (Eq, Show)
 
 -- | Builds the buckets. Blank entries and repeated Words are dropped; order
@@ -49,12 +70,23 @@ newtype Words = Words (IntMap [Text])
 -- may be quadratic: repeats are found through a set, and each bucket is built
 -- back to front (appending to its end would walk it once per Word).
 mkWords :: [Text] -> Words
-mkWords ws = Words (IntMap.fromListWith (<>) [ (T.length w, [w]) | w <- reverse unique ])
-  where unique = nubOrd (filter (not . T.null) ws)
+mkWords ws = Words (IntMap.map mkBucket byLength)
+  where
+    unique = nubOrd (filter (not . T.null) ws)
+    byLength = IntMap.fromListWith (<>) [ (T.length w, [w]) | w <- reverse unique ]
+
+mkBucket :: [Text] -> Bucket
+mkBucket ws = Bucket ws (Map.fromListWith (<>) [ (c, [w]) | w <- reverse ws, Just c <- [startLetter w] ])
+
+startLetter :: Text -> Maybe Char
+startLetter = fmap fst . T.uncons
+
+lookupBucket :: Words -> Int -> Bucket
+lookupBucket (Words m) n = IntMap.findWithDefault (mkBucket []) n m
 
 -- | The Words of one length (empty when there are none).
 bucket :: Words -> Int -> [Text]
-bucket (Words m) n = IntMap.findWithDefault [] n m
+bucket ws n = (lookupBucket ws n).bucketWords
 
 -- | The Words still to draw, in order, and the latest draws (most recent first).
 data Bag = Bag { bagQueue :: [Text], bagRecent :: [Text] }
@@ -74,23 +106,34 @@ shuffle g xs = (map snd (sortOn fst keyed), g')
   where
     (g', keyed) = mapAccumL (\gen x -> let (k, gen') = nextWord64 gen in (gen', (k, x))) g xs
 
--- | Draws a Word of the bucket for a Tier. Arguments: the lookahead
--- ('Settings.wordLookahead'), the bucket, the Words on screen, the bag.
-drawWord :: Int -> [Text] -> Set Text -> Bag -> SMGen -> Maybe (Text, Bag, SMGen)
-drawWord lookahead pool onScreen bag0 g0
-  | null pool = Nothing
-  | Just (w, bag') <- pick bag0 = Just (w, bag', g0)
-  | otherwise =
-      let (bag1, g1) = refill pool bag0 g0
-      in (\(w, bag') -> (w, bag', g1)) <$> pick bag1
+-- | Draws a Word of one length. Arguments: the word list, the length (the
+-- Tier), the Words on screen with /the closest Enemy's first/ (a tie in the
+-- distance: the earlier spawn first), that Tier's bag and the generator. The
+-- generator moves only when the bag is reshuffled.
+drawWord :: Words -> Int -> [Text] -> Bag -> SMGen -> Maybe (Text, Bag, SMGen)
+drawWord ws len onScreen bag g = do
+  -- The first step that has a Word in the Tier's list decides the letters; the
+  -- bag only decides which of their Words comes next.
+  letters <- find (any hasFreeWord) (available : map Set.singleton repeatable)
+  case takeNext letters bag of
+    Just (w, bag') -> Just (w, bag', g)
+    Nothing ->
+      let (full, g') = refill pool.bucketWords bag g
+      in (\(w, bag') -> (w, bag', g')) <$> takeNext letters full
   where
-    firsts = Set.map (T.take 1) onScreen
-    pick bag = case filter (`Set.notMember` onScreen) bag.bagQueue of
-      [] -> Nothing
-      eligible@(e : _) ->
-        let window = take (1 + max 0 lookahead) eligible
-            chosen = fromMaybe e (find ((`Set.notMember` firsts) . T.take 1) window)
-        in Just (chosen, Bag (delete chosen bag.bagQueue) (take recentCap (chosen : bag.bagRecent)))
+    pool = lookupBucket ws len
+    shown = Set.fromList onScreen
+    uses = Map.fromListWith (+) [ (c, 1 :: Int) | w <- onScreen, Just c <- [startLetter w] ]
+    available = Map.keysSet pool.bucketByLetter `Set.difference` Map.keysSet uses
+    repeatable = [ c | w <- onScreen, Just c <- [startLetter w], Map.lookup c uses == Just 1 ]
+    hasFreeWord c = any (`Set.notMember` shown) (Map.findWithDefault [] c pool.bucketByLetter)
+    -- The first Word of the queue with one of the letters, off screen.
+    takeNext :: Set Char -> Bag -> Maybe (Text, Bag)
+    takeNext letters b = case break fits b.bagQueue of
+      (passed, w : rest) -> Just (w, Bag (passed <> rest) (take recentCap (w : b.bagRecent)))
+      (_, []) -> Nothing
+      where
+        fits w = any (`Set.member` letters) (startLetter w) && w `Set.notMember` shown
 
 -- | A new shuffled bag of the whole bucket, the recent draws at the back.
 refill :: [Text] -> Bag -> SMGen -> (Bag, SMGen)

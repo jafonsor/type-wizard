@@ -69,12 +69,11 @@ idleRows = TestLabel "idle" $ TestList
 
   , "Enemies parked at contact (equal up to rounding) tie: the earliest spawn wins" ~: do
       let st = runTicks tinyCfg testWords 5 0.05 1500
-          parked = [ e | e <- st.enemies, e.enemyTier == 3 ]
+          parked = [ e | e <- st.enemies, distanceToPlayer st e < 1.1 + 1e-6 ]
           firsts = [ T.head e.enemyWord | e <- parked ]
-          shared = [ c | c <- "abcd", length (filter (== c) firsts) >= 2 ]
-      assertBool "enough parked Enemies" (length parked >= 6)
-      assertBool "all parked" (all (\e -> distanceToPlayer st e < 1.1 + 1e-6) parked)
-      assertBool "a letter is shared" (not (null shared))
+          shared = [ c | c <- ['a' .. 'z'], length (filter (== c) firsts) >= 2 ]
+      assertBool "enough parked Enemies" (length parked >= 30)
+      assertBool "letters are shared" (length shared >= 4)
       sequence_
         [ focusOf (press (Key c) st) @?= Focused (minimum [ e.enemyId | e <- parked, T.head e.enemyWord == c ]) 1
         | c <- shared ]

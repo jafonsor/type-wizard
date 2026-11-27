@@ -4,7 +4,7 @@ A top-down typing game in Haskell compiled to wasm (reflex-dom, Obelisk v2). The
 
 ## Layout
 
-- `common`: shared code (`Common.Route`) and the pure game modules (`Game.Settings`, `Game.Save`, `Game.Words`, `Game.State`, `Game.Layout`, `Game.Scene`, `Game.Summary`, `Game.Debug`), with a test-suite (`StateTests` for spawning, `TypingTests` for the typing table, `ScoringTests`, `HitTests` for Hits, Lives, Round end, banking and blur, `SceneTests`, `AnimationTests`, `CameraTests`, `CursorTests`, `FeedbackTests` for the Hit and Streak feedback). `Game.Scene` imports the renderer's types, so `common` depends on `renderer`; `Game.State` and `Game.Words` do not.
+- `common`: shared code (`Common.Route`) and the pure game modules (`Game.Settings`, `Game.Save`, `Game.Words`, `Game.State`, `Game.Layout`, `Game.Scene`, `Game.Summary`, `Game.Debug`), with a test-suite (`WordsTests` for the Word choice, `StateTests` for spawning, `TypingTests` for the typing table, `ScoringTests`, `HitTests` for Hits, Lives, Round end, banking and blur, `SceneTests`, `AnimationTests`, `CameraTests`, `CursorTests`, `FeedbackTests` for the Hit and Streak feedback). `Game.Scene` imports the renderer's types, so `common` depends on `renderer`; `Game.State` and `Game.Words` do not.
 - `renderer`: the 2D renderer library (`Renderer` is the whole interface; `Renderer.Internal` is the pure layer, exposed for tests: its own, and a `common` test that pins the glyph advance), with a test-suite. Its JS executor is `static/src/js/renderer.js`.
 - `frontend`: the browser app (`Frontend`, `Frontend.Page`, `Frontend.Game`, `Frontend.Storage`, `Frontend.Words`, `Frontend.Bench`). `frontend/wasm` and `frontend/js` are Obelisk wrapper packages that cross-compile it.
 - `backend`: a stub that serves the page and its files. No game logic.
@@ -88,9 +88,25 @@ Results of the run for ticket 15 are in `.scratch/type-wizard/issues/15-renderer
 
 `Frontend.Game.gameCanvas` (per visit to the Game page): the render pull, run by JS's rAF once per frame, fires one `Tick` (the Frame time) and, when the viewport aspect changed, an `Aspect`; entering the page fires `Start seed save` (seed from `Date.now()` and `performance.now()`, and the app's current `Save`, see "Scoring"). `mergeWith` joins the inputs into one event, `foldDyn` runs `Game.State.step` over them with the current Settings (read at `Start`, snapshotted in `GameState.roundSettings`), and `performEvent_` on `updated gameState` is the only writer of an `IORef (Maybe GameState)`. The pull peeks that cell (`Nothing` before the first state, then a fresh `buildScene` every frame). Never an `MVar`.
 
-`step` so far: Start, Tick (spawn along the per-Tier ramp, move, park at 1.1), Aspect, and typing (`Key c`, `Tab`; see "Typing"). Words: one shuffled bag per Tier (`Game.Words`); a spawn is deferred when every Word of the Tier's length is on screen.
+`step` so far: Start, Tick (spawn along the per-Tier ramp, move, park at 1.1), Aspect, and typing (`Key c`, `Tab`; see "Typing"). The Word of a new Enemy is chosen by its start letter (see "Words and start letters").
 
 Dev hook: open the Game page with `?hook` (for example `http://localhost:8765/type-wizard/?hook`) and read `window.TypeWizardGame.state()` for a JSON summary of the state (phase, tier, spawned counts, Enemies with word, tier, x, y, distance, and for typing: `focus` (`{enemy, k}` or `null`), `locked`, `correct`, `wrong`, `typos`, `kills`, `accuracy` in percent, `wpm`; for scoring: `streak`, `bonus`, `roundPoints`, `longestStreak`, `meter` (0 to under 1), `totalPoints` (as carried in from the Save), `groupCompletedAt` (Round time of the latest group-completing Kill, or `null`); for Hits and Round end: `lives`, `graceActive`, `graceRemaining` (seconds, or `null`), `paused`, `windowFocused`, `roundTime`, and `roundResult` (`null` until Over, then `{points, totalPoints, wpm, accuracy, kills, longestStreak, streak}`)). Without `?hook` nothing is written. To make a quick run set `localStorage['typewizard.settings']` (for example `{"version":2,"intervalStart":0.6,"intervalEnd":0.6,"enemySpeed":5,"enemiesPerTier":10,"lastTier":4}`) before the page loads.
+
+### Words and start letters
+
+A new Enemy's Word has the current Tier's length, and its first letter (the start letter) depends on the Words on screen, of every Tier. `Game.Words.drawWord` takes those Words with the closest Enemy's first:
+
+1. While some Available Letter (one that no Word on screen starts with) has a Word of that length, the next Word in the Tier's bag that starts with any Available Letter is taken. Letter and Word are picked in one step, so a letter with more Words comes up more often.
+2. Otherwise a letter is repeated: of the letters that start exactly one Word on screen, the one of the closest Enemy at that moment (after the Tick's movement; compared as for Focus, so a tie goes to the earlier spawn), and the next Word in the bag with it. A letter with no Word of that length off screen is skipped for the next closest.
+3. No letter starts more than two Words on screen, and no two Words on screen are equal. If no letter can be used, nothing spawns.
+
+There is no record of the letters in use: they follow from the Words on screen, so a Kill releases its letter.
+
+**The bag.** One shuffled bag per Tier, held in `GameState.bags` and shuffled with the Round's seeded generator, so a seed gives a fixed sequence of Words for the same inputs. Words passed over stay in the queue, in order. The whole bucket is reshuffled only when the queue holds no Word for the letters being tried and the Tier's list does; the 10 latest draws go to the back (best effort). With the embedded list, apart from a Tier's first draw, this does not happen below about 20 Enemies on screen; above that, letters with one or two Words of a length (`q` and `z` in Tier 3) can be the only ones left and bring a reshuffle.
+
+**Owed spawn.** When a spawn falls due and no Word can be drawn, `spawnOwed` is set and every Tick tries again; the Tier counters do not move. Only that one spawn is owed: it is made on the first Tick a Word can be drawn, and the next follows a full spawn interval later. With the embedded list (no Word starts with `x`) the limit is 49 Enemies in Tier 3 and 50 in later Tiers. Each Tier's bucket keeps its Words by start letter too, so a Tick with a spawn owed does not walk the list.
+
+Spec: `.scratch/better-words/spec.md` section 2. Tests: `common/test/WordsTests.hs` and the "start letters" and "owed spawns" groups of `common/test/StateTests.hs`.
 
 ### Typing
 
@@ -166,7 +182,7 @@ Two more start-time records in `GameState`, on the Camera's and the Kill records
 
 `Game.Scene.cursorNodes` evaluates it at `Frame.time` and draws six `Square`s (two brackets, each a bar plus two arms pointing at the Enemy) around the Enemy's current position, after all Words and before the kill animations. Constants in `Game.Layout`: bar height `enemySize + 0.5`, rest half-gap `enemySize / 2 + 0.25` (bar centre line to the Enemy's centre), arm length 0.25, thickness 0.1. `cursorScaleAt cfg t record` is the factor on the half-gap only (sizes do not scale): from `cursorSnapScale` closing to 1 over `cursorSnapTime` with `1 - (1 - p)^2`, then `1 + cursorPulseAmount * sin (2 pi s / cursorPulsePeriod)` with `s` the time since the snap ended (continuous at the join). Colour is `letterTypedColour` while Focused and `letterLockColour` while Locked. A dying Enemy has no Focus, so it is drawn without a Cursor. The brackets reach 0.75 below the Enemy's centre and the top of the Word's text is 0.8 below it (see "Draw Order"), so they never cross the Focused Word, during the snap-in and the pulse included (only the gap animates). They are above every Word, so they can cross another Enemy's.
 
-The four Animation settings are `cursorSnapTime` 0.15 (0.05 to 1), `cursorSnapScale` 2.5 (1 to 5), `cursorPulseAmount` 0.06 (0 to 0.3) and `cursorPulsePeriod` 0.8 (0.2 to 3); the Settings page has 28 numbers and 14 colours. The hook (`?hook`) gained `cursor`: `{enemy, start, scale}` (scale evaluated at `lastTime`) or `null`. Tests: `common/test/CursorTests.hs`.
+The four Animation settings are `cursorSnapTime` 0.15 (0.05 to 1), `cursorSnapScale` 2.5 (1 to 5), `cursorPulseAmount` 0.06 (0 to 0.3) and `cursorPulsePeriod` 0.8 (0.2 to 3); the Settings page has 27 numbers and 14 colours. The hook (`?hook`) gained `cursor`: `{enemy, start, scale}` (scale evaluated at `lastTime`) or `null`. Tests: `common/test/CursorTests.hs`.
 
 ### Measuring the JS boundary (dev only)
 

@@ -57,7 +57,6 @@ data Settings = Settings
   , intervalEnd :: Double
   , spawnRadius :: Double
   , enemySpeed :: Double
-  , wordLookahead :: Int
     -- Camera
   , worldHeight :: Double
   , cameraTimeConstant :: Double
@@ -109,7 +108,6 @@ defaultSettings = Settings
   , intervalEnd = 0.7
   , spawnRadius = 1
   , enemySpeed = 1
-  , wordLookahead = 10
   , worldHeight = 26
   , cameraTimeConstant = 0.25
   , cameraInset = 2
@@ -218,7 +216,6 @@ fields =
   , real "intervalEnd" "Spawn interval at end (s)" Spawning (.intervalEnd) (\v s -> s {intervalEnd = v}) (const 0.2) (.intervalStart)
   , real "spawnRadius" "Spawn radius beyond the view" Spawning (.spawnRadius) (\v s -> s {spawnRadius = v}) (const 0) (const 5)
   , real "enemySpeed" "Enemy speed (units/s)" Spawning (.enemySpeed) (\v s -> s {enemySpeed = v}) (const 0.2) (const 5)
-  , whole "wordLookahead" "Word lookahead" Spawning (.wordLookahead) (\v s -> s {wordLookahead = v}) (const 0) (const 50)
 
   , real "worldHeight" "World height (units)" Camera (.worldHeight) (\v s -> s {worldHeight = v}) (const 8) (const 60)
   , real "cameraTimeConstant" "Camera time constant (s)" Camera (.cameraTimeConstant) (\v s -> s {cameraTimeConstant = v}) (const 0.05) (const 2)
