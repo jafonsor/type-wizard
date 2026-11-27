@@ -9,13 +9,13 @@ import Game.Save (Save (Save), emptySave)
 import Game.Save qualified as Sv
 import Game.Settings (Settings (..))
 import Game.State
-import StateTests (testWords, tinyCfg)
+import StateTests (handPlaced, testWords, tinyCfg)
 import TypingTests (enemyAt, keys, press)
 
 -- | A Running Round (seed 1) holding these Enemies, started with the given
 -- saved progress and Settings.
 scoredRound :: Settings -> Save -> [Enemy] -> GameState
-scoredRound cfg sv es = (step cfg testWords (Start 1 sv) initialState) { enemies = es, nextEnemyId = length es }
+scoredRound cfg sv es = handPlaced es (step cfg testWords (Start 1 sv) initialState)
 
 -- | n Enemies, all with the Word "cat", spread on distinct rays.
 cats :: Int -> [Enemy]

@@ -231,7 +231,7 @@ sceneTests = TestLabel "scene" $ TestList
       assertBool "kill nodes follow" (length kinds > 3)
 
   , "an empty field draws only the background, grid, Player and the meter group" ~:
-      length (sceneOf defaultSettings (runTicks tinyCfg testWords 5 0.05 5)).sceneWorld @?= 4
+      length (sceneOf defaultSettings (roundWith [])).sceneWorld @?= 4
 
   , "the scene is a fresh value for each frame (same state, any frame)" ~:
       buildScene defaultSettings frame stateWithBothTiers

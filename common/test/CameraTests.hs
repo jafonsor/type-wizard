@@ -509,7 +509,7 @@ sceneRows = TestLabel "scene" $ TestList
       enemySquare (scene cfg 10 st) @?= [V2 30 0]
       enemySquare (scene cfg 100 st) @?= [V2 30 0]
 
-  , "the spawn ring stays Player-relative with the Camera panned away" ~: do
+  , "a spawn does not depend on where the Camera is" ~: do
       let c = cfg { intervalStart = 0.2, intervalEnd = 0.2, enemySpeed = 0, maxTickDt = 0.1 }
           panned = typeKeys c "c" (roundOf c [far])
           plain = roundOf c [far]
@@ -519,8 +519,9 @@ sceneRows = TestLabel "scene" $ TestList
           spawned st = drop 1 st.enemies
       assertBool "spawned some" (length (spawned a) >= 5)
       assertBool "the Camera is away from the Player" (let Vec2 x _ = centreAt 14 a in x > 10)
-      -- on the ring around the Player, never around the Camera
-      sequence_ [ assertBool "on the ring" (abs (distanceToPlayer a e - spawnRingRadius c viewAsp) < 1e-9) | e <- spawned a ]
+      -- at the spawn place around the Player, never around the Camera
+      let place e = spawnDistance c viewAsp (atan2 e.enemyPos.vy e.enemyPos.vx) (T.length e.enemyWord)
+      sequence_ [ assertBool "at the spawn place" (abs (distanceToPlayer a e - place e) < 1e-9) | e <- spawned a ]
       -- and identical to the game that never Focused: the Camera does not touch the generator
       map (.enemyPos) (spawned a) @?= map (.enemyPos) (spawned b)
       IntMap.toList a.spawnCounts @?= IntMap.toList b.spawnCounts

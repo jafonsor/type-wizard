@@ -7,8 +7,11 @@
 -- The network, per visit:
 --
 -- * the render pull (which the JS-owned rAF loop calls once per frame) fires
---   one @Tick@ with the frame time through @newTriggerEvent@, and an @Aspect@
---   when the viewport's aspect ratio changes;
+--   an @Aspect@ through @newTriggerEvent@ when the viewport's aspect ratio
+--   changes (always on a visit's first frame), then one @Tick@ with the frame
+--   time. 'step' therefore knows the real aspect at the first @Tick@ that
+--   spawns, which places the Round's first Enemy ("Play again" keeps it:
+--   @Start@ carries the aspect over);
 -- * entering the page fires @Start seed save@ with a clock-derived seed and
 --   the app's current 'Save' (the carried-in Streak and Total Points);
 -- * the key shim (@static/src/js/keys.js@) listens to @keydown@ on @window@
@@ -107,13 +110,14 @@ gameCanvas' ws settings save = prerender (pure (GameOut never never never)) $ md
   hookOn <- liftIO (newIORef False)
   lastAspect <- liftIO (newIORef Nothing)
 
-  -- Inputs of one batch are merged, never dropped: Start, Tick and Aspect
-  -- are different events and may fire together.
+  -- Inputs of one batch are merged, never dropped: Start, Aspect and Tick
+  -- are different events and may fire together. They apply in this order, so
+  -- a Tick that spawns has the aspect of its frame.
   seedE <- performEvent (liftJSM clockSeed <$ leftmost [pb, playAgain])
   let inputs = mergeWith (<>)
         [ pure <$> attachWith (\sv sd -> S.Start sd sv) (current save) seedE
-        , pure . S.Tick <$> tickE
         , pure . S.Aspect <$> aspectE
+        , pure . S.Tick <$> tickE
         , pure . keyInput <$> keyE
         ]
   gameState <- foldDyn (\(s, is) st -> foldl' (flip (step s ws)) st is) initialState

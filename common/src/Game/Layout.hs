@@ -78,7 +78,8 @@ glyphAdvance = 0.6
 
 -- | Width and height of the text of a Word of this many letters (the letters,
 -- not the backing plate). It is centred 'wordOffset' below its Enemy's centre.
--- The Camera brings this rectangle into view.
+-- The Camera brings this rectangle into view, and a spawn puts it outside the
+-- slide window.
 wordTextSize :: Int -> (Double, Double)
 wordTextSize n = (glyphAdvance * wordCapHeight * fromIntegral n, wordCapHeight)
 

@@ -6,10 +6,11 @@ Enemies spawned on a circle past the view's corners, so on a 16:9 view one staye
 
 - **Circle (before):** every Enemy reaches the Player the same time after spawning, but waits far too long unseen.
 - **Just outside the screen:** almost no wait, but a Camera slide would show new Enemies appearing out of nowhere at the edge.
-- **Just outside the slide window (chosen):** about 1.8 s median and 2.8 s longest wait at the defaults, and an ordinary slide shows no sudden appearance.
+- **Just outside the slide window (chosen):** about 1.8 s median and 2.8 s longest wait at the defaults on 16:9, and an ordinary slide shows at most a sliver past the window (below).
 
 ## Consequences
 
-- Enemies from above or below reach the Player sooner after spawning than those from the sides or corners, so a Round's first Hit can come earlier.
+- Enemies from above or below reach the Player sooner after spawning than those from the sides or corners, so a Round's first Hit can come earlier. In a narrow window the sides are close too.
 - The spawn distance follows `cameraFollow`: a stronger slide moves it out.
 - Focusing a long Word that is only partly visible can move the Camera past the slide window. This rare sudden appearance is accepted.
+- Because the slide follows the Enemy and its Word hangs below it, Focusing a Word at an edge can show up to about 0.2 units past the slide window at the defaults. A new Enemy would have to be in that sliver to appear suddenly.

@@ -15,7 +15,7 @@ import Game.Scene
 import Game.Settings (Settings (..))
 import Game.State
 import ScoringTests (scoredRound)
-import StateTests (testWords, tinyCfg)
+import StateTests (handPlaced, testWords, tinyCfg)
 import TypingTests (enemyAt)
 
 -- Rounds -----------------------------------------------------------------------
@@ -26,7 +26,7 @@ hitCfg = tinyCfg { intervalStart = 100, intervalEnd = 100, gracePeriod = 0.5, st
 -- | A Round with these Enemies after a first Tick at 100.
 hitRound :: Settings -> [Enemy] -> GameState
 hitRound c es = step c testWords (Tick 100)
-  ((step c testWords (Start 1 emptySave) initialState) { enemies = es, nextEnemyId = length es })
+  (handPlaced es (step c testWords (Start 1 emptySave) initialState))
 
 touch :: Int -> Enemy
 touch i = enemyAt i (1.1, 0) "cat"

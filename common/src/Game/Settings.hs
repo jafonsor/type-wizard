@@ -215,7 +215,7 @@ fields =
 
   , real "intervalStart" "Spawn interval at start (s)" Spawning (.intervalStart) (\v s -> s {intervalStart = v}) (const 0.5) (const 10)
   , real "intervalEnd" "Spawn interval at end (s)" Spawning (.intervalEnd) (\v s -> s {intervalEnd = v}) (const 0.2) (.intervalStart)
-  , real "spawnRadius" "Spawn radius beyond the view" Spawning (.spawnRadius) (\v s -> s {spawnRadius = v}) (const 0) (const 5)
+  , real "spawnRadius" "Extra spawn distance (units)" Spawning (.spawnRadius) (\v s -> s {spawnRadius = v}) (const 0) (const 5)
   , real "enemySpeed" "Enemy speed (units/s)" Spawning (.enemySpeed) (\v s -> s {enemySpeed = v}) (const 0.2) (const 5)
 
   , real "worldHeight" "World height (units)" Camera (.worldHeight) (\v s -> s {worldHeight = v}) (const 8) (const 60)
