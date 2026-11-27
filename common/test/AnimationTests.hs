@@ -9,7 +9,7 @@ import Data.Maybe (fromMaybe)
 import Renderer
 import Test.HUnit hiding (Node)
 
-import Game.Save (Save, emptySave)
+import Game.Save (emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
@@ -37,6 +37,18 @@ anim :: GameState -> KillAnim
 anim st = case st.killAnims of
   k : _ -> k
   [] -> error "no record"
+
+-- | The first Plus Sign of a record.
+firstSign :: KillAnim -> PlusSign
+firstSign k = case k.kaSigns of
+  p : _ -> p
+  [] -> error "no Plus Sign"
+
+-- | The first of these states in which the Round is Over.
+firstOver :: [GameState] -> GameState
+firstOver states = case [ s | s <- states, s.phase == Over ] of
+  s : _ -> s
+  [] -> error "the Round should end"
 
 -- | The Scene of a state at a frame time (16:9).
 sceneAt :: Settings -> Double -> GameState -> Scene
@@ -81,8 +93,8 @@ recordRows = TestLabel "records" $ TestList
 
   , "no Kill, no record; two Kills, two records" ~: do
       (roundAt cfg0 0 [cat]).killAnims @?= []
-      let two = foldl' (flip (step cfg0 testWords . Key)) (roundAt cfg0 0 [cat, enemyAt 1 (0, 7) "dog"]) ("catdog" :: String)
-      length two.killAnims @?= 2
+      let both = foldl' (flip (step cfg0 testWords . Key)) (roundAt cfg0 0 [cat, enemyAt 1 (0, 7) "dog"]) ("catdog" :: String)
+      length both.killAnims @?= 2
 
   , "the record starts at the previous Tick's time, 0 before any Tick" ~: do
       let st = scoredRound cfg0 emptySave [cat]
@@ -201,7 +213,9 @@ plusRows = TestLabel "plus signs" $ TestList
       let ks = (anim (killed cfg0 399)).kaSigns
           offs = map (.psOffset) ks
       length ks @?= 41
-      assertBool "spread over several places" (length (filter (/= head offs) offs) > 20)
+      case offs of
+        off : _ -> assertBool "spread over several places" (length (filter (/= off) offs) > 20)
+        [] -> assertFailure "no Plus Sign"
       (anim (killed cfg0 399)).kaSigns @?= ks
       assertBool "a zero radius puts all on the Enemy" (all ((== Vec2 0 0) . (.psOffset)) (anim (killed cfg0 { plusSpreadRadius = 0 } 399)).kaSigns)
 
@@ -232,7 +246,7 @@ plusRows = TestLabel "plus signs" $ TestList
 
   , "scale and fade: full until the last 0.15 s, then 0.3 times and transparent at the end" ~: do
       let k = anim two
-          p = head k.kaSigns
+          p = firstSign k
           e = signEnd k p
           sg t = take 1 [ (s, a) | (_, s, a) <- signs (animNodes cfg0 t two) ]
       sg (e - 0.2) @?= [(0.5, 1)]
@@ -246,17 +260,17 @@ plusRows = TestLabel "plus signs" $ TestList
   , "removed on reaching the Player: gone at the sign's end, all gone at the record's end" ~: do
       let k = anim two
       signs (animNodes cfg0 (killAnimEnd k) two) @?= []
-      assertBool "one sign gone before the other can be" (killAnimEnd k >= signEnd k (head k.kaSigns))
+      assertBool "one sign gone before the other can be" (killAnimEnd k >= signEnd k (firstSign k))
 
   , "the fly time is the Round's setting" ~: do
       let st = killed cfg0 { plusFlyDuration = 2 } 9
           k = anim st
-          p = head k.kaSigns
+          p = firstSign k
       assertBool "ends 2 s after its start" (abs (signEnd k p - signFlyStart k p - 2) < 1e-9)
 
   , "at the Player: the last instants of the flight are at the Player, up to the final frame" ~: do
       let k = anim two
-          p = head k.kaSigns
+          p = firstSign k
       case [ q | (q, _, _) <- take 1 (signs (animNodes cfg0 (signEnd k p - 1e-6) two)) ] of
         [V2 x y] -> assertBool "at the Player" (abs x < 1e-2 && abs y < 1e-2)
         other -> assertFailure (show other)
@@ -448,7 +462,7 @@ expiryRows = TestLabel "expiry" $ TestList
   , "records of different Kills expire separately" ~: do
       let st = foldl' (flip (step cfg0 testWords . Key)) (roundAt cfg0 0 [cat, enemyAt 1 (0, 7) "dog"]) ("cat" :: String)
           st2 = foldl' (flip (step cfg0 testWords . Key)) (step cfg0 testWords (Tick 10.3) st) ("dog" :: String)
-          e1 = killAnimEnd (head st2.killAnims)
+          e1 = killAnimEnd (anim st2)
       length st2.killAnims @?= 2
       map (.kaStart) (step cfg0 testWords (Tick e1) st2).killAnims @?= [10.3]
 
@@ -473,7 +487,7 @@ roundEndRows = TestLabel "round end" $ TestList
           dog = enemyAt 1 (0, 2.4) "dog"
           st0 = foldl' (flip (step cfg testWords . Key)) (roundAt cfg 9 [cat, dog]) ("cat" :: String)
           ticks = scanl (\s i -> step cfg testWords (Tick (10 + 0.1 * i)) s) st0 [1 .. 60]
-          over = head [ s | s <- ticks, s.phase == Over ]
+          over = firstOver ticks
           k = anim over
       over.enemies @?= []
       length over.killAnims @?= 1
@@ -493,7 +507,7 @@ roundEndRows = TestLabel "round end" $ TestList
   , "a record keeps finishing in Over after the Summary shows: lastTime is not advanced by Over Ticks" ~: do
       let cfg = cfg0 { startingLives = 1, gracePeriod = 10, plusFlyDuration = 2 }
           st0 = foldl' (flip (step cfg testWords . Key)) (roundAt cfg 0 [cat, enemyAt 1 (0, 2.4) "dog"]) ("cat" :: String)
-          over = head [ s | s <- scanl (\s i -> step cfg testWords (Tick (10 + 0.1 * i)) s) st0 [1 .. 60], s.phase == Over ]
+          over = firstOver (scanl (\s i -> step cfg testWords (Tick (10 + 0.1 * i)) s) st0 [1 .. 60])
       (step cfg testWords (Tick 500) over).lastTime @?= over.lastTime
   ]
 

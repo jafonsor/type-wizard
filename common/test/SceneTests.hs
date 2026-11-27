@@ -7,7 +7,7 @@ import Renderer.Internal (glyphAspect)
 import Test.HUnit hiding (Node)
 
 import Game.Layout (glyphAdvance, wordPlatePadX, wordPlatePadY)
-import Game.Save (Save (Save), emptySave)
+import Game.Save (Save, emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
