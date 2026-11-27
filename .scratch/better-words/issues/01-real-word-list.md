@@ -97,6 +97,8 @@ Nothing was added to `exclude.txt`. To decide:
 - Odd but real entries that stay (no frequency filter): `betcha dunno gimme gonna kinda lemme sorta wanna multi inasmuch insofar`.
 - SCOWL's notice is committed beside the list; the deployed site does not serve it.
 
+Decision (2026-11-27): asked whether to filter more offensive words, the author answered "not for now". The word list, `exclude.txt` and the filters are unchanged.
+
 ### Review (2026-11-26)
 
 Run again on this commit by the reviewer:

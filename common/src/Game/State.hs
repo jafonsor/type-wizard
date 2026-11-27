@@ -218,7 +218,7 @@ import Game.Layout
 import Game.Save (Save)
 import Game.Save qualified as Save
 import Game.Settings (Settings (..), defaultSettings)
-import Game.Words (Bag, Words, drawWord, emptyBag, startLetter)
+import Game.Words (Bag, Words, drawWord, fullBag, startLetter)
 
 type Seed = Word64
 
@@ -772,7 +772,7 @@ spawnOne ws st = do
   let cfg = st.roundSettings
       tier = st.currentTier
       onScreen = map (.enemyWord) (sortOn (closestKey st) st.enemies)
-      bag = IntMap.findWithDefault emptyBag tier st.bags
+      bag = IntMap.findWithDefault fullBag tier st.bags
   (word, bag', g1) <- drawWord ws tier onScreen bag (unRng st.rng)
   let (u, g2) = nextDouble g1
       angle = 2 * pi * u

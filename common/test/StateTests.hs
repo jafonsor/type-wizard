@@ -326,7 +326,21 @@ wordTests = TestLabel "words in play" $ TestList
       final.enemies @?= []
       final.phase @?= Running
 
-  , "a Word freed from the screen is drawn again after the bag reshuffles" ~: do
+  , "a Round keeps its bag: with every Enemy gone at once, each Word is spawned once before any repeats" ~:
+      sequence_
+        [ do
+            -- twelve three-letter Words; the field is emptied before every Tick
+            let go i st
+                  | i > 72 = []
+                  | otherwise =
+                      let next = step ruleCfg abcWords (Tick (100 + fromIntegral i)) st { enemies = [], sinceSpawn = 1 }
+                      in map (.enemyWord) next.enemies <> go (i + 1) next
+                spawned = go (1 :: Int) (step ruleCfg abcWords (Start seed emptySave) initialState)
+            length spawned @?= 72
+            sequence_ [ length (nub (take 12 (drop (12 * k) spawned))) @?= 12 | k <- [0 .. 5] ]
+        | seed <- [1 .. 10] ]
+
+  , "a Word freed from the screen is drawn again once its letter goes back into the bag" ~: do
       -- all 8 Words used; remove one Enemy; the next spawn must be that Word
       let cfg = tinyCfg { firstTier = 5, lastTier = 5, intervalStart = 0.5, intervalEnd = 0.5 }
           full = runTicks cfg testWords 3 0.05 2000
@@ -476,6 +490,30 @@ startLetterTests = TestLabel "start letters" $ TestList
           both seed = killClosest ruleCfg abcWords 'a' (killClosest ruleCfg abcWords 'a' (dueWith seed es))
       lettersOver es @?= [Just 'c']
       nub [ spawnedLetter 100 (both seed) | seed <- [1 .. 30] ] @?= [Just 'a']
+
+  , "in play, a letter freed by a Kill comes back about as often as any other free letter" ~: do
+      -- Ten letters, six on screen after each Kill: four are free, one of them
+      -- just freed. A pick that favoured passed-over Words would mostly take it.
+      let ws = mkWords (lettered ['a' .. 'j'] [ T.pack [x, y] | x <- "abc", y <- "abc" ])
+          cfg = ruleCfg { enemiesPerTier = 1000 }
+          spawnOne i st = step cfg ws (Tick (100 + fromIntegral i)) st { sinceSpawn = 1 }
+          play seed = go (1 :: Int) (step cfg ws (Start seed emptySave) initialState)
+          go i st
+            | i > 200 = []
+            | length st.enemies < 6 = go (i + 1) (spawnOne i st)
+            | otherwise = case st.enemies of
+                oldest : _ ->
+                  let freed = T.head oldest.enemyWord
+                      next = spawnOne i (killClosest cfg ws freed st)
+                  in case reverse next.enemies of
+                       new : _ -> (T.head new.enemyWord == freed) : go (i + 1) next
+                       [] -> []
+                [] -> []
+          back = concatMap play [1 .. 5]
+          share = fromIntegral (length (filter id back)) / fromIntegral (length back) :: Double
+      assertBool "many Kills" (length back > 800)
+      assertBool ("the freed letter came back in " <> show share <> " of the spawns (a quarter expected)")
+        (share > 0.15 && share < 0.35)
 
   , "every spawn of Rounds with Kills follows the rule (an independent reading of it)" ~: do
       let tallies = [ checkRound seed | seed <- [1 .. 25] ]

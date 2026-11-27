@@ -131,3 +131,5 @@ Open, for the author:
 
 - **A killed letter tends to come straight back.** A Word passed over because its letter was in use stays at the front of the bag, so it is often drawn as soon as a Kill frees the letter. In a model of the rule over the real list (Tiers 3 and 5, one spawn per Kill), the next Word reused the killed letter in 19 to 25% of cases with 3 Enemies on screen, 57 to 68% with 12 and 81 to 86% with 18. A random pick among the bag's allowed Words gives 6 to 8%, 11 to 14% and 24 to 27%. The code follows the spec as written ("the next Word in the Tier's shuffled bag"); the weighting test covers only an empty screen.
 - **Spelling variants are in the list** (variant level 1): both `adviser` and `advisor`, `donut` and `doughnut`, `blond` and `blonde`.
+
+Decided (2026-11-27): the author agreed to a random pick from the bag, and to refilling only the letters needed instead of reshuffling on a crowded screen; both are ticket 03. Filtering more offensive words: "not for now".
