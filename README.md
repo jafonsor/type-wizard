@@ -55,6 +55,14 @@ AGENTS.md names no gates; the ones used for each ticket are:
 2. `nix build .#checks.<system>.common-test --cores 4` and `.renderer-test`.
 3. Browser behaviour is driven in headless Chrome against the built page (see "Renderer" below).
 
+An up-to-date build runs no compiler, and `--rebuild` on `.#haskell-nix` or on a check recompiles none of our modules. To force a warning check, build first, list our package derivations, and rebuild each one you need, searching the `-L` output (a "may not be deterministic" error after the compile is harmless):
+
+```
+nix-store -qR $(nix path-info --derivation .#haskell-nix .#checks.<system>.common-test .#checks.<system>.renderer-test) \
+  | grep -E -- '-(common|frontend|renderer|backend)-(lib|exe|test)-[^/]*\.drv$'
+nix build '<derivation>^*' --rebuild --cores 4 -L
+```
+
 ## Renderer
 
 `renderer/` is a cabal library listed in `cabal.project` beside `common` and `frontend`. The interface is spec section 5 (`Renderer`): `Scene`, `Camera`, `Node`, `Anchor`, `Transform`, `Colour`, `V2`, `Viewport`, `Frame`, `initRenderer`, `getViewport`, `startRenderLoop`. `V2` is the only addition (the spec uses it without defining it). `frontend` imports `Renderer` only; `Renderer.Internal` (flatten, camera matrix, packing) is exposed for the tests and is not to be imported by the game.

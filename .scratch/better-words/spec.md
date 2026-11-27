@@ -14,6 +14,8 @@ The cause of the gibberish: `frontend/words/words.txt` is still the placeholder 
 
 Decided by the author on 2026-11-27: asked whether to filter more offensive words (see ticket 01, "For the author"), the answer was "not for now". The word list and its filters are unchanged.
 
+Decided by the author on 2026-11-27: having both spelling variants of a word in the list (`donut` and `doughnut`) is fine.
+
 Decided while building the list (ticket 01):
 
 - **Revisions:** SCOWL `v2` at `1e5b7d3a72f47a71da5d28686c1dd4b397178485`, LDNOOBW at `5faf2ba42d7b1c0977169ec3611df25a3c08eb13`. "Offline" means outside the game build: `tools/make-words.sh` fetches both when it runs.

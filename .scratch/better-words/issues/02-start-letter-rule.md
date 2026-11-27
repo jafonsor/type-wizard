@@ -133,3 +133,5 @@ Open, for the author:
 - **Spelling variants are in the list** (variant level 1): both `adviser` and `advisor`, `donut` and `doughnut`, `blond` and `blonde`.
 
 Decided (2026-11-27): the author agreed to a random pick from the bag, and to refilling only the letters needed instead of reshuffling on a crowded screen; both are ticket 03. Filtering more offensive words: "not for now".
+
+Decided (2026-11-27): the author said spelling variants in the list are fine.
