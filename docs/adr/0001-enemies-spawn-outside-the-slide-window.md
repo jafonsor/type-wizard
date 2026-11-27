@@ -14,3 +14,4 @@ Enemies spawned on a circle past the view's corners, so on a 16:9 view one staye
 - The spawn distance follows `cameraFollow`: a stronger slide moves it out.
 - Focusing a long Word that is only partly visible can move the Camera past the slide window. This rare sudden appearance is accepted.
 - Because the slide follows the Enemy and its Word hangs below it, Focusing a Word at an edge can show up to about 0.2 units past the slide window at the defaults. A new Enemy would have to be in that sliver to appear suddenly.
+- The waits above run until any part of the Enemy or its Word shows. The Word itself, which is what makes the Enemy typeable (ADR 0003), shows after about 2.4 s median and 5.2 s longest on 16:9, latest for Enemies from above, because the Word hangs below the square.

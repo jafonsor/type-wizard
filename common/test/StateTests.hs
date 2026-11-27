@@ -545,12 +545,18 @@ spawnedLetter t st = case drop (length st.enemies) (step ruleCfg abcWords (Tick 
 lettersOver :: [Enemy] -> [Maybe Char]
 lettersOver es = nub [ spawnedLetter 100 (dueWith seed es) | seed <- [1 .. 30] ]
 
--- | Types the Word of the Enemy a first letter Focuses (the closest with it).
+-- | Types the Word of the closest Enemy whose Word starts with the letter. The
+-- rows that use it are about spawning, and some of their Enemies have only just
+-- spawned, off screen: the letters are typed in a view so high that every Word
+-- is Visible, and the Round's own world height is put back afterwards.
 killClosest :: Settings -> Words -> Char -> GameState -> GameState
 killClosest cfg ws c st = case focusedEnemy focused of
-  Just e -> foldl' (flip (step cfg ws . Key)) focused (T.unpack (T.drop 1 e.enemyWord))
+  Just e -> restore (foldl' (flip (step cfg ws . Key)) focused (T.unpack (T.drop 1 e.enemyWord)))
   Nothing -> st
-  where focused = step cfg ws (Key c) st
+  where
+    seeing = st { roundSettings = st.roundSettings { worldHeight = 1e6 } }
+    focused = step cfg ws (Key c) seeing
+    restore s = s { roundSettings = st.roundSettings }
 
 firstLetters :: GameState -> [Char]
 firstLetters st = map (T.head . (.enemyWord)) st.enemies
@@ -593,6 +599,17 @@ startLetterTests = TestLabel "start letters" $ TestList
 
   , "a letter with no Word of the Tier's length is skipped for the next closest" ~:
       lettersOver [ enemyOn 0 20 "ant", enemyOn 1 3 "door", enemyOn 2 5 "bee", enemyOn 3 12 "cat" ] @?= [Just 'b']
+
+  , "Words that are not Visible count too: their letters are taken, and the closest is repeated" ~: do
+      -- both far off the screen
+      let hidden = [ enemyOn 0 100 "ant", enemyOn 1 60 "bee" ]
+      assertBool "hidden" (not (any (wordVisible (dueWith 1 hidden)) hidden))
+      lettersOver hidden @?= [Just 'c']
+      -- the closest Enemy of all is hidden, below the screen
+      let below = Enemy 2 (Vec2 0 (-30)) "cat" 3
+          full = [ enemyOn 0 40 "ant", enemyOn 1 45 "bee", below ]
+      assertBool "hidden below" (not (wordVisible (dueWith 1 full) below))
+      lettersOver full @?= [Just 'c']
 
   , "Words of every Tier on screen count" ~: do
       lettersOver [ enemyOn 0 20 "bear", enemyOn 1 3 "cart" ] @?= [Just 'a']

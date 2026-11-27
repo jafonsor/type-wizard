@@ -54,8 +54,10 @@ viewAsp = 2
 roundOf :: Settings -> [Enemy] -> GameState
 roundOf c es = step c testWords (Tick 10) (step c testWords (Aspect viewAsp) (scoredRound c emptySave es))
 
+-- | An Enemy whose Word is cut by the right edge of the view (19.69 to 21.31, the
+-- edge at 20): Visible, so it can take the Focus, and past the inset.
 far :: Enemy
-far = enemyAt 0 (30, 0) "cat"
+far = enemyAt 0 (20.5, 0) "cat"
 
 tickTo :: Settings -> Double -> GameState -> GameState
 tickTo c t = step c testWords (Tick t)
@@ -82,10 +84,10 @@ targetOf c w p = cameraTarget c viewAsp (Vec2 0 0) (enemyAt 0 p w)
 target :: Settings -> (Double, Double) -> Vec2
 target c = targetOf c "cat"
 
--- | The x of the target for 'far' under 'cfg': its text's right edge, 30.81,
+-- | The x of the target for 'far' under 'cfg': its text's right edge, 21.31,
 -- less the inset's 18.
 farX :: Double
-farX = let Vec2 x _ = target cfg (30, 0) in x
+farX = let Vec2 x _ = target cfg (20.5, 0) in x
 
 -- | The text rectangle of a Word below an Enemy at a point, as left, right,
 -- bottom and top, in the numbers of the header.
@@ -210,7 +212,7 @@ cutRows = TestLabel "cut" $ TestList
       st.camera @?= CameraAnim { caStart = 10, caFrom = Vec2 0 0, caTarget = target cfgD (12, 5), caTau = 0.6 }
 
   , "the text brought into view is the one the Scene draws" ~: do
-      let st = typeKeys cfgD "e" (roundOf cfgD [enemyAt 0 (19.9, -9.9) "elephant"])
+      let st = typeKeys cfgD "e" (roundOf cfgD [enemyAt 0 (19.9, -9.15) "elephant"])
           s = scene cfgD 100 st
           (cx, cy, h) = camOf s
           texts = [ (p, th, length cs) | Text (Transform p _ _) AnchorCentre th cs <- s.sceneWorld ]
@@ -351,12 +353,12 @@ easingRows = TestLabel "easing" $ TestList
       (roundOf cfg { cameraTimeConstant = 0.5 } []).camera.caTau @?= 0.5
       (typeKeys cfg { cameraTimeConstant = 0.5 } "c" (roundOf cfg { cameraTimeConstant = 0.5 } [far])).camera.caTau @?= 0.5
 
-  , "Focus on an off-screen Enemy: the Scene's Camera is at the start at t0, 63.2% of the way a tau later, converged much later" ~: do
-      let st = typeKeys cfg "c" (roundOf cfg [far]) -- target (12.81, 0) from (0, 0), record start 10
+  , "Focus on a Word cut by the edge: the Scene's Camera is at the start at t0, 63.2% of the way a tau later, converged much later" ~: do
+      let st = typeKeys cfg "c" (roundOf cfg [far]) -- target (3.31, 0) from (0, 0), record start 10
       assertCam "t0" (0, 0) (scene cfg 10 st)
       assertCam "t0 + tau" (realToFrac (farX * (1 - exp (-1))), 0) (scene cfg 10.25 st)
       assertCam "t0 + 10 tau" (realToFrac (farX * (1 - exp (-10))), 0) (scene cfg 12.5 st)
-      assertCam "converged" (12.81, 0) (scene cfg 100 st)
+      assertCam "converged" (3.31, 0) (scene cfg 100 st)
 
   , "the time constant setting changes the pan speed" ~: do
       let c2 = cfg { cameraTimeConstant = 1 }
@@ -371,7 +373,7 @@ holdRows = TestLabel "hold" $ TestList
       st.camera @?= (roundOf cfg [enemyAt 0 (12, 5) "cat"]).camera
       assertCam "stays" (0, 0) (scene cfg 50 st)
 
-  , "Focus on an off-screen Enemy creates one record, at the last Tick's time, from the Player, to the target" ~: do
+  , "Focus on a Word cut by the edge creates one record, at the last Tick's time, from the Player, to the target" ~: do
       let st = typeKeys cfg "c" (roundOf cfg [far])
       st.camera @?= CameraAnim { caStart = 10, caFrom = Vec2 0 0, caTarget = Vec2 farX 0, caTau = 0.25 }
 
@@ -384,10 +386,10 @@ holdRows = TestLabel "hold" $ TestList
       assertCam "still heading for the first target" (realToFrac (farX * (1 - exp (-(12 - 10) / 0.25))), 0) (scene cfg 12 later)
 
   , "the Enemy keeps moving toward the Player but stays on screen with the held Camera" ~: do
-      let st = tickTo cfg 14 (typeKeys cfg "c" (roundOf cfg [far])) -- 4 s later: Enemy at 26, Camera at ~12
+      let st = tickTo cfg 14 (typeKeys cfg "c" (roundOf cfg [far])) -- 4 s later: Enemy at 16.5, Camera at ~3.31
           Vec2 ex _ = (firstEnemy st).enemyPos
           Vec2 cx _ = centreAt 14 st
-      assertBool "closer to the Player" (ex < 30)
+      assertBool "closer to the Player" (ex < 20.5)
       assertBool "inside the visible rectangle" (abs (ex - cx) < 20)
 
   , "at the default playerMargin, a Word wholly inside the held view is still inside it where the Enemy parks" ~:
@@ -423,7 +425,7 @@ retargetRows = TestLabel "retarget" $ TestList
       killed'.camera.caStart @?= 10.25
       killed'.camera.caTarget @?= Vec2 0 0
       assertV "no jump" (let Vec2 x y = before in (x, y)) (centreAt 10.25 killed')
-      assertBool "mid-pan, away from both ends" (let Vec2 x _ = before in x > 1 && x < 11)
+      assertBool "mid-pan, away from both ends" (let Vec2 x _ = before in x > 1 && x < farX - 1)
       -- one tau later the remaining distance is 1/e of it
       let Vec2 bx _ = before
       assertV "one tau after the Kill" (bx / exp 1, 0) (centreAt 10.5 killed')
@@ -443,12 +445,13 @@ retargetRows = TestLabel "retarget" $ TestList
       step cfg testWords Tab st @?= st
 
   , "a new Focus during the return retargets from the current centre (continuous)" ~: do
-      let two = [far, enemyAt 1 (0, 40) "dog"]
+      -- "dog" is cut by the top edge once the Enemy has come half a unit closer
+      let two = [far, enemyAt 1 (0, 11) "dog"]
           st = tickTo cfg 10.25 (typeKeys cfg "c" (roundOf cfg two))
           back = tickTo cfg 10.5 (step cfg testWords Tab st)
           Vec2 bx byy = centreAt 10.5 back
           again = typeKeys cfg "d" back
-      again.camera.caTarget @?= Vec2 0 7 -- clamped: shift 32 of 7
+      assertV "the new target: the text's top, 9.7, on the inset's 8" (0, 1.7) again.camera.caTarget
       assertV "continuous" (bx, byy) (centreAt 10.5 again)
       assertBool "now heading up" (let Vec2 _ y = centreAt 10.75 again in y > 0)
 
@@ -505,9 +508,9 @@ sceneRows = TestLabel "scene" $ TestList
 
   , "world nodes stay at world coordinates: the Enemy's square does not move with the Camera" ~: do
       let st = typeKeys cfg "c" (roundOf cfg [far])
-          enemySquare s = [ p | Square (Transform p _ _) _ <- s.sceneWorld, p == V2 30 0 ]
-      enemySquare (scene cfg 10 st) @?= [V2 30 0]
-      enemySquare (scene cfg 100 st) @?= [V2 30 0]
+          enemySquare s = [ p | Square (Transform p _ _) _ <- s.sceneWorld, p == V2 20.5 0 ]
+      enemySquare (scene cfg 10 st) @?= [V2 20.5 0]
+      enemySquare (scene cfg 100 st) @?= [V2 20.5 0]
 
   , "a spawn does not depend on where the Camera is" ~: do
       let c = cfg { intervalStart = 0.2, intervalEnd = 0.2, enemySpeed = 0, maxTickDt = 0.1 }
@@ -518,7 +521,7 @@ sceneRows = TestLabel "scene" $ TestList
           b = run plain
           spawned st = drop 1 st.enemies
       assertBool "spawned some" (length (spawned a) >= 5)
-      assertBool "the Camera is away from the Player" (let Vec2 x _ = centreAt 14 a in x > 10)
+      assertBool "the Camera is away from the Player" (let Vec2 x _ = centreAt 14 a in x > 3)
       -- at the spawn place around the Player, never around the Camera
       let place e = spawnDistance c viewAsp (atan2 e.enemyPos.vy e.enemyPos.vx) (T.length e.enemyWord)
       sequence_ [ assertBool "at the spawn place" (abs (distanceToPlayer a e - place e) < 1e-9) | e <- spawned a ]

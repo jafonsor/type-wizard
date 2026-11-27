@@ -23,6 +23,18 @@
 -- the Enemy's id and the typed count k; a Tab or a Kill drops it (so the Word
 -- is back at k = 0 and every Word shows default letters).
 --
+-- /Visible Words./ With nothing Focused, a letter picks among the Enemies whose
+-- Word is Visible ('wordVisible': some of its text is inside what the screen
+-- shows at the key press). A letter that starts only hidden Words changes
+-- nothing, like a letter that starts none: it is no Keystroke and no Typo.
+-- Visibility counts only for that choice: a Focus lasts until the Kill, Tab or
+-- Round end even if the Word leaves the screen, and a spawn reads every Enemy's
+-- Word, hidden ones included. The screen is that of the last frame drawn: its
+-- Camera centre ('cameraNow') and aspect ('viewAspect'). That holds because the
+-- page applies a frame's 'Aspect' and 'Tick' before any key pressed after it,
+-- and a retarget starts from the centre at 'lastTime'. The Enemies are one
+-- Tick further on than that frame drew them.
+--
 -- /Counters./ @correctKeys@ and @wrongKeys@ feed 'accuracy'; the correct
 -- characters of 'wpm' are the correct Keystrokes (every correct Keystroke
 -- types one character of a Word). 'roundTime' is the sum of the clamped Tick
@@ -63,9 +75,9 @@
 -- spawn does not shorten the second's wait.
 --
 -- A spawn that falls due when no Word can be drawn (the start letters rule of
--- "Game.Words", which reads the Words on screen with the closest Enemy's
--- first) is owed: 'spawnOwed' is set, the Tier counters stay, and every Tick
--- tries again. Only that one spawn is owed. It is made on the first Tick a
+-- "Game.Words", which reads every Enemy's Word, Visible or not, the closest
+-- Enemy's first) is owed: 'spawnOwed' is set, the Tier counters stay, and every
+-- Tick tries again. Only that one spawn is owed. It is made on the first Tick a
 -- Word can be drawn, and the next one is a full interval after it; the time
 -- spent waiting is dropped.
 --
@@ -177,6 +189,7 @@ module Game.State
   , wpm
   , correctChars
   , focusedEnemy
+  , wordVisible
     -- * Kill animations
   , KillAnim (..)
   , PlusSign (..)
@@ -407,11 +420,11 @@ data Input
     -- and the meter follow from it) and the Total Points. The page reads it
     -- from the app's @Dynamic Save@ when it fires this.
   | Aspect Double
-    -- ^ the view's width over height; where an Enemy spawns and the Camera's
-    -- target depend on it. It is an input (not carried by 'Tick') so 'Tick'
-    -- keeps the spec's shape, and it survives 'Start'. Until one arrives the
-    -- state assumes 16:9; the page sends one before its first 'Tick', which can
-    -- already spawn.
+    -- ^ the view's width over height; where an Enemy spawns, the Camera's
+    -- target and which Words are Visible depend on it. It is an input (not
+    -- carried by 'Tick') so 'Tick' keeps the spec's shape, and it survives
+    -- 'Start'. Until one arrives the state assumes 16:9; the page sends one
+    -- before its first 'Tick', which can already spawn.
   | Blur -- ^ the window lost focus: freeze the Round
   | Focus -- ^ the window has focus again (it does not resume by itself)
   | Click -- ^ a pointer press; resumes a paused Round that has its focus back
@@ -526,7 +539,7 @@ cameraCentreAt t c
     mix a b = b + (a - b) * k
 
 -- | The Camera centre as of the last Tick ('Nothing' time reads as 0): where the
--- last frame drawn had it.
+-- last frame drawn had it. 'wordVisible' judges by it.
 cameraNow :: GameState -> Vec2
 cameraNow st = cameraCentreAt (fromMaybe 0 st.lastTime) st.camera
 
@@ -891,11 +904,35 @@ expected e k = T.index e.enemyWord k
 closestKey :: GameState -> Enemy -> (Integer, Int)
 closestKey st e = (distanceKey st e, e.enemyId)
 
--- | The closest Enemy (by 'closestKey') whose Word starts with the letter.
+-- | The closest Enemy (by 'closestKey') among those whose Word starts with the
+-- letter and is Visible: the one the letter gives the Focus.
 closestMatching :: Char -> GameState -> Maybe Enemy
-closestMatching c st = case filter ((== Just c) . startLetter . (.enemyWord)) st.enemies of
+closestMatching c st = case filter matches st.enemies of
   [] -> Nothing
   es -> Just (minimumBy (comparing (closestKey st)) es)
+  where
+    matches e = startLetter e.enemyWord == Just c && wordVisible st e
+
+-- | Is the Enemy's Word Visible (ADR 0003): does its text ('wordTextSize',
+-- centred 'wordOffset' below the Enemy) overlap, by more than an edge, the
+-- rectangle the screen shows? That rectangle is centred on the Camera as the
+-- last frame drawn had it ('cameraNow', which may be mid-slide), is the Round's
+-- @worldHeight@ high and has the view aspect. The HUD and the page's controls
+-- over the canvas hide nothing. An overlap of a billionth of a unit or less on
+-- either axis is an edge, so that rounding cannot make a touching Word Visible
+-- (a spawn may touch the view's edge exactly).
+wordVisible :: GameState -> Enemy -> Bool
+wordVisible st e =
+  overlaps (e.enemyPos.vx - centre.vx) (halfW + textWidth / 2)
+    && overlaps (e.enemyPos.vy - wordOffset - centre.vy) (halfH + textHeight / 2)
+  where
+    centre = cameraNow st
+    halfH = st.roundSettings.worldHeight / 2
+    halfW = halfH * st.viewAspect
+    (textWidth, textHeight) = wordTextSize (T.length e.enemyWord)
+    -- One axis: the two centres are this far apart, and the two overlap by
+    -- what that is short of their half-sizes added.
+    overlaps apart reach = reach - abs apart > 1e-9
 
 -- | k letters of the Enemy's Word are typed: at the Word's length it is a
 -- Kill, otherwise it is Focused.

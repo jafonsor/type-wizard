@@ -17,9 +17,10 @@ import TypingTests (enemyAt, keys, press)
 scoredRound :: Settings -> Save -> [Enemy] -> GameState
 scoredRound cfg sv es = handPlaced es (step cfg testWords (Start 1 sv) initialState)
 
--- | n Enemies, all with the Word "cat", spread on distinct rays.
+-- | n Enemies, all with the Word "cat", each half a unit further out than the
+-- one before; up to 30 of them are on screen.
 cats :: Int -> [Enemy]
-cats n = [ enemyAt i (6 + fromIntegral i, 0) "cat" | i <- [0 .. n - 1] ]
+cats n = [ enemyAt i (6 + 0.5 * fromIntegral i, 0) "cat" | i <- [0 .. n - 1] ]
 
 -- | The state after each of n Kills (typing "cat" n times), starting from a Round
 -- that holds n "cat" Enemies. The list has n elements.

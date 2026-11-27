@@ -330,7 +330,7 @@ backToBackRows = TestLabel "back to back" $ TestList
       isNothing (tickTo 10.25 st).meterAnim @? "then gone"
 
   , "records do not grow: many Kills and Ticks leave at most one record, and none at rest" ~: do
-      let es = [ enemyAt i (6 + fromIntegral i, 0) "cat" | i <- (enumFromTo 0 29 :: [Int]) ]
+      let es = [ enemyAt i (6 + 0.5 * fromIntegral i, 0) "cat" | i <- (enumFromTo 0 29 :: [Int]) ]
           killOne (s, t) _ = (tickTo (t + 0.05) (typeKeys "cat" s), t + 0.05)
           (st, t1) = foldl' killOne (meterRound 0 es, 10) (enumFromTo 1 30 :: [Int])
       length st.killAnims <= 30 @? "kill anims are the ticket 20 records"

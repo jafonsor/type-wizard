@@ -21,11 +21,12 @@ import SceneTests (sceneTests)
 import ScoringTests (scoringTests)
 import StateTests (stateTests)
 import TypingTests (typingTests)
+import VisibilityTests (visibilityTests)
 import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, migrationTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests])
+  result <- runTestTT (TestList [settingsTests, migrationTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field

@@ -3,7 +3,9 @@
 -- generator that the caller threads, so a fixed seed gives a fixed sequence.
 --
 -- A Word's start letter is its first letter. 'drawWord' picks a Word of the
--- Tier's length by the start letters of the Words on screen (of every Tier):
+-- Tier's length by the start letters of the Words on screen (of every Tier).
+-- "On screen" here and below means carried by an Enemy of the Round, whether or
+-- not the Word is Visible:
 --
 -- 1. /Available Letters/ (no Word on screen starts with them): a Word of the
 --    bag that starts with any of them. This picks letter and Word in one step,

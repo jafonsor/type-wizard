@@ -11,7 +11,9 @@
 --   changes (always on a visit's first frame), then one @Tick@ with the frame
 --   time. 'step' therefore knows the real aspect at the first @Tick@ that
 --   spawns, which places the Round's first Enemy ("Play again" keeps it:
---   @Start@ carries the aspect over);
+--   @Start@ carries the aspect over). A key pressed after a frame is applied
+--   after that frame's @Aspect@ and @Tick@, so 'step' judges which Words are
+--   Visible by the aspect and the Camera centre of the last frame drawn;
 -- * entering the page fires @Start seed save@ with a clock-derived seed and
 --   the app's current 'Save' (the carried-in Streak and Total Points);
 -- * the key shim (@static/src/js/keys.js@) listens to @keydown@ on @window@
