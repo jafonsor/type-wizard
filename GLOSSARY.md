@@ -16,12 +16,16 @@ _Avoid_: Monster, target, mob
 The lowercase a–z string, 3 to 8 letters long, shown below an Enemy and typed to kill it.
 _Avoid_: Text, label
 
+**Visible Word**:
+A Word with at least some part inside what the screen currently shows. Only a Visible Word can receive Focus.
+_Avoid_: On-screen Enemy, selectable Enemy
+
 **Available Letter**:
-A letter that no Word on screen starts with. A new Enemy's Word starts with an Available Letter whenever one has a Word of the Tier's length that is not on screen.
+A letter that no Enemy's Word starts with, whether or not that Word is visible. A new Enemy's Word starts with an Available Letter whenever one has a Word of the Tier's length that no Enemy carries.
 _Avoid_: Free letter, unused letter
 
 **Repeated Letter**:
-A letter that two Words on screen start with. A letter becomes repeated only when no Available Letter can be used, and no letter starts more than two Words on screen.
+A letter that the Words of two Enemies start with. A letter becomes repeated only when no Available Letter can be used, and no letter starts the Words of more than two Enemies.
 _Avoid_: Duplicate letter
 
 **Tier**:
@@ -29,15 +33,15 @@ The Word length (3 to 8) of an Enemy, which sets its colour. The Tier of new Ene
 _Avoid_: Level, difficulty
 
 **Focus**:
-The state of one Enemy being the target of the typed letters. It begins when a key matches the start of an Enemy's Word. It ends when the Word is complete or when the Player presses tab.
+The state of one Enemy being the target of the typed letters. It begins when a key matches the start of a Visible Word. It ends when the Word is complete or when the Player presses tab.
 _Avoid_: Target, lock-on, selection
 
 **Typo**:
-A wrong letter typed while an Enemy is Focused. It clears the Streak and puts the Word in Lock. A letter with no Focus and no matching Word is not a Typo.
+A wrong letter typed while an Enemy is Focused. It clears the Streak and puts the Word in Lock. A letter with no Focus and no matching Visible Word is not a Typo.
 _Avoid_: Mistake, error
 
 **Keystroke**:
-A letter key press during a Round, not counting held-key auto-repeat. A letter that matches no Word while nothing is Focused is not a Keystroke.
+A letter key press during a Round, not counting held-key auto-repeat. A letter that matches no Visible Word while nothing is Focused is not a Keystroke.
 _Avoid_: Input, key event
 
 **Lock**:
@@ -109,7 +113,7 @@ The data structure describing everything to draw in a frame, built each frame fr
 _Avoid_: World state, frame
 
 **Camera**:
-The top-down view onto the world. When Focus begins it pans, animated, part of the way towards the Focused Enemy (less the closer the Enemy is to the Player), and further if needed to bring the Enemy into view, never letting the Player leave the screen. It stays fixed while that Enemy is typed and eases back to the Player when Focus ends.
+The top-down view onto the world. When Focus begins it pans, animated, part of the way towards the Focused Enemy (less the closer the Enemy is to the Player), and further if needed to bring the Enemy's Word just inside the screen (the Enemy's square may stay partly outside), never letting the Player leave the screen. It stays fixed while that Enemy is typed and eases back to the Player when Focus ends.
 _Avoid_: Viewport
 
 **Plus Sign**:
