@@ -217,7 +217,7 @@ fields =
       "How long the Player is safe after a Hit; an Enemy still touching the Player when this ends Hits again."
       Rules (.gracePeriod) (\v s -> s {gracePeriod = v}) (const 0.5) (const 10)
   , whole "enemiesPerTier" "Enemies per Tier"
-      "How many Enemies appear in a Tier before the next one starts; the spawn interval shrinks over them."
+      "How many Enemies each Tier has before the next starts (the Last Tier never ends); the spawn interval shrinks over them."
       Rules (.enemiesPerTier) (\v s -> s {enemiesPerTier = v}) (const 10) (const 200)
   , whole "firstTier" "First Tier"
       "The Word length of a Round's first Enemies; raising it above the Last Tier raises that too."
@@ -236,7 +236,7 @@ fields =
       "Seconds between Enemies by the end of each Tier, kept from then on in the Last Tier; never above the start value."
       Spawning (.intervalEnd) (\v s -> s {intervalEnd = v}) (const 0.2) (.intervalStart)
   , real "spawnRadius" "Extra spawn distance (units)"
-      "How much further than just out of sight Enemies appear; higher means they take longer to show up and arrive."
+      "Extra distance added to where Enemies appear off screen; higher means they take longer to show up and arrive."
       Spawning (.spawnRadius) (\v s -> s {spawnRadius = v}) (const 0) (const 5)
   , real "enemySpeed" "Enemy speed (units/s)"
       "How fast Enemies move towards the Player; higher leaves less time to type their Words."
@@ -255,7 +255,7 @@ fields =
       "A Camera slide never brings the Player closer to a screen edge than this, even if the Word stays off screen."
       Camera (.playerMargin) (\v s -> s {playerMargin = v}) (const 1) (const 8)
   , real "cameraFollow" "Camera follow"
-      "The share of the way the Camera slides to a Focused Enemy (at 0, only to show its Word); higher spawns Enemies further out."
+      "How far towards a Focused Enemy the Camera slides, or further to show its Word; higher spawns Enemies further out."
       Camera (.cameraFollow) (\v s -> s {cameraFollow = v}) (const 0) (const 0.6)
 
   , real "shotDuration" "Shot duration (s)"

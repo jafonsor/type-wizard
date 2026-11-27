@@ -56,8 +56,8 @@ roundOf c es = step c testWords (Tick 10) (step c testWords (Aspect viewAsp) (sc
 
 -- | An Enemy whose Word is cut by the right edge of the view (19.69 to 21.31, the
 -- edge at 20): Visible, so it can take the Focus, and past the inset.
-far :: Enemy
-far = enemyAt 0 (20.5, 0) "cat"
+cutRight :: Enemy
+cutRight = enemyAt 0 (20.5, 0) "cat"
 
 tickTo :: Settings -> Double -> GameState -> GameState
 tickTo c t = step c testWords (Tick t)
@@ -84,10 +84,10 @@ targetOf c w p = cameraTarget c viewAsp (Vec2 0 0) (enemyAt 0 p w)
 target :: Settings -> (Double, Double) -> Vec2
 target c = targetOf c "cat"
 
--- | The x of the target for 'far' under 'cfg': its text's right edge, 21.31,
+-- | The x of the target for 'cutRight' under 'cfg': its text's right edge, 21.31,
 -- less the inset's 18.
-farX :: Double
-farX = let Vec2 x _ = target cfg (20.5, 0) in x
+cutRightX :: Double
+cutRightX = let Vec2 x _ = target cfg (20.5, 0) in x
 
 -- | The text rectangle of a Word below an Enemy at a point, as left, right,
 -- bottom and top, in the numbers of the header.
@@ -351,19 +351,19 @@ easingRows = TestLabel "easing" $ TestList
 
   , "cameraTimeConstant is read at Round start into the record" ~: do
       (roundOf cfg { cameraTimeConstant = 0.5 } []).camera.caTau @?= 0.5
-      (typeKeys cfg { cameraTimeConstant = 0.5 } "c" (roundOf cfg { cameraTimeConstant = 0.5 } [far])).camera.caTau @?= 0.5
+      (typeKeys cfg { cameraTimeConstant = 0.5 } "c" (roundOf cfg { cameraTimeConstant = 0.5 } [cutRight])).camera.caTau @?= 0.5
 
   , "Focus on a Word cut by the edge: the Scene's Camera is at the start at t0, 63.2% of the way a tau later, converged much later" ~: do
-      let st = typeKeys cfg "c" (roundOf cfg [far]) -- target (3.31, 0) from (0, 0), record start 10
+      let st = typeKeys cfg "c" (roundOf cfg [cutRight]) -- target (3.31, 0) from (0, 0), record start 10
       assertCam "t0" (0, 0) (scene cfg 10 st)
-      assertCam "t0 + tau" (realToFrac (farX * (1 - exp (-1))), 0) (scene cfg 10.25 st)
-      assertCam "t0 + 10 tau" (realToFrac (farX * (1 - exp (-10))), 0) (scene cfg 12.5 st)
+      assertCam "t0 + tau" (realToFrac (cutRightX * (1 - exp (-1))), 0) (scene cfg 10.25 st)
+      assertCam "t0 + 10 tau" (realToFrac (cutRightX * (1 - exp (-10))), 0) (scene cfg 12.5 st)
       assertCam "converged" (3.31, 0) (scene cfg 100 st)
 
   , "the time constant setting changes the pan speed" ~: do
       let c2 = cfg { cameraTimeConstant = 1 }
-          st = typeKeys c2 "c" (roundOf c2 [far])
-      assertCam "one second at tau 1" (realToFrac (farX * (1 - exp (-1))), 0) (scene c2 11 st)
+          st = typeKeys c2 "c" (roundOf c2 [cutRight])
+      assertCam "one second at tau 1" (realToFrac (cutRightX * (1 - exp (-1))), 0) (scene c2 11 st)
   ]
 
 holdRows :: Test
@@ -374,19 +374,19 @@ holdRows = TestLabel "hold" $ TestList
       assertCam "stays" (0, 0) (scene cfg 50 st)
 
   , "Focus on a Word cut by the edge creates one record, at the last Tick's time, from the Player, to the target" ~: do
-      let st = typeKeys cfg "c" (roundOf cfg [far])
-      st.camera @?= CameraAnim { caStart = 10, caFrom = Vec2 0 0, caTarget = Vec2 farX 0, caTau = 0.25 }
+      let st = typeKeys cfg "c" (roundOf cfg [cutRight])
+      st.camera @?= CameraAnim { caStart = 10, caFrom = Vec2 0 0, caTarget = Vec2 cutRightX 0, caTau = 0.25 }
 
   , "while Focused the record is untouched: more letters, a Typo (Lock), Ticks and a moving Enemy do not change it" ~: do
-      let st0 = typeKeys cfg "c" (roundOf cfg [far])
+      let st0 = typeKeys cfg "c" (roundOf cfg [cutRight])
           later = tickTo cfg 12 (typeKeys cfg "x" (tickTo cfg 11 (typeKeys cfg "a" (tickTo cfg 10.5 st0)))) -- 'a' correct, 'x' a Typo
       later.focus @?= Locked 0 2
-      assertBool "the Enemy moved" ((firstEnemy later).enemyPos /= far.enemyPos)
+      assertBool "the Enemy moved" ((firstEnemy later).enemyPos /= cutRight.enemyPos)
       later.camera @?= st0.camera
-      assertCam "still heading for the first target" (realToFrac (farX * (1 - exp (-(12 - 10) / 0.25))), 0) (scene cfg 12 later)
+      assertCam "still heading for the first target" (realToFrac (cutRightX * (1 - exp (-(12 - 10) / 0.25))), 0) (scene cfg 12 later)
 
   , "the Enemy keeps moving toward the Player but stays on screen with the held Camera" ~: do
-      let st = tickTo cfg 14 (typeKeys cfg "c" (roundOf cfg [far])) -- 4 s later: Enemy at 16.5, Camera at ~3.31
+      let st = tickTo cfg 14 (typeKeys cfg "c" (roundOf cfg [cutRight])) -- 4 s later: Enemy at 16.5, Camera at ~3.31
           Vec2 ex _ = (firstEnemy st).enemyPos
           Vec2 cx _ = centreAt 14 st
       assertBool "closer to the Player" (ex < 20.5)
@@ -418,21 +418,21 @@ holdRows = TestLabel "hold" $ TestList
 retargetRows :: Test
 retargetRows = TestLabel "retarget" $ TestList
   [ "a Kill eases back: new record from the centre evaluated at the Kill time (no jump), target the Player" ~: do
-      let st = tickTo cfg 10.25 (typeKeys cfg "c" (roundOf cfg [far]))
+      let st = tickTo cfg 10.25 (typeKeys cfg "c" (roundOf cfg [cutRight]))
           before = centreAt 10.25 st
           killed' = typeKeys cfg "at" st
       killed'.focus @?= NoFocus
       killed'.camera.caStart @?= 10.25
       killed'.camera.caTarget @?= Vec2 0 0
       assertV "no jump" (let Vec2 x y = before in (x, y)) (centreAt 10.25 killed')
-      assertBool "mid-pan, away from both ends" (let Vec2 x _ = before in x > 1 && x < farX - 1)
+      assertBool "mid-pan, away from both ends" (let Vec2 x _ = before in x > 1 && x < cutRightX - 1)
       -- one tau later the remaining distance is 1/e of it
       let Vec2 bx _ = before
       assertV "one tau after the Kill" (bx / exp 1, 0) (centreAt 10.5 killed')
       assertV "converged to the Player" (0, 0) (centreAt 100 killed')
 
   , "a Tab eases back the same way" ~: do
-      let st = tickTo cfg 11 (typeKeys cfg "c" (roundOf cfg [far]))
+      let st = tickTo cfg 11 (typeKeys cfg "c" (roundOf cfg [cutRight]))
           tabbed = step cfg testWords Tab st
           Vec2 bx _ = centreAt 11 st
       tabbed.focus @?= NoFocus
@@ -441,12 +441,12 @@ retargetRows = TestLabel "retarget" $ TestList
       assertV "one tau later" (bx / exp 1, 0) (centreAt 11.25 tabbed)
 
   , "a Tab with nothing Focused changes nothing" ~: do
-      let st = roundOf cfg [far]
+      let st = roundOf cfg [cutRight]
       step cfg testWords Tab st @?= st
 
   , "a new Focus during the return retargets from the current centre (continuous)" ~: do
       -- "dog" is cut by the top edge once the Enemy has come half a unit closer
-      let two = [far, enemyAt 1 (0, 11) "dog"]
+      let two = [cutRight, enemyAt 1 (0, 11) "dog"]
           st = tickTo cfg 10.25 (typeKeys cfg "c" (roundOf cfg two))
           back = tickTo cfg 10.5 (step cfg testWords Tab st)
           Vec2 bx byy = centreAt 10.5 back
@@ -457,7 +457,7 @@ retargetRows = TestLabel "retarget" $ TestList
 
   , "Round end drops Focus and eases back: the new record starts at the Over Tick, from the current centre" ~: do
       let c = cfg { startingLives = 1 }
-          st0 = typeKeys c "c" (roundOf c [far, enemyAt 1 (1.5, 0) "dog"])
+          st0 = typeKeys c "c" (roundOf c [cutRight, enemyAt 1 (1.5, 0) "dog"])
           st1 = tickTo c 10.25 st0
           over = tickTo c 10.5 st1
           Vec2 bx _ = centreAt 10.5 st1
@@ -473,7 +473,7 @@ retargetRows = TestLabel "retarget" $ TestList
       assertCam "mid-return behind the Summary" (realToFrac (ox / exp 1), 0) (scene c 10.75 over)
 
   , "Start resets the Camera to the Player" ~: do
-      let st = step cfg testWords (Start 2 emptySave) (tickTo cfg 10.25 (typeKeys cfg "c" (roundOf cfg [far])))
+      let st = step cfg testWords (Start 2 emptySave) (tickTo cfg 10.25 (typeKeys cfg "c" (roundOf cfg [cutRight])))
       st.camera.caTarget @?= Vec2 0 0
       assertV "at rest" (0, 0) (centreAt 99 st)
   ]
@@ -481,41 +481,41 @@ retargetRows = TestLabel "retarget" $ TestList
 sceneRows :: Test
 sceneRows = TestLabel "scene" $ TestList
   [ "the Camera centre is the record evaluated at Frame.time, at the settings' world height" ~: do
-      let st = typeKeys cfg "c" (roundOf cfg [far])
+      let st = typeKeys cfg "c" (roundOf cfg [cutRight])
       camOf (scene cfg 10 st) @?= (0, 0, 20)
       camOf (scene cfg { worldHeight = 30 } 10 st) @?= (0, 0, 30)
       let (_, _, h) = camOf (scene cfg 11 st)
       h @?= 20
 
   , "the dot grid is a world node (the renderer anchors it to the Camera centre, so it scrolls with a pan)" ~: do
-      let st = typeKeys cfg "c" (roundOf cfg [far])
+      let st = typeKeys cfg "c" (roundOf cfg [cutRight])
           isGrid n = case n of DotGrid {} -> True; _ -> False
       assertBool "in the world" (any isGrid (scene cfg 12 st).sceneWorld)
       assertBool "not in the overlay" (not (any isGrid (scene cfg 12 st).sceneOverlay))
 
   , "the background follows the Camera, the Player stays in the world at its position" ~: do
-      let st = typeKeys cfg "c" (roundOf cfg [far])
+      let st = typeKeys cfg "c" (roundOf cfg [cutRight])
           s = scene cfg 100 st
       case s.sceneWorld of
         Square (Transform p _ _) _ : _ : Square (Transform pp _ _) _ : _ -> do
-          p @?= V2 (realToFrac farX) 0
+          p @?= V2 (realToFrac cutRightX) 0
           pp @?= V2 0 0
         other -> assertFailure ("unexpected world: " <> show (take 3 other))
 
   , "the overlay (HUD) is the same whatever the Camera does" ~: do
-      let st = typeKeys cfg "c" (roundOf cfg [far])
+      let st = typeKeys cfg "c" (roundOf cfg [cutRight])
       (scene cfg 10 st).sceneOverlay @?= (scene cfg 100 st).sceneOverlay
 
   , "world nodes stay at world coordinates: the Enemy's square does not move with the Camera" ~: do
-      let st = typeKeys cfg "c" (roundOf cfg [far])
+      let st = typeKeys cfg "c" (roundOf cfg [cutRight])
           enemySquare s = [ p | Square (Transform p _ _) _ <- s.sceneWorld, p == V2 20.5 0 ]
       enemySquare (scene cfg 10 st) @?= [V2 20.5 0]
       enemySquare (scene cfg 100 st) @?= [V2 20.5 0]
 
   , "a spawn does not depend on where the Camera is" ~: do
       let c = cfg { intervalStart = 0.2, intervalEnd = 0.2, enemySpeed = 0, maxTickDt = 0.1 }
-          panned = typeKeys c "c" (roundOf c [far])
-          plain = roundOf c [far]
+          panned = typeKeys c "c" (roundOf c [cutRight])
+          plain = roundOf c [cutRight]
           run st = foldl' (flip (tickTo c)) st [10.1, 10.2 .. 14]
           a = run panned
           b = run plain
@@ -531,6 +531,6 @@ sceneRows = TestLabel "scene" $ TestList
 
   , "determinism: the same inputs give the same state and Scene" ~: do
       let go = tickTo cfg 11 . typeKeys cfg "c" . roundOf cfg
-      go [far] @?= go [far]
-      (scene cfg 10.3 (go [far])).sceneCamera @?= (scene cfg 10.3 (go [far])).sceneCamera
+      go [cutRight] @?= go [cutRight]
+      (scene cfg 10.3 (go [cutRight])).sceneCamera @?= (scene cfg 10.3 (go [cutRight])).sceneCamera
   ]

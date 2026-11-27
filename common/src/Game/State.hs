@@ -574,16 +574,16 @@ cameraTarget cfg aspect player e = Vec2 (player.vx + x) (player.vy + y)
     y = axis hh dy (dy - wordOffset) (textHeight / 2)
     -- One axis: the view's half-size, the Enemy's offset, and the offset of the
     -- text's centre with the text's half-size.
-    axis half enemy text reach = max (negate lim) (min lim shift)
+    axis half enemyOffset textOffset textHalf = max (negate lim) (min lim shift)
       where
         lim = max 0 (half - cfg.playerMargin)
-        follow = cfg.cameraFollow * enemy
+        follow = cfg.cameraFollow * enemyOffset
         shift = if abs follow >= abs intoView then follow else intoView
         -- how far from the view's centre the text may reach
         room = half - cfg.cameraInset
         intoView
-          | reach > room = text
-          | otherwise = max (text + reach - room) (min (text - reach + room) 0)
+          | textHalf > room = textOffset
+          | otherwise = max (textOffset + textHalf - room) (min (textOffset - textHalf + room) 0)
 
 -- | After an input: when the Focused Enemy (its id, not the typed count)
 -- differs from the one before, point the Camera at the new target, starting
@@ -839,9 +839,9 @@ spawnOne :: Words -> GameState -> Maybe GameState
 spawnOne ws st = do
   let cfg = st.roundSettings
       tier = st.currentTier
-      onScreen = map (.enemyWord) (sortOn (closestKey st) st.enemies)
+      carried = map (.enemyWord) (sortOn (closestKey st) st.enemies)
       bag = IntMap.findWithDefault fullBag tier st.bags
-  (word, bag', g1) <- drawWord ws tier onScreen bag (unRng st.rng)
+  (word, bag', g1) <- drawWord ws tier carried bag (unRng st.rng)
   let (u, g2) = nextDouble g1
       angle = 2 * pi * u
       r = spawnDistance cfg st.viewAspect angle (T.length word)

@@ -49,7 +49,9 @@ Hand-made test Rounds now go through `StateTests.handPlaced`, which counts their
 
 - In all 52 first spawns the state's aspect was the window's, `roundTime` 0, one Enemy spawned, and its distance matched the rule written out in the script (and differed from the 16:9 distance where the ray makes the two differ).
 - 109 spawns watched, three whole Rounds among them: none had any part of its square or Word on screen in the first frame that drew it.
-- `.scratch/first-enemy-delay` recorded about 1.5 s from Play to the first Enemy in the first Round of a page; it was 51 to 110 ms here. That ticket was not changed.
+- `.scratch/first-enemy-delay` recorded about 1.5 s from Play to the first Enemy in the first Round of a page; it was 51 to 110 ms here. A note saying so was added to that ticket in review.
+
+**Final review, open for the author:** the Camera can show further past the slide window than this ticket measured, when a partly visible Word is Focused (ADR 0001 has the numbers). No behaviour was changed.
 
 **To review**
 

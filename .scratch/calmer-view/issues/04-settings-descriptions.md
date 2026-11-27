@@ -34,7 +34,7 @@ Criterion to mechanism ("settings" tests are in `common/test/Main.hs`). Eight br
 
 - Starting Lives: How many Lives you have when a Round starts; losing the last one ends the Round.
 - Grace Period (s): How long the Player is safe after a Hit; an Enemy still touching the Player when this ends Hits again.
-- Enemies per Tier: How many Enemies appear in a Tier before the next one starts; the spawn interval shrinks over them.
+- Enemies per Tier: How many Enemies each Tier has before the next starts (the Last Tier never ends); the spawn interval shrinks over them.
 - First Tier: The Word length of a Round's first Enemies; raising it above the Last Tier raises that too.
 - Last Tier: The Word length at which Tiers stop rising; it cannot be lower than the First Tier.
 - Streak group size: How many Kills without a Typo fill the Streak Meter and add 1 to the Bonus; lower means more Points.
@@ -43,7 +43,7 @@ Criterion to mechanism ("settings" tests are in `common/test/Main.hs`). Eight br
 
 - Spawn interval at start (s): Seconds between Enemies as each Tier begins (a Round's first appears at once); lower is more crowded.
 - Spawn interval at end (s): Seconds between Enemies by the end of each Tier, kept from then on in the Last Tier; never above the start value.
-- Extra spawn distance (units): How much further than just out of sight Enemies appear; higher means they take longer to show up and arrive.
+- Extra spawn distance (units): Extra distance added to where Enemies appear off screen; higher means they take longer to show up and arrive.
 - Enemy speed (units/s): How fast Enemies move towards the Player; higher leaves less time to type their Words.
 
 **Camera**
@@ -52,7 +52,7 @@ Criterion to mechanism ("settings" tests are in `common/test/Main.hs`). Eight br
 - Camera time constant (s): How long a Camera slide, to a Focused Enemy or back, takes to get about two thirds of the way; higher is slower.
 - Camera inset (units): When Focus begins, the Camera tries to bring the whole Word at least this far inside the screen edges.
 - Player margin (units): A Camera slide never brings the Player closer to a screen edge than this, even if the Word stays off screen.
-- Camera follow: The share of the way the Camera slides to a Focused Enemy (at 0, only to show its Word); higher spawns Enemies further out.
+- Camera follow: How far towards a Focused Enemy the Camera slides, or further to show its Word; higher spawns Enemies further out.
 
 **Animation**
 
@@ -117,3 +117,12 @@ Criterion to mechanism ("settings" tests are in `common/test/Main.hs`). Eight br
 **Gates:** `nix build .#haskell-nix`, `common-test` Cases: 577 Tried: 577 Errors: 0 Failures: 0, `renderer-test` Cases: 36 Tried: 36 Errors: 0 Failures: 0; every package derivation force-rebuilt with no warnings.
 
 **Review.** Gates rerun by the reviewer: common-test 577, renderer-test 36, 0 `.hs` warnings after forced rebuilds. A blanked description turned 2 cases red. The browser script was rerun on a fresh profile and passed, and the light and narrow dark screenshots were looked at. The sentences await the author's wording review.
+
+**Final review (whole feature, 2026-11-27).** Applied: the sentences for Enemies per Tier, Extra spawn distance and Camera follow were reworded to match the code (the list above is current); "on screen" in the start letter rule's docs now says "carried"; two parameter names in `cameraTarget` and the test Enemy `far` were renamed; ADRs 0001 and 0003 were made accurate. Declined:
+
+- A shared helper for the view's half-size and the Word's rectangle in `cameraTarget`, `wordVisible` and `spawnDistance`: each use is two lines with a different scale or centre, and the sizes already come from `Game.Layout`.
+- The README's record of the `check22.mjs` seed: it reports a past run.
+- Centring a Word that cannot fit between the insets (not in the spec): only extreme settings reach it, and it is flagged in ticket 01.
+- Judging visibility by the Enemy positions as drawn, and by the ink: it needs earlier positions in the state for a gain of a fraction of a unit. ADR 0003 now says so.
+
+**Final verification.** On the final code: `nix build .#haskell-nix`, common-test 577, renderer-test 36, 0 `.hs` warnings after forced rebuilds. The browser scripts of tickets 01 to 04 were run again on the final build in headless Chrome and all passed with no page errors. First Enemy at the defaults (24 Rounds, 1280x720 and 600x900): drawn 34 to 102 ms after Play, first showing 0.9 to 2.7 s after Play. Nobody has played the result by hand.

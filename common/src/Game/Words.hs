@@ -3,38 +3,37 @@
 -- generator that the caller threads, so a fixed seed gives a fixed sequence.
 --
 -- A Word's start letter is its first letter. 'drawWord' picks a Word of the
--- Tier's length by the start letters of the Words on screen (of every Tier).
--- "On screen" here and below means carried by an Enemy of the Round, whether or
--- not the Word is Visible:
+-- Tier's length by the start letters of the carried Words: those of every Enemy
+-- of the Round (of every Tier), Visible or not.
 --
--- 1. /Available Letters/ (no Word on screen starts with them): a Word of the
---    bag that starts with any of them. This picks letter and Word in one step,
---    so a letter with more Words comes up more often.
--- 2. Otherwise a letter is repeated: of the letters that start exactly one Word
---    on screen, the one of the closest Enemy, and a Word of the bag with that
---    letter. A letter with no Word of this length off screen is skipped for the
---    next closest. This step is also taken when there are Available Letters but
---    none has a Word of this length.
--- 3. No letter starts more than two Words on screen. If no letter can be used,
---    the draw fails with 'Nothing' and the caller owes the spawn. Two equal
---    Words are never on screen.
+-- 1. /Available Letters/ (no carried Word starts with them): a Word of the bag
+--    that starts with any of them. This picks letter and Word in one step, so a
+--    letter with more Words comes up more often.
+-- 2. Otherwise a letter is repeated: of the letters that start exactly one
+--    carried Word, the one of the closest Enemy, and a Word of the bag with that
+--    letter. A letter with no Word of this length that is free (not carried) is
+--    skipped for the next closest. This step is also taken when there are
+--    Available Letters but none has a Word of this length.
+-- 3. No letter starts more than two carried Words. If no letter can be used, the
+--    draw fails with 'Nothing' and the caller owes the spawn. Two equal Words
+--    are never carried.
 --
--- Nothing but the Words on screen records which letters are in use, so a Word
--- that leaves the screen releases its letter by itself.
+-- Nothing but the carried Words records which letters are in use, so a Word
+-- whose Enemy is gone releases its letter by itself.
 --
 -- /The bag./ A Tier's bag holds the Words of its length that are still to draw:
 -- all of them at first. A draw takes one of the bag's Words that fit (one of the
--- letters of the step, off screen) at random, each with the same chance, and
--- removes it, so a letter gains nothing by having been passed over. The
--- 'recentCap' latest draws (at most the bucket size less one) are left out while
--- another of those Words fits; when only they do, one of them is taken.
+-- letters of the step, free) at random, each with the same chance, and removes
+-- it, so a letter gains nothing by having been passed over. The 'recentCap'
+-- latest draws (at most the bucket size less one) are left out while another of
+-- those Words fits; when only they do, one of them is taken.
 --
 -- Which letters are used is decided by the Tier's list, not by the bag. When the
 -- bag holds no Word that fits but the list does, the Words of the letters being
--- tried go back into the bag (those on screen stay out), and the bag's Words of
+-- tried go back into the bag (the carried ones stay out), and the bag's Words of
 -- every other letter stay as they were. So a Word returns only after every other
 -- Word of its start letter and length has been drawn, or while the rest of them
--- are on screen.
+-- are carried.
 module Game.Words
   ( Words
   , mkWords
@@ -65,7 +64,7 @@ newtype Words = Words (IntMap Bucket)
 
 -- | The Words of one length, in the list's order, and the same Words by start
 -- letter. The second is built on the first draw that needs it and answers "has
--- this letter a Word off screen?" without walking the bucket, which a spawn that
+-- this letter a free Word?" without walking the bucket, which a spawn that
 -- cannot be made asks on every Tick.
 data Bucket = Bucket
   { bucketWords :: [Text]
@@ -122,14 +121,14 @@ recentCap :: Int
 recentCap = 10
 
 -- | Draws a Word of one length. Arguments: the word list, the length (the
--- Tier), the Words on screen with /the closest Enemy's first/ (a tie in the
+-- Tier), the carried Words with /the closest Enemy's first/ (a tie in the
 -- distance: the earlier spawn first), that Tier's bag and the generator. A
 -- failed draw takes nothing from either.
 drawWord :: Words -> Int -> [Text] -> Bag -> SMGen -> Maybe (Text, Bag, SMGen)
-drawWord ws len onScreen bag g = do
+drawWord ws len carried bag g = do
   -- The first step that has a Word in the Tier's list decides the letters; the
   -- bag only decides which of their Words it is.
-  letters <- find (any hasWordOffScreen) (available : map Set.singleton repeatable)
+  letters <- find (any hasFreeWord) (available : map Set.singleton repeatable)
   let tried = Map.toList (Map.restrictKeys pool.bucketByLetter letters)
       fitting b = [ (c, held b c listed `Set.difference` shown) | (c, listed) <- tried ]
       -- The bag to draw from: refilled for these letters if none of its Words fit.
@@ -147,15 +146,15 @@ drawWord ws len onScreen bag g = do
   where
     pool = lookupBucket ws len
     listedWith c = Map.findWithDefault Set.empty c pool.bucketByLetter
-    shown = Set.fromList onScreen
-    shownLetters = [ c | w <- onScreen, Just c <- [startLetter w] ]
+    shown = Set.fromList carried
+    shownLetters = [ c | w <- carried, Just c <- [startLetter w] ]
     uses = Map.fromListWith (+) [ (c, 1 :: Int) | c <- shownLetters ]
     available = Map.keysSet pool.bucketByLetter `Set.difference` Map.keysSet uses
     repeatable = [ c | c <- shownLetters, Map.lookup c uses == Just 1 ]
-    hasWordOffScreen c = any (`Set.notMember` shown) (Set.toList (listedWith c))
+    hasFreeWord c = any (`Set.notMember` shown) (Set.toList (listedWith c))
     -- At most 'recentCap', and at most the bucket size less one.
     guarded = Set.fromList (take (length (take recentCap (drop 1 pool.bucketWords))) bag.bagRecent)
-    -- Puts a letter's Words that are off screen back into the bag.
+    -- Puts a letter's free Words back into the bag.
     refill b (c, listed) =
       b { bagLetters = Map.insert c (held b c listed `Set.union` (listed `Set.difference` shown)) b.bagLetters }
 
