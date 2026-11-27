@@ -218,7 +218,7 @@ import Game.Layout
 import Game.Save (Save)
 import Game.Save qualified as Save
 import Game.Settings (Settings (..), defaultSettings)
-import Game.Words (Bag, Words, drawWord, emptyBag)
+import Game.Words (Bag, Words, drawWord, emptyBag, startLetter)
 
 type Seed = Word64
 
@@ -771,7 +771,7 @@ spawnOne :: Words -> GameState -> Maybe GameState
 spawnOne ws st = do
   let cfg = st.roundSettings
       tier = st.currentTier
-      onScreen = map (.enemyWord) (sortOn (closeness st) st.enemies)
+      onScreen = map (.enemyWord) (sortOn (closestKey st) st.enemies)
       bag = IntMap.findWithDefault emptyBag tier st.bags
   (word, bag', g1) <- drawWord ws tier onScreen bag (unRng st.rng)
   let (u, g2) = nextDouble g1
@@ -833,14 +833,14 @@ expected e k = T.index e.enemyWord k
 -- | The order "closest to the Player": by 'distanceKey', a tie going to the
 -- earlier spawn (the smaller id). Used by the Focus choice and the choice of
 -- the start letter to repeat.
-closeness :: GameState -> Enemy -> (Integer, Int)
-closeness st e = (distanceKey st e, e.enemyId)
+closestKey :: GameState -> Enemy -> (Integer, Int)
+closestKey st e = (distanceKey st e, e.enemyId)
 
--- | The closest Enemy (by 'closeness') whose Word starts with the letter.
+-- | The closest Enemy (by 'closestKey') whose Word starts with the letter.
 closestMatching :: Char -> GameState -> Maybe Enemy
-closestMatching c st = case filter ((== Just c) . fmap fst . T.uncons . (.enemyWord)) st.enemies of
+closestMatching c st = case filter ((== Just c) . startLetter . (.enemyWord)) st.enemies of
   [] -> Nothing
-  es -> Just (minimumBy (comparing (closeness st)) es)
+  es -> Just (minimumBy (comparing (closestKey st)) es)
 
 -- | k letters of the Enemy's Word are typed: at the Word's length it is a
 -- Kill, otherwise it is Focused.

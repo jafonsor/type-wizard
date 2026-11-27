@@ -114,3 +114,20 @@ Run again on this commit by the reviewer:
 - Browser: the check script on the reviewer's build passed (25 distinct start letters, then repeats nearest first, stop at 49; six releases; one owed spawn; two Rounds with Kills).
 - Reshuffles: a separate Python model of the rule gives the same figures for Tier 3 (none with 20 or fewer on screen; 2 to 3 per 100 spawns from 24 up).
 - The glossary's Available Letter and Repeated Letter now say that a letter with no Word of the Tier's length does not hold back a repeat, as the spec's rule 3 does.
+
+### Code review of the branch (2026-11-27)
+
+Since `546760f`, on both axes. Applied in the cleanup commit: `startLetter` is exported and used by the Focus choice too; `drawWord` reads the on-screen start letters once; `hasFreeWord` and the test's `free` are now `hasWordOffScreen` (the glossary avoids "free letter"); `closeness` is now `closestKey`. After it: `common-test` 492 cases, 0 failures, and the build has no warnings in the app's modules.
+
+Declined:
+
+- `Status: done` is not among the roles of `triage-labels.md`: it is what this repo's closed tickets use.
+- "Start letter" and "owed spawn" are not glossary terms: the spec and README define them.
+- A tally record, test helpers and a newtype for the closest-first Words: small gains, no behaviour at stake.
+- `bucket` is exported only for tests: it is how `mkWords` is checked.
+- `tools/check-words.sh` was not asked for: it is the proof of ticket 01's list criteria.
+
+Open, for the author:
+
+- **A killed letter tends to come straight back.** A Word passed over because its letter was in use stays at the front of the bag, so it is often drawn as soon as a Kill frees the letter. In a model of the rule over the real list (Tiers 3 and 5, one spawn per Kill), the next Word reused the killed letter in 19 to 25% of cases with 3 Enemies on screen, 57 to 68% with 12 and 81 to 86% with 18. A random pick among the bag's allowed Words gives 6 to 8%, 11 to 14% and 24 to 27%. The code follows the spec as written ("the next Word in the Tier's shuffled bag"); the weighting test covers only an empty screen.
+- **Spelling variants are in the list** (variant level 1): both `adviser` and `advisor`, `donut` and `doughnut`, `blond` and `blonde`.

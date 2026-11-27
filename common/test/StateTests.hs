@@ -515,11 +515,11 @@ checkRound seed = go (0 :: Int) (step cfg ws (Start seed emptySave) initialState
               used = map (T.head . (.enemyWord)) others
               words' = map (.enemyWord) others
               tierList = [ w | w <- unevenList, T.length w == st.currentTier ]
-              free c = any (\w -> T.head w == c && w `notElem` words') tierList
+              hasWordOffScreen c = any (\w -> T.head w == c && w `notElem` words') tierList
               available = [ c | c <- nub (map T.head tierList), c `notElem` used ]
               repeats = [ T.head e.enemyWord
                         | e <- sortOn (\e -> (distanceKey ticked e, e.enemyId)) others
-                        , let c = T.head e.enemyWord, length (filter (== c) used) == 1, free c ]
+                        , let c = T.head e.enemyWord, length (filter (== c) used) == 1, hasWordOffScreen c ]
               allowed c
                 | not (null available) = c `elem` available
                 | otherwise = take 1 repeats == [c]

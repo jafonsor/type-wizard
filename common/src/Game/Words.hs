@@ -32,6 +32,7 @@ module Game.Words
   , Bag (..)
   , emptyBag
   , drawWord
+  , startLetter
   , shuffle
   , recentCap
   ) where
@@ -78,6 +79,7 @@ mkWords ws = Words (IntMap.map mkBucket byLength)
 mkBucket :: [Text] -> Bucket
 mkBucket ws = Bucket ws (Map.fromListWith (<>) [ (c, [w]) | w <- reverse ws, Just c <- [startLetter w] ])
 
+-- | The first letter of a Word ('Nothing' for an empty one).
 startLetter :: Text -> Maybe Char
 startLetter = fmap fst . T.uncons
 
@@ -114,7 +116,7 @@ drawWord :: Words -> Int -> [Text] -> Bag -> SMGen -> Maybe (Text, Bag, SMGen)
 drawWord ws len onScreen bag g = do
   -- The first step that has a Word in the Tier's list decides the letters; the
   -- bag only decides which of their Words comes next.
-  letters <- find (any hasFreeWord) (available : map Set.singleton repeatable)
+  letters <- find (any hasWordOffScreen) (available : map Set.singleton repeatable)
   case takeNext letters bag of
     Just (w, bag') -> Just (w, bag', g)
     Nothing ->
@@ -123,10 +125,11 @@ drawWord ws len onScreen bag g = do
   where
     pool = lookupBucket ws len
     shown = Set.fromList onScreen
-    uses = Map.fromListWith (+) [ (c, 1 :: Int) | w <- onScreen, Just c <- [startLetter w] ]
+    shownLetters = [ c | w <- onScreen, Just c <- [startLetter w] ]
+    uses = Map.fromListWith (+) [ (c, 1 :: Int) | c <- shownLetters ]
     available = Map.keysSet pool.bucketByLetter `Set.difference` Map.keysSet uses
-    repeatable = [ c | w <- onScreen, Just c <- [startLetter w], Map.lookup c uses == Just 1 ]
-    hasFreeWord c = any (`Set.notMember` shown) (Map.findWithDefault [] c pool.bucketByLetter)
+    repeatable = [ c | c <- shownLetters, Map.lookup c uses == Just 1 ]
+    hasWordOffScreen c = any (`Set.notMember` shown) (Map.findWithDefault [] c pool.bucketByLetter)
     -- The first Word of the queue with one of the letters, off screen.
     takeNext :: Set Char -> Bag -> Maybe (Text, Bag)
     takeNext letters b = case break fits b.bagQueue of
