@@ -225,19 +225,18 @@ tierTests = TestLabel "tiers" $ TestList
 movementTests :: Test
 movementTests = TestLabel "movement" $ TestList
   [ "an Enemy appears on the ring: half-diagonal of the default view plus spawnRadius" ~: do
-      let ring = sqrt ((26 * 16 / 9) ^ (2 :: Int) + 26 ^ (2 :: Int)) / 2 + 1
+      let ring = sqrt ((26 * 16 / 9) ^ (2 :: Int) + 26 ^ (2 :: Int)) / 2 + 0 -- the default spawnRadius
           at = firstWithEnemy (trace tinyCfg testWords 1 0.01 400)
       assertNear "ring formula" 1e-9 ring (spawnRingRadius tinyCfg (16 / 9))
       case at.enemies of
         [e] -> assertNear "distance at spawn" 1e-9 ring (distanceToPlayer at e)
         _ -> assertFailure "one Enemy at the first spawn"
 
-  , "at the default world height 26 and aspect 16:9 the ring lies just outside the view's corner" ~: do
+  , "at the default world height 26, aspect 16:9 and spawnRadius 0 the ring passes through the view's corners" ~: do
       let hh = defaultSettings.worldHeight / 2
           halfDiagonal = sqrt ((hh * 16 / 9) ^ (2 :: Int) + hh ^ (2 :: Int))
           ring = spawnRingRadius defaultSettings (16 / 9)
-      assertNear "half-diagonal of the 26-high view plus spawnRadius" 1e-9 (halfDiagonal + defaultSettings.spawnRadius) ring
-      assertBool "outside the view corner" (ring > halfDiagonal)
+      assertNear "half-diagonal of the 26-high view" 1e-9 halfDiagonal ring
 
   , "the ring follows the aspect, the world height and spawnRadius" ~: do
       let cfg = tinyCfg { spawnRadius = 3, worldHeight = 10 }

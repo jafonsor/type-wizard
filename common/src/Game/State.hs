@@ -97,15 +97,24 @@
 -- record from the Camera's centre evaluated at 'lastTime', so a retarget in
 -- the middle of a pan is continuous with the last frame drawn. The target of
 -- a Focus is computed once, at the moment of Focus, from the Enemy's position
--- then ('cameraTarget'), and /held/ while the Word is typed (the Enemy
--- keeps moving toward the Player, which is inside the view, so it stays
--- visible: the segment from a visible point to the Player is inside the
--- rectangle). A Kill, a Tab or Round end ('Over' drops Focus) retarget to the
--- Player and the Camera eases back, behind the Summary too (Ticks in 'Over'
--- still arrive at the builder's clock). Like a Kill record, a retarget
--- starts up to one frame early (the key event is between two frames). 'Start'
--- resets the Camera to rest on the Player. The spawn ring does not read the
--- Camera.
+-- then ('cameraTarget'), and /held/ while the Word is typed. The target brings
+-- the Word's text into view, not the Enemy, whose square may stay partly or
+-- wholly outside until it comes closer. The Enemy moves straight toward the
+-- Player and its Word moves with it, so a Word that is wholly inside the held
+-- view stays inside if it is also inside where the Enemy parks (the view is a
+-- rectangle, hence convex). It is if the view's half-width is at least
+-- 'contactDistance' plus half the Word's width, its half-height at least
+-- 'contactDistance' plus 'wordOffset' plus half the text height, and
+-- @playerMargin@ at least both half the Word's width (2.16 for 8 letters) and
+-- 'wordOffset' plus half the text height (1.7). The default margin of 3 is
+-- enough. With a smaller one, a large shift can leave the Word cut at the
+-- opposite edge as its Enemy nears the Player; no rule prevents that. An
+-- 'Aspect' while Focused does not retarget. A Kill, a Tab or Round end ('Over'
+-- drops Focus) retarget to the Player and the Camera eases back, behind the
+-- Summary too (Ticks in 'Over' still arrive at the builder's clock). Like a
+-- Kill record, a retarget starts up to one frame early (the key event is
+-- between two frames). 'Start' resets the Camera to rest on the Player. The
+-- spawn ring does not read the Camera.
 --
 -- /Cursor./ 'cursor' is a start-time record ('CursorAnim': the Focused
 -- Enemy's id and the 'lastTime' at which Focus on it began, up to one frame
@@ -214,7 +223,7 @@ import System.Random.SplitMix (SMGen, mkSMGen, nextDouble, unseedSMGen)
 import Game.Layout
   ( blinkDimAlpha, blinkPeriod, contactDistance, defaultAspect, hitFlashAlpha, hitFlashTime
   , labelPopScale, labelPopTime, meterEmptyTime, meterFlashTime, meterGrowTime
-  , typoFadeTime )
+  , typoFadeTime, wordOffset, wordTextSize )
 import Game.Save (Save)
 import Game.Save qualified as Save
 import Game.Settings (Settings (..), defaultSettings)
@@ -512,38 +521,47 @@ cameraCentreAt t c
 cameraNow :: GameState -> Vec2
 cameraNow st = cameraCentreAt (fromMaybe 0 st.lastTime) st.camera
 
--- | Where the Camera should rest for an Enemy at a position (spec sections 9
--- and 3 of the game improvements). The default view is the Camera centred on
--- the Player: half-height @worldHeight / 2@, half-width that times the aspect.
--- Per axis the shift towards the Enemy is the larger in magnitude of two:
+-- | Where the Camera should rest for an Enemy (spec section 2 of the calmer
+-- view). The default view is the Camera centred on the Player: half-height
+-- @worldHeight / 2@, half-width that times the aspect. Per axis the shift is
+-- the larger in magnitude of two:
 --
--- * the follow shift, @cameraFollow * offset@ (so a closer Enemy slides the
---   Camera less, with no minimum), and
--- * the bring-into-view shift: zero while the Enemy is inside the default view
---   (edges inclusive); outside it, the smallest amount that puts the axis
---   inside the visible rectangle inset by @cameraInset@ (an axis already
---   inside the inset is not shifted).
+-- * the follow shift, @cameraFollow * offset@ of the Enemy from the Player (so
+--   a closer Enemy slides the Camera less, with no minimum), and
+-- * the bring-into-view shift: the smallest shift from the default view that
+--   puts the whole of the Word's text ('wordTextSize', centred 'wordOffset'
+--   below the Enemy) at least @cameraInset@ inside the edge; zero if it already
+--   is. It does not matter where the Enemy's centre is. On an axis where the
+--   text does not fit between the two insets, the shift centres the text.
 --
--- Both point towards the Enemy, so the larger magnitude is the shift. It is
--- then clamped per axis so the Player stays at least @playerMargin@ from
--- every edge (the margin wins over the inset when they conflict; the Enemy
--- may then stay outside its inset, or even off the screen for a very far one).
--- With @cameraFollow = 0@ this is the bring-into-view rule alone.
-cameraTarget :: Settings -> Double -> Vec2 -> Vec2 -> Vec2
-cameraTarget cfg aspect player p = Vec2 (player.vx + axis hw dx) (player.vy + axis hh dy)
+-- The two point the same way except at extreme settings (the Word hangs below
+-- its Enemy, so with a large inset in a low view an Enemy a little above the
+-- Player can need a shift down); the larger magnitude still wins. The shift is
+-- then clamped per axis so the Player stays at least @playerMargin@ from every
+-- edge (the margin wins over the inset when they conflict; the Word may then
+-- stay partly or wholly off the screen).
+cameraTarget :: Settings -> Double -> Vec2 -> Enemy -> Vec2
+cameraTarget cfg aspect player e = Vec2 (player.vx + x) (player.vy + y)
   where
     hh = cfg.worldHeight / 2
     hw = hh * aspect
-    dx = p.vx - player.vx
-    dy = p.vy - player.vy
-    inView = abs dx <= hw && abs dy <= hh
-    axis half d = max (negate lim) (min lim (signum d * max follow intoView))
+    dx = e.enemyPos.vx - player.vx
+    dy = e.enemyPos.vy - player.vy
+    (textWidth, textHeight) = wordTextSize (T.length e.enemyWord)
+    x = axis hw dx dx (textWidth / 2)
+    y = axis hh dy (dy - wordOffset) (textHeight / 2)
+    -- One axis: the view's half-size, the Enemy's offset, and the offset of the
+    -- text's centre with the text's half-size.
+    axis half enemy text reach = max (negate lim) (min lim shift)
       where
         lim = max 0 (half - cfg.playerMargin)
-        follow = cfg.cameraFollow * abs d
+        follow = cfg.cameraFollow * enemy
+        shift = if abs follow >= abs intoView then follow else intoView
+        -- how far from the view's centre the text may reach
+        room = half - cfg.cameraInset
         intoView
-          | inView = 0
-          | otherwise = max 0 (abs d - max 0 (half - cfg.cameraInset))
+          | reach > room = text
+          | otherwise = max (text + reach - room) (min (text - reach + room) 0)
 
 -- | After an input: when the Focused Enemy (its id, not the typed count)
 -- differs from the one before, point the Camera at the new target, starting
@@ -556,7 +574,7 @@ retarget old new
     focusId = fmap fst . focusInfo . (.focus)
     cfg = new.roundSettings
     target = case focusedEnemy new of
-      Just e -> cameraTarget cfg new.viewAspect new.playerPos e.enemyPos
+      Just e -> cameraTarget cfg new.viewAspect new.playerPos e
       Nothing -> new.playerPos
     -- a Start has just reset the record, so evaluating the old one is moot there
     t0 = fromMaybe 0 new.lastTime

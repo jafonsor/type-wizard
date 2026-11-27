@@ -95,7 +95,8 @@ data Settings = Settings
   }
   deriving stock (Eq, Show)
 
--- | Defaults from spec sections 9 and 11.
+-- | Defaults from spec sections 9 and 11, as later specs changed them. A
+-- changed default also needs a step in 'migrations'.
 defaultSettings :: Settings
 defaultSettings = Settings
   { startingLives = 3
@@ -106,13 +107,13 @@ defaultSettings = Settings
   , streakGroupSize = 10
   , intervalStart = 2
   , intervalEnd = 0.7
-  , spawnRadius = 1
+  , spawnRadius = 0
   , enemySpeed = 1
   , worldHeight = 26
-  , cameraTimeConstant = 0.25
-  , cameraInset = 2
+  , cameraTimeConstant = 0.6
+  , cameraInset = 0.1
   , playerMargin = 3
-  , cameraFollow = 0.25
+  , cameraFollow = 0.1
   , shotDuration = 0.12
   , plusFlyDuration = 1
   , plusHold = 0.15
@@ -312,7 +313,7 @@ storageKey :: Text
 storageKey = "typewizard.settings"
 
 currentVersion :: Int
-currentVersion = 2
+currentVersion = 3
 
 settingsToValue :: Settings -> Value
 settingsToValue s = object (("version" .= currentVersion) : map pair fields)
@@ -347,22 +348,17 @@ settingsFromValue = \case
 
 -- | Migrations, each taking an object of version @n@ to version @n + 1@.
 migrations :: [(Int, Object -> Object)]
-migrations = [(1, moveOldDefaults)]
+migrations = [(1, moveOldDefaults), (2, moveCalmerDefaults)]
 
--- | Version 1 to 2: moves the defaults that changed. The page stores the whole
--- record on every load, so a browser that ever ran version 1 holds its
--- defaults. A stored value equal to the old default moves to the new one, each
--- on its own; any other value stays. The exception is 'intervalStart', which
--- stays if the new value is below the stored 'intervalEnd', because the clamp
--- would then change that customised end.
+-- | Version 1 to 2: moves the defaults that changed ('moveDefaults'). The
+-- exception is 'intervalStart', which stays if the new value is below the
+-- stored 'intervalEnd', because the clamp would then change that customised
+-- end.
 --
 -- Both columns are history: a later change of a default needs its own step.
--- Numbers are compared as 'Double's, since version 1 wrote some as the exact
--- binary value (@0.1000000000000000055511151231257827...@).
 moveOldDefaults :: Object -> Object
-moveOldDefaults o = foldl' move o changed
+moveOldDefaults o = moveDefaults (filter (not . clampsEnd) changed) o
   where
-    changed :: [(Text, Double, Double)] -- key, old default, new default
     changed =
       [ ("worldHeight", 20, 26)
       , ("enemiesPerTier", 50, 100)
@@ -371,15 +367,37 @@ moveOldDefaults o = foldl' move o changed
       , ("plusFlyDuration", 0.5, 1)
       , ("plusHold", 0.1, 0.15)
       ]
+    clampsEnd (key, _, new) =
+      key == "intervalStart" && any (> new) (storedNumber "intervalEnd" o)
+
+-- | Version 2 to 3: the calmer view's defaults ('moveDefaults'). Both columns
+-- are history.
+moveCalmerDefaults :: Object -> Object
+moveCalmerDefaults = moveDefaults
+  [ ("spawnRadius", 1, 0)
+  , ("cameraFollow", 0.25, 0.1)
+  , ("cameraTimeConstant", 0.25, 0.6)
+  , ("cameraInset", 2, 0.1)
+  ]
+
+-- | For each (key, old default, new default): a stored value equal to the old
+-- default moves to the new one, each on its own; any other value stays, and a
+-- missing key stays missing. The page stores the whole record on every load, so
+-- a browser that ever ran an older version holds its defaults. Numbers are
+-- compared as 'Double's, since version 1 wrote some as the exact binary value
+-- (@0.1000000000000000055511151231257827...@).
+moveDefaults :: [(Text, Double, Double)] -> Object -> Object
+moveDefaults changed o = foldl' move o changed
+  where
     move acc (key, old, new)
-      | stored key == Just old, not (key == "intervalStart" && clampsEnd new) =
+      | storedNumber key o == Just old =
           KeyMap.insert (Key.fromText key) (Number (fromFloatDigits new)) acc
       | otherwise = acc
-    clampsEnd start = any (> start) (stored "intervalEnd")
-    stored :: Text -> Maybe Double
-    stored key = case KeyMap.lookup (Key.fromText key) o of
-      Just (Number x) -> Just (toRealFloat x)
-      _ -> Nothing
+
+storedNumber :: Text -> Object -> Maybe Double
+storedNumber key o = case KeyMap.lookup (Key.fromText key) o of
+  Just (Number x) -> Just (toRealFloat x)
+  _ -> Nothing
 
 -- | Walks an object from @from@ up to 'currentVersion' through the steps;
 -- 'Nothing' if a step is missing or the version is newer than this build.

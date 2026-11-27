@@ -74,9 +74,15 @@ settingsTests = TestLabel "settings" $ TestList
       b "intervalStart" @?= (0.5, 10)
       b "intervalEnd" @?= (0.2, 2)
 
-  , "the Camera follow setting: default and range (spec section 3)" ~: do
-      defaultSettings.cameraFollow @?= 0.25
+  , "the Camera follow setting: default and range (calmer view, section 2)" ~: do
+      defaultSettings.cameraFollow @?= 0.1
       fieldBounds (num "cameraFollow") defaultSettings @?= (0, 0.6)
+  , "the calmer-view defaults: slower Camera, small inset, no extra spawn distance" ~:
+      (defaultSettings.cameraTimeConstant, defaultSettings.cameraInset, defaultSettings.spawnRadius)
+        @?= (0.6, 0.1, 0)
+  , "the calmer-view ranges are unchanged" ~: do
+      let b k = fieldBounds (num k) defaultSettings
+      map b ["cameraTimeConstant", "cameraInset", "spawnRadius"] @?= [(0.05, 2), (0, 6), (0, 5)]
 
   , "the Cursor settings: defaults and ranges (spec section 4)" ~: do
       defaultSettings.cursorSnapTime @?= 0.15
@@ -99,7 +105,7 @@ settingsTests = TestLabel "settings" $ TestList
       sequence_
         [ decodeSettings ("{\"version\":" <> v <> ",\"plusHold\":0.3}")
             @?= (edit "plusHold" 0.3 defaultSettings) { plusStagger = 0.08, plusStaggerMax = 1.5 }
-        | v <- ["1", "2"] ]
+        | v <- ["1", "2", "3"] ]
   , "stored stagger settings are read, and clamped to their ranges" ~: do
       let load k x = numberOf k (decodeSettings ("{\"version\":2,\"" <> k <> "\":" <> x <> "}"))
       map (load "plusStagger") ["0", "0.2", "0.5", "3", "-1"] @?= [0, 0.2, 0.5, 0.5, 0]
@@ -173,12 +179,12 @@ settingsTests = TestLabel "settings" $ TestList
 
   , "codec round trip, defaults" ~: decodeSettings (encodeSettings defaultSettings) @?= defaultSettings
   , "codec round trip, edited" ~:
-      let s = edit "intervalStart" 4.25 $ edit "spawnRadius" 0 $ edit "plusSpreadRadius" 1.5
+      let s = edit "intervalStart" 4.25 $ edit "spawnRadius" 2.5 $ edit "plusSpreadRadius" 1.5
                 $ edit "plusStagger" 0.31 $ edit "plusStaggerMax" 3.25
                 $ edit "wordPlateOpacity" 0.75 $ setColour (col "tier5Colour") "#102030" defaultSettings
       in decodeSettings (encodeSettings s) @?= s
-  , "the stored JSON carries version 2" ~:
-      lookupKey "version" (encodeSettings defaultSettings) @?= Just (Number 2)
+  , "the stored JSON carries version 3" ~:
+      lookupKey "version" (encodeSettings defaultSettings) @?= Just (Number 3)
   , "whole-number fields are stored as integers" ~:
       T.isInfixOf "\"startingLives\":3," (encodeSettings defaultSettings) @?= True
 
@@ -192,7 +198,7 @@ settingsTests = TestLabel "settings" $ TestList
       sequence_
         [ decodeSettings ("{\"version\":" <> v <> ",\"wordLookahead\":" <> x <> ",\"startingLives\":5,\"plusHold\":0.3}")
             @?= edit "plusHold" 0.3 (edit "startingLives" 5 defaultSettings)
-        | v <- ["1", "2"], x <- ["0", "10", "50", "\"ten\""] ]
+        | v <- ["1", "2", "3"], x <- ["0", "10", "50", "\"ten\""] ]
   , "garbage text gives the defaults" ~: decodeSettings "not json{" @?= defaultSettings
   , "a non-object gives the defaults" ~: decodeSettings "[1,2]" @?= defaultSettings
   , "an empty object (no version) gives the defaults" ~: decodeSettings "{}" @?= defaultSettings
@@ -220,21 +226,21 @@ settingsTests = TestLabel "settings" $ TestList
   , "version mismatch (older, no migration) gives defaults, ignoring the fields" ~:
       decodeSettings "{\"version\":0,\"startingLives\":5}" @?= defaultSettings
   , "version mismatch (newer) gives defaults" ~:
-      decodeSettings "{\"version\":3,\"startingLives\":5}" @?= defaultSettings
+      decodeSettings "{\"version\":4,\"startingLives\":5}" @?= defaultSettings
   , "a non-numeric version gives defaults" ~:
       decodeSettings "{\"version\":\"1\",\"startingLives\":5}" @?= defaultSettings
 
   , "migrateWith: current version passes through" ~:
-      migrateWith [] 2 KeyMap.empty @?= Just KeyMap.empty
+      migrateWith [] 3 KeyMap.empty @?= Just KeyMap.empty
   , "migrateWith: a known step runs" ~:
-      fmap (KeyMap.member "migrated") (migrateWith [(1, KeyMap.insert "migrated" Null)] 1 KeyMap.empty) @?= Just True
+      fmap (KeyMap.member "migrated") (migrateWith [(2, KeyMap.insert "migrated" Null)] 2 KeyMap.empty) @?= Just True
   , "migrateWith: steps run in turn from the stored version" ~:
-      let steps = [(1, \o -> KeyMap.insert "second" (Bool (KeyMap.member "first" o)) o), (0, KeyMap.insert "first" Null)]
-      in (migrateWith steps 0 KeyMap.empty >>= KeyMap.lookup "second") @?= Just (Bool True)
+      let steps = [(2, \o -> KeyMap.insert "second" (Bool (KeyMap.member "first" o)) o), (1, KeyMap.insert "first" Null)]
+      in (migrateWith steps 1 KeyMap.empty >>= KeyMap.lookup "second") @?= Just (Bool True)
   , "migrateWith: a missing step gives Nothing" ~:
       fmap (const ()) (migrateWith [] 0 KeyMap.empty) @?= Nothing
   , "migrateWith: a newer version gives Nothing" ~:
-      fmap (const ()) (migrateWith [] 3 KeyMap.empty) @?= Nothing
+      fmap (const ()) (migrateWith [] 4 KeyMap.empty) @?= Nothing
   ]
   where
     uniq = foldr (\x acc -> if x `elem` acc then acc else x : acc) []
@@ -268,6 +274,44 @@ nearOldDefaults :: [(Text, Double)]
 nearOldDefaults =
   [ ("worldHeight", 20.5), ("enemiesPerTier", 51), ("intervalStart", 3.01)
   , ("intervalEnd", 0.99), ("plusFlyDuration", 0.51), ("plusHold", 0.1001) ]
+
+-- | The defaults the calmer-view spec changed: key, version 2 default, version
+-- 3 default and a customised value.
+calmerDefaults :: [(Text, Double, Double, Double)]
+calmerDefaults =
+  [ ("spawnRadius", 1, 0, 2.5)
+  , ("cameraFollow", 0.25, 0.1, 0.4)
+  , ("cameraTimeConstant", 0.25, 0.6, 0.9)
+  , ("cameraInset", 2, 0.1, 3)
+  ]
+
+-- | What the version 2 build (commit 6fd256c) stored on a first visit with no
+-- edit, copied from a browser.
+versionTwoRecord :: Text
+versionTwoRecord =
+  "{\"backgroundColour\":\"#0e1117\",\"cameraFollow\":0.25,\"cameraInset\":2,\
+  \\"cameraTimeConstant\":0.25,\
+  \\"cursorPulseAmount\":5.9999999999999997779553950749686919152736663818359375e-2,\
+  \\"cursorPulsePeriod\":0.8000000000000000444089209850062616169452667236328125,\
+  \\"cursorSnapScale\":2.5,\
+  \\"cursorSnapTime\":0.1499999999999999944488848768742172978818416595458984375,\
+  \\"dotGridColour\":\"#2a3140\",\"enemiesPerTier\":100,\"enemySpeed\":1,\"firstTier\":3,\
+  \\"gracePeriod\":2,\
+  \\"intervalEnd\":0.6999999999999999555910790149937383830547332763671875,\
+  \\"intervalStart\":2,\"lastTier\":8,\"letterDefaultColour\":\"#e6e6e6\",\
+  \\"letterLockColour\":\"#ff5c5c\",\"letterTypedColour\":\"#6fe08a\",\
+  \\"maxTickDt\":0.1000000000000000055511151231257827021181583404541015625,\
+  \\"playerColour\":\"#f5f5f5\",\"playerMargin\":3,\"plusFlyDuration\":1,\
+  \\"plusHold\":0.1499999999999999944488848768742172978818416595458984375,\
+  \\"plusSpreadRadius\":0.59999999999999997779553950749686919152736663818359375,\
+  \\"plusStagger\":8.000000000000000166533453693773481063544750213623046875e-2,\
+  \\"plusStaggerMax\":1.5,\
+  \\"shotDuration\":0.11999999999999999555910790149937383830547332763671875,\
+  \\"shotEndColour\":\"#ff3b3b\",\"shotStartColour\":\"#4aa3ff\",\"spawnRadius\":1,\
+  \\"startingLives\":3,\"streakGroupSize\":10,\"tier3Colour\":\"#5ec8e5\",\
+  \\"tier4Colour\":\"#6fd68a\",\"tier5Colour\":\"#d6e06a\",\"tier6Colour\":\"#f2b45a\",\
+  \\"tier7Colour\":\"#ee7f5c\",\"tier8Colour\":\"#e0577f\",\"version\":2,\
+  \\"wordPlateOpacity\":0.5,\"worldHeight\":26}"
 
 -- | What the version 1 build (commit 35c99a8) stored on a first visit with no
 -- edit, copied from a browser: every setting, some numbers written out as the
@@ -343,7 +387,7 @@ migrationTests = TestLabel "settings migration" $ TestList
       let record = [ (k, if k == "intervalEnd" then 2.5 else old) | (k, old, _, _) <- movedDefaults ]
       in stored 1 record @?= defaultSettings {intervalStart = 3, intervalEnd = 2.5}
 
-  , "a version 2 record is not migrated" ~:
+  , "the version 1 step does not run on a version 2 record" ~:
       let s = stored 2 [ (k, old) | (k, old, _, _) <- movedDefaults ]
       in [ numberOf k s | (k, _, _, _) <- movedDefaults ] @?= [ old | (_, old, _, _) <- movedDefaults ]
   , "a value set back to an old default after the migration stays" ~:
@@ -351,6 +395,63 @@ migrationTests = TestLabel "settings migration" $ TestList
           back = foldl' (\s (k, old, _, _) -> edit k old s) migrated movedDefaults
           reloaded = decodeSettings (encodeSettings back)
       in [ numberOf k reloaded | (k, _, _, _) <- movedDefaults ] @?= [ old | (_, old, _, _) <- movedDefaults ]
+
+  , "version 2 to 3: each old default moves to its new default, on its own" ~:
+      sequence_ [ stored 2 [(k, old)] @?= edit k new defaultSettings | (k, old, new, _) <- calmerDefaults ]
+  , "version 2 to 3: each moves, whatever the other three hold" ~:
+      sequence_
+        [ assertEqual (T.unpack (moving <> " old, reading " <> k)) (if k == moving then new else custom) (numberOf k s)
+        | (moving, was, _, _) <- calmerDefaults
+        , let s = stored 2 ((moving, was) : [ (k, c) | (k, _, _, c) <- calmerDefaults, k /= moving ])
+        , (k, _, new, custom) <- calmerDefaults ]
+  , "version 2 to 3: each customised value is kept, whatever the other three hold" ~:
+      sequence_
+        [ assertEqual (T.unpack (kept <> " customised, reading " <> k)) (if k == kept then custom else new) (numberOf k s)
+        | (kept, _, _, mine) <- calmerDefaults
+        , let s = stored 2 ((kept, mine) : [ (k, old) | (k, old, _, _) <- calmerDefaults, k /= kept ])
+        , (k, _, new, custom) <- calmerDefaults ]
+  , "version 2 to 3: a value near an old default, or equal to the new one, is kept" ~:
+      sequence_
+        [ assertEqual (T.unpack k) x (numberOf k (stored 2 [(k, x)]))
+        | (k, x) <- [ ("spawnRadius", 1.01), ("cameraFollow", 0.2501), ("cameraTimeConstant", 0.26), ("cameraInset", 1.99) ]
+                      <> [ (k, new) | (k, _, new, _) <- calmerDefaults ] ]
+  , "the record a version 2 build stored on a first visit loads as the current defaults" ~:
+      decodeSettings versionTwoRecord @?= defaultSettings
+  , "version 2 to 3: every other setting is kept, in a fully customised record" ~:
+      let custom = foldl' (\s f -> case f.fieldSpec of
+                             Num n -> let (lo, hi) = fieldBounds n s in setNumber n ((lo + hi) / 2) s
+                             Colour c -> setColour c "#010203" s) defaultSettings fields
+      in case settingsToValue custom of
+           Object o -> settingsFromValue (Object (KeyMap.insert "version" (Number 2) o)) @?= custom
+           _ -> assertFailure "not an object"
+  , "version 2 to 3: every other number is kept, even when it equals one of the old defaults" ~:
+      sequence_
+        [ assertEqual (show x) (stored 3 others) (stored 2 others)
+        | (_, x, _, _) <- calmerDefaults
+        , let others = [ (f.fieldKey, x) | f <- fields, Num _ <- [f.fieldSpec]
+                       , f.fieldKey `notElem` [ k | (k, _, _, _) <- calmerDefaults ] ] ]
+  , "version 2 to 3: a missing key takes the current default" ~:
+      stored 2 [] @?= defaultSettings
+  , "a version 1 record goes through both steps: all ten old defaults move" ~:
+      stored 1 ([ (k, old) | (k, old, _, _) <- movedDefaults ] <> [ (k, old) | (k, old, _, _) <- calmerDefaults ])
+        @?= defaultSettings
+  , "a version 1 record keeps its customised calmer values through both steps" ~:
+      let s = stored 1 ([ (k, old) | (k, old, _, _) <- movedDefaults ] <> [ (k, c) | (k, _, _, c) <- calmerDefaults ])
+      in s @?= foldl' (\acc (k, _, _, c) -> edit k c acc) defaultSettings calmerDefaults
+  , "a version 1 record whose intervalStart stays still gets both steps' other moves" ~:
+      let record = [ (k, if k == "intervalEnd" then 2.5 else old) | (k, old, _, _) <- movedDefaults ]
+                     <> [ (k, old) | (k, old, _, _) <- calmerDefaults ]
+      in stored 1 record @?= defaultSettings {intervalStart = 3, intervalEnd = 2.5}
+
+  , "a version 3 record is not migrated" ~: do
+      let s = stored 3 [ (k, old) | (k, old, _, _) <- calmerDefaults <> movedDefaults ]
+      [ numberOf k s | (k, _, _, _) <- calmerDefaults <> movedDefaults ]
+        @?= [ old | (_, old, _, _) <- calmerDefaults <> movedDefaults ]
+  , "a value set back to an old calmer default after the migration stays" ~:
+      let migrated = decodeSettings versionTwoRecord
+          back = foldl' (\s (k, old, _, _) -> edit k old s) migrated calmerDefaults
+          reloaded = decodeSettings (encodeSettings back)
+      in [ numberOf k reloaded | (k, _, _, _) <- calmerDefaults ] @?= [ old | (_, old, _, _) <- calmerDefaults ]
   ]
   where
     intervals s = (s.intervalStart, s.intervalEnd)
