@@ -225,6 +225,7 @@ test-suite common-test
                       ScoringTests
                       StateTests
                       TypingTests
+                      VisibilityTests
                       WordsTests
     hs-source-dirs:   test
     build-depends:    base

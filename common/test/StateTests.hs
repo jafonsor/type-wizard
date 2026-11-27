@@ -1,4 +1,4 @@
-module StateTests (stateTests, testWords, runTicks, tinyCfg) where
+module StateTests (stateTests, testWords, runTicks, tinyCfg, handPlaced) where
 
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (nub, sort, sortOn)
@@ -34,6 +34,12 @@ tinyCfg = defaultSettings
   , intervalStart = 2, intervalEnd = 1, enemySpeed = 1
   , startingLives = 100, gracePeriod = 10 }
 
+-- | A Round with these hand-placed Enemies in place of its own. They stand for
+-- Enemies already spawned, so the Round's first Enemy (due at once) is not
+-- still to come, even with none of them: the next spawn waits its interval.
+handPlaced :: [Enemy] -> GameState -> GameState
+handPlaced es st = st { enemies = es, nextEnemyId = max 1 (length es) }
+
 -- | Start with a seed, then Ticks every dt seconds from t = 100 for n steps
 -- (the first Tick has dt 0).
 runTicks :: Settings -> Words -> Seed -> Double -> Int -> GameState
@@ -52,12 +58,6 @@ ticksOf f n = map (Tick . f . fromIntegral) (enumFromTo 0 n)
 spawnTimes :: [GameState] -> [Int]
 spawnTimes sts = [ i | (i, (a, b)) <- zip [0 ..] (zip sts (drop 1 sts)), totalSpawned b > totalSpawned a ]
 
--- | The first state that has an Enemy.
-firstWithEnemy :: [GameState] -> GameState
-firstWithEnemy sts = case [ s | s <- sts, not (null s.enemies) ] of
-  s : _ -> s
-  [] -> error "no Enemy ever spawned"
-
 near :: Double -> Double -> Double -> Bool
 near eps a b = abs (a - b) <= eps
 
@@ -67,7 +67,8 @@ assertNear msg eps expected actual =
 
 stateTests :: Test
 stateTests = TestLabel "state" $ TestList
-  [ startTests, tickTests, rampTests, tierTests, movementTests, wordTests, startLetterTests, owedTests, determinismTests ]
+  [ startTests, tickTests, firstSpawnTests, rampTests, tierTests, spawnPlaceTests, movementTests, wordTests
+  , startLetterTests, owedTests, determinismTests ]
 
 startTests :: Test
 startTests = TestLabel "start" $ TestList
@@ -128,12 +129,201 @@ tickTests = TestLabel "tick" $ TestList
       st.sinceSpawn @?= 0
 
   , "a clamped Tick moves Enemies by speed times maxTickDt only" ~: do
-      let st0 = (step tinyCfg testWords (Start 1 emptySave) initialState)
-            { enemies = [Enemy 0 (Vec2 20 0) "cat" 3] }
+      let st0 = handPlaced [Enemy 0 (Vec2 20 0) "cat" 3] (step tinyCfg testWords (Start 1 emptySave) initialState)
           st = foldl' (flip (step tinyCfg testWords)) st0 [Tick 0, Tick 1000]
       case st.enemies of
         [e] -> assertNear "x" 1e-9 (20 - 0.1) e.enemyPos.vx
         _ -> assertFailure "one Enemy"
+  ]
+
+-- | A spawn every second after the first, one Tier.
+steadyCfg :: Settings
+steadyCfg = tinyCfg { firstTier = 3, lastTier = 3, intervalStart = 1, intervalEnd = 1, maxTickDt = 0.5 }
+
+-- | The states after each input.
+after :: Settings -> [Input] -> GameState -> [GameState]
+after cfg is st = drop 1 (scanl (flip (step cfg testWords)) st is)
+
+-- | The only Enemy of a state is at the spawn place for this aspect.
+atSpawnPlace :: Double -> GameState -> Assertion
+atSpawnPlace aspect st = case st.enemies of
+  [e] -> assertNear ("distance at aspect " <> show aspect) 1e-9
+    (spawnDistance st.roundSettings aspect (angleOf st e) (T.length e.enemyWord)) (distanceToPlayer st e)
+  es -> assertFailure ("one Enemy, got " <> show (length es))
+
+-- | The angle of the ray from the Player to an Enemy.
+angleOf :: GameState -> Enemy -> Double
+angleOf st e = atan2 (e.enemyPos.vy - st.playerPos.vy) (e.enemyPos.vx - st.playerPos.vx)
+
+firstSpawnTests :: Test
+firstSpawnTests = TestLabel "first Enemy" $ TestList
+  [ "Start itself spawns nothing; the first Tick spawns the first Enemy, whatever the interval" ~: do
+      let st0 = step tinyCfg { intervalStart = 10, intervalEnd = 10 } testWords (Start 1 emptySave) initialState
+      st0.enemies @?= []
+      let st = step tinyCfg testWords (Tick 1000) st0
+      (length st.enemies, totalSpawned st, st.sinceSpawn, st.spawnOwed) @?= (1, 1, 0, False)
+      st.roundTime @?= 0
+
+  , "the first Enemy is placed with the aspect the view reported, before or after Start, not the 16:9 assumed until then" ~: do
+      let begin seed is = last (after tinyCfg is (step tinyCfg testWords (Start seed emptySave) initialState))
+          early seed = foldl' (flip (step tinyCfg testWords)) initialState [Aspect 0.5, Start seed emptySave, Tick 100]
+          late seed = begin seed [Aspect 0.5, Tick 100]
+      mapM_ (atSpawnPlace 0.5 . early) [1 .. 20]
+      mapM_ (atSpawnPlace 0.5 . late) [1 .. 20]
+      -- and the aspect makes a difference for these seeds
+      let differs st = case st.enemies of
+            [e] -> abs (distanceToPlayer st e - spawnDistance tinyCfg (16 / 9) (angleOf st e) 3) > 1
+            _ -> False
+      assertBool "some seed would be placed elsewhere at 16:9" (any (differs . late) [1 .. 20])
+
+  , "only the first Enemy has no wait: the second comes its own interval after it, and so on" ~: do
+      let sts = trace steadyCfg testWords 1 0.125 24
+      spawnTimes sts @?= [0, 8, 16, 24]
+
+  , "a Round started again, from one in progress or from Over, spawns its first Enemy at once, at the carried aspect" ~: do
+      let cfg = steadyCfg { startingLives = 1 }
+          running = last (after cfg [Aspect 0.5, Tick 100, Tick 100.125] (step cfg testWords (Start 1 emptySave) initialState))
+          over = step cfg testWords (Tick 100.25) running { enemies = [Enemy 0 (Vec2 contactDistance 0) "cat" 3] }
+      over.phase @?= Over
+      sequence_
+        [ do
+            let again = step cfg testWords (Start seed emptySave) old
+                st = step cfg testWords (Tick 200) again
+            again.enemies @?= []
+            totalSpawned st @?= 1
+            atSpawnPlace 0.5 st
+        | old <- [running, over], seed <- [2 .. 6] ]
+      -- an Aspect that arrives behind the Summary counts too
+      let resized = foldl' (flip (step cfg testWords)) over [Aspect 3, Start 2 emptySave, Tick 200]
+      atSpawnPlace 3 resized
+
+  , "a Round paused before its first Tick spawns on the first Tick after resuming, and the second Enemy still waits its whole interval" ~: do
+      let st0 = step steadyCfg testWords (Start 1 emptySave) initialState
+          held = after steadyCfg [Blur, Tick 100, Tick 100.125, Focus, Tick 100.25] st0
+      map totalSpawned held @?= replicate 5 0
+      let resumed = step steadyCfg testWords (Key 'q') (last held)
+          -- this Tick has a dt, which does not count towards the second wait
+          sts = after steadyCfg (ticksOf (\i -> 100.375 + 0.125 * i) 10) resumed
+      map totalSpawned sts @?= replicate 8 1 <> [2, 2, 2]
+      map (.sinceSpawn) (take 1 sts) @?= [0]
+
+  , "a blur right after the first Enemy: the second waits its interval of Round time" ~: do
+      let first = step steadyCfg testWords (Tick 100) (step steadyCfg testWords (Start 1 emptySave) initialState)
+          back = last (after steadyCfg [Blur, Tick 150, Focus, Key 'q'] first)
+          sts = after steadyCfg (ticksOf (\i -> 150.125 + 0.125 * i) 8) back
+      totalSpawned back @?= 1
+      map totalSpawned sts @?= replicate 7 1 <> [2, 2]
+
+  , "a first Enemy with no Word to draw is owed from the first Tick" ~: do
+      let cfg = tinyCfg { firstTier = 7, lastTier = 7 }
+          st = step cfg testWords (Tick 100) (step cfg testWords (Start 1 emptySave) initialState)
+      (st.enemies, st.spawnOwed) @?= ([], True)
+  ]
+
+-- | An Enemy at a point (from the Player) with a Word of n letters, as the
+-- centre and half-size of its square (1 by 1) and of its Word's text (0.54 a
+-- letter by 0.9, centred 1.25 below). Written out here, apart from
+-- 'Game.Layout', so the rows check the rule's numbers too.
+rectsAt :: Int -> (Double, Double) -> [((Double, Double), (Double, Double))]
+rectsAt n (x, y) = [ ((x, y), (0.5, 0.5)), ((x, y - 1.25), (0.27 * fromIntegral n, 0.45)) ]
+
+-- | How far a rectangle reaches into a window of this half-size around the
+-- Player: positive when they overlap, 0 when they touch, negative when apart.
+reachInto :: (Double, Double) -> ((Double, Double), (Double, Double)) -> Double
+reachInto (hx, hy) ((x, y), (a, b)) = min (hx + a - abs x) (hy + b - abs y)
+
+-- | The half-size of the slide window.
+slideWindow :: Settings -> Double -> (Double, Double)
+slideWindow cfg aspect = (half * aspect, half)
+  where half = (1 + cfg.cameraFollow) * cfg.worldHeight / 2
+
+-- | The deeper of an Enemy's two rectangles into the slide window, at a
+-- distance along a ray.
+intoWindow :: Settings -> Double -> Double -> Int -> Double -> Double
+intoWindow cfg aspect angle n d =
+  maximum (map (reachInto (slideWindow cfg aspect)) (rectsAt n (d * cos angle, d * sin angle)))
+
+-- | 'spawnDistance' at the default settings and a given angle in degrees.
+distanceAt :: Settings -> Double -> Double -> Int -> Double
+distanceAt cfg aspect degrees = spawnDistance cfg aspect (degrees * pi / 180)
+
+spawnPlaceTests :: Test
+spawnPlaceTests = TestLabel "spawn place" $ TestList
+  [ "square and Word are wholly outside the slide window, one touches it, nothing nearer does, nothing further comes back" ~:
+      sequence_
+        [ do
+            let cfg = defaultSettings { worldHeight = h, cameraFollow = f }
+                d = distanceAt cfg aspect degrees n
+                into = intoWindow cfg aspect (degrees * pi / 180) n
+                row = show (h, f, aspect, degrees, n, d)
+            assertBool ("outside " <> row) (into d <= 1e-9)
+            assertBool ("touching " <> row) (into d >= -1e-9)
+            assertBool ("just nearer overlaps " <> row) (into (d - 1e-6) > 1e-9)
+            assertBool ("every nearer distance overlaps " <> row) (all (\k -> into (d * k / 40) > 0) [0 .. 39])
+            assertBool ("further stays outside " <> row) (all (\k -> into (d + k) <= 1e-9) [0.001, 0.1, 0.5, 1, 2, 5, 20, 200])
+        | h <- [8, 26, 60], f <- [0, 0.1, 0.6], aspect <- [0.3, 0.46, 1, 4 / 3, 16 / 9, 21 / 9, 32 / 9, 5]
+        , degrees <- [0, 5 .. 355], n <- [3, 8] ]
+
+  , "at the defaults on 16:9, straight up, down and sideways, Words of 3 and 8 letters" ~: do
+      -- the window's half-size: 1.1 * 13 high, 1.1 * 13 * 16 / 9 wide
+      let side = 1.1 * 13 * 16 / 9
+          at = distanceAt defaultSettings (16 / 9)
+      sequence_
+        [ do
+            -- up, the Word is the last part to leave: its bottom is 1.7 below the centre
+            assertNear "up" 1e-9 (14.3 + 1.7) (at 90 n)
+            -- down, the square is: its top is 0.5 above
+            assertNear "down" 1e-9 (14.3 + 0.5) (at 270 n)
+            assertNear "right" 1e-9 (side + text) (at 0 n)
+            assertNear "left" 1e-9 (side + text) (at 180 n)
+        | (n, text) <- [(3 :: Int, 0.81 :: Double), (8, 2.16)] ]
+
+  , "diagonals: the part that leaves last decides, so the Word's length counts only where its sides do" ~: do
+      let s2 = sqrt 2
+      -- 16:9: up the top edge is reached first, and the Word's bottom decides
+      assertNear "16:9 up right" 1e-9 (16 * s2) (distanceAt defaultSettings (16 / 9) 45 3)
+      assertNear "16:9 down left" 1e-9 (14.8 * s2) (distanceAt defaultSettings (16 / 9) 225 8)
+      -- a square view: up the Word's side decides for 3 letters, its bottom for 8
+      assertNear "1:1 up right, 3" 1e-9 (15.11 * s2) (distanceAt defaultSettings 1 45 3)
+      assertNear "1:1 up left, 8" 1e-9 (16 * s2) (distanceAt defaultSettings 1 135 8)
+      assertNear "1:1 down right, 8" 1e-9 (14.8 * s2) (distanceAt defaultSettings 1 315 8)
+      -- a narrow view: the sides decide
+      assertNear "1:2 up right, 8" 1e-9 ((7.15 + 2.16) * s2) (distanceAt defaultSettings 0.5 45 8)
+
+  , "spawnRadius is extra distance along the ray" ~:
+      sequence_
+        [ assertNear (show (radius, aspect, degrees, n)) 1e-9
+            (distanceAt defaultSettings aspect degrees n + radius)
+            (distanceAt defaultSettings { spawnRadius = radius } aspect degrees n)
+        | radius <- [0.25, 1, 5], aspect <- [0.46, 16 / 9, 32 / 9], degrees <- [0, 30, 90, 135, 200, 270, 315], n <- [3, 8] ]
+
+  , "with cameraFollow 0 the window is the default view; a stronger follow moves the place out" ~: do
+      let at f = distanceAt defaultSettings { cameraFollow = f } (16 / 9)
+      assertNear "up" 1e-9 (13 + 1.7) (at 0 90 3)
+      assertNear "down" 1e-9 (13 + 0.5) (at 0 270 3)
+      assertNear "right" 1e-9 (13 * 16 / 9 + 2.16) (at 0 0 8)
+      assertNear "up, follow 0.6" 1e-9 (1.6 * 13 + 1.7) (at 0.6 90 3)
+
+  , "in play every Enemy appears at its spawn place, for the reported aspect and its Word's length, around the Player" ~:
+      sequence_
+        [ do
+            let ws = mkWords (lettered ['a' .. 'z'] [T.replicate (n - 1) "a"])
+                cfg = tinyCfg { firstTier = n, lastTier = n, intervalStart = 0.5, intervalEnd = 0.5, spawnRadius = radius }
+                st0 = (step cfg ws (Start 3 emptySave) (step cfg ws (Aspect aspect) initialState)) { playerPos = Vec2 5 (-3) }
+                sts = scanl (flip (step cfg ws)) st0 (ticksOf (\i -> 0.1 * i) 120)
+                new = [ (b, e) | (a, b) <- zip sts (drop 1 sts), e <- drop (length a.enemies) b.enemies ]
+            assertBool "many spawns" (length new >= 20)
+            sequence_
+              [ do
+                  let rel = (e.enemyPos.vx - 5, e.enemyPos.vy + 3)
+                      d = distanceToPlayer st e
+                      into = intoWindow cfg { spawnRadius = 0 } aspect (angleOf st e) n
+                  T.length e.enemyWord @?= n
+                  assertNear "distance" 1e-9 (spawnDistance cfg aspect (angleOf st e) n) d
+                  assertNear "the window is touched spawnRadius nearer" 1e-9 0 (into (d - radius))
+                  assertBool "outside" (all ((<= 1e-9) . reachInto (slideWindow cfg aspect)) (rectsAt n rel))
+              | (st, e) <- new ]
+        | n <- [3, 8], aspect <- [0.46, 16 / 9, 32 / 9], radius <- [0, 2] ]
   ]
 
 -- | Gaps (in ticks of 0.01 s) between spawns, per Enemy index.
@@ -146,12 +336,12 @@ rampTests = TestLabel "ramp" $ TestList
       spawnInterval tinyCfg 11 @?= 1
       spawnInterval tinyCfg { enemiesPerTier = 10 } 5 @?= 2 - 4 / 9
 
-  , "the Round's spawns follow the ramp (Enemy 1 after intervalStart, last after intervalEnd)" ~: do
+  , "the Round's spawns follow the ramp (Enemy 1 at once, Enemy 2 its interval later, up to intervalEnd before the last)" ~: do
       let dt = 0.01
           sts = trace tinyCfg { firstTier = 3, lastTier = 3 } testWords 3 dt 2000
           ts = map fromIntegral (spawnTimes sts) :: [Double]
           gaps = zipWith (-) ts (0 : ts)
-          expected = [ spawnInterval tinyCfg k | k <- [1 .. 10] ]
+          expected = 0 : [ spawnInterval tinyCfg k | k <- [2 .. 10] ]
       -- Tick 0 is the zeroth step; a spawn lands on the first tick at or after it is due.
       assertBool ("at least 10 spawns, got " <> show (length ts)) (length ts >= 10)
       sequence_ [ assertNear ("gap before Enemy " <> show k) 1.5 (e / dt) g
@@ -224,39 +414,7 @@ tierTests = TestLabel "tiers" $ TestList
 
 movementTests :: Test
 movementTests = TestLabel "movement" $ TestList
-  [ "an Enemy appears on the ring: half-diagonal of the default view plus spawnRadius" ~: do
-      let ring = sqrt ((26 * 16 / 9) ^ (2 :: Int) + 26 ^ (2 :: Int)) / 2 + 1
-          at = firstWithEnemy (trace tinyCfg testWords 1 0.01 400)
-      assertNear "ring formula" 1e-9 ring (spawnRingRadius tinyCfg (16 / 9))
-      case at.enemies of
-        [e] -> assertNear "distance at spawn" 1e-9 ring (distanceToPlayer at e)
-        _ -> assertFailure "one Enemy at the first spawn"
-
-  , "at the default world height 26 and aspect 16:9 the ring lies just outside the view's corner" ~: do
-      let hh = defaultSettings.worldHeight / 2
-          halfDiagonal = sqrt ((hh * 16 / 9) ^ (2 :: Int) + hh ^ (2 :: Int))
-          ring = spawnRingRadius defaultSettings (16 / 9)
-      assertNear "half-diagonal of the 26-high view plus spawnRadius" 1e-9 (halfDiagonal + defaultSettings.spawnRadius) ring
-      assertBool "outside the view corner" (ring > halfDiagonal)
-
-  , "the ring follows the aspect, the world height and spawnRadius" ~: do
-      let cfg = tinyCfg { spawnRadius = 3, worldHeight = 10 }
-          st0 = step cfg testWords (Aspect 2) (step cfg testWords (Start 1 emptySave) initialState)
-          at = firstWithEnemy (scanl (flip (step cfg testWords)) st0 (ticksOf (\i -> i * 0.1) 40))
-      case at.enemies of
-        [e] -> assertNear "radius" 1e-9 (sqrt (20 ^ (2 :: Int) + 10 ^ (2 :: Int)) / 2 + 3) (distanceToPlayer at e)
-        _ -> assertFailure "one Enemy at the first spawn"
-
-  , "the ring is centred on the Player, not the origin" ~: do
-      let st0 = (step tinyCfg testWords (Start 1 emptySave) initialState) { playerPos = Vec2 5 (-3) }
-          at = firstWithEnemy (scanl (flip (step tinyCfg testWords)) st0 (ticksOf (\i -> i * 0.1) 40))
-      case at.enemies of
-        [e] -> do
-          assertNear "distance from the Player" 1e-9 (spawnRingRadius tinyCfg (16 / 9)) (distanceToPlayer at e)
-          assertBool "and not from the origin" (abs (sqrt (e.enemyPos.vx ^ (2 :: Int) + e.enemyPos.vy ^ (2 :: Int)) - spawnRingRadius tinyCfg (16 / 9)) > 0.1)
-        _ -> assertFailure "one Enemy at the first spawn"
-
-  , "spawn angles vary" ~: do
+  [ "spawn angles vary" ~: do
       let st = runTicks tinyCfg { firstTier = 3, lastTier = 3 } testWords 1 0.05 1000
           angles = [ atan2 e.enemyPos.vy e.enemyPos.vx | e <- st.enemies ]
       assertBool "ten Enemies or more" (length angles >= 10)
@@ -265,8 +423,8 @@ movementTests = TestLabel "movement" $ TestList
         && any (\e -> e.enemyPos.vy > 0) st.enemies && any (\e -> e.enemyPos.vy < 0) st.enemies)
 
   , "an Enemy moves toward the Player at enemySpeed units per second, along its ray" ~: do
-      let st0 = (step tinyCfg { intervalStart = 10, intervalEnd = 10 } testWords (Start 1 emptySave) initialState)
-            { enemies = [Enemy 0 (Vec2 6 8) "cat" 3] }
+      let st0 = handPlaced [Enemy 0 (Vec2 6 8) "cat" 3]
+            (step tinyCfg { intervalStart = 10, intervalEnd = 10 } testWords (Start 1 emptySave) initialState)
           st = foldl' (flip (step tinyCfg testWords)) st0 (ticksOf (\i -> i * 0.1) 20)
       case st.enemies of
         [e] -> do
@@ -276,7 +434,7 @@ movementTests = TestLabel "movement" $ TestList
 
   , "an Enemy stops at contact distance and parks; the Player does not move" ~: do
       let cfg = tinyCfg { intervalStart = 10, intervalEnd = 10, enemySpeed = 5 }
-          st0 = (step cfg testWords (Start 1 emptySave) initialState) { enemies = [Enemy 0 (Vec2 6 8) "cat" 3] }
+          st0 = handPlaced [Enemy 0 (Vec2 6 8) "cat" 3] (step cfg testWords (Start 1 emptySave) initialState)
           ticks n = foldl' (flip (step cfg testWords)) st0 (ticksOf (\i -> i * 0.1) n)
           parked = ticks 40
           later = ticks 80
@@ -292,7 +450,7 @@ movementTests = TestLabel "movement" $ TestList
 
   , "an Enemy does not overshoot in the Tick that reaches contact" ~: do
       let cfg = tinyCfg { intervalStart = 10, intervalEnd = 10, enemySpeed = 5, maxTickDt = 0.5 }
-          st0 = (step cfg testWords (Start 1 emptySave) initialState) { enemies = [Enemy 0 (Vec2 1.5 0) "cat" 3] }
+          st0 = handPlaced [Enemy 0 (Vec2 1.5 0) "cat" 3] (step cfg testWords (Start 1 emptySave) initialState)
           st = foldl' (flip (step cfg testWords)) st0 [Tick 0, Tick 0.5]
       case st.enemies of
         [e] -> assertNear "x" 1e-9 contactDistance e.enemyPos.vx
@@ -387,12 +545,18 @@ spawnedLetter t st = case drop (length st.enemies) (step ruleCfg abcWords (Tick 
 lettersOver :: [Enemy] -> [Maybe Char]
 lettersOver es = nub [ spawnedLetter 100 (dueWith seed es) | seed <- [1 .. 30] ]
 
--- | Types the Word of the Enemy a first letter Focuses (the closest with it).
+-- | Types the Word of the closest Enemy whose Word starts with the letter. The
+-- rows that use it are about spawning, and some of their Enemies have only just
+-- spawned, off screen: the letters are typed in a view so high that every Word
+-- is Visible, and the Round's own world height is put back afterwards.
 killClosest :: Settings -> Words -> Char -> GameState -> GameState
 killClosest cfg ws c st = case focusedEnemy focused of
-  Just e -> foldl' (flip (step cfg ws . Key)) focused (T.unpack (T.drop 1 e.enemyWord))
+  Just e -> restore (foldl' (flip (step cfg ws . Key)) focused (T.unpack (T.drop 1 e.enemyWord)))
   Nothing -> st
-  where focused = step cfg ws (Key c) st
+  where
+    seeing = st { roundSettings = st.roundSettings { worldHeight = 1e6 } }
+    focused = step cfg ws (Key c) seeing
+    restore s = s { roundSettings = st.roundSettings }
 
 firstLetters :: GameState -> [Char]
 firstLetters st = map (T.head . (.enemyWord)) st.enemies
@@ -436,6 +600,17 @@ startLetterTests = TestLabel "start letters" $ TestList
   , "a letter with no Word of the Tier's length is skipped for the next closest" ~:
       lettersOver [ enemyOn 0 20 "ant", enemyOn 1 3 "door", enemyOn 2 5 "bee", enemyOn 3 12 "cat" ] @?= [Just 'b']
 
+  , "Words that are not Visible count too: their letters are taken, and the closest is repeated" ~: do
+      -- both far off the screen
+      let hidden = [ enemyOn 0 100 "ant", enemyOn 1 60 "bee" ]
+      assertBool "hidden" (not (any (wordVisible (dueWith 1 hidden)) hidden))
+      lettersOver hidden @?= [Just 'c']
+      -- the closest Enemy of all is hidden, below the screen
+      let below = Enemy 2 (Vec2 0 (-30)) "cat" 3
+          full = [ enemyOn 0 40 "ant", enemyOn 1 45 "bee", below ]
+      assertBool "hidden below" (not (wordVisible (dueWith 1 full) below))
+      lettersOver full @?= [Just 'c']
+
   , "Words of every Tier on screen count" ~: do
       lettersOver [ enemyOn 0 20 "bear", enemyOn 1 3 "cart" ] @?= [Just 'a']
       lettersOver [ enemyOn 0 3 "bear", enemyOn 1 4 "bush", enemyOn 2 9 "cart", enemyOn 3 12 "ant" ] @?= [Just 'c']
@@ -448,12 +623,13 @@ startLetterTests = TestLabel "start letters" $ TestList
       sequence_
         [ do
             let ws = mkWords (lettered "abcdefgh" ["aa", "bb", "cc"])
-                cfg = tinyCfg { firstTier = 3, lastTier = 3, enemiesPerTier = 200, intervalStart = 0.5, intervalEnd = 0.5 }
+                -- standing Enemies: how close each is stays as it spawned
+                cfg = tinyCfg { firstTier = 3, lastTier = 3, enemiesPerTier = 200, intervalStart = 0.5, intervalEnd = 0.5, enemySpeed = 0 }
                 st = runTicks cfg ws seed 0.05 600
                 (once, again) = splitAt 8 (firstLetters st)
+                closestFirst = sortOn (\e -> (distanceKey st e, e.enemyId)) (take 8 st.enemies)
             sort once @?= "abcdefgh"
-            -- without Kills the closest Enemy is the earliest spawned
-            again @?= once
+            again @?= map (T.head . (.enemyWord)) closestFirst
             assertBool "no equal Words" (screenHolds st)
         | seed <- [1 .. 20] ]
 
@@ -629,8 +805,8 @@ owedTests = TestLabel "owed spawns" $ TestList
 
   , "a spawn made on time keeps the time past its wait" ~: do
       let sts = trace ruleCfg { maxTickDt = 0.5 } testWords 1 0.375 12
-      -- due at 1, 2, 3 and 4 s; Tick i is at 0.375 i s
-      spawnTimes sts @?= [3, 6, 8, 11]
+      -- after the first at once, due at 1, 2, 3 and 4 s; Tick i is at 0.375 i s
+      spawnTimes sts @?= [0, 3, 6, 8, 11]
 
   , "a paused Round does not make the owed spawn" ~: do
       let (st, t) = blocked
@@ -656,6 +832,16 @@ determinismTests = TestLabel "determinism" $ TestList
       assertBool "many spawns" (length (play 5) > 50)
       play 5 @?= play 5
       assertBool "another seed, another sequence" (play 5 /= play 6)
+
+  , "a seed gives these Words and angles (recorded from the build before the spawn places changed)" ~: do
+      let sts = trace tinyCfg testWords 7 0.1 400
+          spawned = take 8 [ (e.enemyWord, angleOf b e) | (a, b) <- zip sts (drop 1 sts), e <- drop (length a.enemies) b.enemies ]
+          recorded =
+            [ ("qbb", 2.326313950272582), ("zba", 1.7009813918201324), ("obb", -2.6649202904689973)
+            , ("sbb", 1.3408707827945077), ("wba", -9.404293680192245e-2), ("eba", -0.8435746212666697)
+            , ("hba", -2.348110608025429), ("aaa", 1.3350524394990357) ]
+      map fst spawned @?= map fst recorded
+      sequence_ [ assertNear ("angle of " <> T.unpack w) 1e-9 x y | ((w, x), (_, y)) <- zip recorded spawned ]
 
   , "another seed gives another game" ~: do
       let a = runTicks tinyCfg testWords 1 0.05 1500

@@ -9,6 +9,7 @@ module Game.Layout
   , wordOffset
   , wordCapHeight
   , glyphAdvance
+  , wordTextSize
   , wordPlatePadX
   , wordPlatePadY
   , wordPlateSize
@@ -75,6 +76,14 @@ wordCapHeight = 0.9
 glyphAdvance :: Double
 glyphAdvance = 0.6
 
+-- | Width and height of the text of a Word of this many letters (the letters,
+-- not the backing plate). It is centred 'wordOffset' below its Enemy's centre.
+-- The Camera brings this rectangle into view, a spawn puts it outside the
+-- slide window, and it is what must be partly on screen for a Word to be
+-- Visible.
+wordTextSize :: Int -> (Double, Double)
+wordTextSize n = (glyphAdvance * wordCapHeight * fromIntegral n, wordCapHeight)
+
 -- | The backing plate behind a Word extends this far past the text, left and
 -- right, and above and below. Plates draw over the squares; at 'wordOffset' a
 -- Word's plate stays clear of its own Enemy's square, its top level with the
@@ -85,9 +94,8 @@ wordPlatePadY = 0.05
 
 -- | Width and height of the backing plate of a Word of this many letters.
 wordPlateSize :: Int -> (Double, Double)
-wordPlateSize n =
-  ( glyphAdvance * wordCapHeight * fromIntegral n + 2 * wordPlatePadX
-  , wordCapHeight + 2 * wordPlatePadY )
+wordPlateSize n = (w + 2 * wordPlatePadX, h + 2 * wordPlatePadY)
+  where (w, h) = wordTextSize n
 
 -- | Dot grid spacing and dot radius.
 dotSpacing, dotRadius :: Double

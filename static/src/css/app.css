@@ -2,6 +2,10 @@
 body { font-family: system-ui, sans-serif; margin: 0; }
 .app { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
 button { font: inherit; margin-right: 0.5rem; }
+/* A setting and, under its control, the sentence saying what it does. The muted
+   colour is mixed from the system colours, so it follows light and dark. */
+.setting { margin-bottom: 0.75rem; }
+.setting-description { margin: 0.15rem 0 0; font-size: 0.85rem; line-height: 1.35; color: color-mix(in srgb, CanvasText 70%, Canvas); }
 
 /* The game page: the canvas fills the window; the page's controls sit over it. */
 .game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; background: #0e1117; }

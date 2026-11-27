@@ -10,7 +10,7 @@ import Test.HUnit
 import Game.Save (emptySave)
 import Game.Settings (Settings (..))
 import Game.State
-import StateTests (runTicks, testWords, tinyCfg)
+import StateTests (handPlaced, runTicks, testWords, tinyCfg)
 
 -- | An Enemy of the given id at the given position with the given Word.
 enemyAt :: Int -> (Double, Double) -> Text -> Enemy
@@ -18,7 +18,7 @@ enemyAt i (x, y) w = Enemy { enemyId = i, enemyPos = Vec2 x y, enemyWord = w, en
 
 -- | A Running Round (fixed seed) holding exactly these Enemies.
 roundWith :: [Enemy] -> GameState
-roundWith es = (step tinyCfg testWords (Start 1 emptySave) initialState) { enemies = es, nextEnemyId = length es }
+roundWith es = handPlaced es (step tinyCfg testWords (Start 1 emptySave) initialState)
 
 press :: Input -> GameState -> GameState
 press = step tinyCfg testWords

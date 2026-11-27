@@ -1,6 +1,6 @@
 # Calmer view: spec
 
-**Status:** ready-for-agent
+**Status:** done (built on 2026-11-27; open for the author: the setting sentences in ticket 04, and the open point in ADR 0001)
 
 Three complaints from the author: Enemies take too long to show on screen, the Camera movements are too pronounced and too fast, and the settings page does not say what each value does. Decided with the author on 2026-11-27. Vocabulary is in `GLOSSARY.md` (updated with this spec: Visible Word, Focus, Camera, Keystroke, Typo, Available Letter, Repeated Letter). Where this spec disagrees with `.scratch/type-wizard/spec.md` or `.scratch/game-improvements/spec.md`, this one wins.
 

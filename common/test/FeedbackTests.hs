@@ -15,7 +15,7 @@ import Game.Scene
 import Game.Settings (Settings (..))
 import Game.State
 import ScoringTests (scoredRound)
-import StateTests (testWords, tinyCfg)
+import StateTests (handPlaced, testWords, tinyCfg)
 import TypingTests (enemyAt)
 
 -- Rounds -----------------------------------------------------------------------
@@ -26,7 +26,7 @@ hitCfg = tinyCfg { intervalStart = 100, intervalEnd = 100, gracePeriod = 0.5, st
 -- | A Round with these Enemies after a first Tick at 100.
 hitRound :: Settings -> [Enemy] -> GameState
 hitRound c es = step c testWords (Tick 100)
-  ((step c testWords (Start 1 emptySave) initialState) { enemies = es, nextEnemyId = length es })
+  (handPlaced es (step c testWords (Start 1 emptySave) initialState))
 
 touch :: Int -> Enemy
 touch i = enemyAt i (1.1, 0) "cat"
@@ -330,7 +330,7 @@ backToBackRows = TestLabel "back to back" $ TestList
       isNothing (tickTo 10.25 st).meterAnim @? "then gone"
 
   , "records do not grow: many Kills and Ticks leave at most one record, and none at rest" ~: do
-      let es = [ enemyAt i (6 + fromIntegral i, 0) "cat" | i <- (enumFromTo 0 29 :: [Int]) ]
+      let es = [ enemyAt i (6 + 0.5 * fromIntegral i, 0) "cat" | i <- (enumFromTo 0 29 :: [Int]) ]
           killOne (s, t) _ = (tickTo (t + 0.05) (typeKeys "cat" s), t + 0.05)
           (st, t1) = foldl' killOne (meterRound 0 es, 10) (enumFromTo 1 30 :: [Int])
       length st.killAnims <= 30 @? "kill anims are the ticket 20 records"

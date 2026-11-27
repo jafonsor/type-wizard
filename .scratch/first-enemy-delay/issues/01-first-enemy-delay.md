@@ -25,3 +25,7 @@ So the real list adds about 0.9 s, once per page load.
 - `mkWords` was quadratic and was fixed in the same ticket; the 0.9 s is what remains after that fix.
 - The 0.9 s has not been broken down into its parts.
 - It has not been measured again since commits `a7ceb02` and `b7ee03d` changed how Words are held (now a set per start letter), so measure first.
+
+## Comments
+
+2026-11-27, `.scratch/calmer-view/issues/02-enemies-show-up-sooner.md`: with the first Enemy now spawning at once, it was drawn 51 to 110 ms after Play in the first Round of a page load (headless Chrome, 13 loads), and 28 to 104 ms in a rerun. The 1.5 s above was not seen. Check whether this ticket is still needed.

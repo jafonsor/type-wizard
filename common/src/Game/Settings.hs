@@ -1,7 +1,8 @@
 -- | Every tunable of the game (spec section 11) as one record, with a field
--- table that gives each field its default, minimum and maximum, a clamp that
--- keeps a record valid, versioned JSON, and group resets. Pure: no IO, no
--- Reflex. The settings page and the JSON codec are both driven by 'fields'.
+-- table that gives each field its label, description, default, minimum and
+-- maximum, a clamp that keeps a record valid, versioned JSON, and group resets.
+-- Pure: no IO, no Reflex. The settings page and the JSON codec are both driven
+-- by 'fields'.
 module Game.Settings
   ( Settings (..)
   , defaultSettings
@@ -95,7 +96,8 @@ data Settings = Settings
   }
   deriving stock (Eq, Show)
 
--- | Defaults from spec sections 9 and 11.
+-- | Defaults from spec sections 9 and 11, as later specs changed them. A
+-- changed default also needs a step in 'migrations'.
 defaultSettings :: Settings
 defaultSettings = Settings
   { startingLives = 3
@@ -106,13 +108,13 @@ defaultSettings = Settings
   , streakGroupSize = 10
   , intervalStart = 2
   , intervalEnd = 0.7
-  , spawnRadius = 1
+  , spawnRadius = 0
   , enemySpeed = 1
   , worldHeight = 26
-  , cameraTimeConstant = 0.25
-  , cameraInset = 2
+  , cameraTimeConstant = 0.6
+  , cameraInset = 0.1
   , playerMargin = 3
-  , cameraFollow = 0.25
+  , cameraFollow = 0.1
   , shotDuration = 0.12
   , plusFlyDuration = 1
   , plusHold = 0.15
@@ -160,6 +162,9 @@ groupLabel = \case
 data Field = Field
   { fieldKey :: Text -- ^ the JSON key
   , fieldLabel :: Text
+  , fieldDescription :: Text
+    -- ^ one short sentence for the Player, shown under the control (ADR 0005);
+    -- it says what the code does with the value, so it changes with that code
   , fieldGroup :: Group
   , fieldSpec :: Spec
   }
@@ -185,72 +190,154 @@ data ColourSpec = ColourSpec
   , putColour :: Text -> Settings -> Settings
   }
 
-real :: Text -> Text -> Group -> (Settings -> Double) -> (Double -> Settings -> Settings)
+real :: Text -> Text -> Text -> Group -> (Settings -> Double) -> (Double -> Settings -> Settings)
      -> (Settings -> Double) -> (Settings -> Double) -> Field
-real key label grp get put lo hi =
-  Field key label grp (Num (NumSpec False (get defaultSettings) lo hi get put))
+real key label description grp get put lo hi =
+  Field key label description grp (Num (NumSpec False (get defaultSettings) lo hi get put))
 
-whole :: Text -> Text -> Group -> (Settings -> Int) -> (Int -> Settings -> Settings)
+whole :: Text -> Text -> Text -> Group -> (Settings -> Int) -> (Int -> Settings -> Settings)
       -> (Settings -> Double) -> (Settings -> Double) -> Field
-whole key label grp get put lo hi =
-  Field key label grp
+whole key label description grp get put lo hi =
+  Field key label description grp
     (Num (NumSpec True (fromIntegral (get defaultSettings)) lo hi (fromIntegral . get) (put . round)))
 
-colour :: Text -> Text -> (Settings -> Text) -> (Text -> Settings -> Settings) -> Field
-colour key label get put =
-  Field key label Colours (Colour (ColourSpec (get defaultSettings) get put))
+colour :: Text -> Text -> Text -> (Settings -> Text) -> (Text -> Settings -> Settings) -> Field
+colour key label description get put =
+  Field key label description Colours (Colour (ColourSpec (get defaultSettings) get put))
 
 -- | Every field, in an order that puts a field after the one its bounds read
 -- ('firstTier' before 'lastTier', 'intervalStart' before 'intervalEnd'), so one
 -- pass of 'clampSettings' settles the cross-field rules.
 fields :: [Field]
 fields =
-  [ whole "startingLives" "Starting Lives" Rules (.startingLives) (\v s -> s {startingLives = v}) (const 1) (const 10)
-  , real "gracePeriod" "Grace Period (s)" Rules (.gracePeriod) (\v s -> s {gracePeriod = v}) (const 0.5) (const 10)
-  , whole "enemiesPerTier" "Enemies per Tier" Rules (.enemiesPerTier) (\v s -> s {enemiesPerTier = v}) (const 10) (const 200)
-  , whole "firstTier" "First Tier" Rules (.firstTier) (\v s -> s {firstTier = v}) (const 3) (const 8)
-  , whole "lastTier" "Last Tier" Rules (.lastTier) (\v s -> s {lastTier = v}) (fromIntegral . (.firstTier)) (const 8)
-  , whole "streakGroupSize" "Streak group size" Rules (.streakGroupSize) (\v s -> s {streakGroupSize = v}) (const 2) (const 50)
+  [ whole "startingLives" "Starting Lives"
+      "How many Lives you have when a Round starts; losing the last one ends the Round."
+      Rules (.startingLives) (\v s -> s {startingLives = v}) (const 1) (const 10)
+  , real "gracePeriod" "Grace Period (s)"
+      "How long the Player is safe after a Hit; an Enemy still touching the Player when this ends Hits again."
+      Rules (.gracePeriod) (\v s -> s {gracePeriod = v}) (const 0.5) (const 10)
+  , whole "enemiesPerTier" "Enemies per Tier"
+      "How many Enemies each Tier has before the next starts (the Last Tier never ends); the spawn interval shrinks over them."
+      Rules (.enemiesPerTier) (\v s -> s {enemiesPerTier = v}) (const 10) (const 200)
+  , whole "firstTier" "First Tier"
+      "The Word length of a Round's first Enemies; raising it above the Last Tier raises that too."
+      Rules (.firstTier) (\v s -> s {firstTier = v}) (const 3) (const 8)
+  , whole "lastTier" "Last Tier"
+      "The Word length at which Tiers stop rising; it cannot be lower than the First Tier."
+      Rules (.lastTier) (\v s -> s {lastTier = v}) (fromIntegral . (.firstTier)) (const 8)
+  , whole "streakGroupSize" "Streak group size"
+      "How many Kills without a Typo fill the Streak Meter and add 1 to the Bonus; lower means more Points."
+      Rules (.streakGroupSize) (\v s -> s {streakGroupSize = v}) (const 2) (const 50)
 
-  , real "intervalStart" "Spawn interval at start (s)" Spawning (.intervalStart) (\v s -> s {intervalStart = v}) (const 0.5) (const 10)
-  , real "intervalEnd" "Spawn interval at end (s)" Spawning (.intervalEnd) (\v s -> s {intervalEnd = v}) (const 0.2) (.intervalStart)
-  , real "spawnRadius" "Spawn radius beyond the view" Spawning (.spawnRadius) (\v s -> s {spawnRadius = v}) (const 0) (const 5)
-  , real "enemySpeed" "Enemy speed (units/s)" Spawning (.enemySpeed) (\v s -> s {enemySpeed = v}) (const 0.2) (const 5)
+  , real "intervalStart" "Spawn interval at start (s)"
+      "Seconds between Enemies as each Tier begins (a Round's first appears at once); lower is more crowded."
+      Spawning (.intervalStart) (\v s -> s {intervalStart = v}) (const 0.5) (const 10)
+  , real "intervalEnd" "Spawn interval at end (s)"
+      "Seconds between Enemies by the end of each Tier, kept from then on in the Last Tier; never above the start value."
+      Spawning (.intervalEnd) (\v s -> s {intervalEnd = v}) (const 0.2) (.intervalStart)
+  , real "spawnRadius" "Extra spawn distance (units)"
+      "Extra distance added to where Enemies appear off screen; higher means they take longer to show up and arrive."
+      Spawning (.spawnRadius) (\v s -> s {spawnRadius = v}) (const 0) (const 5)
+  , real "enemySpeed" "Enemy speed (units/s)"
+      "How fast Enemies move towards the Player; higher leaves less time to type their Words."
+      Spawning (.enemySpeed) (\v s -> s {enemySpeed = v}) (const 0.2) (const 5)
 
-  , real "worldHeight" "World height (units)" Camera (.worldHeight) (\v s -> s {worldHeight = v}) (const 8) (const 60)
-  , real "cameraTimeConstant" "Camera time constant (s)" Camera (.cameraTimeConstant) (\v s -> s {cameraTimeConstant = v}) (const 0.05) (const 2)
-  , real "cameraInset" "Camera inset (units)" Camera (.cameraInset) (\v s -> s {cameraInset = v}) (const 0) (const 6)
-  , real "playerMargin" "Player margin (units)" Camera (.playerMargin) (\v s -> s {playerMargin = v}) (const 1) (const 8)
-  , real "cameraFollow" "Camera follow" Camera (.cameraFollow) (\v s -> s {cameraFollow = v}) (const 0) (const 0.6)
+  , real "worldHeight" "World height (units)"
+      "How much of the world the screen shows from top to bottom; higher zooms out and spawns Enemies further away."
+      Camera (.worldHeight) (\v s -> s {worldHeight = v}) (const 8) (const 60)
+  , real "cameraTimeConstant" "Camera time constant (s)"
+      "How long a Camera slide, to a Focused Enemy or back, takes to get about two thirds of the way; higher is slower."
+      Camera (.cameraTimeConstant) (\v s -> s {cameraTimeConstant = v}) (const 0.05) (const 2)
+  , real "cameraInset" "Camera inset (units)"
+      "When Focus begins, the Camera tries to bring the whole Word at least this far inside the screen edges."
+      Camera (.cameraInset) (\v s -> s {cameraInset = v}) (const 0) (const 6)
+  , real "playerMargin" "Player margin (units)"
+      "A Camera slide never brings the Player closer to a screen edge than this, even if the Word stays off screen."
+      Camera (.playerMargin) (\v s -> s {playerMargin = v}) (const 1) (const 8)
+  , real "cameraFollow" "Camera follow"
+      "How far towards a Focused Enemy the Camera slides, or further to show its Word; higher spawns Enemies further out."
+      Camera (.cameraFollow) (\v s -> s {cameraFollow = v}) (const 0) (const 0.6)
 
-  , real "shotDuration" "Shot duration (s)" Animation (.shotDuration) (\v s -> s {shotDuration = v}) (const 0.05) (const 1)
-  , real "plusFlyDuration" "Plus Sign fly duration (s)" Animation (.plusFlyDuration) (\v s -> s {plusFlyDuration = v}) (const 0.1) (const 2)
-  , real "plusHold" "Plus Sign hold (s)" Animation (.plusHold) (\v s -> s {plusHold = v}) (const 0) (const 1)
-  , real "plusStagger" "Plus Sign gap (s)" Animation (.plusStagger) (\v s -> s {plusStagger = v}) (const 0) (const 0.5)
-  , real "plusStaggerMax" "Plus Sign longest stagger (s)" Animation (.plusStaggerMax) (\v s -> s {plusStaggerMax = v}) (const 0) (const 5)
-  , real "plusSpreadRadius" "Plus Sign spread radius (units)" Animation (.plusSpreadRadius) (\v s -> s {plusSpreadRadius = v}) (const 0) (const 2)
-  , real "cursorSnapTime" "Cursor snap time (s)" Animation (.cursorSnapTime) (\v s -> s {cursorSnapTime = v}) (const 0.05) (const 1)
-  , real "cursorSnapScale" "Cursor snap scale" Animation (.cursorSnapScale) (\v s -> s {cursorSnapScale = v}) (const 1) (const 5)
-  , real "cursorPulseAmount" "Cursor pulse amount" Animation (.cursorPulseAmount) (\v s -> s {cursorPulseAmount = v}) (const 0) (const 0.3)
-  , real "cursorPulsePeriod" "Cursor pulse period (s)" Animation (.cursorPulsePeriod) (\v s -> s {cursorPulsePeriod = v}) (const 0.2) (const 3)
+  , real "shotDuration" "Shot duration (s)"
+      "How long the Shot takes to reach a killed Enemy, whose square stays on screen until then."
+      Animation (.shotDuration) (\v s -> s {shotDuration = v}) (const 0.05) (const 1)
+  , real "plusFlyDuration" "Plus Sign fly duration (s)"
+      "How long a Plus Sign takes to fly to the Player, where it adds 1 to the Points Counter."
+      Animation (.plusFlyDuration) (\v s -> s {plusFlyDuration = v}) (const 0.1) (const 2)
+  , real "plusHold" "Plus Sign hold (s)"
+      "How long a Kill's Plus Signs wait where they appear before the first one flies to the Player."
+      Animation (.plusHold) (\v s -> s {plusHold = v}) (const 0) (const 1)
+  , real "plusStagger" "Plus Sign gap (s)"
+      "The gap between one Plus Sign leaving and the next, shortened to fit the longest stagger; 0 sends them together."
+      Animation (.plusStagger) (\v s -> s {plusStagger = v}) (const 0) (const 0.5)
+  , real "plusStaggerMax" "Plus Sign longest stagger (s)"
+      "The most time from a Kill's first Plus Sign leaving to its last; 0 sends them all together."
+      Animation (.plusStaggerMax) (\v s -> s {plusStaggerMax = v}) (const 0) (const 5)
+  , real "plusSpreadRadius" "Plus Sign spread radius (units)"
+      "How far from the killed Enemy its Plus Signs can appear, scattered at random; 0 stacks them on one spot."
+      Animation (.plusSpreadRadius) (\v s -> s {plusSpreadRadius = v}) (const 0) (const 2)
+  , real "cursorSnapTime" "Cursor snap time (s)"
+      "How long the Cursor's brackets take to close in on an Enemy when Focus begins."
+      Animation (.cursorSnapTime) (\v s -> s {cursorSnapTime = v}) (const 0.05) (const 1)
+  , real "cursorSnapScale" "Cursor snap scale"
+      "How far apart the Cursor's brackets start, as a multiple of their resting gap; 1 means no closing in."
+      Animation (.cursorSnapScale) (\v s -> s {cursorSnapScale = v}) (const 1) (const 5)
+  , real "cursorPulseAmount" "Cursor pulse amount"
+      "How far the Cursor's brackets move in and out once closed, as a fraction of their gap; 0 keeps them still."
+      Animation (.cursorPulseAmount) (\v s -> s {cursorPulseAmount = v}) (const 0) (const 0.3)
+  , real "cursorPulsePeriod" "Cursor pulse period (s)"
+      "How long one in-and-out pulse of the Cursor takes; higher pulses more slowly."
+      Animation (.cursorPulsePeriod) (\v s -> s {cursorPulsePeriod = v}) (const 0.2) (const 3)
 
-  , real "maxTickDt" "Longest tick (s)" Timing (.maxTickDt) (\v s -> s {maxTickDt = v}) (const 0.02) (const 0.5)
+  , real "maxTickDt" "Longest tick (s)"
+      "The most time the Round can advance in one screen update; a longer gap slows play, and higher allows bigger jumps."
+      Timing (.maxTickDt) (\v s -> s {maxTickDt = v}) (const 0.02) (const 0.5)
 
-  , colour "tier3Colour" "Tier 3" (.tier3Colour) (\v s -> s {tier3Colour = v})
-  , colour "tier4Colour" "Tier 4" (.tier4Colour) (\v s -> s {tier4Colour = v})
-  , colour "tier5Colour" "Tier 5" (.tier5Colour) (\v s -> s {tier5Colour = v})
-  , colour "tier6Colour" "Tier 6" (.tier6Colour) (\v s -> s {tier6Colour = v})
-  , colour "tier7Colour" "Tier 7" (.tier7Colour) (\v s -> s {tier7Colour = v})
-  , colour "tier8Colour" "Tier 8" (.tier8Colour) (\v s -> s {tier8Colour = v})
-  , colour "playerColour" "Player" (.playerColour) (\v s -> s {playerColour = v})
-  , colour "backgroundColour" "Background" (.backgroundColour) (\v s -> s {backgroundColour = v})
-  , real "wordPlateOpacity" "Word plate opacity" Colours (.wordPlateOpacity) (\v s -> s {wordPlateOpacity = v}) (const 0) (const 1)
-  , colour "dotGridColour" "Dot grid" (.dotGridColour) (\v s -> s {dotGridColour = v})
-  , colour "letterDefaultColour" "Letter" (.letterDefaultColour) (\v s -> s {letterDefaultColour = v})
-  , colour "letterTypedColour" "Letter typed" (.letterTypedColour) (\v s -> s {letterTypedColour = v})
-  , colour "letterLockColour" "Letter Lock-expected" (.letterLockColour) (\v s -> s {letterLockColour = v})
-  , colour "shotStartColour" "Shot ramp start" (.shotStartColour) (\v s -> s {shotStartColour = v})
-  , colour "shotEndColour" "Shot ramp end" (.shotEndColour) (\v s -> s {shotEndColour = v})
+  , colour "tier3Colour" "Tier 3"
+      "The colour of the squares of Enemies with 3-letter Words."
+      (.tier3Colour) (\v s -> s {tier3Colour = v})
+  , colour "tier4Colour" "Tier 4"
+      "The colour of the squares of Enemies with 4-letter Words."
+      (.tier4Colour) (\v s -> s {tier4Colour = v})
+  , colour "tier5Colour" "Tier 5"
+      "The colour of the squares of Enemies with 5-letter Words."
+      (.tier5Colour) (\v s -> s {tier5Colour = v})
+  , colour "tier6Colour" "Tier 6"
+      "The colour of the squares of Enemies with 6-letter Words."
+      (.tier6Colour) (\v s -> s {tier6Colour = v})
+  , colour "tier7Colour" "Tier 7"
+      "The colour of the squares of Enemies with 7-letter Words."
+      (.tier7Colour) (\v s -> s {tier7Colour = v})
+  , colour "tier8Colour" "Tier 8"
+      "The colour of the squares of Enemies with 8-letter Words."
+      (.tier8Colour) (\v s -> s {tier8Colour = v})
+  , colour "playerColour" "Player"
+      "The colour of the Player's square."
+      (.playerColour) (\v s -> s {playerColour = v})
+  , colour "backgroundColour" "Background"
+      "The colour of the background during a Round, and of the plate behind each Word."
+      (.backgroundColour) (\v s -> s {backgroundColour = v})
+  , real "wordPlateOpacity" "Word plate opacity"
+      "How solid the background-coloured plate behind each Word is: 0 is invisible, 1 hides what is behind it."
+      Colours (.wordPlateOpacity) (\v s -> s {wordPlateOpacity = v}) (const 0) (const 1)
+  , colour "dotGridColour" "Dot grid"
+      "The colour of the grid of dots on the background."
+      (.dotGridColour) (\v s -> s {dotGridColour = v})
+  , colour "letterDefaultColour" "Letter"
+      "The colour of letters still to be typed in Words, and of the Points, Total and Streak lines."
+      (.letterDefaultColour) (\v s -> s {letterDefaultColour = v})
+  , colour "letterTypedColour" "Letter typed"
+      "The colour of the typed letters of the Focused Word, and of the Cursor outside Lock."
+      (.letterTypedColour) (\v s -> s {letterTypedColour = v})
+  , colour "letterLockColour" "Letter Lock-expected"
+      "During Lock, the colour of the letter you must type next, and of the Cursor."
+      (.letterLockColour) (\v s -> s {letterLockColour = v})
+  , colour "shotStartColour" "Shot ramp start"
+      "The Shot, Plus Signs, Streak Meter and +N Bonus start at this colour and shift to the end one as the Streak grows."
+      (.shotStartColour) (\v s -> s {shotStartColour = v})
+  , colour "shotEndColour" "Shot ramp end"
+      "The colour the Shot, Plus Signs, Streak Meter and +N Bonus reach once one Streak has filled the Meter 10 times."
+      (.shotEndColour) (\v s -> s {shotEndColour = v})
   ]
 
 fieldsIn :: Group -> [Field]
@@ -312,7 +399,7 @@ storageKey :: Text
 storageKey = "typewizard.settings"
 
 currentVersion :: Int
-currentVersion = 2
+currentVersion = 3
 
 settingsToValue :: Settings -> Value
 settingsToValue s = object (("version" .= currentVersion) : map pair fields)
@@ -347,22 +434,17 @@ settingsFromValue = \case
 
 -- | Migrations, each taking an object of version @n@ to version @n + 1@.
 migrations :: [(Int, Object -> Object)]
-migrations = [(1, moveOldDefaults)]
+migrations = [(1, moveOldDefaults), (2, moveCalmerDefaults)]
 
--- | Version 1 to 2: moves the defaults that changed. The page stores the whole
--- record on every load, so a browser that ever ran version 1 holds its
--- defaults. A stored value equal to the old default moves to the new one, each
--- on its own; any other value stays. The exception is 'intervalStart', which
--- stays if the new value is below the stored 'intervalEnd', because the clamp
--- would then change that customised end.
+-- | Version 1 to 2: moves the defaults that changed ('moveDefaults'). The
+-- exception is 'intervalStart', which stays if the new value is below the
+-- stored 'intervalEnd', because the clamp would then change that customised
+-- end.
 --
 -- Both columns are history: a later change of a default needs its own step.
--- Numbers are compared as 'Double's, since version 1 wrote some as the exact
--- binary value (@0.1000000000000000055511151231257827...@).
 moveOldDefaults :: Object -> Object
-moveOldDefaults o = foldl' move o changed
+moveOldDefaults o = moveDefaults (filter (not . clampsEnd) changed) o
   where
-    changed :: [(Text, Double, Double)] -- key, old default, new default
     changed =
       [ ("worldHeight", 20, 26)
       , ("enemiesPerTier", 50, 100)
@@ -371,15 +453,37 @@ moveOldDefaults o = foldl' move o changed
       , ("plusFlyDuration", 0.5, 1)
       , ("plusHold", 0.1, 0.15)
       ]
+    clampsEnd (key, _, new) =
+      key == "intervalStart" && any (> new) (storedNumber "intervalEnd" o)
+
+-- | Version 2 to 3: the calmer view's defaults ('moveDefaults'). Both columns
+-- are history.
+moveCalmerDefaults :: Object -> Object
+moveCalmerDefaults = moveDefaults
+  [ ("spawnRadius", 1, 0)
+  , ("cameraFollow", 0.25, 0.1)
+  , ("cameraTimeConstant", 0.25, 0.6)
+  , ("cameraInset", 2, 0.1)
+  ]
+
+-- | For each (key, old default, new default): a stored value equal to the old
+-- default moves to the new one, each on its own; any other value stays, and a
+-- missing key stays missing. The page stores the whole record on every load, so
+-- a browser that ever ran an older version holds its defaults. Numbers are
+-- compared as 'Double's, since version 1 wrote some as the exact binary value
+-- (@0.1000000000000000055511151231257827...@).
+moveDefaults :: [(Text, Double, Double)] -> Object -> Object
+moveDefaults changed o = foldl' move o changed
+  where
     move acc (key, old, new)
-      | stored key == Just old, not (key == "intervalStart" && clampsEnd new) =
+      | storedNumber key o == Just old =
           KeyMap.insert (Key.fromText key) (Number (fromFloatDigits new)) acc
       | otherwise = acc
-    clampsEnd start = any (> start) (stored "intervalEnd")
-    stored :: Text -> Maybe Double
-    stored key = case KeyMap.lookup (Key.fromText key) o of
-      Just (Number x) -> Just (toRealFloat x)
-      _ -> Nothing
+
+storedNumber :: Text -> Object -> Maybe Double
+storedNumber key o = case KeyMap.lookup (Key.fromText key) o of
+  Just (Number x) -> Just (toRealFloat x)
+  _ -> Nothing
 
 -- | Walks an object from @from@ up to 'currentVersion' through the steps;
 -- 'Nothing' if a step is missing or the version is newer than this build.

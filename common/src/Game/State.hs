@@ -23,6 +23,18 @@
 -- the Enemy's id and the typed count k; a Tab or a Kill drops it (so the Word
 -- is back at k = 0 and every Word shows default letters).
 --
+-- /Visible Words./ With nothing Focused, a letter picks among the Enemies whose
+-- Word is Visible ('wordVisible': some of its text is inside what the screen
+-- shows at the key press). A letter that starts only hidden Words changes
+-- nothing, like a letter that starts none: it is no Keystroke and no Typo.
+-- Visibility counts only for that choice: a Focus lasts until the Kill, Tab or
+-- Round end even if the Word leaves the screen, and a spawn reads every Enemy's
+-- Word, hidden ones included. The screen is that of the last frame drawn: its
+-- Camera centre ('cameraNow') and aspect ('viewAspect'). That holds because the
+-- page applies a frame's 'Aspect' and 'Tick' before any key pressed after it,
+-- and a retarget starts from the centre at 'lastTime'. The Enemies are one
+-- Tick further on than that frame drew them.
+--
 -- /Counters./ @correctKeys@ and @wrongKeys@ feed 'accuracy'; the correct
 -- characters of 'wpm' are the correct Keystrokes (every correct Keystroke
 -- types one character of a Word). 'roundTime' is the sum of the clamped Tick
@@ -52,19 +64,26 @@
 -- and focused resumes and is swallowed (it is not a Keystroke). Anything
 -- before 'Focus' is ignored. The scene builder's own clock is not paused.
 --
--- /Spawn timing./ The wait before Enemy @k@ of a Tier (counting from 1) is
--- measured from the previous spawn (from 'Start' for the first Enemy of the
--- Round) and runs linearly from 'intervalStart' at @k = 1@ to 'intervalEnd'
--- at @k = enemiesPerTier@; later Enemies of the last Tier hold at
--- 'intervalEnd'. After 'enemiesPerTier' spawns the Tier advances (up to
--- 'lastTier') and the next Tier's ramp starts again at 'intervalStart'.
+-- /Spawn timing./ The first Enemy of the Round has no wait: it spawns on the
+-- first Tick that can (Running, not paused, a Word to draw). The wait before
+-- every other Enemy is measured from the previous spawn; before Enemy @k@ of a
+-- Tier (counting from 1) it runs linearly from 'intervalStart' at @k = 1@ to
+-- 'intervalEnd' at @k = enemiesPerTier@, and later Enemies of the last Tier
+-- hold at 'intervalEnd'. After 'enemiesPerTier' spawns the Tier advances (up to
+-- 'lastTier') and the next Tier's ramp starts again at 'intervalStart', so the
+-- first Enemy of a later Tier waits that long. Time that passed before the first
+-- spawn does not shorten the second's wait.
 --
 -- A spawn that falls due when no Word can be drawn (the start letters rule of
--- "Game.Words", which reads the Words on screen with the closest Enemy's
--- first) is owed: 'spawnOwed' is set, the Tier counters stay, and every Tick
--- tries again. Only that one spawn is owed. It is made on the first Tick a
+-- "Game.Words", which reads every Enemy's Word, Visible or not, the closest
+-- Enemy's first) is owed: 'spawnOwed' is set, the Tier counters stay, and every
+-- Tick tries again. Only that one spawn is owed. It is made on the first Tick a
 -- Word can be drawn, and the next one is a full interval after it; the time
 -- spent waiting is dropped.
+--
+-- /Spawn place./ A spawn draws one random angle and puts the Enemy on that ray
+-- from the Player, just outside what an ordinary Camera slide can show
+-- ('spawnDistance', which reads the view aspect, never the Camera).
 --
 -- /Kill animations./ A Kill also appends one 'KillAnim' record (the Shot and
 -- the Plus Signs of that Kill) to 'killAnims'. A record is a start time plus
@@ -97,15 +116,24 @@
 -- record from the Camera's centre evaluated at 'lastTime', so a retarget in
 -- the middle of a pan is continuous with the last frame drawn. The target of
 -- a Focus is computed once, at the moment of Focus, from the Enemy's position
--- then ('cameraTarget'), and /held/ while the Word is typed (the Enemy
--- keeps moving toward the Player, which is inside the view, so it stays
--- visible: the segment from a visible point to the Player is inside the
--- rectangle). A Kill, a Tab or Round end ('Over' drops Focus) retarget to the
--- Player and the Camera eases back, behind the Summary too (Ticks in 'Over'
--- still arrive at the builder's clock). Like a Kill record, a retarget
--- starts up to one frame early (the key event is between two frames). 'Start'
--- resets the Camera to rest on the Player. The spawn ring does not read the
--- Camera.
+-- then ('cameraTarget'), and /held/ while the Word is typed. The target brings
+-- the Word's text into view, not the Enemy, whose square may stay partly or
+-- wholly outside until it comes closer. The Enemy moves straight toward the
+-- Player and its Word moves with it, so a Word that is wholly inside the held
+-- view stays inside if it is also inside where the Enemy parks (the view is a
+-- rectangle, hence convex). It is if the view's half-width is at least
+-- 'contactDistance' plus half the Word's width, its half-height at least
+-- 'contactDistance' plus 'wordOffset' plus half the text height, and
+-- @playerMargin@ at least both half the Word's width (2.16 for 8 letters) and
+-- 'wordOffset' plus half the text height (1.7). The default margin of 3 is
+-- enough. With a smaller one, a large shift can leave the Word cut at the
+-- opposite edge as its Enemy nears the Player; no rule prevents that. An
+-- 'Aspect' while Focused does not retarget. A Kill, a Tab or Round end ('Over'
+-- drops Focus) retarget to the Player and the Camera eases back, behind the
+-- Summary too (Ticks in 'Over' still arrive at the builder's clock). Like a
+-- Kill record, a retarget starts up to one frame early (the key event is
+-- between two frames). 'Start' resets the Camera to rest on the Player.
+-- Spawning does not read the Camera.
 --
 -- /Cursor./ 'cursor' is a start-time record ('CursorAnim': the Focused
 -- Enemy's id and the 'lastTime' at which Focus on it began, up to one frame
@@ -135,8 +163,8 @@
 -- 'roundTime' record of the completing Kill; the builder uses the raw-clock
 -- 'MeterKind' 'MeterComplete' record instead.
 --
--- /Order inside a Tick./ Existing Enemies move first, then due Enemies spawn
--- at the ring, so an Enemy is on the ring exactly in the Tick it appears.
+-- /Order inside a Tick./ Existing Enemies move first, then due Enemies spawn,
+-- so an Enemy is exactly at its spawn place in the Tick it appears.
 module Game.State
   ( Phase (..)
   , Vec2 (..)
@@ -152,7 +180,7 @@ module Game.State
   , step
     -- * Pieces the tests and the scene use
   , spawnInterval
-  , spawnRingRadius
+  , spawnDistance
   , distanceToPlayer
   , distanceKey
   , spawnedIn
@@ -161,6 +189,7 @@ module Game.State
   , wpm
   , correctChars
   , focusedEnemy
+  , wordVisible
     -- * Kill animations
   , KillAnim (..)
   , PlusSign (..)
@@ -212,9 +241,9 @@ import Data.Word (Word64)
 import System.Random.SplitMix (SMGen, mkSMGen, nextDouble, unseedSMGen)
 
 import Game.Layout
-  ( blinkDimAlpha, blinkPeriod, contactDistance, defaultAspect, hitFlashAlpha, hitFlashTime
-  , labelPopScale, labelPopTime, meterEmptyTime, meterFlashTime, meterGrowTime
-  , typoFadeTime )
+  ( blinkDimAlpha, blinkPeriod, contactDistance, defaultAspect, enemySize, hitFlashAlpha
+  , hitFlashTime, labelPopScale, labelPopTime, meterEmptyTime, meterFlashTime, meterGrowTime
+  , typoFadeTime, wordOffset, wordTextSize )
 import Game.Save (Save)
 import Game.Save qualified as Save
 import Game.Settings (Settings (..), defaultSettings)
@@ -391,9 +420,11 @@ data Input
     -- and the meter follow from it) and the Total Points. The page reads it
     -- from the app's @Dynamic Save@ when it fires this.
   | Aspect Double
-    -- ^ the view's width over height; the spawn ring depends on it. It is an
-    -- input (not carried by 'Tick') so 'Tick' keeps the spec's shape, and it
-    -- survives 'Start'. Until one arrives the state assumes 16:9.
+    -- ^ the view's width over height; where an Enemy spawns, the Camera's
+    -- target and which Words are Visible depend on it. It is an input (not
+    -- carried by 'Tick') so 'Tick' keeps the spec's shape, and it survives
+    -- 'Start'. Until one arrives the state assumes 16:9; the page sends one
+    -- before its first 'Tick', which can already spawn.
   | Blur -- ^ the window lost focus: freeze the Round
   | Focus -- ^ the window has focus again (it does not resume by itself)
   | Click -- ^ a pointer press; resumes a paused Round that has its focus back
@@ -508,42 +539,51 @@ cameraCentreAt t c
     mix a b = b + (a - b) * k
 
 -- | The Camera centre as of the last Tick ('Nothing' time reads as 0): where the
--- last frame drawn had it.
+-- last frame drawn had it. 'wordVisible' judges by it.
 cameraNow :: GameState -> Vec2
 cameraNow st = cameraCentreAt (fromMaybe 0 st.lastTime) st.camera
 
--- | Where the Camera should rest for an Enemy at a position (spec sections 9
--- and 3 of the game improvements). The default view is the Camera centred on
--- the Player: half-height @worldHeight / 2@, half-width that times the aspect.
--- Per axis the shift towards the Enemy is the larger in magnitude of two:
+-- | Where the Camera should rest for an Enemy (spec section 2 of the calmer
+-- view). The default view is the Camera centred on the Player: half-height
+-- @worldHeight / 2@, half-width that times the aspect. Per axis the shift is
+-- the larger in magnitude of two:
 --
--- * the follow shift, @cameraFollow * offset@ (so a closer Enemy slides the
---   Camera less, with no minimum), and
--- * the bring-into-view shift: zero while the Enemy is inside the default view
---   (edges inclusive); outside it, the smallest amount that puts the axis
---   inside the visible rectangle inset by @cameraInset@ (an axis already
---   inside the inset is not shifted).
+-- * the follow shift, @cameraFollow * offset@ of the Enemy from the Player (so
+--   a closer Enemy slides the Camera less, with no minimum), and
+-- * the bring-into-view shift: the smallest shift from the default view that
+--   puts the whole of the Word's text ('wordTextSize', centred 'wordOffset'
+--   below the Enemy) at least @cameraInset@ inside the edge; zero if it already
+--   is. It does not matter where the Enemy's centre is. On an axis where the
+--   text does not fit between the two insets, the shift centres the text.
 --
--- Both point towards the Enemy, so the larger magnitude is the shift. It is
--- then clamped per axis so the Player stays at least @playerMargin@ from
--- every edge (the margin wins over the inset when they conflict; the Enemy
--- may then stay outside its inset, or even off the screen for a very far one).
--- With @cameraFollow = 0@ this is the bring-into-view rule alone.
-cameraTarget :: Settings -> Double -> Vec2 -> Vec2 -> Vec2
-cameraTarget cfg aspect player p = Vec2 (player.vx + axis hw dx) (player.vy + axis hh dy)
+-- The two point the same way except at extreme settings (the Word hangs below
+-- its Enemy, so with a large inset in a low view an Enemy a little above the
+-- Player can need a shift down); the larger magnitude still wins. The shift is
+-- then clamped per axis so the Player stays at least @playerMargin@ from every
+-- edge (the margin wins over the inset when they conflict; the Word may then
+-- stay partly or wholly off the screen).
+cameraTarget :: Settings -> Double -> Vec2 -> Enemy -> Vec2
+cameraTarget cfg aspect player e = Vec2 (player.vx + x) (player.vy + y)
   where
     hh = cfg.worldHeight / 2
     hw = hh * aspect
-    dx = p.vx - player.vx
-    dy = p.vy - player.vy
-    inView = abs dx <= hw && abs dy <= hh
-    axis half d = max (negate lim) (min lim (signum d * max follow intoView))
+    dx = e.enemyPos.vx - player.vx
+    dy = e.enemyPos.vy - player.vy
+    (textWidth, textHeight) = wordTextSize (T.length e.enemyWord)
+    x = axis hw dx dx (textWidth / 2)
+    y = axis hh dy (dy - wordOffset) (textHeight / 2)
+    -- One axis: the view's half-size, the Enemy's offset, and the offset of the
+    -- text's centre with the text's half-size.
+    axis half enemyOffset textOffset textHalf = max (negate lim) (min lim shift)
       where
         lim = max 0 (half - cfg.playerMargin)
-        follow = cfg.cameraFollow * abs d
+        follow = cfg.cameraFollow * enemyOffset
+        shift = if abs follow >= abs intoView then follow else intoView
+        -- how far from the view's centre the text may reach
+        room = half - cfg.cameraInset
         intoView
-          | inView = 0
-          | otherwise = max 0 (abs d - max 0 (half - cfg.cameraInset))
+          | textHalf > room = textOffset
+          | otherwise = max (textOffset + textHalf - room) (min (textOffset - textHalf + room) 0)
 
 -- | After an input: when the Focused Enemy (its id, not the typed count)
 -- differs from the one before, point the Camera at the new target, starting
@@ -556,7 +596,7 @@ retarget old new
     focusId = fmap fst . focusInfo . (.focus)
     cfg = new.roundSettings
     target = case focusedEnemy new of
-      Just e -> cameraTarget cfg new.viewAspect new.playerPos e.enemyPos
+      Just e -> cameraTarget cfg new.viewAspect new.playerPos e
       Nothing -> new.playerPos
     -- a Start has just reset the record, so evaluating the old one is moot there
     t0 = fromMaybe 0 new.lastTime
@@ -735,21 +775,26 @@ distanceKey st e = round (1e6 * distanceToPlayer st e)
 
 -- | Spawns every Enemy that is due. A Tick is at most @maxTickDt@ long and an
 -- interval at least 0.2 s, so this rarely loops; it stops at the first spawn
--- that cannot be made (no Word available), which is then owed. An owed spawn is
--- made alone and restarts the wait from zero (see /Spawn timing/); one made on
--- time keeps the time beyond its wait.
+-- that cannot be made (no Word available), which is then owed. The Round's
+-- first Enemy (no id given out yet) is due at once. It, like an owed spawn, is
+-- made alone and restarts the wait from zero; any other spawn keeps the time
+-- beyond its wait (see /Spawn timing/).
 spawnDue :: Words -> GameState -> GameState
 spawnDue ws st
   | st.sinceSpawn < wait = st
   | otherwise = case spawnOne ws st of
       Nothing -> st { spawnOwed = True }
       Just st'
-        | st.spawnOwed -> st' { sinceSpawn = 0, spawnOwed = False }
+        | first || st.spawnOwed -> st' { sinceSpawn = 0, spawnOwed = False }
         | otherwise -> spawnDue ws st' { sinceSpawn = st.sinceSpawn - wait }
   where
-    wait = spawnInterval st.roundSettings (spawnedIn st st.currentTier + 1)
+    first = st.nextEnemyId == 0
+    wait
+      | first = 0
+      | otherwise = spawnInterval st.roundSettings (spawnedIn st st.currentTier + 1)
 
--- | The wait before Enemy @k@ (from 1) of a Tier.
+-- | The interval rule: the wait before Enemy @k@ (from 1) of a Tier. The
+-- Round's first Enemy does not wait for it.
 spawnInterval :: Settings -> Int -> Double
 spawnInterval cfg k
   | n <= 1 = cfg.intervalStart
@@ -757,13 +802,36 @@ spawnInterval cfg k
   where
     n = cfg.enemiesPerTier
 
--- | Half the diagonal of the view (world height, current aspect) plus
--- @spawnRadius@: the distance from the Player at which Enemies appear.
-spawnRingRadius :: Settings -> Double -> Double
-spawnRingRadius cfg aspect = sqrt (w * w + h * h) / 2 + cfg.spawnRadius
+-- | How far from the Player an Enemy appears (spec section 1 of the calmer
+-- view, ADR 0001), for a view aspect, the angle of its ray (radians,
+-- counter-clockwise from +x) and the length of its Word: the smallest distance
+-- on the ray at which both its square and its Word's text ('wordTextSize',
+-- centred 'wordOffset' below it) are wholly outside the slide window, plus
+-- @spawnRadius@. Touching the window's edge counts as outside.
+--
+-- The slide window is the default view (centred on the Player, @worldHeight@
+-- high) widened on each side by @cameraFollow@ times its half-width and
+-- heightened by @cameraFollow@ times its half-height.
+--
+-- Each rectangle, once outside, stays outside further along the ray, because
+-- the window reaches further above and below the Player than 'wordOffset' (a
+-- @worldHeight@ of at least 8, the setting's minimum, gives 4).
+spawnDistance :: Settings -> Double -> Double -> Int -> Double
+spawnDistance cfg aspect angle letters =
+  max (clearOf 0 (enemySize, enemySize)) (clearOf (negate wordOffset) (wordTextSize letters))
+    + cfg.spawnRadius
   where
-    h = cfg.worldHeight
-    w = h * aspect
+    halfH = (1 + cfg.cameraFollow) * cfg.worldHeight / 2
+    halfW = halfH * aspect
+    up = sin angle
+    -- The distance from which a rectangle of this size, centred dy above the
+    -- point on the ray, is outside: past a side, or past the top or bottom,
+    -- whichever comes first. On an axis the ray runs along neither way the
+    -- quotient is infinite, so the other one decides.
+    clearOf dy (w, h) = min pastSide pastTopOrBottom
+      where
+        pastSide = (halfW + w / 2) / abs (cos angle)
+        pastTopOrBottom = (halfH + h / 2 - (if up > 0 then dy else negate dy)) / abs up
 
 -- | Draws a Word and an angle, adds the Enemy and advances the Tier counters.
 -- 'Nothing' when no Word can be drawn.
@@ -771,12 +839,12 @@ spawnOne :: Words -> GameState -> Maybe GameState
 spawnOne ws st = do
   let cfg = st.roundSettings
       tier = st.currentTier
-      onScreen = map (.enemyWord) (sortOn (closestKey st) st.enemies)
+      carried = map (.enemyWord) (sortOn (closestKey st) st.enemies)
       bag = IntMap.findWithDefault fullBag tier st.bags
-  (word, bag', g1) <- drawWord ws tier onScreen bag (unRng st.rng)
+  (word, bag', g1) <- drawWord ws tier carried bag (unRng st.rng)
   let (u, g2) = nextDouble g1
       angle = 2 * pi * u
-      r = spawnRingRadius cfg st.viewAspect
+      r = spawnDistance cfg st.viewAspect angle (T.length word)
       enemy = Enemy
         { enemyId = st.nextEnemyId
         , enemyPos = Vec2 (st.playerPos.vx + r * cos angle) (st.playerPos.vy + r * sin angle)
@@ -836,11 +904,35 @@ expected e k = T.index e.enemyWord k
 closestKey :: GameState -> Enemy -> (Integer, Int)
 closestKey st e = (distanceKey st e, e.enemyId)
 
--- | The closest Enemy (by 'closestKey') whose Word starts with the letter.
+-- | The closest Enemy (by 'closestKey') among those whose Word starts with the
+-- letter and is Visible: the one the letter gives the Focus.
 closestMatching :: Char -> GameState -> Maybe Enemy
-closestMatching c st = case filter ((== Just c) . startLetter . (.enemyWord)) st.enemies of
+closestMatching c st = case filter matches st.enemies of
   [] -> Nothing
   es -> Just (minimumBy (comparing (closestKey st)) es)
+  where
+    matches e = startLetter e.enemyWord == Just c && wordVisible st e
+
+-- | Is the Enemy's Word Visible (ADR 0003): does its text ('wordTextSize',
+-- centred 'wordOffset' below the Enemy) overlap, by more than an edge, the
+-- rectangle the screen shows? That rectangle is centred on the Camera as the
+-- last frame drawn had it ('cameraNow', which may be mid-slide), is the Round's
+-- @worldHeight@ high and has the view aspect. The HUD and the page's controls
+-- over the canvas hide nothing. An overlap of a billionth of a unit or less on
+-- either axis is an edge, so that rounding cannot make a touching Word Visible
+-- (a spawn may touch the view's edge exactly).
+wordVisible :: GameState -> Enemy -> Bool
+wordVisible st e =
+  overlaps (e.enemyPos.vx - centre.vx) (halfW + textWidth / 2)
+    && overlaps (e.enemyPos.vy - wordOffset - centre.vy) (halfH + textHeight / 2)
+  where
+    centre = cameraNow st
+    halfH = st.roundSettings.worldHeight / 2
+    halfW = halfH * st.viewAspect
+    (textWidth, textHeight) = wordTextSize (T.length e.enemyWord)
+    -- One axis: the two centres are this far apart, and the two overlap by
+    -- what that is short of their half-sizes added.
+    overlaps apart reach = reach - abs apart > 1e-9
 
 -- | k letters of the Enemy's Word are typed: at the Word's length it is a
 -- Kill, otherwise it is Focused.

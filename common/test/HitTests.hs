@@ -10,7 +10,7 @@ import Game.Save (Save (..), emptySave)
 import Game.Settings (Settings (..))
 import Game.State
 import Game.Summary (fixed1, summaryRows)
-import StateTests (testWords, tinyCfg)
+import StateTests (handPlaced, testWords, tinyCfg)
 import TypingTests (enemyAt)
 
 -- | Quiet rules: no spawn for 100 s (Enemies are hand-placed), Grace 0.5 s
@@ -21,7 +21,7 @@ cfg = tinyCfg { intervalStart = 100, intervalEnd = 100, gracePeriod = 0.5, start
 -- | A Running Round holding these Enemies, with a first Tick at 100 (dt 0).
 roundOf :: Settings -> Save -> [Enemy] -> GameState
 roundOf c save es = step c testWords (Tick 100)
-  ((step c testWords (Start 1 save) initialState) { enemies = es, nextEnemyId = length es })
+  (handPlaced es (step c testWords (Start 1 save) initialState))
 
 -- | A Save with these Total Points and Streak.
 sv :: Int -> Int -> Save
@@ -212,8 +212,8 @@ finished :: GameState
 finished = step c testWords (Tick 160) withTouch
   where
     c = cfg { startingLives = 1 }
-    start = step c testWords (Tick 100) ((step c testWords (Start 1 (sv 5 7)) initialState)
-      { enemies = [enemyAt 0 (6, 0) "cat", enemyAt 1 (0, 9) "dog"], nextEnemyId = 2 })
+    start = step c testWords (Tick 100) (handPlaced [enemyAt 0 (6, 0) "cat", enemyAt 1 (0, 9) "dog"]
+      (step c testWords (Start 1 (sv 5 7)) initialState))
     typed = typeKeys c "cat" (press c Tab (typeKeys c "dx" start))
     withTouch = typed { enemies = typed.enemies <> [touch 5] }
 

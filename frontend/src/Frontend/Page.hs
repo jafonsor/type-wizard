@@ -114,14 +114,20 @@ settingsGroup settings g =
     reset <- button ("Reset " <> S.groupLabel g)
     pure $ leftmost ((S.resetGroup g <$ reset) : edits)
 
+-- | One field: its label and control, and under them its description, always
+-- shown. The description is outside the @label@, so it is not part of the
+-- control's name.
 fieldWidget
   :: (DomBuilder t m, MonadHold t m, MonadFix m)
   => Dynamic t S.Settings -> S.Field -> m (Event t (S.Settings -> S.Settings))
-fieldWidget settings f = el "div" $ el "label" do
-  text (f.fieldLabel <> " ")
-  case f.fieldSpec of
-    S.Num n -> numberField settings f.fieldKey n
-    S.Colour c -> colourField settings f.fieldKey c
+fieldWidget settings f = elClass "div" "setting" do
+  edit <- el "label" do
+    text (f.fieldLabel <> " ")
+    case f.fieldSpec of
+      S.Num n -> numberField settings f.fieldKey n
+      S.Colour c -> colourField settings f.fieldKey c
+  elClass "p" "setting-description" $ text f.fieldDescription
+  pure edit
 
 -- | A number control. It clamps while editing: every parsable keystroke edits
 -- the record (so the stored value is always in range), a value above the
