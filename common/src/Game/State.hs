@@ -59,6 +59,13 @@
 -- 'intervalEnd'. After 'enemiesPerTier' spawns the Tier advances (up to
 -- 'lastTier') and the next Tier's ramp starts again at 'intervalStart'.
 --
+-- A spawn that falls due when no Word can be drawn (the start letters rule of
+-- "Game.Words", which reads the Words on screen with the closest Enemy's
+-- first) is owed: 'spawnOwed' is set, the Tier counters stay, and every Tick
+-- tries again. Only that one spawn is owed. It is made on the first Tick a
+-- Word can be drawn, and the next one is a full interval after it; the time
+-- spent waiting is dropped.
+--
 -- /Kill animations./ A Kill also appends one 'KillAnim' record (the Shot and
 -- the Plus Signs of that Kill) to 'killAnims'. A record is a start time plus
 -- the endpoints, durations and each sign's random place and delay, all fixed at
@@ -195,8 +202,7 @@ module Game.State
 import Control.Applicative ((<|>))
 import Data.IntMap.Strict (IntMap)
 import Data.IntMap.Strict qualified as IntMap
-import Data.Set qualified as Set
-import Data.List (minimumBy)
+import Data.List (minimumBy, sortOn)
 import Data.Ord (comparing)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -212,7 +218,7 @@ import Game.Layout
 import Game.Save (Save)
 import Game.Save qualified as Save
 import Game.Settings (Settings (..), defaultSettings)
-import Game.Words (Bag, Words, bucket, drawWord, emptyBag)
+import Game.Words (Bag, Words, drawWord, fullBag, startLetter)
 
 type Seed = Word64
 
@@ -263,6 +269,7 @@ data GameState = GameState
   , nextEnemyId :: Int
   , currentTier :: Int
   , sinceSpawn :: Double -- ^ seconds since the last spawn (or since 'Start')
+  , spawnOwed :: Bool -- ^ a spawn fell due and no Word could be drawn (see /Spawn timing/)
   , bags :: IntMap Bag -- ^ one Word bag per Tier, made on first use
   , rng :: Rng
   , playerPos :: Vec2 -- ^ the Player does not move
@@ -402,6 +409,7 @@ initialState = GameState
   , nextEnemyId = 0
   , currentTier = defaultSettings.firstTier
   , sinceSpawn = 0
+  , spawnOwed = False
   , bags = IntMap.empty
   , rng = Rng (mkSMGen 0)
   , playerPos = Vec2 0 0
@@ -718,21 +726,26 @@ distanceToPlayer st e = sqrt (dx * dx + dy * dy)
 
 -- | The distance to the Player as the game compares it, in whole millionths of
 -- a unit: parked Enemies sit at 'contactDistance' up to rounding, and that is a
--- tie, not a win for whichever rounded lower. Used by the Focus choice and the
--- Words' Draw Order. An 'Integer', because 'Int' has 32 bits in the wasm
--- build, which millionths of a unit overflow past about 2147 units.
+-- tie, not a win for whichever rounded lower. Used by the Focus choice, the
+-- Words' Draw Order and the choice of the start letter a spawn repeats. An
+-- 'Integer', because 'Int' has 32 bits in the wasm build, which millionths of a
+-- unit overflow past about 2147 units.
 distanceKey :: GameState -> Enemy -> Integer
 distanceKey st e = round (1e6 * distanceToPlayer st e)
 
 -- | Spawns every Enemy that is due. A Tick is at most @maxTickDt@ long and an
 -- interval at least 0.2 s, so this rarely loops; it stops at the first spawn
--- that cannot be made (no Word available), leaving the time owed.
+-- that cannot be made (no Word available), which is then owed. An owed spawn is
+-- made alone and restarts the wait from zero (see /Spawn timing/); one made on
+-- time keeps the time beyond its wait.
 spawnDue :: Words -> GameState -> GameState
 spawnDue ws st
   | st.sinceSpawn < wait = st
   | otherwise = case spawnOne ws st of
-      Nothing -> st
-      Just st' -> spawnDue ws st' { sinceSpawn = st.sinceSpawn - wait }
+      Nothing -> st { spawnOwed = True }
+      Just st'
+        | st.spawnOwed -> st' { sinceSpawn = 0, spawnOwed = False }
+        | otherwise -> spawnDue ws st' { sinceSpawn = st.sinceSpawn - wait }
   where
     wait = spawnInterval st.roundSettings (spawnedIn st st.currentTier + 1)
 
@@ -758,9 +771,9 @@ spawnOne :: Words -> GameState -> Maybe GameState
 spawnOne ws st = do
   let cfg = st.roundSettings
       tier = st.currentTier
-      onScreen = Set.fromList (map (.enemyWord) st.enemies)
-      bag = IntMap.findWithDefault emptyBag tier st.bags
-  (word, bag', g1) <- drawWord cfg.wordLookahead (bucket ws tier) onScreen bag (unRng st.rng)
+      onScreen = map (.enemyWord) (sortOn (closestKey st) st.enemies)
+      bag = IntMap.findWithDefault fullBag tier st.bags
+  (word, bag', g1) <- drawWord ws tier onScreen bag (unRng st.rng)
   let (u, g2) = nextDouble g1
       angle = 2 * pi * u
       r = spawnRingRadius cfg st.viewAspect
@@ -817,13 +830,17 @@ keystroke c st = case st.focus of
 expected :: Enemy -> Int -> Char
 expected e k = T.index e.enemyWord k
 
--- | The Enemy whose Word starts with the letter and whose centre is nearest
--- the Player (by 'distanceKey'); a tie goes to the earlier spawn (the smaller
--- id).
+-- | The order "closest to the Player": by 'distanceKey', a tie going to the
+-- earlier spawn (the smaller id). Used by the Focus choice and the choice of
+-- the start letter to repeat.
+closestKey :: GameState -> Enemy -> (Integer, Int)
+closestKey st e = (distanceKey st e, e.enemyId)
+
+-- | The closest Enemy (by 'closestKey') whose Word starts with the letter.
 closestMatching :: Char -> GameState -> Maybe Enemy
-closestMatching c st = case filter ((== Just c) . fmap fst . T.uncons . (.enemyWord)) st.enemies of
+closestMatching c st = case filter ((== Just c) . startLetter . (.enemyWord)) st.enemies of
   [] -> Nothing
-  es -> Just (minimumBy (comparing (\e -> (distanceKey st e, e.enemyId))) es)
+  es -> Just (minimumBy (comparing (closestKey st)) es)
 
 -- | k letters of the Enemy's Word are typed: at the Word's length it is a
 -- Kill, otherwise it is Focused.

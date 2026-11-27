@@ -17,11 +17,11 @@ The lowercase a–z string, 3 to 8 letters long, shown below an Enemy and typed 
 _Avoid_: Text, label
 
 **Available Letter**:
-A letter that no Word on screen starts with. A new Enemy's Word starts with an Available Letter whenever there is one.
+A letter that no Word on screen starts with. A new Enemy's Word starts with an Available Letter whenever one has a Word of the Tier's length that is not on screen.
 _Avoid_: Free letter, unused letter
 
 **Repeated Letter**:
-A letter that two Words on screen start with. A letter becomes repeated only when none is available, and no letter starts more than two Words on screen.
+A letter that two Words on screen start with. A letter becomes repeated only when no Available Letter can be used, and no letter starts more than two Words on screen.
 _Avoid_: Duplicate letter
 
 **Tier**:
