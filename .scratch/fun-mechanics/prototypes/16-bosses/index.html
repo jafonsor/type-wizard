@@ -1,0 +1,329 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Ticket "How Mini-bosses and Bosses look": where the Word list sits, how progress shows,
+     hull sizes and inner colours, and what Cursor, Camera, spawning and pushback need.
+     Three list layouts (?variant=A|B|C) over one fake field. Double-click index.html. Rebuild: python3 build.py -->
+<html lang="en">
+<meta charset="utf-8">
+<title>PROTOTYPE: bosses</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font:12px system-ui,sans-serif;color:#dde}
+  canvas{display:block;width:100%;height:100%}
+  .box{position:fixed;background:#fffffff0;color:#111;border-radius:10px;box-shadow:0 2px 14px #000a}
+  #switch{top:8px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:5px 10px;white-space:nowrap;font-size:13px}
+  button{font:inherit;border:1px solid #bbb;background:#f4f4f4;border-radius:6px;padding:2px 7px;cursor:pointer;text-align:left}
+  .col{display:flex;flex-direction:column;gap:3px;padding:7px;max-height:calc(100% - 60px);overflow:auto}
+  #scenes{top:48px;left:8px}
+  #opts{top:48px;right:8px;width:230px}
+  #opts h4{margin:5px 0 1px;font-size:12px}
+  #state{white-space:pre-line;line-height:1.45;border-top:1px solid #ccc;padding-top:5px;margin-top:3px}
+  #note{line-height:1.4}
+</style>
+<canvas id="c"></canvas>
+<div class="box" id="switch"><button id="prev">←</button><b id="name"></b><button id="next">→</button></div>
+<div class="box col" id="scenes"></div>
+<div class="box col" id="opts"><div id="note"></div><div id="knobs" style="display:contents"></div><div id="state"></div></div>
+<script>
+'use strict';
+const SPLEEN = {"small":{"w":8,"g":{"!":"0 0 18 18 18 18 18 18 18 0 18 18 0 0 0 0","\"":"0 66 66 66 66 0 0 0 0 0 0 0 0 0 0 0","#":"0 0 6c 6c fe 6c 6c 6c 6c fe 6c 6c 0 0 0 0","$":"0 10 7e d0 d0 d0 7c 16 16 16 16 fc 10 0 0 0","%":"0 0 6 66 6c c 18 18 30 36 66 60 0 0 0 0","&":"0 0 38 6c 6c 6c 38 70 da cc cc 7a 0 0 0 0","'":"0 18 18 18 18 0 0 0 0 0 0 0 0 0 0 0","(":"0 e 18 30 30 60 60 60 60 30 30 18 e 0 0 0",")":"0 70 18 c c 6 6 6 6 c c 18 70 0 0 0","*":"0 0 0 0 66 3c 18 ff 18 3c 66 0 0 0 0 0","+":"0 0 0 0 0 18 18 7e 18 18 0 0 0 0 0 0",",":"0 0 0 0 0 0 0 0 0 0 18 18 30 0 0 0","-":"0 0 0 0 0 0 0 7e 0 0 0 0 0 0 0 0",".":"0 0 0 0 0 0 0 0 0 0 18 18 0 0 0 0","/":"0 6 6 c c 18 18 30 30 60 60 c0 c0 0 0 0","0":"0 0 7c c6 c6 ce de f6 e6 c6 c6 7c 0 0 0 0","1":"0 0 18 38 78 58 18 18 18 18 18 7e 0 0 0 0","2":"0 0 7c c6 6 6 c 18 30 60 c6 fe 0 0 0 0","3":"0 0 7c c6 6 6 3c 6 6 6 c6 7c 0 0 0 0","4":"0 0 c0 c0 cc cc cc cc fe c c c 0 0 0 0","5":"0 0 fe c6 c0 c0 fc 6 6 6 c6 7c 0 0 0 0","6":"0 0 7c c6 c0 c0 fc c6 c6 c6 c6 7c 0 0 0 0","7":"0 0 fe c6 6 6 c 18 30 30 30 30 0 0 0 0","8":"0 0 7c c6 c6 c6 7c c6 c6 c6 c6 7c 0 0 0 0","9":"0 0 7c c6 c6 c6 c6 7e 6 6 c6 7c 0 0 0 0",":":"0 0 0 0 0 18 18 0 0 0 18 18 0 0 0 0",";":"0 0 0 0 0 18 18 0 0 0 18 18 30 0 0 0","<":"0 0 6 c 18 30 60 60 30 18 c 6 0 0 0 0","=":"0 0 0 0 0 7e 0 0 7e 0 0 0 0 0 0 0",">":"0 0 60 30 18 c 6 6 c 18 30 60 0 0 0 0","?":"0 0 7c c6 6 c 18 30 30 0 30 30 0 0 0 0","@":"0 0 0 7c c2 da da da da de c0 7c 0 0 0 0","A":"0 0 7c c6 c6 c6 fe c6 c6 c6 c6 c6 0 0 0 0","B":"0 0 fc c6 c6 c6 fc c6 c6 c6 c6 fc 0 0 0 0","C":"0 0 7e c0 c0 c0 c0 c0 c0 c0 c0 7e 0 0 0 0","D":"0 0 fc c6 c6 c6 c6 c6 c6 c6 c6 fc 0 0 0 0","E":"0 0 7e c0 c0 c0 f8 c0 c0 c0 c0 7e 0 0 0 0","F":"0 0 7e c0 c0 c0 f8 c0 c0 c0 c0 c0 0 0 0 0","G":"0 0 7e c0 c0 c0 de c6 c6 c6 c6 7e 0 0 0 0","H":"0 0 c6 c6 c6 c6 fe c6 c6 c6 c6 c6 0 0 0 0","I":"0 0 7e 18 18 18 18 18 18 18 18 7e 0 0 0 0","J":"0 0 7e 18 18 18 18 18 18 18 18 f0 0 0 0 0","K":"0 0 c6 c6 c6 cc f8 cc c6 c6 c6 c6 0 0 0 0","L":"0 0 c0 c0 c0 c0 c0 c0 c0 c0 c0 7e 0 0 0 0","M":"0 0 c6 ee fe d6 c6 c6 c6 c6 c6 c6 0 0 0 0","N":"0 0 c6 c6 e6 e6 d6 d6 ce ce c6 c6 0 0 0 0","O":"0 0 7c c6 c6 c6 c6 c6 c6 c6 c6 7c 0 0 0 0","P":"0 0 fc c6 c6 c6 fc c0 c0 c0 c0 c0 0 0 0 0","Q":"0 0 7c c6 c6 c6 c6 c6 c6 d6 d6 7c 18 c 0 0","R":"0 0 fc c6 c6 c6 fc c6 c6 c6 c6 c6 0 0 0 0","S":"0 0 7e c0 c0 c0 7c 6 6 6 6 fc 0 0 0 0","T":"0 0 ff 18 18 18 18 18 18 18 18 18 0 0 0 0","U":"0 0 c6 c6 c6 c6 c6 c6 c6 c6 c6 7e 0 0 0 0","V":"0 0 c6 c6 c6 c6 c6 c6 c6 6c 38 10 0 0 0 0","W":"0 0 c6 c6 c6 c6 c6 c6 d6 fe ee c6 0 0 0 0","X":"0 0 c6 c6 c6 6c 38 6c c6 c6 c6 c6 0 0 0 0","Y":"0 0 c6 c6 c6 c6 7e 6 6 6 6 fc 0 0 0 0","Z":"0 0 fe 6 6 c 18 30 60 c0 c0 fe 0 0 0 0","[":"0 3e 30 30 30 30 30 30 30 30 30 30 3e 0 0 0","\\":"0 c0 c0 60 60 30 30 18 18 c c 6 6 0 0 0","]":"0 7c c c c c c c c c c c 7c 0 0 0","^":"0 10 38 6c c6 0 0 0 0 0 0 0 0 0 0 0","_":"0 0 0 0 0 0 0 0 0 0 0 0 0 0 fe 0","`":"0 30 18 c 0 0 0 0 0 0 0 0 0 0 0 0","a":"0 0 0 0 0 7c 6 7e c6 c6 c6 7e 0 0 0 0","b":"0 0 c0 c0 c0 fc c6 c6 c6 c6 c6 fc 0 0 0 0","c":"0 0 0 0 0 7e c0 c0 c0 c0 c0 7e 0 0 0 0","d":"0 0 6 6 6 7e c6 c6 c6 c6 c6 7e 0 0 0 0","e":"0 0 0 0 0 7e c6 c6 fe c0 c0 7e 0 0 0 0","f":"0 0 1e 30 30 30 7c 30 30 30 30 30 0 0 0 0","g":"0 0 0 0 0 7e c6 c6 c6 c6 c6 7c 6 6 fc 0","h":"0 0 c0 c0 c0 fc c6 c6 c6 c6 c6 c6 0 0 0 0","i":"0 0 18 18 0 38 18 18 18 18 18 1c 0 0 0 0","j":"0 0 18 18 0 18 18 18 18 18 18 18 18 18 70 0","k":"0 0 c0 c0 c0 cc d8 f0 f0 d8 cc c6 0 0 0 0","l":"0 0 30 30 30 30 30 30 30 30 30 1c 0 0 0 0","m":"0 0 0 0 0 ec d6 d6 d6 d6 c6 c6 0 0 0 0","n":"0 0 0 0 0 fc c6 c6 c6 c6 c6 c6 0 0 0 0","o":"0 0 0 0 0 7c c6 c6 c6 c6 c6 7c 0 0 0 0","p":"0 0 0 0 0 fc c6 c6 c6 c6 c6 fc c0 c0 c0 0","q":"0 0 0 0 0 7e c6 c6 c6 c6 c6 7e 6 6 6 0","r":"0 0 0 0 0 7e c6 c0 c0 c0 c0 c0 0 0 0 0","s":"0 0 0 0 0 7e c0 c0 7c 6 6 fc 0 0 0 0","t":"0 0 30 30 30 7c 30 30 30 30 30 1e 0 0 0 0","u":"0 0 0 0 0 c6 c6 c6 c6 c6 c6 7e 0 0 0 0","v":"0 0 0 0 0 c6 c6 c6 c6 6c 38 10 0 0 0 0","w":"0 0 0 0 0 c6 c6 d6 d6 d6 d6 6e 0 0 0 0","x":"0 0 0 0 0 c6 6c 38 38 6c c6 c6 0 0 0 0","y":"0 0 0 0 0 c6 c6 c6 c6 c6 c6 7e 6 6 fc 0","z":"0 0 0 0 0 fe 6 c 18 30 60 fe 0 0 0 0","{":"0 e 18 18 18 18 70 70 18 18 18 18 e 0 0 0","|":"0 18 18 18 18 18 18 18 18 18 18 18 18 0 0 0","}":"0 70 18 18 18 18 e e 18 18 18 18 70 0 0 0","~":"0 0 0 0 0 0 32 7e 4c 0 0 0 0 0 0 0"}},"big":{"w":12,"g":{"!":"0 0 0 0 60 60 60 60 60 60 60 60 60 60 60 0 0 60 60 0 0 0 0 0","\"":"0 0 30c 30c 30c 30c 30c 30c 30c 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0","#":"0 0 0 0 30c 30c 30c 7fe 30c 30c 30c 30c 30c 30c 30c 7fe 30c 30c 30c 0 0 0 0 0","$":"0 0 60 60 1fe 360 660 660 660 660 360 1f8 6c 66 66 66 66 6c 7f8 60 60 0 0 0","%":"0 0 0 0 0 c 38c 6d8 6d8 3b0 30 60 60 c0 dc 1b6 1b6 31c 300 0 0 0 0 0","&":"0 0 0 0 f0 198 30c 30c 30c 30c 198 f0 330 61a 60e 60c 60c 31e 1f3 0 0 0 0 0","'":"0 0 60 60 60 60 60 60 60 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0","(":"0 0 e 18 30 60 c0 c0 180 180 180 180 180 180 180 180 c0 c0 60 30 18 e 0 0",")":"0 0 700 180 c0 60 30 30 18 18 18 18 18 18 18 18 30 30 60 c0 180 700 0 0","*":"0 0 0 0 0 0 0 0 30c 198 f0 60 7fe 60 f0 198 30c 0 0 0 0 0 0 0","+":"0 0 0 0 0 0 0 0 0 60 60 60 3fc 60 60 60 0 0 0 0 0 0 0 0",",":"0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 60 60 60 c0 180 0 0 0","-":"0 0 0 0 0 0 0 0 0 0 0 0 3fc 0 0 0 0 0 0 0 0 0 0 0",".":"0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 60 60 0 0 0 0 0","/":"0 0 3 3 6 6 c c 18 18 30 30 60 60 c0 c0 180 180 300 300 600 600 0 0","0":"0 0 0 0 1f8 30c 606 606 60e 61e 636 666 6c6 786 706 606 606 30c 1f8 0 0 0 0 0","1":"0 0 0 0 e0 1e0 360 260 60 60 60 60 60 60 60 60 60 60 3fc 0 0 0 0 0","2":"0 0 0 0 1f8 30c 606 6 6 6 c 18 30 60 c0 180 300 606 7fe 0 0 0 0 0","3":"0 0 0 0 1f8 30c 606 6 6 c f8 c 6 6 6 6 606 30c 1f8 0 0 0 0 0","4":"0 0 0 0 600 600 600 618 618 618 618 618 618 618 7fe 18 18 18 18 0 0 0 0 0","5":"0 0 0 0 7fe 606 600 600 600 600 7f8 c 6 6 6 6 606 30c 1f8 0 0 0 0 0","6":"0 0 0 0 1fc 306 600 600 600 600 7f8 60c 606 606 606 606 606 30c 1f8 0 0 0 0 0","7":"0 0 0 0 7fe 606 6 6 6 c 18 30 60 c0 c0 c0 c0 c0 c0 0 0 0 0 0","8":"0 0 0 0 1f8 30c 606 606 606 30c 1f8 30c 606 606 606 606 606 30c 1f8 0 0 0 0 0","9":"0 0 0 0 1f8 30c 606 606 606 606 606 306 1fe 6 6 6 6 60c 3f8 0 0 0 0 0",":":"0 0 0 0 0 0 0 0 0 0 60 60 0 0 0 0 0 60 60 0 0 0 0 0",";":"0 0 0 0 0 0 0 0 0 0 60 60 0 0 0 0 60 60 60 c0 180 0 0 0","<":"0 0 0 0 c 18 30 60 c0 180 300 600 300 180 c0 60 30 18 c 0 0 0 0 0","=":"0 0 0 0 0 0 0 0 0 7fe 0 0 0 0 7fe 0 0 0 0 0 0 0 0 0",">":"0 0 0 0 300 180 c0 60 30 18 c 6 c 18 30 60 c0 180 300 0 0 0 0 0","?":"0 0 0 0 1f8 30c 606 6 6 c 18 30 60 60 60 0 0 60 60 0 0 0 0 0","@":"0 0 0 0 0 1f8 30c 606 606 676 676 676 676 676 676 67e 600 300 1fc 0 0 0 0 0","A":"0 0 0 0 1f8 30c 606 606 606 606 606 7fe 606 606 606 606 606 606 606 0 0 0 0 0","B":"0 0 0 0 7f8 60c 606 606 606 606 60c 7f8 60c 606 606 606 606 60c 7f8 0 0 0 0 0","C":"0 0 0 0 1fe 300 600 600 600 600 600 600 600 600 600 600 600 300 1fe 0 0 0 0 0","D":"0 0 0 0 7f8 60c 606 606 606 606 606 606 606 606 606 606 606 60c 7f8 0 0 0 0 0","E":"0 0 0 0 1fe 300 600 600 600 600 600 7f8 600 600 600 600 600 300 1fe 0 0 0 0 0","F":"0 0 0 0 1fe 300 600 600 600 600 600 7f8 600 600 600 600 600 600 600 0 0 0 0 0","G":"0 0 0 0 1fe 300 600 600 600 600 600 63e 606 606 606 606 606 306 1fe 0 0 0 0 0","H":"0 0 0 0 606 606 606 606 606 606 606 7fe 606 606 606 606 606 606 606 0 0 0 0 0","I":"0 0 0 0 3fc 60 60 60 60 60 60 60 60 60 60 60 60 60 3fc 0 0 0 0 0","J":"0 0 0 0 3fc 60 60 60 60 60 60 60 60 60 60 60 60 e0 7c0 0 0 0 0 0","K":"0 0 0 0 606 606 606 606 606 60c 618 7f0 618 60c 606 606 606 606 606 0 0 0 0 0","L":"0 0 0 0 600 600 600 600 600 600 600 600 600 600 600 600 600 300 1fe 0 0 0 0 0","M":"0 0 0 0 606 70e 79e 6f6 666 606 606 606 606 606 606 606 606 606 606 0 0 0 0 0","N":"0 0 0 0 606 706 706 786 786 6c6 6c6 666 666 636 636 61e 61e 60e 60e 0 0 0 0 0","O":"0 0 0 0 1f8 30c 606 606 606 606 606 606 606 606 606 606 606 30c 1f8 0 0 0 0 0","P":"0 0 0 0 7f8 60c 606 606 606 606 60c 7f8 600 600 600 600 600 600 600 0 0 0 0 0","Q":"0 0 0 0 1f8 30c 606 606 606 606 606 606 606 606 666 666 636 33c 1f8 18 c c 0 0","R":"0 0 0 0 7f8 60c 606 606 606 606 60c 7f8 60c 606 606 606 606 606 606 0 0 0 0 0","S":"0 0 0 0 1fe 300 600 600 600 600 300 1f8 c 6 6 6 6 c 7f8 0 0 0 0 0","T":"0 0 0 0 7fe 60 60 60 60 60 60 60 60 60 60 60 60 60 60 0 0 0 0 0","U":"0 0 0 0 606 606 606 606 606 606 606 606 606 606 606 606 606 306 1fe 0 0 0 0 0","V":"0 0 0 0 606 606 606 606 606 606 606 606 606 606 30c 30c 198 f0 60 0 0 0 0 0","W":"0 0 0 0 606 606 606 606 606 606 606 606 606 606 666 6f6 79e 70e 606 0 0 0 0 0","X":"0 0 0 0 606 606 606 606 606 606 30c 1f8 30c 606 606 606 606 606 606 0 0 0 0 0","Y":"0 0 0 0 606 606 606 606 606 606 306 1fe 6 6 6 6 6 e 7fc 0 0 0 0 0","Z":"0 0 0 0 7fe 6 6 6 c 18 30 60 c0 180 300 600 600 600 7fe 0 0 0 0 0","[":"0 1fe 180 180 180 180 180 180 180 180 180 180 180 180 180 180 180 180 180 180 180 180 1fe 0","\\":"0 0 c00 c00 600 600 300 300 180 180 c0 c0 60 60 30 30 18 18 c c 6 6 0 0","]":"0 7f8 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 7f8 0","^":"0 0 40 e0 1b0 318 60c c06 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0","_":"0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 7fe 0","`":"0 0 180 c0 60 30 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0","a":"0 0 0 0 0 0 0 0 3f8 c 6 6 1fe 306 606 606 606 306 1fe 0 0 0 0 0","b":"0 0 0 0 600 600 600 600 7f8 60c 606 606 606 606 606 606 606 60c 7f8 0 0 0 0 0","c":"0 0 0 0 0 0 0 0 1fe 300 600 600 600 600 600 600 600 300 1fe 0 0 0 0 0","d":"0 0 0 0 6 6 6 6 1fe 306 606 606 606 606 606 606 606 306 1fe 0 0 0 0 0","e":"0 0 0 0 0 0 0 0 1fe 306 606 606 606 7fe 600 600 600 300 1fe 0 0 0 0 0","f":"0 0 0 0 7c e0 c0 c0 c0 c0 3f8 c0 c0 c0 c0 c0 c0 c0 c0 0 0 0 0 0","g":"0 0 0 0 0 0 0 0 1fe 306 606 606 606 606 606 606 606 306 1fc c 6 6 c 3f8","h":"0 0 0 0 600 600 600 600 7f8 60c 606 606 606 606 606 606 606 606 606 0 0 0 0 0","i":"0 0 0 0 60 60 0 0 1e0 60 60 60 60 60 60 60 60 60 78 0 0 0 0 0","j":"0 0 0 0 60 60 0 0 60 60 60 60 60 60 60 60 60 60 60 60 60 60 c0 780","k":"0 0 0 0 300 300 300 300 30c 30c 318 330 3e0 360 330 318 30c 306 306 0 0 0 0 0","l":"0 0 0 0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 e0 7c 0 0 0 0 0","m":"0 0 0 0 0 0 0 0 798 66c 666 666 666 666 666 666 606 606 606 0 0 0 0 0","n":"0 0 0 0 0 0 0 0 7f8 60c 606 606 606 606 606 606 606 606 606 0 0 0 0 0","o":"0 0 0 0 0 0 0 0 1f8 30c 606 606 606 606 606 606 606 30c 1f8 0 0 0 0 0","p":"0 0 0 0 0 0 0 0 7f8 60c 606 606 606 606 606 606 606 60c 7f8 600 600 600 600 600","q":"0 0 0 0 0 0 0 0 1fe 306 606 606 606 606 606 606 606 306 1fe 6 6 6 6 6","r":"0 0 0 0 0 0 0 0 1fe 306 600 600 600 600 600 600 600 600 600 0 0 0 0 0","s":"0 0 0 0 0 0 0 0 3fe 600 600 600 600 3fc 6 6 6 6 7fc 0 0 0 0 0","t":"0 0 0 0 c0 c0 c0 c0 3f8 c0 c0 c0 c0 c0 c0 c0 c0 e0 7c 0 0 0 0 0","u":"0 0 0 0 0 0 0 0 606 606 606 606 606 606 606 606 606 306 1fe 0 0 0 0 0","v":"0 0 0 0 0 0 0 0 606 606 606 606 606 606 30c 30c 198 f0 60 0 0 0 0 0","w":"0 0 0 0 0 0 0 0 606 606 606 666 666 666 666 666 666 366 19e 0 0 0 0 0","x":"0 0 0 0 0 0 0 0 606 606 30c 198 f0 f0 198 30c 30c 606 606 0 0 0 0 0","y":"0 0 0 0 0 0 0 0 606 606 606 606 606 606 606 606 606 306 1fe 6 6 6 c 7f8","z":"0 0 0 0 0 0 0 0 7fe 6 c 18 30 60 c0 180 300 600 7fe 0 0 0 0 0","{":"0 1e 30 60 60 60 60 60 60 60 c0 380 380 c0 60 60 60 60 60 60 60 30 1e 0","|":"0 0 0 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 0 0 0","}":"0 780 c0 60 60 60 60 60 60 60 30 1c 1c 30 60 60 60 60 60 60 60 c0 780 0","~":"0 0 0 0 0 0 0 0 0 0 386 6c6 c6c c38 0 0 0 0 0 0 0 0 0 0"}}};
+const WORDS = {"3":["hey","lax","lid","fly","irk","egg","jut","add","inn","via","pro","rue","fat","elm","per","eat","age","fry","gab","tip","gun","pus","cod","set","ova","gas","ale","sup","ear","wed","fad","air","cot","ten","owl","who","pen","and","lag","kin","our","pay","roe","wit","ebb","sub","web","zoo","wow","ivy","sun","bit","has","lot","jab","men","pig","dab","nor","fro","odd","arm","flu","big","wax","ado","mix","hoe","elk","lob","cow","tub","gag","gem","lab","kid","bar","cue","rob","yuk","sag","ago","jug","log","aid","lee","rip","cab","sow","pal","bib","lug","pot","way","cog","row","eke","imp","his","any","mum","tea","pry","ply","ifs","owe","get","leg","mas","put","rat","wee","bed","yet","rum","box","bog","nab","sin","era","ads","hut","urn","art","bus","ash","red","wad","pet","fan","end","day","off","woe","rub","mod","err","but","bra","pie","con","fez","hug","ink","arc","saw","vat","lap","spa","fed","pod","bad","ant","dog","jar","qua","mad","hub","boy","duo","sea","ire","bug","you","rot","van","jig","wet","rut","woo","cam","car","ill","jet","lye","eel","ice","did","try","ton","dad","tin","dub","pat","see","lit","tug","ugh","cad","bet","gal","sew","eon","mow","lay","dud","joy","par","cat","six","she","bud","gee","aye","lad","bid","low","ate","mat","why","cut","sip","hid","ohs","tax","hum","sop","two","boo","rod","pop","her","tan","gel","ace","bum","cup","paw","nod","gay","pan","vet","mud","key","sod","pun","din","mom","nag","bee","gum","pit","ham","lie","led","eye","ran","toe","pep","not","fib","got","ion","won","oak","hit","zip","far","sit","gap","new","opt","ilk","pas","vie","tap","for","nay","nut","bat","hen","ego","tab","nap","top","awe","mew","rag","raw","die","mar","sec","gob","gig","rap","nil","aim","rim","own","hag","huh","pea","pad","tie","yes","run","dye","hot","bob","sad"],"4":["loud","born","work","baby","peas","curd","cute","sank","snot","tens","dank","tars","dunk","lags","bars","stud","hoed","chic","saws","whir","keep","kiss","flow","clip","puck","irks","poem","draw","hock","sped","lift","iced","legs","anon","here","drab","vary","bout","eats","iron","kiwi","wows","thaw","bend","plum","east","knew","tart","soil","rums","oval","hemp","bash","myth","kids","hilt","aria","rite","cubs","lads","fast","hack","deck","kept","beta","idle","wide","jury","reed","wars","step","list","balk","cram","zany","abet","deem","soot","worm","drop","ruff","pick","gill","pump","plea","knee","waif","auto","been","chug","zips","urns","name","tune","oath","ably","clue","grim","pout","both","pins","numb","goad","lisp","poll","leaf","gang","palm","pros","town","kind","brag","seep","taut","cuff","pure","glee","fogy","goal","roam","shop","limp","snip","grow","bone","tuck","twin","yews","rank","foam","idol","gong","wick","rips","pans","this","mars","arid","clot","hays","yank","juts","from","whiz","loan","gems","view","elks","fret","amen","mane","sick","acre","slog","duck","wink","toll","lain","daft","plug","errs","head","king","paws","tall","cash","vest","fore","vets","toed","tabs","akin","gull","defy","hymn","laid","pint","gent","howl","edge","dams","rode","duly","tour","sods","nets","bank","noun","brat","gabs","sips","arcs","ouch","cabs","walk","sows","wags","fort","cars","clad","mitt","mind","hone","arks","acne","worn","bloc","sire","flat","sect","lake","wily","chum","hare","poky","meat","icon","faze","prom","duff","goes","darn","eras","rout","dodo","dice","jail","soup","hobo","bolt","away","rids","dump","swum","crib","suns","torn","rave","knit","bung","folk","user","gees","wove","lays","heal","ship","text","halo","tick","join","drum","haze","fish","lose","atom","oboe","arch","hint","lids","odes","kiln","much","play","bulk","node","cows","shot","feed","nosy","fill","base","deli","foil","elms","hope","memo","bald","mite","cold","visa","vile","figs","grip","made","lamp","rats","husk","hawk","feud","germ","knot","ribs","airy","kill","wisp","acid","twos","dung","ramp"],"5":["sizes","maple","sifts","cramp","adopt","eases","sawed","rules","smith","clubs","array","roast","burrs","paved","drone","seals","famed","leave","frame","allot","moved","bigot","guise","thins","graft","graze","stave","hazel","vanes","fight","fatty","balks","place","funds","corns","sulky","fleet","guyed","wrong","horns","chill","fiery","brace","pacts","beech","gloat","shots","fiber","force","learn","pines","crept","texts","gamma","peace","biped","would","hones","knead","alley","email","house","bowel","snobs","gulch","hefty","irony","malls","peels","gooey","salad","whiff","cells","doped","scowl","tangs","saver","skein","bulge","rooms","cliff","maker","quake","ditto","thugs","racks","shear","civic","drift","saved","crows","waver","elope","stoop","theme","upper","mower","poems","filly","ducks","color","lying","shady","gates","avert","burst","every","vests","wanes","steer","voter","slams","jolly","zincs","raced","whine","giant","fairy","sicks","whack","spear","bends","relay","canoe","alibi","brink","smoke","soggy","cache","cried","cough","avail","lairs","mealy","image","faded","rakes","crush","desks","hints","stone","honey","sheep","seven","leach","tulip","tires","ropes","lover","prone","fated","prawn","gluts","liven","sworn","crawl","homes","sweep","carve","lower","kiwis","opera","hurls","comas","kayak","fetid","mails","reuse","woofs","reams","tried","visit","skews","devil","drabs","matte","punks","blitz","tummy","salve","juice","posts","lofts","cameo","aided","petty","score","fetes","mural","smash","grins","icing","weigh","mount","blogs","ruffs","undid","pushy","stern","dills","fuzzy","bound","burnt","seeds","jaunt","uteri","heron","scoop","froze","runes","bites","troop","dunno","maxim","carry","foxes","mated","farms","sperm","probe","gurus","bonus","wryer","lurch","moose","fends","peach","jambs","frees","idols","photo","grips","milky","broth","fever","wager","heirs","taken","adorn","fined","broad","scorn","sores","menus","glide","plaza","hulks","cross","slung","jilts","soapy","seedy","slang","unfit","wipes","briny","trues","knows","hired","shuts","scary","organ","cigar","cream","spoil","buses","jibes","sorta","plods","letup","yearn","gills","sends","doing","bails","wands","haven","gawky","reeds","wafer","fizzy","croon","hobos","raids","treks","grace","sleek","gouge","singe","weary","cocky","malts","knack","whale","abbot","foods","swaps","route","gowns","gains"],"6":["resins","oilier","slaked","latest","tempts","medium","loaded","unfits","lacing","boasts","safety","eddied","sinned","stitch","nailed","punter","franks","artery","brinks","method","scowls","arrive","horrid","bastes","shoddy","shouts","nuclei","panted","gulled","toffee","lapels","wombat","ponder","living","parcel","hugest","mature","hunger","fusses","busies","flexes","mostly","legend","eraser","closer","slings","allure","punier","joyful","shorts","outing","oppose","fishes","flails","prying","drudge","peeved","leaden","calmed","levers","shrewd","fender","result","thrust","braved","leaded","yawned","stored","guffaw","regret","brains","theses","pastes","bottom","unpick","covers","slinks","meager","burble","fences","flashy","pantry","violet","rescue","resent","cooler","wheres","sanity","crowds","asleep","chicks","mounts","waking","motors","indict","corral","shaver","homeys","chatty","grumpy","reborn","furled","doused","slated","bikini","beauty","jacket","tirade","antler","engage","abbeys","dreads","subbed","cleric","fasted","pedals","pickup","deader","nozzle","coaxed","tassel","spices","dourer","carpet","albino","buries","basics","upheld","blimps","afresh","sacred","pasted","ailing","remain","outcry","abject","riders","fuming","crisps","counts","tagged","fusion","bailed","unfold","phases","hunted","bribes","emboss","tinges","acumen","widely","knives","husked","camels","unfurl","newton","altars","absorb","vexing","staked","blunts","warmth","flamed","fouled","dashes","wholes","wizard","gropes","rating","rouses","harmed","social","relent","padded","invoke","rotors","learns","spades","errant","grayer","sticky","looted","helper","hinted","thirds","dawdle","palate","spoils","climax","collie","sights","saddle","pureed","edicts","notion","sperms","hamlet","pinked","cellos","hotbed","opting","elopes","sequel","retain","bowing","ledger","spares","object","troupe","fanned","sevens","mohair","reject","robots","blooms","garish","irises","heated","merged","hacker","sicken","cleave","smelly","nougat","banned","struck","ridges","molted","cutter","unable","itches","fruity","staler","update","gentry","brakes","seldom","shanty","digest","milked","afield","daunts","brunch","lacier","chintz","sandal","ledges","bemoan","madder","skewed","toward","joking","forced","founds","loaves","convoy","mosses","gabbed","arcade","tandem","hailed","aprons","yapped","usurps","speaks","rabies","hushes","tonnes","wallow","fitted","fiasco","verges","furies","omelet","thorns","maybes","refute","dishes","warden","hammer","regent","sneeze","evener","dreary","intent","mousse","exhort","waddle","feuded","torrid","crowed","talked","quartz","matron","savior","mobile","thefts","undone","output","potato"],"7":["implant","slyness","sheaves","grinder","seating","winking","decries","motlier","borrows","mopping","outfits","tuxedos","smuggle","butcher","gadgets","waffled","drizzle","crazing","ruffles","psychic","clashes","foghorn","trapeze","doodled","blocked","necking","besides","chinked","toweled","expires","accrues","gowning","pundits","manures","slaying","seaming","conjure","amplest","packing","righter","bellied","scorned","candied","gloving","kitchen","scanned","methods","forsook","appears","reining","tenuous","convent","imposes","disdain","suicide","woolens","gourmet","burring","worried","haircut","candies","worldly","saunaed","weighed","magnate","product","pythons","torched","balding","flapped","crinkle","mirrors","halting","revving","mildest","mistier","shadows","lifting","manning","injured","wanders","spaying","station","marbled","laggard","defends","gateway","usually","recoils","sublets","shuffle","elicits","parades","shocked","doilies","detects","godlike","prances","injects","folding","natives","tougher","parsons","swisher","bucking","kidding","exiting","godlier","glasses","tonsils","trodden","summons","savored","nipping","plowing","pierced","buckets","opposes","fleshed","hotbeds","trolled","nursing","berries","peppers","gaining","nailing","jostles","removed","broiled","smudged","praying","densest","pueblos","noisier","chummed","benches","weights","hurtful","drunker","scalpel","mugging","fanatic","ungodly","bounced","pledged","aspects","crosser","soothed","demands","clients","peddler","marinas","folders","flicked","applaud","cherish","bravely","auditor","buckled","beholds","jabbers","shaving","theater","crusade","skating","rebated","volcano","clacked","minibus","cliques","slavish","mutants","staking","coverts","furlong","brisked","assents","attests","refills","joining","forceps","gentile","funnily","glacial","lulling","loafers","pollute","upstart","bunched","gonging","arrayed","limbers","delight","sampled","voyaged","oranges","suntans","objects","asphalt","ladling","slaving","neglect","perched","sissies","brutish","airiest","wallops","bankers","curious","autumns","powdery","justify","troughs","pointed","accents","escaped","braised","neutral","almanac","incited","endowed","archaic","sliding","papyrus","megaton","pitcher","repeals","cordons","burials","impairs","paddock","quashes","magnets","pasture","hustler","ceiling","stimuli","atoning","brother","shunned","foreman","turtles","sloshed","secrets","statues","quaking","bickers","horsing","swivels","evoking","possums","blanket","blisses","melodic","comings","diverse","drained","ignored","iguanas","infidel","emerald","overlay","slander","rapidly","sustain","reserve","zooming","looking","roaring","outlast","roosted","notions","perform","striven","spading","tensest","burners","braided","jotting","winners","sizable","figured","mallets","giddier","alludes","empires","progeny","walking","cogency","bulldog","rustics","possess","rebuked","scented","threats","breeder","listing","dummies","radials","guzzles"],"8":["disdains","ensuring","appalled","igniting","drunkest","ferments","bickered","concerts","thickest","declines","rivaling","entitles","beguiled","fiascoes","flouting","jamboree","debuting","evenness","anywhere","rapidity","urinated","pedantry","flicking","befriend","vanished","sturdier","exhibits","oriental","quickens","includes","mindless","parading","quizzing","retarded","inquires","sluggish","deluding","plopping","statutes","inducing","revolved","petulant","pheasant","eulogies","collared","nepotism","penitent","reviving","audibles","monorail","pirating","fettered","slithers","craniums","crassest","mutilate","chimneys","deviling","conceals","flutters","overtime","starters","crimsons","unbiased","tightwad","avenging","insignia","commutes","clamming","pilgrims","careless","sentence","national","augments","forborne","intended","decorous","remember","describe","partakes","complain","peerless","stalking","medicate","variable","rotation","producer","enrolled","outmoded","twitched","piccolos","blunting","uniquely","diagnose","pacifies","alibiing","assureds","humanely","seedling","networks","handcuff","textbook","nitrates","eruption","blithest","rebuttal","haystack","captives","fictions","unwanted","encircle","reputing","reunites","livening","depletes","puncture","removing","bleeding","threaten","rotating","releases","pregnant","gathered","spaniels","seashell","underdog","awfuller","extended","embitter","eternity","situated","outlying","rocketed","stopgaps","sorriest","cupboard","interior","squirted","juiciest","earrings","coconuts","deserted","rustlers","stanched","response","catapult","weakling","snippets","vexation","obsolete","ravaging","kneading","pottered","emissary","divinity","wakening","appraise","clogging","refilled","elements","staining","flapjack","escalate","officers","forsakes","tactless","emulates","visiting","tawdrier","slouches","lengthen","gleaming","hardship","refugees","epitaphs","freshest","stodgier","solution","mushroom","scalping","imitates","carnival","forewarn","safeties","entwines","weathers","renegade","currents","fanfares","skimping","captures","upstairs","mentored","scalpels","shelling","sailboat","attorney","clucking","boastful","stomachs","insanely","customer","chowders","burliest","windpipe","barbaric","canvases","lifeboat","astounds","letdowns","obscures","pitchers","rehashes","frequent","feeblest","scripted","disallow","tripping","inasmuch","purports","granites","colander","almanacs","approves","upgraded","screwier","eardrums","heresies","enmities","broadens","sonorous","integers","numerous","ferrying","citation","bordered","swathing","helpless","anecdote","munching","guilting","trickier","stopping","multiple","shadiest","berrying","overload","forbears","policies","freshens","sallower","crackled","reacting","stablest","talented","advisors","pastured","mediocre","sparsest","partials","unmanned","pretense","zincking","landmark","ordinary","touchier","squeaked","involves","beginner","backbone","sprucest","abandons","purposed","hyphened","inhaling","jiggling","hiatuses","scorches","charming","brittler","swearing","fatigues","kingdoms","weakened","plunging","scanning","basement","behalves","caramels","wildlife","perishes","covetous","password","outwards","phrasing","engaging","smellier","heaviest","menacing","external"],"9":["adventure","beautiful","breakfast","butterfly","chemistry","classroom","community","dangerous","different","education","establish","everybody","excellent","fantastic","following","furniture","geography","important","invisible","knowledge","landscape","lightning","mountains","newspaper","operation","orchestra","passenger","pineapple","president","professor","raspberry","searching","signature","something","telephone","therefore","treatment","underline","vegetable","wonderful","yesterday"],"10":["accomplish","adjustment","appreciate","atmosphere","background","basketball","boundaries","calculator","collection","commitment","confidence","connection","discipline","electronic","everything","experience","friendship","generation","helicopter","impression","incredible","instrument","journalist","lighthouse","management","microscope","motorcycle","particular","photograph","playground","population","protection","restaurant","strawberry","successful","technology","television","themselves","throughout","tournament","understand","watermelon"]};
+
+/* ---------- pixels (from the "Space theme" prototype) ---------- */
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const TAU = Math.PI*2, H = 26, P = .0625, Q = .125;
+const STAGE = ['#5ec8e5','#6fd68a','#d6e06a','#f2b45a','#ee7f5c','#e0577f'];
+const INK = '#e6e6e6', TYPED = '#6fe08a', LOCK = '#ff5c5c', BG = '#0a0c14';
+let W = 46, U = 30, T = 0;
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const hash = n => { const s = Math.sin(n*127.1)*43758.5453; return s - Math.floor(s); };
+const clamp = v => Math.max(0, Math.min(1, v));
+const slow = () => .5 + .5*Math.sin(T*2.1);
+const mix = (hex, to, k) => '#' + [1,3,5].map(i => Math.round(parseInt(hex.slice(i,i+2),16)*(1-k) + to*k).toString(16).padStart(2,'0')).join('');
+function alpha(a, f){ const o = g.globalAlpha; g.globalAlpha = o*a; f(); g.globalAlpha = o; }
+function rect(x,y,w,h,c){ const n = Math.max(1, Math.round(w/P)), m = Math.max(1, Math.round(h/P)), l = x - n*P/2, t = y - m*P/2, cut = Math.min(n,m) >= 6; g.fillStyle = c;
+  if (!cut) return g.fillRect(l,t,n*P,m*P);
+  g.fillRect(l+P,t,(n-2)*P,P*1.05); g.fillRect(l,t+P,n*P,(m-2)*P); g.fillRect(l+P,t+(m-1)*P,(n-2)*P,P); }
+function plate(x,y,w,h,c){ const l = x-w/2, t = y-h/2; g.fillStyle = c; g.fillRect(l+P*2,t,w-P*4,P); g.fillRect(l+P,t+P,w-P*2,P); g.fillRect(l,t+P*2,w,h-P*4); g.fillRect(l+P,t+h-P*2,w-P*2,P); g.fillRect(l+P*2,t+h-P,w-P*4,P); }
+function frame(x,y,w,h,c){ rect(x, y-h/2, w-P*4, P, c); rect(x, y+h/2, w-P*4, P, c); for (const s of [-1,1]){ rect(x+s*w/2, y, P, h-P*4, c); for (const v of [-1,1]) rect(x+s*(w/2-P*1.5), y+v*(h/2-P*1.5), P*2, P*2, c); } }
+function inside(x,y,pts){ let r=false; for (let i=0,j=pts.length-1;i<pts.length;j=i++){ const [ax,ay]=pts[i],[bx,by]=pts[j];
+  if ((ay>y)!==(by>y) && x < (bx-ax)*(y-ay)/(by-ay)+ax) r=!r; } return r; }
+function edgeDist(x,y,pts){ return Math.min(...pts.map(([ax,ay],i) => { const [bx,by]=pts[(i+1)%pts.length], dx=bx-ax, dy=by-ay;
+  const t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)); return Math.hypot(x-ax-t*dx, y-ay-t*dy); })); }
+function px(ox,oy,pts,c,edge){ const xs=pts.map(q=>q[0]), ys=pts.map(q=>q[1]); g.fillStyle=c;
+  for (let i=Math.floor(Math.min(...xs)/P); i<Math.ceil(Math.max(...xs)/P); i++) for (let j=Math.floor(Math.min(...ys)/P); j<Math.ceil(Math.max(...ys)/P); j++){
+    const x=(i+.5)*P, y=(j+.5)*P; if (inside(x,y,pts) && (!edge || edgeDist(x,y,pts)<edge)) g.fillRect(ox+i*P, oy+j*P, P*1.05, P*1.05); } }
+const ngon = (x,y,r,n,rot) => Array.from({length:n}, (_,i) => [x + r*Math.cos((rot||0) + i*TAU/n), y + r*Math.sin((rot||0) + i*TAU/n)]);
+const snap = a => Math.round(a/(TAU/64))*(TAU/64);
+const turn = (pts,a) => { const c=Math.cos(snap(a)), s=Math.sin(snap(a)); return pts.map(([x,y]) => [x*c-y*s, x*s+y*c]); };
+function text(str, x, y, colour){ const f = SPLEEN.small, n = f.w;
+  [...str].forEach((ch,i) => { const rows = f.g[ch]; if (!rows) return; g.fillStyle = typeof colour === 'string' ? colour : colour(i);
+    const left = x - n*P*str.length/2 + i*n*P, top = y - 7*P;
+    rows.split(' ').forEach((h,j) => { const bits = parseInt(h,16); for (let k=0;k<n;k++) if (bits >> (n-1-k) & 1) g.fillRect(left+k*P, top+j*P, P*1.05, P*1.05); }); }); }
+
+/* ---------- options ---------- */
+const VARIANTS = {
+  A:{name:'Stack', note:'The list hangs under the hull like ordinary Words, top Word first, the next two dimmer. Squares count the hidden Words. Each typed Word dims one hull plate.',
+     hidden:'squares', hull:'dim'},
+  B:{name:'Tow', note:'The top Word sits under the hull in a Stage-coloured frame. The next two trail behind the ship, away from the Player, followed by one square per hidden Word. Each typed Word breaks a plate off.',
+     hidden:'squares', hull:'drop'},
+  C:{name:'Line', note:'One line, read left to right: the top Word under the hull, the next two to its right. A bar above the hull has one segment per Word. The hull stays whole; only its core shrinks.',
+     hidden:'bar', hull:'core'}};
+const SIZES = { decided:{label:'1.5× / 2.5× a dart', mini:.8, boss:1.95}, theme:{label:'as in Space theme (1.9× / 2×)', mini:1.0, boss:1.55}, large:{label:'larger (2.2× / 3.4×)', mini:1.2, boss:2.6} };
+const KNOBS = [
+  ['Size', 'size', 'Hulls', Object.keys(SIZES), k => SIZES[k].label],
+  ['Look', 'inner', 'Inner shape', ['lighter','darker','same'], k => ({lighter:'lighter than the Stage colour', darker:'darker', same:'same colour'})[k]],
+  ['', 'hidden', 'Hidden Words cue', ['layout','squares','number','bar','none'], k => ({layout:'as the layout has it', squares:'one square each', number:'“+7”', bar:'bar above hull, all Words', none:'none'})[k]],
+  ['', 'hull', 'Hull progress', ['layout','dim','drop','core','none'], k => ({layout:'as the layout has it', dim:'plates dim', drop:'plates break off', core:'core shrinks only', none:'none'})[k]],
+  ['', 'side', 'Stack side (A only)', ['below','away'], k => k === 'below' ? 'always below' : 'flips above when the ship is above you'],
+  ['Behaviour', 'order', 'Read-ahead Words draw', ['distance','under'], k => k === 'distance' ? 'by distance, like any Word' : 'under every typeable Word'],
+  ['', 'cursor', 'Cursor goes around', ['hull','word'], k => k === 'hull' ? 'the hull' : 'the top Word'],
+  ['', 'camera', 'Camera brings into view', ['word','list'], k => k === 'word' ? 'the top Word' : 'the whole list'],
+  ['', 'spawn', 'Spawn keeps off screen', ['word','list'], k => k === 'word' ? 'hull + top Word' : 'hull + whole list'],
+  ['', 'guides', 'Zoom out with guides', [false,true], k => k ? 'on (dashed: screen, slide window)' : 'off']];
+const O = {size:'decided', inner:'lighter', hidden:'layout', hull:'layout', side:'below', order:'distance', cursor:'hull', camera:'word', spawn:'word', guides:false};
+let variant = 'A', moving = true, stage = 3, sheet = false;
+const opt = k => O[k] === 'layout' ? VARIANTS[variant][k] : O[k];
+
+/* ---------- shape and layout ---------- */
+const big = e => e.type !== 'plain';
+/* half-extents of the body */
+function body(e){ if (!big(e)) return {hx:.75, hy:.65, r:.75}; const r = SIZES[O.size][e.type];
+  return e.type === 'mini' ? {hx:r*1.45, hy:r, r} : {hx:r, hy:r*.87, r}; }
+const box = (x,y,w,h) => ({x,y,w,h});
+const overlap = (a,b,m) => Math.abs(a.x-b.x) < (a.w+b.w)/2 + (m||0) && Math.abs(a.y-b.y) < (a.h+b.h)/2 + (m||0);
+const LINE = 14*P + .16, wordW = w => w.length*.5 + .2;
+/* Where everything attached to an Enemy goes, relative to its centre. Depends on where the Enemy is. */
+function layout(e){
+  const b = body(e), shown = e.words.slice(0,3), hidden = e.words.length - shown.length, mode = opt('hidden');
+  const out = {words:[], squares:[], number:null, bar:null};
+  if (!big(e)){ out.words = [{text:e.words[0], i:0, ...box(0, 1.25, wordW(e.words[0]), LINE)}]; return out; }
+  const y0 = b.hy + .72;
+  if (variant === 'A'){
+    const dir = O.side === 'away' && e.y < 0 ? -1 : 1;
+    shown.forEach((w,i) => out.words.push({text:w, i, ...box(0, dir*(y0 + i*(LINE+.06)), wordW(w), LINE)}));
+    const end = dir*(y0 + shown.length*(LINE+.06) - .3);
+    if (mode === 'squares') for (let i=0;i<hidden;i++) out.squares.push(box((i-(hidden-1)/2)*.4, end, .25, .25));
+    if (mode === 'number' && hidden > 0) out.number = box(0, end + dir*.25, wordW('+'+hidden), LINE);
+  } else if (variant === 'B'){
+    const d = Math.hypot(e.x,e.y) || 1, ux = e.x/d, uy = e.y/d, taken = [box(0,0,b.hx*2,b.hy*2)];
+    let reach = 0;
+    const place = (w,h,m) => { let k = reach, r; do { r = box(ux*k, uy*k, w, h); k += .1; } while (taken.some(t => overlap(r,t,m))); taken.push(r); return [r, k]; };
+    shown.forEach((w,i) => { if (!i){ const r = box(0,y0,wordW(w),LINE); taken.push(r); out.words.push({text:w, i, ...r}); return; }
+      const [r,k] = place(wordW(w), LINE, .08); reach = k; out.words.push({text:w, i, ...r}); });
+    if (mode === 'squares') for (let i=0;i<hidden;i++){ const [r,k] = place(.25,.25,.12); reach = k; out.squares.push(r); }
+    if (mode === 'number' && hidden > 0){ const [r] = place(wordW('+'+hidden), LINE, .08); out.number = r; }
+  } else {
+    let right = 0;
+    shown.forEach((w,i) => { const ww = wordW(w), x = i ? right + .55 + ww/2 : 0; right = x + ww/2; out.words.push({text:w, i, ...box(x, y0, ww, LINE)}); });
+    if (mode === 'squares') for (let i=0;i<hidden;i++) out.squares.push(box(right + .45 + i*.4, y0, .25, .25));
+    if (mode === 'number' && hidden > 0) out.number = box(right + .3 + wordW('+'+hidden)/2, y0, wordW('+'+hidden), LINE);
+  }
+  if (mode === 'bar'){ const seg = Math.min(.5, 5/e.total); out.bar = {seg, ...box(0, -b.hy - .45, seg*e.total, .25)}; }
+  return out;
+}
+/* the rectangles a rule cares about: the body, plus the top Word or everything attached */
+function parts(e, which, withBody){
+  const L = layout(e), b = body(e), r = withBody ? [box(0,0,b.hx*2,b.hy*2)] : [];
+  return r.concat(which === 'word' ? L.words.slice(0,1) : [...L.words, ...L.squares, ...(L.number ? [L.number] : []), ...(L.bar ? [L.bar] : [])]);
+}
+
+/* ---------- field ---------- */
+let foes = [], shots = [], bits = [], focus = null, lock = false, done = 0, cam = {x:0,y:0}, goal = {x:0,y:0}, grace = 0, nextId = 1, events = '';
+const cap = w => w[0].toUpperCase() + w.slice(1);
+function taken(){ return new Set(foes.flatMap(f => f.words.slice(0,3).map(w => w[0].toLowerCase()))); }
+function fresh(len, used){ const l = WORDS[len], free = l.filter(w => !used.has(w[0])); const w = pick(free.length ? free : l); used.add(w[0]); return w; }
+function make(type, x, y, n){
+  const len = stage + 2, used = taken(), e = {id:nextId++, type, x, y, push:null};
+  const count = n || (type === 'mini' ? 2 : type === 'boss' ? stage + 4 : 1);
+  e.words = Array.from({length:count}, () => type === 'plain' ? fresh(len, used) : cap(fresh(Math.min(10, Math.random() < .7 ? len + 1 + Math.floor(Math.random()*(stage === 6 ? 2 : 1)) : len), used)));
+  e.total = count; return e;
+}
+function add(type, x, y, n){ const e = make(type, x, y, n); foes.push(e); return e; }
+function screenHalf(){ return {x:W/2, y:H/2}; }
+/* the first distance along a ray at which the chosen parts are wholly outside the slide window */
+function spawnDist(e, a){ const h = screenHalf(), wx = h.x*1.1, wy = h.y*1.1; let d = 2;
+  for (; d < 80; d += .05){ e.x = Math.cos(a)*d; e.y = Math.sin(a)*d;
+    if (!parts(e, O.spawn, true).some(r => Math.abs(e.x+r.x) - r.w/2 < wx && Math.abs(e.y+r.y) - r.h/2 < wy)) break; } return d; }
+function clear(){ foes = []; shots = []; bits = []; focus = null; goal = {x:0,y:0}; events = ''; }
+function ambient(){ add('plain', 12, -7); add('plain', -13, 6); add('plain', 7, 9); }
+function scene(name){
+  clear(); sheet = false;
+  if (name === 'above'){ add('boss', .6, -8.5); ambient(); }
+  if (name === 'below'){ add('boss', -.6, 7); add('plain', 12, -7); add('plain', -13, 6); }
+  if (name === 'side'){ add('boss', -15, 1); ambient(); }
+  if (name === 'edge'){ const e = add('boss', 0, 0), a = Math.random()*TAU; spawnDist(e, a); events = 'spawned at the nearest allowed point'; }
+  if (name === 'mini'){ add('mini', -9, -5.5); add('mini', 10, 4); ambient(); }
+  if (name === 'crowd'){ add('boss', 9, -5); for (const [x,y] of [[6.5,-2.5],[11.5,-3],[9,-.2],[12.5,-6.5],[5.5,-6],[13,-1],[-8,3]]) add('plain', x, y); add('mini', -10, -4); }
+  if (name === 'long'){ const s = stage; stage = 6; add('boss', 10, -5, 18); stage = s; ambient(); }
+}
+function finish(e){
+  shots.push({x:e.x, y:e.y, t:0});
+  if (big(e) && opt('hull') === 'drop'){ const [x,y] = platePoint(e, e.total - e.words.length); for (let i=0;i<6;i++) bits.push({x, y, a:i*TAU/6, t:0, c:STAGE[stage-1]}); }
+  e.words.shift(); focus = null; goal = {x:0,y:0};
+  if (!e.words.length){ foes = foes.filter(f => f !== e); for (let i=0;i<10;i++) bits.push({x:e.x, y:e.y, a:i*TAU/10, t:0, c:STAGE[stage-1]}); }
+}
+/* the game's cameraTarget, given the rectangle to bring into view */
+function cameraTarget(e){
+  const rs = parts(e, O.camera, false), lo = k => Math.min(...rs.map(r => r[k] - r[k === 'x' ? 'w' : 'h']/2)), hi = k => Math.max(...rs.map(r => r[k] + r[k === 'x' ? 'w' : 'h']/2));
+  const h = screenHalf();
+  const axis = (half, off, c, th) => { const lim = Math.max(0, half-3), follow = .1*off, room = half - .1, text = off + c;
+    const into = th > room ? text : Math.max(text + th - room, Math.min(text - th + room, 0));
+    const s = Math.abs(follow) >= Math.abs(into) ? follow : into; return Math.max(-lim, Math.min(lim, s)); };
+  return {x:axis(h.x, e.x, (lo('x')+hi('x'))/2, (hi('x')-lo('x'))/2), y:axis(h.y, e.y, (lo('y')+hi('y'))/2, (hi('y')-lo('y'))/2)};
+}
+const onScreen = (e,r) => Math.abs(e.x+r.x-cam.x) - r.w/2 < W/2 && Math.abs(e.y+r.y-cam.y) - r.h/2 < H/2;
+function type(ch){
+  let e = foes.find(f => f.id === focus);
+  if (!e){ e = foes.filter(f => f.words[0][0] === ch && onScreen(f, layout(f).words[0])).sort((a,b) => Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y))[0];
+    if (!e) return; focus = e.id; done = 0; lock = false; goal = cameraTarget(e); }
+  if (e.words[0][done] === ch){ done++; lock = false; if (done === e.words[0].length) finish(e); } else lock = true;
+}
+function update(dt){
+  T += dt; grace = Math.max(0, grace - dt);
+  const k = 1 - Math.exp(-dt/.6); cam.x += (goal.x - cam.x)*k; cam.y += (goal.y - cam.y)*k;
+  for (const f of foes){
+    if (f.push){ const j = Math.min(1, dt*5), d = Math.hypot(f.x,f.y), n = d + (f.push - d)*j; f.x *= n/d; f.y *= n/d; if (f.push - n < .05) f.push = null; continue; }
+    if (!moving) continue;
+    const d = Math.hypot(f.x,f.y), v = f.type === 'boss' ? .35 : f.type === 'mini' ? .45 : .6, n = Math.max(Math.min(d, 1), d - v*dt); f.x *= n/d; f.y *= n/d;
+    const b = body(f);
+    if (overlap(box(f.x,f.y,b.hx*1.6,b.hy*1.8), box(0,0,1.2,1.2)) && grace <= 0){ grace = 2;
+      if (big(f)){ const h = screenHalf(), edge = Math.min(h.x/Math.abs(f.x/n), h.y/Math.abs(f.y/n)); f.push = (n + edge)/2; events = 'Hit: pushed halfway back to the screen edge'; }
+      else { f.dead = true; if (focus === f.id){ focus = null; goal = {x:0,y:0}; } } }
+  }
+  foes = foes.filter(f => !f.dead);
+  for (const s of shots) s.t += dt/.3; shots = shots.filter(s => s.t < 1);
+  for (const s of bits) s.t += dt/.7; bits = bits.filter(s => s.t < 1);
+}
+
+/* ---------- drawing ---------- */
+const hullOf = e => { const r = body(e).r; return e.type === 'boss' ? {sides:6, r, th:r*.22, from:.75} : {sides:4, r, th:r*.28, from:.75}; };
+function around(sides, r, f){ const t = ((f%1)+1)%1*sides, k = Math.floor(t), v = ngon(0,0,r,sides), a = v[k%sides], b = v[(k+1)%sides];
+  return [a[0]+(b[0]-a[0])*(t-k), a[1]+(b[1]-a[1])*(t-k)]; }
+function platePoint(e, i){ const h = hullOf(e), [x,y] = around(h.sides, h.r, h.from + (i+.5)/e.total); return [e.x+x, e.y+y]; }
+function drawBody(e){
+  const c = STAGE[(e.stage || stage)-1];
+  if (!big(e)){ const a = Math.atan2(-e.y,-e.x); alpha(.55, () => px(e.x,e.y,turn([[-.2,-.2],[-.9,0],[-.2,.2]],a), c)); px(e.x,e.y,turn([[1,0],[-.55,-.62],[-.2,0],[-.55,.62]],a), c); return; }
+  const h = hullOf(e), n = e.total, gone = n - e.words.length, mode = opt('hull'), left = (mode === 'core' || mode === 'dim' || mode === 'drop') ? e.words.length/n : 1;
+  const inner = O.inner === 'lighter' ? mix(c,255,.5) : O.inner === 'darker' ? mix(c,0,.4) : c;
+  px(e.x,e.y,ngon(0,0,h.r,h.sides), BG);
+  if (mode === 'core' || mode === 'none') px(e.x,e.y,ngon(0,0,h.r,h.sides), c, h.th);
+  else for (let i=0;i<n;i++){ const gap = Math.min(.018, .22/n), a = h.from + i/n + gap, b = h.from + (i+1)/n - gap, fs = [a];
+    for (let k=Math.ceil(a*h.sides); k < b*h.sides; k++) fs.push(k/h.sides); fs.push(b);
+    const pts = [...fs.map(f => around(h.sides, h.r, f)), ...fs.reverse().map(f => around(h.sides, h.r-h.th, f))];
+    if (i >= gone) px(e.x,e.y,pts,c); else if (mode === 'dim') alpha(.16, () => px(e.x,e.y,pts,c)); }
+  if (e.type === 'boss'){
+    alpha(.3 + .7*left, () => px(e.x,e.y,ngon(0,0,h.r*.61,6), inner, .13));
+    alpha(.65 + .35*slow(), () => px(e.x,e.y,ngon(0,0,h.r*(.12 + .26*left),6), inner));
+  } else {
+    px(e.x,e.y,ngon(0,0,h.r*(.18 + .26*left),4), inner);
+    for (const k of [-1,1]) px(e.x,e.y,[[k*h.r*.95,-h.r*.28],[k*h.r*1.45,0],[k*h.r*.95,h.r*.28]], c);
+  }
+}
+function drawAttached(e){
+  const L = layout(e), c = STAGE[(e.stage || stage)-1];
+  const items = L.words.map(w => ({under: O.order === 'under' && w.i > 0, d: Math.hypot(e.x,e.y), f: () => {
+    const x = e.x+w.x, y = e.y+w.y, mine = !w.i && focus === e.id;
+    plate(x, y, w.w, w.h, 'rgba(8,10,16,.72)');
+    if (variant === 'B' && big(e) && !w.i) frame(x, y, w.w + .12, w.h, c);
+    alpha(w.i ? .45 : 1, () => text(w.text, x, y, k => mine && k < done ? TYPED : mine && lock && k === done ? LOCK : INK)); }}));
+  if (big(e)) items.push({under: O.order === 'under', d: Math.hypot(e.x,e.y), f: () => {
+    for (const s of L.squares){ plate(e.x+s.x, e.y+s.y, .375, .375, 'rgba(8,10,16,.72)'); alpha(.75, () => rect(e.x+s.x, e.y+s.y, s.w, s.h, c)); }
+    if (L.number){ plate(e.x+L.number.x, e.y+L.number.y, L.number.w, L.number.h, 'rgba(8,10,16,.72)'); alpha(.7, () => text('+'+(e.words.length-3), e.x+L.number.x, e.y+L.number.y, c)); }
+    if (L.bar){ const s = L.bar.seg; plate(e.x, e.y+L.bar.y, L.bar.w+.25, .5, 'rgba(8,10,16,.72)');
+      for (let i=0;i<e.total;i++) alpha(i < e.total - e.words.length ? .2 : 1, () => rect(e.x - L.bar.w/2 + s*(i+.5), e.y+L.bar.y, s-P*2, L.bar.h, c)); } }});
+  return items;
+}
+function drawCursor(e){
+  const b = body(e), c = lock ? LOCK : TYPED, onWord = O.cursor === 'word' && big(e);
+  const w = onWord ? layout(e).words[0] : null;
+  const cx = e.x + (w ? w.x : 0), cy = e.y + (w ? w.y : 0), gap = w ? w.w/2 + .25 : big(e) ? b.hx + .3 : .75, ht = w ? 1.35 : big(e) ? Math.max(1.5, b.hy*1.7) : 1.5;
+  for (const s of [-1,1]){ rect(cx+s*gap, cy, .125, ht, c); for (const v of [-1,1]) rect(cx+s*(gap-.125), cy+v*(ht/2-.0625), .3125, .125, c); }
+}
+function dashed(w,h,c){ g.strokeStyle = c; g.lineWidth = .1; g.setLineDash([.5,.4]); g.strokeRect(-w/2,-h/2,w,h); g.setLineDash([]); }
+function label(s,x,y){ g.fillStyle = '#9aa6c0'; g.font = '.65px system-ui'; g.textAlign = 'center'; g.fillText(s,x,y); }
+function drawSheet(){
+  const mk = (type, x, y, left, o={}) => { const total = type === 'mini' ? 2 : o.total || 7; return {type, x, y, total, words:Array(left).fill('Word'), ...o}; };
+  label('An ordinary Enemy, and a Mini-boss with 2 and 1 Words left', 0, -9.8);
+  drawBody({type:'plain', x:-8, y:-7, words:['a']}); drawBody(mk('mini', -1, -7, 2)); drawBody(mk('mini', 7, -7, 1));
+  label('A 7-Word Boss: full, three typed, last Word', 0, -3.2); [7,4,1].forEach((n,i) => drawBody(mk('boss', (i-1)*8, 0, n)));
+  label('Mini-boss and Boss at each Stage', 0, 4.4);
+  for (let s=1;s<=6;s++){ drawBody(mk('mini', (s-3.5)*6, 6.8, 2, {stage:s})); drawBody(mk('boss', (s-3.5)*6, 10.4, 7, {stage:s})); }
+}
+function draw(){
+  const dpr = devicePixelRatio || 1, cw = innerWidth, ch = innerHeight;
+  if (cv.width !== Math.round(cw*dpr) || cv.height !== Math.round(ch*dpr)){ cv.width = Math.round(cw*dpr); cv.height = Math.round(ch*dpr); }
+  W = cw/(ch/H); U = ch/H * (O.guides && !sheet ? .68 : 1);
+  g.setTransform(1,0,0,1,0,0); g.globalAlpha = 1; g.fillStyle = BG; g.fillRect(0,0,cv.width,cv.height);
+  g.setTransform(U*dpr,0,0,U*dpr,cv.width/2,cv.height/2);
+  const c = sheet ? {x:0,y:0} : cam; g.translate(-c.x, -c.y);
+  for (let i=0;i<150;i++){ const s = hash(i+.3) > .85 ? Q*2 : Q; alpha(.18 + hash(i)*.3, () => rect((hash(i+1)-.5)*W*1.7, (hash(i+2)-.5)*H*1.7, s, s, '#9fb4d8')); }
+  if (sheet) return drawSheet();
+  const f = foes.find(e => e.id === focus), a = f ? Math.atan2(f.y,f.x) : -Math.PI/2;
+  alpha(grace > 0 && Math.floor(T*10)%2 ? .25 : 1, () => { px(0,0,turn([[1.05,0],[-.7,-.8],[-.3,0],[-.7,.8]],a), '#f5f5f5'); px(0,0,turn([[-.42,-.25],[-1,0],[-.42,.25]],a), '#4aa3ff'); });
+  for (const e of foes) drawBody(e);
+  foes.flatMap(drawAttached).sort((p,q) => (q.under - p.under) || (q.d - p.d)).forEach(i => i.f());
+  if (f) drawCursor(f);
+  for (const s of shots) px(s.x*s.t, s.y*s.t, turn([[.4,0],[-.2,-.22],[-.2,.22]], Math.atan2(s.y,s.x)), '#4aa3ff');
+  for (const s of bits) alpha(.85*(1-s.t), () => rect(s.x + Math.cos(s.a)*(.3+s.t), s.y + Math.sin(s.a)*(.3+s.t), Q*1.6, Q*1.6, s.c));
+  if (O.guides){ g.translate(c.x, c.y); dashed(W*1.1, H*1.1, '#ffb35c'); dashed(W, H, '#8fa3c8'); g.translate(-c.x,-c.y); label('slide window', 0, -H*.55-.4); }
+}
+
+/* ---------- panels ---------- */
+function readout(){
+  const e = foes.find(f => f.id === focus && big(f)) || foes.find(f => f.type === 'boss') || foes.find(big);
+  if (!e) return (events || 'No Mini-boss or Boss on the field.');
+  const mine = parts(e, 'list', false).map(r => box(e.x+r.x, e.y+r.y, r.w, r.h));
+  const covers = mine.some(r => overlap(r, box(0,0,1.7,1.7)));
+  const off = mine.filter(r => Math.abs(r.x-cam.x)+r.w/2 > W/2 || Math.abs(r.y-cam.y)+r.h/2 > H/2).length;
+  const others = foes.filter(f => !big(f)).filter(f => { const w = layout(f).words[0]; return mine.some(r => overlap(r, box(f.x+w.x, f.y+w.y, w.w, w.h))); }).length;
+  const xs = mine.flatMap(r => [r.x-r.w/2, r.x+r.w/2]), ys = mine.flatMap(r => [r.y-r.h/2, r.y+r.h/2]);
+  return `${e.type === 'boss' ? 'Boss' : 'Mini-boss'}: ${e.words.length} of ${e.total} Words left, ${Math.hypot(e.x,e.y).toFixed(1)} units away
+List size: ${(Math.max(...xs)-Math.min(...xs)).toFixed(1)} × ${(Math.max(...ys)-Math.min(...ys)).toFixed(1)} units (screen is ${W.toFixed(0)} × ${H})
+List covers the Player: ${covers ? 'YES' : 'no'}
+Parts not fully on screen: ${off}
+Ordinary Words it overlaps: ${others}
+Camera shift: ${cam.x.toFixed(1)}, ${cam.y.toFixed(1)}
+${events}`;
+}
+const scenes = document.getElementById('scenes'), knobs = document.getElementById('knobs');
+const ACTIONS = [
+  ['1','Boss above you', () => scene('above')], ['2','Boss below you', () => scene('below')], ['3','Boss at the side', () => scene('side')],
+  ['4','Boss just spawned', () => { scene('edge'); }], ['5','Two Mini-bosses', () => scene('mini')], ['6','Boss in a crowd', () => scene('crowd')],
+  ['7','18-Word Boss', () => scene('long')], ['8','Finish a Word', () => { const e = foes.find(f => f.id === focus) || foes.find(f => f.type === 'boss') || foes.find(big); if (e){ sheet = false; finish(e); } }],
+  ['9','Move / hold still', () => moving = !moving], ['0','Size sheet', () => sheet = !sheet], ['-','Next Stage', () => { stage = stage%6+1; const s = sheet; scene('above'); sheet = s; }]];
+const buttons = ACTIONS.map(([k,n,f]) => { const b = document.createElement('button'); b.onclick = () => { b.blur(); f(); ui(); }; scenes.appendChild(b); return b; });
+const hide = document.createElement('button'); hide.textContent = 'Esc  Hide panels'; hide.onclick = () => toggle(); scenes.appendChild(hide);
+const selects = KNOBS.map(([group, key, name, values, say]) => {
+  if (group){ const h = document.createElement('h4'); h.textContent = group; knobs.appendChild(h); }
+  const b = document.createElement('button');
+  b.onclick = () => { b.blur(); O[key] = values[(values.indexOf(O[key])+1) % values.length]; if (focus){ const e = foes.find(f => f.id === focus); if (e) goal = cameraTarget(e); } ui(); };
+  knobs.appendChild(b); return () => b.textContent = `${name}: ${say(O[key])}`; });
+function toggle(){ for (const id of ['scenes','opts']){ const el = document.getElementById(id); el.style.display = el.style.display === 'none' ? '' : 'none'; } }
+function ui(){
+  document.getElementById('name').textContent = `${variant} · ${VARIANTS[variant].name}`;
+  document.getElementById('note').innerHTML = `${VARIANTS[variant].note}<br><b>Type to play</b>, capitals included. Tab drops the Focus.`;
+  ACTIONS.forEach(([k,n],i) => buttons[i].textContent = `${k}  ${n}${k === '9' ? (moving ? ' (moving)' : ' (still)') : k === '-' ? ` (now ${stage})` : ''}`);
+  selects.forEach(f => f());
+}
+function cycle(d){ variant = 'ABC'[('ABC'.indexOf(variant)+d+3)%3]; focus = null; goal = {x:0,y:0};
+  try { history.replaceState(null,'','?variant='+variant); } catch {} ui(); }
+document.getElementById('prev').onclick = e => { e.target.blur(); cycle(-1); };
+document.getElementById('next').onclick = e => { e.target.blur(); cycle(1); };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey) return;
+  if (e.key === 'ArrowLeft') return cycle(-1);
+  if (e.key === 'ArrowRight') return cycle(1);
+  if (e.key === 'Escape') return toggle();
+  if (e.key === 'Tab'){ e.preventDefault(); focus = null; goal = {x:0,y:0}; return; }
+  const i = ACTIONS.findIndex(a => a[0] === e.key); if (i >= 0){ buttons[i].click(); return; }
+  if (e.key.length === 1 && e.key !== ' ' && !e.repeat){ e.preventDefault(); sheet = false; type(e.key); }
+});
+const q = new URLSearchParams(location.search);
+if (VARIANTS[(q.get('variant')||'').toUpperCase()]) variant = q.get('variant').toUpperCase();
+for (const [,key,,values] of KNOBS) if (q.has(key)) O[key] = values.find(v => String(v) === q.get(key)) ?? O[key];
+W = innerWidth/(innerHeight/H); scene(q.get('scene') || 'above'); sheet = q.get('sheet') === '1'; if (q.get('hide') === '1') toggle();
+ui();
+let last = performance.now(), tick_n = 0;
+requestAnimationFrame(function tick(now){ const dt = Math.min(.05, (now-last)/1000); last = now; update(dt); draw();
+  if (tick_n++ % 6 === 0) document.getElementById('state').textContent = sheet ? 'Size sheet' : readout(); requestAnimationFrame(tick); });
+</script>
+</html>

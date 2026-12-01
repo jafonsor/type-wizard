@@ -1,0 +1,556 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Ticket "Rewarding a steady pace" (.scratch/fun-mechanics), second round. Not game code.
+     The Charge is a bar: correct letters fill it, it always drains, and its ranges are the Power levels.
+     Five places for the bar (?variant=A..E), three ways of draining running side by side. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charge Bar Prototype</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0e1117; color: #e6e6e6; font: 14px/1.4 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 8px 12px; border-bottom: 1px solid #2a3140; }
+  header p { margin: 0 0 6px; color: #a8aeb8; }
+  header b { color: #e6e6e6; }
+  .knobs { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  select, button, input[type=number] { background: #1a202b; color: #e6e6e6; border: 1px solid #3a4356; border-radius: 4px; padding: 3px 7px; font: inherit; }
+  input[type=number] { width: 5em; }
+  button { cursor: pointer; }
+  main { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #state { position: absolute; top: 8px; left: 10px; white-space: pre; font: 13px/1.55 ui-monospace, monospace; color: #a8aeb8; pointer-events: none; }
+  #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(14,17,23,.84); text-align: center; padding: 16px; overflow: auto; }
+  #overlay .box { max-width: 900px; margin: auto; }
+  h2 { margin: 0 0 8px; font-weight: 600; }
+  table { border-collapse: collapse; margin: 10px auto; font-size: 13px; }
+  td, th { padding: 3px 9px; border-bottom: 1px solid #2a3140; text-align: right; font-weight: normal; }
+  th { color: #a8aeb8; } td:first-child, th:first-child { text-align: left; }
+  tr.on td { color: #ffd76a; }
+  footer { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 8px; border-top: 1px solid #2a3140; flex-wrap: wrap; }
+  footer button.on { background: #e6e6e6; color: #0e1117; border-color: #e6e6e6; }
+</style>
+</head>
+<body>
+<header>
+  <p><b>Question:</b> a bar that correct letters fill and that always drains: how should it drain, and where should it sit? <span id="watch"></span></p>
+  <div class="knobs" id="knobs">
+    <label>Drains <select id="k-drain">
+      <option value="ranges" selected>faster at each higher Level</option>
+      <option value="smooth">faster the fuller it is</option>
+      <option value="flat">at one speed everywhere</option></select></label>
+    <label>Drain strength <select id="k-strength"><option value="0.75">gentle</option><option value="1" selected>medium</option><option value="1.3">hard</option></select></label>
+    <label>Charge Levels <select id="k-ranges"><option>3</option><option selected>4</option><option>5</option></select></label>
+    <label>Each Level holds <select id="k-size"><option>8</option><option selected>12</option><option>20</option></select> letters</label>
+    <label>A Typo costs <select id="k-typo"><option value="0" selected>nothing more</option><option value="0.5">half a Level</option><option value="1">a whole Level</option><option value="all">the whole bar</option></select></label>
+    <label>In a Break <select id="k-break"><option value="hold" selected>it holds</option><option value="empty">it empties</option></select></label>
+    <label>Next Level shows as <select id="k-style">
+      <option value="arc">6 · its circle drawing itself</option>
+      <option value="none" selected>7 · nothing (the bar is enough)</option>
+      <option value="disc">8 · growing disc (before)</option></select></label>
+    <label>Sticky fill holds for <select id="k-hold"><option value="0">no wait</option><option value="0.5">0.5 s</option><option value="1" selected>1 s</option><option value="2">2 s</option></select></label>
+    <label>then slides <select id="k-fall"><option value="3">slowly</option><option value="7" selected>medium</option><option value="16">fast</option></select></label>
+    <label>Reach circles show <select id="k-circle"><option value="power" selected>while a freeze or push back Enemy is alive</option><option value="always">always</option></select></label>
+    <label><input type="checkbox" id="k-numbers"> show workings</label>
+    <span style="color:#3a4356">|</span>
+    <label>Comfortable Pace <input type="number" id="k-pace" value="40" min="15" max="150" step="5"> wpm</label>
+    <label>Tiers <select id="k-length"><option value="short" selected>short (~40 s)</option><option value="real">real (~80 s)</option></select></label>
+    <label>Power Enemies per Tier <select id="k-powers"><option>2</option><option selected>4</option><option>8</option></select></label>
+    <label><input type="checkbox" id="k-safe" checked> cannot lose</label>
+    <button id="b-power">Send a Power Enemy</button>
+    <button id="b-skip">Skip to the Boss</button>
+    <button id="b-restart">Restart</button>
+  </div>
+</header>
+<main>
+  <canvas id="c"></canvas>
+  <div id="state"></div>
+  <div id="overlay"><div class="box" id="box"></div></div>
+</main>
+<footer id="bar"></footer>
+
+<script>
+const WORDS = __WORDS__;
+</script>
+
+<script>
+// ---------- Charge module: no DOM in here ----------
+// The fill is counted in letters. Level 1 is the lowest, level cfg.ranges the highest.
+// A second, sticky fill rises with the fill and is slow to fall. The Level is the one the sticky fill reaches.
+const Charge = (() => {
+  const SHAPES = ['ranges', 'smooth', 'flat'];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const create = () => Object.fromEntries(SHAPES.map(k => [k, { fill: 0, top: 0, age: 0, level: 1, inLevel: [0, 0, 0, 0, 0], best: 1, atPower: [] }]));
+
+  const capacity = cfg => cfg.ranges * cfg.size;
+  const levelOf = (fill, cfg) => clamp(Math.floor(fill / cfg.size + 1e-9) + 1, 1, cfg.ranges);
+  // The top rises with the fill. Once the fill is below it, it stays still for cfg.hold seconds and then slides
+  // down, easing in, cfg.fall letters/s faster than the drain. Having caught up, it rides the fill until the next rise.
+  function settle(m, dt, cfg, shape) {
+    if (m.fill > m.top) { m.top = m.fill; m.age = 0; }
+    else if (m.top > m.fill && (m.age += dt) >= cfg.hold) {
+      const ease = Math.min(1, (m.age - cfg.hold) / 0.3);
+      m.top = Math.max(m.fill, m.top - (drain(shape, m.fill, cfg) + cfg.fall * ease) * dt);
+    }
+    m.level = levelOf(m.top, cfg);
+  }
+  // Letters lost per second. Scales with the Comfortable Pace, so a slow player can climb too.
+  function drain(shape, fill, cfg) {
+    const comfortable = cfg.pace * 5 / 60;           // letters per second at the Comfortable Pace
+    let share;
+    if (shape === 'flat') share = 0.65;
+    else if (shape === 'smooth') share = 0.35 + 0.95 * fill / capacity(cfg);
+    else share = 0.4 + 0.75 * (levelOf(fill, cfg) - 1) / (cfg.ranges - 1);   // 0.4 in the lowest range, 1.15 in the highest
+    return comfortable * share * cfg.strength;
+  }
+
+  const letter = (c, cfg) => { for (const k of SHAPES) { c[k].fill = Math.min(capacity(cfg), c[k].fill + 1); settle(c[k], 0, cfg, k); } };
+  const typo = (c, cfg) => { for (const k of SHAPES) c[k].fill = cfg.typo === 'all' ? 0 : Math.max(0, c[k].fill - +cfg.typo * cfg.size); };
+  const empty = c => { for (const k of SHAPES) Object.assign(c[k], { fill: 0, top: 0, age: 0, level: 1 }); };
+  function tick(c, dt, cfg) {
+    for (const k of SHAPES) {
+      const m = c[k];
+      m.fill = clamp(m.fill - drain(k, m.fill, cfg) * dt, 0, capacity(cfg));
+      settle(m, dt, cfg, k); m.inLevel[m.level - 1] += dt; m.best = Math.max(m.best, m.level);
+    }
+  }
+  return { SHAPES, create, capacity, drain, letter, typo, empty, tick };
+})();
+</script>
+
+<script>
+// ---------- Round simulation: no DOM in here ----------
+const Proto = (() => {
+  const BOSS_LEN = { 3: 5, 4: 6, 5: 7, 6: 8, 7: 9, 8: 10 };
+  const VIEW_H = 26, GRACE = 2, PUSH = 6, FREEZE = 4;
+  const POWERS = ['freeze', 'push', 'double', 'life'];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+  const share = (l, cfg) => (l - 1) / (cfg.ranges - 1);
+  const reach = (l, cfg) => 4 + 8.5 * share(l, cfg);       // radius of freeze and push back, world units; the largest fits on screen
+  const doubleFor = (l, cfg) => 4 + 8 * share(l, cfg);     // seconds of doubled Points
+  const bar = s => s.charge[s.cfg.drain];
+  const level = s => bar(s).level;
+
+  function newRound(cfg) {
+    const s = { cfg, t: 0, tier: 3, phase: 'play', enemies: [], focus: null, nextId: 1, lives: 3, maxLives: 3, grace: 0,
+      points: 0, streak: 0, aspect: 1.6, fx: [], flash: '', flashT: 0, double: 0, bag: [], charge: Charge.create(),
+      typoT: 0, upT: 0, lastLevel: 1, history: [], lastPos: null };
+    startTier(s);
+    return s;
+  }
+
+  function startTier(s) {
+    const real = s.cfg.length === 'real';
+    const wave = real ? 17 : 8, rest = real ? 4 : 3;
+    s.segments = [{ type: 'wave', dur: wave }, { type: 'breather', dur: rest }, { type: 'wave', dur: wave },
+      { type: 'breather', dur: rest }, { type: 'wave', dur: wave }, { type: 'boss' }];
+    s.seg = 0; s.segT = 0; s.spawnIn = s.tier === 3 ? 0 : 1; s.ordinaryT = 0; s.ordinaryDur = wave * 3;
+    const n = real ? 5 : 2;
+    s.minis = Array.from({ length: n }, (_, i) => s.ordinaryDur * (i + 0.6) / n);
+    s.powerAt = Array.from({ length: s.cfg.powers }, (_, i) => s.ordinaryDur * (i + 0.3) / s.cfg.powers);
+    s.bossSpawned = false;
+  }
+
+  const waveNo = s => s.segments.slice(0, s.seg + 1).filter(g => g.type === 'wave').length;
+  function targetWpm(s) {
+    const i = s.tier - 3, from = 0.65 + i * 0.11, p = Math.min(1, s.ordinaryT / s.ordinaryDur);
+    let share = from + 0.15 * p;
+    if (s.tier === 3 && s.ordinaryT < (s.cfg.length === 'real' ? 30 : 12)) share = 0.65;
+    return s.cfg.pace * share;
+  }
+
+  const carried = s => new Set(s.enemies.flatMap(e => e.words.slice(0, 3).map(w => w[0])));
+  function newWord(len, used) {
+    const list = WORDS[len] || WORDS[8];
+    for (let i = 0; i < 80; i++) { const w = pick(list); if (!used.has(w[0])) { used.add(w[0]); return w; } }
+    return pick(list);
+  }
+
+  function spawn(s, kind, power) {
+    const used = carried(s);
+    let count = 1;
+    if (kind === 'mini') count = 2;
+    if (kind === 'boss') count = s.cfg.length === 'real' ? BOSS_LEN[s.tier] : Math.ceil(BOSS_LEN[s.tier] / 2);
+    const words = [];
+    for (let i = 0; i < count; i++) {
+      let len = s.tier;
+      if (kind !== 'ord' && Math.random() < 0.7) len = Math.min(10, s.tier + 1 + Math.floor(Math.random() * 2));
+      words.push(newWord(len, i < 3 ? used : new Set(used)));
+    }
+    const hw = VIEW_H * s.aspect / 2 + 0.8, hh = VIEW_H / 2 + 0.8;
+    let x, y;
+    if (Math.random() < s.aspect / (s.aspect + 1)) { x = (Math.random() * 2 - 1) * hw; y = Math.random() < 0.5 ? -hh : hh; }
+    else { y = (Math.random() * 2 - 1) * hh; x = Math.random() < 0.5 ? -hw : hw; }
+    let speed = 1;
+    if (kind !== 'ord') {
+      const chars = words.join('').length, secs = chars / (targetWpm(s) * 5 / 60) + 6;
+      speed = Math.min(0.8, Math.hypot(x, y) / secs);
+    }
+    s.enemies.push({ id: s.nextId++, kind, tier: s.tier, words, x, y, speed, size: kind === 'ord' ? 1.1 : kind === 'mini' ? 1.65 : 2.75, power: power || null, frozen: 0 });
+  }
+
+  function nextPower(s) { if (!s.bag.length) s.bag = shuffle([...POWERS]); return s.bag.pop(); }
+  function sendPower(s) { if (s.phase === 'play') spawn(s, 'ord', nextPower(s)); }
+
+  function say(s, text) { s.flash = text; s.flashT = 2; }
+  // A Power reads the level the bar is in at the Kill, the last letter included.
+  function fire(s, e) {
+    const l = level(s);
+    for (const k of Charge.SHAPES) s.charge[k].atPower.push(s.charge[k].level);
+    if (e.power === 'life') { if (s.lives < s.maxLives) { s.lives++; say(s, 'Life restored'); } else say(s, 'Life already full'); }
+    if (e.power === 'double') { const d = doubleFor(l, s.cfg); s.double += d; say(s, `Level ${l}: double Points ${d.toFixed(0)} s`); }
+    if (e.power === 'freeze' || e.power === 'push') {
+      const R = reach(l, s.cfg); let n = 0;
+      for (const o of s.enemies) {
+        const d = Math.hypot(o.x, o.y);
+        if (o === e || d > R) continue;
+        n++;
+        if (e.power === 'freeze') o.frozen = FREEZE; else { o.x *= (d + PUSH) / d; o.y *= (d + PUSH) / d; }
+      }
+      s.fx.push({ ring: R, t: 0.5, max: 0.5, power: e.power });
+      say(s, `Level ${l}: ${e.power === 'freeze' ? 'froze' : 'pushed back'} ${n}`);
+    }
+  }
+
+  function wordDone(s, e) {
+    e.words.shift(); s.streak++;
+    s.points += (1 + Math.floor(s.streak / 10)) * (s.double > 0 ? 2 : 1);
+    s.fx.push({ x: e.x, y: e.y, t: 0.15, max: 0.15 });
+    s.lastPos = { x: e.x, y: e.y + e.size / 2 };
+    if (!e.words.length) { s.enemies = s.enemies.filter(o => o !== e); if (e.power) fire(s, e); }
+    s.focus = null;
+  }
+
+  function visible(s, e) {
+    const hw = VIEW_H * s.aspect / 2, hh = VIEW_H / 2, wy = e.y + e.size / 2 + 0.7;
+    return Math.abs(e.x) < hw + e.words[0].length * 0.24 && Math.abs(wy) < hh + 0.4;
+  }
+
+  function miss(s) { s.streak = 0; if (s.cfg.typo !== '0') s.typoT = 0.5; Charge.typo(s.charge, s.cfg); }
+  function noteLevel(s) { const l = level(s); if (l > s.lastLevel) s.upT = 0.6; s.lastLevel = l; }
+
+  function type(s, ch) {
+    if (s.phase !== 'play') return;
+    if (!s.focus) {
+      const near = s.enemies.filter(e => e.words[0][0] === ch && visible(s, e)).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+      if (!near) { miss(s); return; }
+      s.focus = { enemy: near.id, k: 0, bad: false };
+    }
+    const f = s.focus, e = s.enemies.find(o => o.id === f.enemy), w = e.words[0];
+    if (w[f.k] !== ch) { f.bad = true; e.power = null; miss(s); return; }
+    f.k++; f.bad = false;
+    Charge.letter(s.charge, s.cfg); noteLevel(s);
+    if (f.k < w.length) return;
+    wordDone(s, e);
+  }
+  const tab = s => { s.focus = null; };
+
+  function step(s, dt) {
+    if (s.flashT > 0) s.flashT -= dt;
+    s.typoT = Math.max(0, s.typoT - dt); s.upT = Math.max(0, s.upT - dt);
+    if (s.phase !== 'play') return;
+    s.t += dt; s.segT += dt; s.grace = Math.max(0, s.grace - dt); s.double = Math.max(0, s.double - dt);
+    Charge.tick(s.charge, dt, s.cfg); s.lastLevel = level(s);
+    if (s.t >= s.history.length * 0.5) s.history.push(bar(s).fill);
+    s.fx = s.fx.filter(f => (f.t -= dt) > 0);
+    const g = s.segments[s.seg];
+    if (g.type === 'wave') {
+      s.ordinaryT += dt; s.spawnIn -= dt;
+      if (s.spawnIn <= 0) {
+        const mini = s.minis.length && s.ordinaryT >= s.minis[0];
+        if (mini) s.minis.shift();
+        const power = !mini && s.powerAt.length && s.ordinaryT >= s.powerAt[0];
+        if (power) s.powerAt.shift();
+        spawn(s, mini ? 'mini' : 'ord', power ? nextPower(s) : null);
+        s.spawnIn = 12 * s.tier / targetWpm(s) * 0.85 * (mini ? 2 : 1);
+      }
+    }
+    if (g.type !== 'boss' && s.segT >= g.dur) { s.seg++; s.segT = 0; if (s.segments[s.seg].type === 'breather') s.spawnIn = 0; }
+    if (s.segments[s.seg].type === 'boss') {
+      if (!s.bossSpawned) { s.spawnIn -= dt; if (s.spawnIn <= 0) { spawn(s, 'boss'); s.bossSpawned = true; } }
+      else if (!s.enemies.length) {
+        s.focus = null; s.double = 0; s.lastPos = null;
+        s.phase = s.tier === 8 ? 'won' : 'break';
+        if (s.phase === 'break' && s.cfg.brk === 'empty') Charge.empty(s.charge);
+        return;
+      }
+    }
+    for (const e of s.enemies) {
+      if (e.frozen > 0) { e.frozen -= dt; continue; }
+      const d = Math.hypot(e.x, e.y), touch = 0.7 + e.size / 2;
+      if (d > touch) { const m = Math.min(d - touch, e.speed * dt); e.x -= e.x / d * m; e.y -= e.y / d * m; }
+      if (Math.hypot(e.x, e.y) <= touch + 0.01 && s.grace <= 0) {
+        if (!s.cfg.safe) s.lives--; else s.lives = Math.max(1, s.lives - 1);
+        s.grace = GRACE;
+        if (e.kind !== 'ord') { const dd = Math.hypot(e.x, e.y), back = VIEW_H / 4; e.x *= (dd + back) / dd; e.y *= (dd + back) / dd; }
+        if (s.lives <= 0) { s.phase = 'over'; return; }
+      }
+    }
+  }
+
+  function continueBreak(s) { if (s.phase !== 'break') return; s.tier++; startTier(s); s.phase = 'play'; }
+  function skipToBoss(s) { if (s.phase !== 'play') return; s.seg = s.segments.length - 1; s.segT = 0; s.spawnIn = 0.5; }
+
+  return { VIEW_H, newRound, step, type, tab, continueBreak, skipToBoss, sendPower, waveNo, targetWpm, reach, doubleFor, bar, level };
+})();
+</script>
+
+<script>
+// ---------- Page shell ----------
+const $ = id => document.getElementById(id);
+const VARIANTS = {
+  A: ['Travels with you', 'The bar sits under the Word you are typing and glides back under the Player when you are between Words.', 'Watch: does the movement help your eyes follow it, or distract?'],
+  B: ['Waits where you were', 'The bar sits under the Word you are typing and stays at that spot until you start the next one.', 'Watch: between Words, can you still see it draining?'],
+  C: ['Two bars', 'One bar stays under the Player and a smaller copy appears under the Word you are typing.', 'Watch: which of the two do you actually read?'],
+  D: ['Ring around the Player', 'The bar is bent into a ring around the Player and never moves.', 'Watch: can you read it from the corner of your eye while typing far from the centre?'],
+  E: ['Bar at the bottom', 'A wide bar sits at the bottom edge of the screen and never moves.', 'Watch: do you notice it filling and draining without looking down?'],
+};
+const SHAPE_NAME = { ranges: 'Faster at each higher Level', smooth: 'Faster the fuller it is', flat: 'One speed everywhere' };
+const LEVEL_COLOUR = ['#e6e6e6', '#5ec8e5', '#6fd68a', '#ffd76a', '#ff8a5c'];
+const POWER = { freeze: ['❄', '#9fe8ff'], push: ['⇱', '#c9a2ff'], double: ['×2', '#ffd76a'], life: ['♥', '#ff8fa3'] };
+let variant = (new URLSearchParams(location.search).get('variant') || 'E').toUpperCase();
+if (!VARIANTS[variant]) variant = 'E';
+let S = null, started = false, paused = false, shown = '', now = performance.now();
+const results = [];
+
+const cfg = () => ({ drain: $('k-drain').value, strength: +$('k-strength').value, ranges: +$('k-ranges').value, size: +$('k-size').value,
+  typo: $('k-typo').value, brk: $('k-break').value, circle: $('k-circle').value, style: $('k-style').value, hold: +$('k-hold').value, fall: +$('k-fall').value,
+  pace: Math.max(15, +$('k-pace').value || 40), length: $('k-length').value, powers: +$('k-powers').value, safe: $('k-safe').checked });
+
+function restart() { S = Proto.newRound(cfg()); started = false; paused = false; shown = ''; travel = null; glow = []; seen = 0; }
+function setVariant(v) {
+  variant = v;
+  try { history.replaceState(null, '', '?variant=' + v); } catch {}
+  $('watch').textContent = VARIANTS[v][2];
+  [...$('bar').children].forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  shown = '';
+}
+for (const [k, [name]] of Object.entries(VARIANTS)) {
+  const b = document.createElement('button'); b.textContent = k + ' — ' + name; b.dataset.v = k;
+  b.onclick = () => { b.blur(); setVariant(k); }; $('bar').appendChild(b);
+}
+// Pace, Tier length, Power count and the bar's size restart the Round; every other knob applies live.
+$('knobs').addEventListener('change', e => { e.target.blur(); if (['k-pace', 'k-length', 'k-powers', 'k-ranges', 'k-size'].includes(e.target.id)) restart(); else Object.assign(S.cfg, cfg()); });
+$('b-restart').onclick = e => { e.target.blur(); restart(); };
+$('b-power').onclick = e => { e.target.blur(); if (started && !paused) Proto.sendPower(S); };
+$('b-skip').onclick = e => { e.target.blur(); if (started) Proto.skipToBoss(S); };
+
+addEventListener('keydown', ev => {
+  if (ev.target.matches?.('input[type=number], select') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const k = ev.key;
+  if (/^[1-5]$/.test(k)) { setVariant('ABCDE'[+k - 1]); return; }
+  if (/^[6-8]$/.test(k)) { $('k-style').value = ['arc', 'none', 'disc'][+k - 6]; Object.assign(S.cfg, cfg()); return; }
+  const idle = !started || paused || S.phase !== 'play';
+  if (idle && (k === 'ArrowLeft' || k === 'ArrowRight')) { setVariant('ABCDE'[('ABCDE'.indexOf(variant) + (k === 'ArrowRight' ? 1 : 4)) % 5]); return; }
+  if (k === 'Tab' || k === ' ' || k === 'Enter') ev.preventDefault();
+  if (!started) { if (k === 'Enter') started = true; return; }
+  if (S.phase === 'over' || S.phase === 'won') { if (k === 'Enter') restart(); return; }
+  if (paused) { if (k === 'Escape' || k === 'Enter') paused = false; return; }
+  if (k === 'Escape') paused = true;
+  else if (k === 'Tab') Proto.tab(S);
+  else if (k === 'Enter') Proto.continueBreak(S);
+  else if (/^[a-zA-Z]$/.test(k)) Proto.type(S, k.toLowerCase());
+});
+addEventListener('blur', () => { if (started && S.phase === 'play') paused = true; });
+
+function drainTable() {
+  const n = S.cfg.ranges, heads = Array.from({ length: n }, (_, i) => `<th>Time at Level ${i + 1}</th>`).join('');
+  const rows = Charge.SHAPES.map(k => {
+    const m = S.charge[k], total = m.inLevel.slice(0, n).reduce((a, b) => a + b, 0), at = m.atPower;
+    return `<tr class="${k === S.cfg.drain ? 'on' : ''}"><td>${SHAPE_NAME[k]}</td>${m.inLevel.slice(0, n).map(t => `<td>${total ? Math.round(100 * t / total) + '%' : '–'}</td>`).join('')}<td>${m.best}</td><td>${at.length ? at.join(' ') : '–'}</td></tr>`;
+  }).join('');
+  return `<p>All three ways of draining ran on the same typing. Highlighted: the one you were shown.</p><table><tr><th>Drains</th>${heads}<th>Highest</th><th>Level at each Power</th></tr>${rows}</table>`;
+}
+
+// The shown bar over the last two minutes of play.
+function historyChart() {
+  const h = S.history.slice(-240); if (h.length < 2) return '';
+  const W = 640, H = 120, cap = Charge.capacity(S.cfg), x = i => i * W / (h.length - 1);
+  const points = h.map((f, i) => `${x(i).toFixed(1)},${(H - f / cap * H).toFixed(1)}`).join(' ');
+  const bands = Array.from({ length: S.cfg.ranges }, (_, i) => `<rect x="0" y="${H - (i + 1) * H / S.cfg.ranges}" width="${W}" height="${H / S.cfg.ranges - 1}" fill="${LEVEL_COLOUR[i]}" opacity=".12"/>`).join('');
+  return `<p>The bar over the last ${Math.round(h.length / 2)} s of play. Each band is a Charge Level.</p><svg width="${W}" height="${H + 4}" style="max-width:100%">${bands}<polyline fill="none" stroke="#e6e6e6" stroke-width="2" points="${points}"/></svg>`;
+}
+
+function powerTable() {
+  const n = S.cfg.ranges;
+  return `<p>${Array.from({ length: n }, (_, i) => `<span style="color:${LEVEL_COLOUR[i]}">Level ${i + 1}: reach ${Proto.reach(i + 1, S.cfg).toFixed(0)}, double ${Proto.doubleFor(i + 1, S.cfg).toFixed(0)} s</span>`).join(' · ')}</p>`;
+}
+
+function overlayHtml() {
+  const [name, what] = VARIANTS[variant];
+  if (!started) return `<h2>${variant} — ${name}</h2><p>${what}</p><p><b>Every correct letter fills the bar. The bar always drains.</b><br>A paler sticky fill falls more slowly; your Charge Level is the one it reaches.<br>The higher the Charge Level it is at when you finish a Power Enemy, the stronger the Power.</p>${powerTable()}<p>Type the Word under an Enemy to remove it. Tab drops the Focus. Esc pauses.</p><p><b>Press Enter to start</b> · keys 1–5 move the bar and 6–8 change how the next Level shows · the settings above apply live</p>${results.join('')}`;
+  if (paused) return `<h2>Paused</h2><p><b>Enter</b> resumes.</p>${drainTable()}${historyChart()}`;
+  if (S.phase === 'over' || S.phase === 'won') return `<h2>${S.phase === 'won' ? 'Round won' : 'Round over'}</h2>${drainTable()}${historyChart()}<p><b>Enter</b> to play again</p>`;
+  if (S.phase === 'break') return `<h2>Break — Tier ${S.tier} cleared</h2><p>${S.cfg.brk === 'hold' ? 'The bar holds.' : 'The bar is emptied.'} (The Shop is left out here.)</p>${drainTable()}${historyChart()}<p><b>Press Enter to continue</b></p>`;
+  return '';
+}
+
+const canvas = $('c'), g = canvas.getContext('2d');
+const TIER = { 3: '#5ec8e5', 4: '#6fd68a', 5: '#d6e06a', 6: '#f2b45a', 7: '#ee7f5c', 8: '#e0577f' };
+
+// A segmented bar, one segment per range; the range being filled is bright, those below it solid.
+function chargeBar(x, y, w, h) {
+  const n = S.cfg.ranges, fill = Proto.bar(S).fill, l = Proto.level(S), gap = 3, seg = (w - gap * (n - 1)) / n;
+  const grow = S.upT > 0 ? 4 * S.upT : 0;
+  for (let i = 0; i < n; i++) {
+    const sx = x + i * (seg + gap), part = Math.max(0, Math.min(1, fill / S.cfg.size - i));
+    g.fillStyle = '#20262f'; g.fillRect(sx, y - grow, seg, h + 2 * grow);
+    g.globalAlpha = 0.16; g.fillStyle = LEVEL_COLOUR[i]; g.fillRect(sx, y - grow, seg, h + 2 * grow);
+    const held = Math.max(0, Math.min(1, Proto.bar(S).top / S.cfg.size - i));
+    g.globalAlpha = 0.45; g.fillStyle = LEVEL_COLOUR[l - 1]; g.fillRect(sx, y - grow, seg * held, h + 2 * grow);
+    g.globalAlpha = 1; g.fillRect(sx, y - grow, seg * part, h + 2 * grow);
+    // The sticky top's edge, only in the segment where the top is.
+    if (held > part && Proto.bar(S).top <= (i + 1) * S.cfg.size) g.fillRect(sx + seg * held - 2, y - grow - 2, 2, h + 2 * grow + 4);
+  }
+  if (S.typoT > 0) { g.strokeStyle = '#ff5c5c'; g.lineWidth = 2; g.strokeRect(x - 3, y - 3 - grow, w + 6, h + 6 + 2 * grow); }
+}
+
+// Every Charge Level's reach, faint. The one shown is bright and its area tinted: that is all a Power affects.
+// Changes fade: quickly in, slowly out.
+let glow = [], seen = 0, seenColour = '#a8aeb8';
+const ease = (from, to, dt) => from + (to - from) * (1 - Math.exp(-dt / (to > from ? 0.09 : 0.4)));
+function reachCircles(cx, cy, u, colour, dt) {
+  if (colour) seenColour = colour;
+  seen = ease(seen, colour ? 1 : 0, dt);
+  const n = S.cfg.ranges, l = Proto.level(S);
+  for (let i = 1; i <= n; i++) glow[i] = ease(glow[i] || 0, i === l ? 1 : 0, dt);
+  if (seen < 0.01) return;
+  const part = Math.max(0, Math.min(1, Proto.bar(S).fill / S.cfg.size - (l - 1)));
+  const cur = Proto.reach(l, S.cfg), next = l < n ? Proto.reach(l + 1, S.cfg) : null, up = S.upT / 0.6;
+  const stroke = (r, alpha, width, from = 0, to = 2 * Math.PI) => { g.beginPath(); g.arc(cx, cy, r * u, from, to); g.strokeStyle = seenColour; g.globalAlpha = alpha * seen; g.lineWidth = width; g.stroke(); };
+  const fill = (outer, inner, alpha) => { g.beginPath(); g.arc(cx, cy, outer * u, 0, 2 * Math.PI); if (inner) g.arc(cx, cy, inner * u, 0, 2 * Math.PI, true); g.fillStyle = seenColour; g.globalAlpha = alpha * seen; g.fill(); };
+  for (let i = 1; i <= n; i++) {
+    const r = Proto.reach(i, S.cfg), k = glow[i];
+    stroke(r, 0.14 + 0.61 * k, 1 + 1.5 * k);
+    if (S.cfg.style !== 'disc' && k > 0.01) fill(r, 0, 0.06 * k);
+  }
+  if (S.cfg.style === 'disc' && next !== null) { const r = cur + part * (next - cur); stroke(r, 0.3, 1.5); if (r > cur) fill(r, cur, 0.07); }
+  if (S.cfg.style === 'arc' && next !== null && part > 0) stroke(next, 0.45, 2.5, -Math.PI / 2, -Math.PI / 2 + part * 2 * Math.PI);
+  if (up > 0) stroke(cur, 0.25 * up, 2.5 + 2 * up);
+  g.globalAlpha = 1;
+}
+
+function chargeRing(cx, cy, u) {
+  const n = S.cfg.ranges, fill = Proto.bar(S).fill, l = Proto.level(S), R = 2.1 * u, gap = 0.07, seg = 2 * Math.PI / n;
+  g.lineWidth = 9 + (S.upT > 0 ? 10 * S.upT : 0);
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + i * seg + gap / 2, len = seg - gap, part = Math.max(0, Math.min(1, fill / S.cfg.size - i));
+    g.strokeStyle = LEVEL_COLOUR[i]; g.globalAlpha = 0.16; g.beginPath(); g.arc(cx, cy, R, a, a + len); g.stroke(); g.globalAlpha = 1;
+    if (part > 0) { g.strokeStyle = LEVEL_COLOUR[l - 1]; g.beginPath(); g.arc(cx, cy, R, a, a + len * part); g.stroke(); }
+  }
+  if (S.typoT > 0) { g.strokeStyle = '#ff5c5c'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R + 9, 0, 2 * Math.PI); g.stroke(); }
+}
+
+let travel = null;   // where the single moving bar is, in pixels from the centre
+// Where the Focused Word is drawn, in pixels from the centre.
+function focusSpot(u, fs) {
+  const e = S.focus && S.enemies.find(o => o.id === S.focus.enemy);
+  return e ? { x: e.x * u, y: (e.y + e.size / 2 + 0.7) * u + fs * 0.85 } : null;
+}
+const BAR_H = 8;
+
+function draw(dt) {
+  const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (canvas.width !== Math.round(r.width * d)) canvas.width = Math.round(r.width * d);
+  if (canvas.height !== Math.round(r.height * d)) canvas.height = Math.round(r.height * d);
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height);
+  const u = r.height / Proto.VIEW_H, cx = r.width / 2, cy = r.height / 2;
+  S.aspect = r.width / r.height;
+  g.fillStyle = '#2a3140';
+  for (let x = cx % (2 * u); x < r.width; x += 2 * u) for (let y = cy % (2 * u); y < r.height; y += 2 * u) g.fillRect(x - 1, y - 1, 2, 2);
+  const ranged = S.enemies.find(e => e.power === 'freeze' || e.power === 'push');
+  reachCircles(cx, cy, u, ranged ? POWER[ranged.power][1] : S.cfg.circle === 'always' ? '#a8aeb8' : null, dt || 0.016);
+  if (variant === 'D') chargeRing(cx, cy, u);
+  if (variant === 'E') { const w = Math.min(640, r.width - 40); chargeBar(cx - w / 2, r.height - 30, w, 14); }
+  g.fillStyle = '#f5f5f5'; g.globalAlpha = S.grace > 0 && Math.floor(S.grace * 8) % 2 ? 0.3 : 1;
+  g.fillRect(cx - 0.7 * u, cy - 0.7 * u, 1.4 * u, 1.4 * u); g.globalAlpha = 1;
+  for (const f of S.fx) {
+    if (f.ring) { g.strokeStyle = POWER[f.power][1]; g.globalAlpha = f.t / f.max; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, f.ring * u * (1 - 0.5 * f.t / f.max), 0, 2 * Math.PI); g.stroke(); g.globalAlpha = 1; }
+    else { g.strokeStyle = '#4aa3ff'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + f.x * u, cy + f.y * u); g.stroke(); }
+  }
+  const fs = Math.max(15, 0.9 * u);
+  const list = [...S.enemies].sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y));
+  for (const e of list) {
+    const x = cx + e.x * u, y = cy + e.y * u, h = e.size * u / 2;
+    g.fillStyle = e.frozen > 0 ? '#9fe8ff' : TIER[e.tier];
+    if (e.kind === 'ord') g.fillRect(x - h, y - h, 2 * h, 2 * h);
+    else {
+      const n = e.kind === 'mini' ? 4 : 6;
+      for (const [scale, col] of [[1.15, g.fillStyle], [0.55, '#ffffff55']]) {
+        g.fillStyle = col; g.beginPath();
+        for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * h * scale, y + Math.sin(a) * h * scale); }
+        g.fill();
+      }
+    }
+    if (e.power) {
+      const [sym, col] = POWER[e.power], pulse = 5 + 3 * Math.sin(now / 130);
+      g.strokeStyle = col; g.lineWidth = 2.5; g.strokeRect(x - h - pulse, y - h - pulse, 2 * h + 2 * pulse, 2 * h + 2 * pulse);
+      g.fillStyle = '#0e1117'; g.font = `bold ${Math.round(h * 1.4)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sym, x, y + 1); g.textAlign = 'left';
+    }
+    g.font = `${fs}px ui-monospace, monospace`; g.textBaseline = 'middle';
+    const focused = S.focus && S.focus.enemy === e.id;
+    e.words.slice(0, 3).forEach((w, i) => {
+      // Later Words of a list move down to leave room for the bar.
+      const wy = y + h + (0.7 + i * 1.1) * u + (i && focused && 'ABC'.includes(variant) ? BAR_H + 8 : 0);
+      drawWord(w, x, wy, i === 0 && focused ? S.focus : null, i ? 0.55 : 1, fs);
+    });
+    if (focused) { g.strokeStyle = '#e6e6e6'; g.lineWidth = 2; g.strokeRect(x - h - 6, y - h - 6, 2 * h + 12, 2 * h + 12); }
+  }
+  const W = Math.max(90, 4.6 * u), spot = focusSpot(u, fs), home = { x: 0, y: 1.3 * u };
+  if (variant === 'A' || variant === 'B') {
+    const aim = spot || (variant === 'B' && S.lastPos ? { x: S.lastPos.x * u, y: (S.lastPos.y + 0.7) * u + fs * 0.85 } : home);
+    if (!travel) travel = { ...aim };
+    const k = 1 - Math.exp(-(dt || 0.016) / (spot ? 0.025 : 0.09));
+    travel.x += (aim.x - travel.x) * k; travel.y += (aim.y - travel.y) * k;
+    chargeBar(cx + travel.x - W / 2, cy + travel.y, W, BAR_H);
+  }
+  if (variant === 'C') {
+    chargeBar(cx - W * 0.65, cy + home.y, W * 1.3, BAR_H + 2);
+    if (spot) chargeBar(cx + spot.x - W * 0.4, cy + spot.y, W * 0.8, BAR_H - 3);
+  }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (S.flashT > 0 && S.phase === 'play') { g.fillStyle = '#ffd76a'; g.font = '18px system-ui'; g.fillText(S.flash, cx, cy - (variant === 'D' ? 3.2 : 1.8) * u); }
+  g.textAlign = 'left';
+}
+
+function drawWord(w, x, y, f, alpha, fs) {
+  const cw = g.measureText('m').width, x0 = x - cw * w.length / 2;
+  g.globalAlpha = alpha;
+  g.fillStyle = 'rgba(14,17,23,0.6)'; g.fillRect(x0 - 4, y - fs * 0.62, cw * w.length + 8, fs * 1.24);
+  [...w].forEach((ch, i) => {
+    g.fillStyle = f && i < f.k ? '#6fe08a' : f && f.bad && i === f.k ? '#ff5c5c' : '#e6e6e6';
+    g.fillText(ch, x0 + i * cw, y);
+  });
+  g.globalAlpha = 1;
+}
+
+function stateText() {
+  const seg = S.segments[S.seg].type;
+  const part = seg === 'wave' ? 'Wave ' + Proto.waveNo(S) + ' of 3' : seg === 'breather' ? 'Breather' : 'Boss';
+  let text = `Tier ${S.tier} · ${part}\nLives ${'■'.repeat(Math.max(0, S.lives))}${'□'.repeat(S.maxLives - Math.max(0, S.lives))}\nPoints ${S.points} · Streak ${S.streak}${S.double > 0 ? `\nDouble Points ${S.double.toFixed(0)} s` : ''}`;
+  if ($('k-numbers').checked) {
+    const b = Proto.bar(S), l = Proto.level(S), d = Charge.drain(S.cfg.drain, b.fill, S.cfg);
+    text += `\n\nBar ${b.fill.toFixed(1)} of ${Charge.capacity(S.cfg)} letters · level ${l}\nDraining ${d.toFixed(1)} letters/s\nTyping above ${(d * 12).toFixed(0)} wpm climbs\nReach ${Proto.reach(l, S.cfg).toFixed(1)} · Double ${Proto.doubleFor(l, S.cfg).toFixed(0)} s\nEnemies ${S.enemies.length} · Round pace ${Proto.targetWpm(S).toFixed(0)} wpm`;
+  }
+  return text;
+}
+
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(0.1, Math.max(0, (t - last) / 1000)); last = t; now = performance.now();
+  if (started && !paused) Proto.step(S, dt);
+  if (started && !S.recorded && (S.phase === 'over' || S.phase === 'won')) { S.recorded = true; results.push(drainTable()); }
+  draw(dt);
+  $('state').textContent = stateText();
+  const html = overlayHtml();
+  if (html !== shown) { shown = html; $('box').innerHTML = html; $('overlay').style.display = html ? 'flex' : 'none'; }
+  requestAnimationFrame(frame);
+}
+restart();
+setVariant(variant);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

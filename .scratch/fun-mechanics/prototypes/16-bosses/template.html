@@ -1,0 +1,329 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Ticket "How Mini-bosses and Bosses look": where the Word list sits, how progress shows,
+     hull sizes and inner colours, and what Cursor, Camera, spawning and pushback need.
+     Three list layouts (?variant=A|B|C) over one fake field. Double-click index.html. Rebuild: python3 build.py -->
+<html lang="en">
+<meta charset="utf-8">
+<title>PROTOTYPE: bosses</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font:12px system-ui,sans-serif;color:#dde}
+  canvas{display:block;width:100%;height:100%}
+  .box{position:fixed;background:#fffffff0;color:#111;border-radius:10px;box-shadow:0 2px 14px #000a}
+  #switch{top:8px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:5px 10px;white-space:nowrap;font-size:13px}
+  button{font:inherit;border:1px solid #bbb;background:#f4f4f4;border-radius:6px;padding:2px 7px;cursor:pointer;text-align:left}
+  .col{display:flex;flex-direction:column;gap:3px;padding:7px;max-height:calc(100% - 60px);overflow:auto}
+  #scenes{top:48px;left:8px}
+  #opts{top:48px;right:8px;width:230px}
+  #opts h4{margin:5px 0 1px;font-size:12px}
+  #state{white-space:pre-line;line-height:1.45;border-top:1px solid #ccc;padding-top:5px;margin-top:3px}
+  #note{line-height:1.4}
+</style>
+<canvas id="c"></canvas>
+<div class="box" id="switch"><button id="prev">←</button><b id="name"></b><button id="next">→</button></div>
+<div class="box col" id="scenes"></div>
+<div class="box col" id="opts"><div id="note"></div><div id="knobs" style="display:contents"></div><div id="state"></div></div>
+<script>
+'use strict';
+__SPLEEN__
+const WORDS = __WORDS__;
+
+/* ---------- pixels (from the "Space theme" prototype) ---------- */
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const TAU = Math.PI*2, H = 26, P = .0625, Q = .125;
+const STAGE = ['#5ec8e5','#6fd68a','#d6e06a','#f2b45a','#ee7f5c','#e0577f'];
+const INK = '#e6e6e6', TYPED = '#6fe08a', LOCK = '#ff5c5c', BG = '#0a0c14';
+let W = 46, U = 30, T = 0;
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const hash = n => { const s = Math.sin(n*127.1)*43758.5453; return s - Math.floor(s); };
+const clamp = v => Math.max(0, Math.min(1, v));
+const slow = () => .5 + .5*Math.sin(T*2.1);
+const mix = (hex, to, k) => '#' + [1,3,5].map(i => Math.round(parseInt(hex.slice(i,i+2),16)*(1-k) + to*k).toString(16).padStart(2,'0')).join('');
+function alpha(a, f){ const o = g.globalAlpha; g.globalAlpha = o*a; f(); g.globalAlpha = o; }
+function rect(x,y,w,h,c){ const n = Math.max(1, Math.round(w/P)), m = Math.max(1, Math.round(h/P)), l = x - n*P/2, t = y - m*P/2, cut = Math.min(n,m) >= 6; g.fillStyle = c;
+  if (!cut) return g.fillRect(l,t,n*P,m*P);
+  g.fillRect(l+P,t,(n-2)*P,P*1.05); g.fillRect(l,t+P,n*P,(m-2)*P); g.fillRect(l+P,t+(m-1)*P,(n-2)*P,P); }
+function plate(x,y,w,h,c){ const l = x-w/2, t = y-h/2; g.fillStyle = c; g.fillRect(l+P*2,t,w-P*4,P); g.fillRect(l+P,t+P,w-P*2,P); g.fillRect(l,t+P*2,w,h-P*4); g.fillRect(l+P,t+h-P*2,w-P*2,P); g.fillRect(l+P*2,t+h-P,w-P*4,P); }
+function frame(x,y,w,h,c){ rect(x, y-h/2, w-P*4, P, c); rect(x, y+h/2, w-P*4, P, c); for (const s of [-1,1]){ rect(x+s*w/2, y, P, h-P*4, c); for (const v of [-1,1]) rect(x+s*(w/2-P*1.5), y+v*(h/2-P*1.5), P*2, P*2, c); } }
+function inside(x,y,pts){ let r=false; for (let i=0,j=pts.length-1;i<pts.length;j=i++){ const [ax,ay]=pts[i],[bx,by]=pts[j];
+  if ((ay>y)!==(by>y) && x < (bx-ax)*(y-ay)/(by-ay)+ax) r=!r; } return r; }
+function edgeDist(x,y,pts){ return Math.min(...pts.map(([ax,ay],i) => { const [bx,by]=pts[(i+1)%pts.length], dx=bx-ax, dy=by-ay;
+  const t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)); return Math.hypot(x-ax-t*dx, y-ay-t*dy); })); }
+function px(ox,oy,pts,c,edge){ const xs=pts.map(q=>q[0]), ys=pts.map(q=>q[1]); g.fillStyle=c;
+  for (let i=Math.floor(Math.min(...xs)/P); i<Math.ceil(Math.max(...xs)/P); i++) for (let j=Math.floor(Math.min(...ys)/P); j<Math.ceil(Math.max(...ys)/P); j++){
+    const x=(i+.5)*P, y=(j+.5)*P; if (inside(x,y,pts) && (!edge || edgeDist(x,y,pts)<edge)) g.fillRect(ox+i*P, oy+j*P, P*1.05, P*1.05); } }
+const ngon = (x,y,r,n,rot) => Array.from({length:n}, (_,i) => [x + r*Math.cos((rot||0) + i*TAU/n), y + r*Math.sin((rot||0) + i*TAU/n)]);
+const snap = a => Math.round(a/(TAU/64))*(TAU/64);
+const turn = (pts,a) => { const c=Math.cos(snap(a)), s=Math.sin(snap(a)); return pts.map(([x,y]) => [x*c-y*s, x*s+y*c]); };
+function text(str, x, y, colour){ const f = SPLEEN.small, n = f.w;
+  [...str].forEach((ch,i) => { const rows = f.g[ch]; if (!rows) return; g.fillStyle = typeof colour === 'string' ? colour : colour(i);
+    const left = x - n*P*str.length/2 + i*n*P, top = y - 7*P;
+    rows.split(' ').forEach((h,j) => { const bits = parseInt(h,16); for (let k=0;k<n;k++) if (bits >> (n-1-k) & 1) g.fillRect(left+k*P, top+j*P, P*1.05, P*1.05); }); }); }
+
+/* ---------- options ---------- */
+const VARIANTS = {
+  A:{name:'Stack', note:'The list hangs under the hull like ordinary Words, top Word first, the next two dimmer. Squares count the hidden Words. Each typed Word dims one hull plate.',
+     hidden:'squares', hull:'dim'},
+  B:{name:'Tow', note:'The top Word sits under the hull in a Stage-coloured frame. The next two trail behind the ship, away from the Player, followed by one square per hidden Word. Each typed Word breaks a plate off.',
+     hidden:'squares', hull:'drop'},
+  C:{name:'Line', note:'One line, read left to right: the top Word under the hull, the next two to its right. A bar above the hull has one segment per Word. The hull stays whole; only its core shrinks.',
+     hidden:'bar', hull:'core'}};
+const SIZES = { decided:{label:'1.5× / 2.5× a dart', mini:.8, boss:1.95}, theme:{label:'as in Space theme (1.9× / 2×)', mini:1.0, boss:1.55}, large:{label:'larger (2.2× / 3.4×)', mini:1.2, boss:2.6} };
+const KNOBS = [
+  ['Size', 'size', 'Hulls', Object.keys(SIZES), k => SIZES[k].label],
+  ['Look', 'inner', 'Inner shape', ['lighter','darker','same'], k => ({lighter:'lighter than the Stage colour', darker:'darker', same:'same colour'})[k]],
+  ['', 'hidden', 'Hidden Words cue', ['layout','squares','number','bar','none'], k => ({layout:'as the layout has it', squares:'one square each', number:'“+7”', bar:'bar above hull, all Words', none:'none'})[k]],
+  ['', 'hull', 'Hull progress', ['layout','dim','drop','core','none'], k => ({layout:'as the layout has it', dim:'plates dim', drop:'plates break off', core:'core shrinks only', none:'none'})[k]],
+  ['', 'side', 'Stack side (A only)', ['below','away'], k => k === 'below' ? 'always below' : 'flips above when the ship is above you'],
+  ['Behaviour', 'order', 'Read-ahead Words draw', ['distance','under'], k => k === 'distance' ? 'by distance, like any Word' : 'under every typeable Word'],
+  ['', 'cursor', 'Cursor goes around', ['hull','word'], k => k === 'hull' ? 'the hull' : 'the top Word'],
+  ['', 'camera', 'Camera brings into view', ['word','list'], k => k === 'word' ? 'the top Word' : 'the whole list'],
+  ['', 'spawn', 'Spawn keeps off screen', ['word','list'], k => k === 'word' ? 'hull + top Word' : 'hull + whole list'],
+  ['', 'guides', 'Zoom out with guides', [false,true], k => k ? 'on (dashed: screen, slide window)' : 'off']];
+const O = {size:'decided', inner:'lighter', hidden:'layout', hull:'layout', side:'below', order:'distance', cursor:'hull', camera:'word', spawn:'word', guides:false};
+let variant = 'A', moving = true, stage = 3, sheet = false;
+const opt = k => O[k] === 'layout' ? VARIANTS[variant][k] : O[k];
+
+/* ---------- shape and layout ---------- */
+const big = e => e.type !== 'plain';
+/* half-extents of the body */
+function body(e){ if (!big(e)) return {hx:.75, hy:.65, r:.75}; const r = SIZES[O.size][e.type];
+  return e.type === 'mini' ? {hx:r*1.45, hy:r, r} : {hx:r, hy:r*.87, r}; }
+const box = (x,y,w,h) => ({x,y,w,h});
+const overlap = (a,b,m) => Math.abs(a.x-b.x) < (a.w+b.w)/2 + (m||0) && Math.abs(a.y-b.y) < (a.h+b.h)/2 + (m||0);
+const LINE = 14*P + .16, wordW = w => w.length*.5 + .2;
+/* Where everything attached to an Enemy goes, relative to its centre. Depends on where the Enemy is. */
+function layout(e){
+  const b = body(e), shown = e.words.slice(0,3), hidden = e.words.length - shown.length, mode = opt('hidden');
+  const out = {words:[], squares:[], number:null, bar:null};
+  if (!big(e)){ out.words = [{text:e.words[0], i:0, ...box(0, 1.25, wordW(e.words[0]), LINE)}]; return out; }
+  const y0 = b.hy + .72;
+  if (variant === 'A'){
+    const dir = O.side === 'away' && e.y < 0 ? -1 : 1;
+    shown.forEach((w,i) => out.words.push({text:w, i, ...box(0, dir*(y0 + i*(LINE+.06)), wordW(w), LINE)}));
+    const end = dir*(y0 + shown.length*(LINE+.06) - .3);
+    if (mode === 'squares') for (let i=0;i<hidden;i++) out.squares.push(box((i-(hidden-1)/2)*.4, end, .25, .25));
+    if (mode === 'number' && hidden > 0) out.number = box(0, end + dir*.25, wordW('+'+hidden), LINE);
+  } else if (variant === 'B'){
+    const d = Math.hypot(e.x,e.y) || 1, ux = e.x/d, uy = e.y/d, taken = [box(0,0,b.hx*2,b.hy*2)];
+    let reach = 0;
+    const place = (w,h,m) => { let k = reach, r; do { r = box(ux*k, uy*k, w, h); k += .1; } while (taken.some(t => overlap(r,t,m))); taken.push(r); return [r, k]; };
+    shown.forEach((w,i) => { if (!i){ const r = box(0,y0,wordW(w),LINE); taken.push(r); out.words.push({text:w, i, ...r}); return; }
+      const [r,k] = place(wordW(w), LINE, .08); reach = k; out.words.push({text:w, i, ...r}); });
+    if (mode === 'squares') for (let i=0;i<hidden;i++){ const [r,k] = place(.25,.25,.12); reach = k; out.squares.push(r); }
+    if (mode === 'number' && hidden > 0){ const [r] = place(wordW('+'+hidden), LINE, .08); out.number = r; }
+  } else {
+    let right = 0;
+    shown.forEach((w,i) => { const ww = wordW(w), x = i ? right + .55 + ww/2 : 0; right = x + ww/2; out.words.push({text:w, i, ...box(x, y0, ww, LINE)}); });
+    if (mode === 'squares') for (let i=0;i<hidden;i++) out.squares.push(box(right + .45 + i*.4, y0, .25, .25));
+    if (mode === 'number' && hidden > 0) out.number = box(right + .3 + wordW('+'+hidden)/2, y0, wordW('+'+hidden), LINE);
+  }
+  if (mode === 'bar'){ const seg = Math.min(.5, 5/e.total); out.bar = {seg, ...box(0, -b.hy - .45, seg*e.total, .25)}; }
+  return out;
+}
+/* the rectangles a rule cares about: the body, plus the top Word or everything attached */
+function parts(e, which, withBody){
+  const L = layout(e), b = body(e), r = withBody ? [box(0,0,b.hx*2,b.hy*2)] : [];
+  return r.concat(which === 'word' ? L.words.slice(0,1) : [...L.words, ...L.squares, ...(L.number ? [L.number] : []), ...(L.bar ? [L.bar] : [])]);
+}
+
+/* ---------- field ---------- */
+let foes = [], shots = [], bits = [], focus = null, lock = false, done = 0, cam = {x:0,y:0}, goal = {x:0,y:0}, grace = 0, nextId = 1, events = '';
+const cap = w => w[0].toUpperCase() + w.slice(1);
+function taken(){ return new Set(foes.flatMap(f => f.words.slice(0,3).map(w => w[0].toLowerCase()))); }
+function fresh(len, used){ const l = WORDS[len], free = l.filter(w => !used.has(w[0])); const w = pick(free.length ? free : l); used.add(w[0]); return w; }
+function make(type, x, y, n){
+  const len = stage + 2, used = taken(), e = {id:nextId++, type, x, y, push:null};
+  const count = n || (type === 'mini' ? 2 : type === 'boss' ? stage + 4 : 1);
+  e.words = Array.from({length:count}, () => type === 'plain' ? fresh(len, used) : cap(fresh(Math.min(10, Math.random() < .7 ? len + 1 + Math.floor(Math.random()*(stage === 6 ? 2 : 1)) : len), used)));
+  e.total = count; return e;
+}
+function add(type, x, y, n){ const e = make(type, x, y, n); foes.push(e); return e; }
+function screenHalf(){ return {x:W/2, y:H/2}; }
+/* the first distance along a ray at which the chosen parts are wholly outside the slide window */
+function spawnDist(e, a){ const h = screenHalf(), wx = h.x*1.1, wy = h.y*1.1; let d = 2;
+  for (; d < 80; d += .05){ e.x = Math.cos(a)*d; e.y = Math.sin(a)*d;
+    if (!parts(e, O.spawn, true).some(r => Math.abs(e.x+r.x) - r.w/2 < wx && Math.abs(e.y+r.y) - r.h/2 < wy)) break; } return d; }
+function clear(){ foes = []; shots = []; bits = []; focus = null; goal = {x:0,y:0}; events = ''; }
+function ambient(){ add('plain', 12, -7); add('plain', -13, 6); add('plain', 7, 9); }
+function scene(name){
+  clear(); sheet = false;
+  if (name === 'above'){ add('boss', .6, -8.5); ambient(); }
+  if (name === 'below'){ add('boss', -.6, 7); add('plain', 12, -7); add('plain', -13, 6); }
+  if (name === 'side'){ add('boss', -15, 1); ambient(); }
+  if (name === 'edge'){ const e = add('boss', 0, 0), a = Math.random()*TAU; spawnDist(e, a); events = 'spawned at the nearest allowed point'; }
+  if (name === 'mini'){ add('mini', -9, -5.5); add('mini', 10, 4); ambient(); }
+  if (name === 'crowd'){ add('boss', 9, -5); for (const [x,y] of [[6.5,-2.5],[11.5,-3],[9,-.2],[12.5,-6.5],[5.5,-6],[13,-1],[-8,3]]) add('plain', x, y); add('mini', -10, -4); }
+  if (name === 'long'){ const s = stage; stage = 6; add('boss', 10, -5, 18); stage = s; ambient(); }
+}
+function finish(e){
+  shots.push({x:e.x, y:e.y, t:0});
+  if (big(e) && opt('hull') === 'drop'){ const [x,y] = platePoint(e, e.total - e.words.length); for (let i=0;i<6;i++) bits.push({x, y, a:i*TAU/6, t:0, c:STAGE[stage-1]}); }
+  e.words.shift(); focus = null; goal = {x:0,y:0};
+  if (!e.words.length){ foes = foes.filter(f => f !== e); for (let i=0;i<10;i++) bits.push({x:e.x, y:e.y, a:i*TAU/10, t:0, c:STAGE[stage-1]}); }
+}
+/* the game's cameraTarget, given the rectangle to bring into view */
+function cameraTarget(e){
+  const rs = parts(e, O.camera, false), lo = k => Math.min(...rs.map(r => r[k] - r[k === 'x' ? 'w' : 'h']/2)), hi = k => Math.max(...rs.map(r => r[k] + r[k === 'x' ? 'w' : 'h']/2));
+  const h = screenHalf();
+  const axis = (half, off, c, th) => { const lim = Math.max(0, half-3), follow = .1*off, room = half - .1, text = off + c;
+    const into = th > room ? text : Math.max(text + th - room, Math.min(text - th + room, 0));
+    const s = Math.abs(follow) >= Math.abs(into) ? follow : into; return Math.max(-lim, Math.min(lim, s)); };
+  return {x:axis(h.x, e.x, (lo('x')+hi('x'))/2, (hi('x')-lo('x'))/2), y:axis(h.y, e.y, (lo('y')+hi('y'))/2, (hi('y')-lo('y'))/2)};
+}
+const onScreen = (e,r) => Math.abs(e.x+r.x-cam.x) - r.w/2 < W/2 && Math.abs(e.y+r.y-cam.y) - r.h/2 < H/2;
+function type(ch){
+  let e = foes.find(f => f.id === focus);
+  if (!e){ e = foes.filter(f => f.words[0][0] === ch && onScreen(f, layout(f).words[0])).sort((a,b) => Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y))[0];
+    if (!e) return; focus = e.id; done = 0; lock = false; goal = cameraTarget(e); }
+  if (e.words[0][done] === ch){ done++; lock = false; if (done === e.words[0].length) finish(e); } else lock = true;
+}
+function update(dt){
+  T += dt; grace = Math.max(0, grace - dt);
+  const k = 1 - Math.exp(-dt/.6); cam.x += (goal.x - cam.x)*k; cam.y += (goal.y - cam.y)*k;
+  for (const f of foes){
+    if (f.push){ const j = Math.min(1, dt*5), d = Math.hypot(f.x,f.y), n = d + (f.push - d)*j; f.x *= n/d; f.y *= n/d; if (f.push - n < .05) f.push = null; continue; }
+    if (!moving) continue;
+    const d = Math.hypot(f.x,f.y), v = f.type === 'boss' ? .35 : f.type === 'mini' ? .45 : .6, n = Math.max(Math.min(d, 1), d - v*dt); f.x *= n/d; f.y *= n/d;
+    const b = body(f);
+    if (overlap(box(f.x,f.y,b.hx*1.6,b.hy*1.8), box(0,0,1.2,1.2)) && grace <= 0){ grace = 2;
+      if (big(f)){ const h = screenHalf(), edge = Math.min(h.x/Math.abs(f.x/n), h.y/Math.abs(f.y/n)); f.push = (n + edge)/2; events = 'Hit: pushed halfway back to the screen edge'; }
+      else { f.dead = true; if (focus === f.id){ focus = null; goal = {x:0,y:0}; } } }
+  }
+  foes = foes.filter(f => !f.dead);
+  for (const s of shots) s.t += dt/.3; shots = shots.filter(s => s.t < 1);
+  for (const s of bits) s.t += dt/.7; bits = bits.filter(s => s.t < 1);
+}
+
+/* ---------- drawing ---------- */
+const hullOf = e => { const r = body(e).r; return e.type === 'boss' ? {sides:6, r, th:r*.22, from:.75} : {sides:4, r, th:r*.28, from:.75}; };
+function around(sides, r, f){ const t = ((f%1)+1)%1*sides, k = Math.floor(t), v = ngon(0,0,r,sides), a = v[k%sides], b = v[(k+1)%sides];
+  return [a[0]+(b[0]-a[0])*(t-k), a[1]+(b[1]-a[1])*(t-k)]; }
+function platePoint(e, i){ const h = hullOf(e), [x,y] = around(h.sides, h.r, h.from + (i+.5)/e.total); return [e.x+x, e.y+y]; }
+function drawBody(e){
+  const c = STAGE[(e.stage || stage)-1];
+  if (!big(e)){ const a = Math.atan2(-e.y,-e.x); alpha(.55, () => px(e.x,e.y,turn([[-.2,-.2],[-.9,0],[-.2,.2]],a), c)); px(e.x,e.y,turn([[1,0],[-.55,-.62],[-.2,0],[-.55,.62]],a), c); return; }
+  const h = hullOf(e), n = e.total, gone = n - e.words.length, mode = opt('hull'), left = (mode === 'core' || mode === 'dim' || mode === 'drop') ? e.words.length/n : 1;
+  const inner = O.inner === 'lighter' ? mix(c,255,.5) : O.inner === 'darker' ? mix(c,0,.4) : c;
+  px(e.x,e.y,ngon(0,0,h.r,h.sides), BG);
+  if (mode === 'core' || mode === 'none') px(e.x,e.y,ngon(0,0,h.r,h.sides), c, h.th);
+  else for (let i=0;i<n;i++){ const gap = Math.min(.018, .22/n), a = h.from + i/n + gap, b = h.from + (i+1)/n - gap, fs = [a];
+    for (let k=Math.ceil(a*h.sides); k < b*h.sides; k++) fs.push(k/h.sides); fs.push(b);
+    const pts = [...fs.map(f => around(h.sides, h.r, f)), ...fs.reverse().map(f => around(h.sides, h.r-h.th, f))];
+    if (i >= gone) px(e.x,e.y,pts,c); else if (mode === 'dim') alpha(.16, () => px(e.x,e.y,pts,c)); }
+  if (e.type === 'boss'){
+    alpha(.3 + .7*left, () => px(e.x,e.y,ngon(0,0,h.r*.61,6), inner, .13));
+    alpha(.65 + .35*slow(), () => px(e.x,e.y,ngon(0,0,h.r*(.12 + .26*left),6), inner));
+  } else {
+    px(e.x,e.y,ngon(0,0,h.r*(.18 + .26*left),4), inner);
+    for (const k of [-1,1]) px(e.x,e.y,[[k*h.r*.95,-h.r*.28],[k*h.r*1.45,0],[k*h.r*.95,h.r*.28]], c);
+  }
+}
+function drawAttached(e){
+  const L = layout(e), c = STAGE[(e.stage || stage)-1];
+  const items = L.words.map(w => ({under: O.order === 'under' && w.i > 0, d: Math.hypot(e.x,e.y), f: () => {
+    const x = e.x+w.x, y = e.y+w.y, mine = !w.i && focus === e.id;
+    plate(x, y, w.w, w.h, 'rgba(8,10,16,.72)');
+    if (variant === 'B' && big(e) && !w.i) frame(x, y, w.w + .12, w.h, c);
+    alpha(w.i ? .45 : 1, () => text(w.text, x, y, k => mine && k < done ? TYPED : mine && lock && k === done ? LOCK : INK)); }}));
+  if (big(e)) items.push({under: O.order === 'under', d: Math.hypot(e.x,e.y), f: () => {
+    for (const s of L.squares){ plate(e.x+s.x, e.y+s.y, .375, .375, 'rgba(8,10,16,.72)'); alpha(.75, () => rect(e.x+s.x, e.y+s.y, s.w, s.h, c)); }
+    if (L.number){ plate(e.x+L.number.x, e.y+L.number.y, L.number.w, L.number.h, 'rgba(8,10,16,.72)'); alpha(.7, () => text('+'+(e.words.length-3), e.x+L.number.x, e.y+L.number.y, c)); }
+    if (L.bar){ const s = L.bar.seg; plate(e.x, e.y+L.bar.y, L.bar.w+.25, .5, 'rgba(8,10,16,.72)');
+      for (let i=0;i<e.total;i++) alpha(i < e.total - e.words.length ? .2 : 1, () => rect(e.x - L.bar.w/2 + s*(i+.5), e.y+L.bar.y, s-P*2, L.bar.h, c)); } }});
+  return items;
+}
+function drawCursor(e){
+  const b = body(e), c = lock ? LOCK : TYPED, onWord = O.cursor === 'word' && big(e);
+  const w = onWord ? layout(e).words[0] : null;
+  const cx = e.x + (w ? w.x : 0), cy = e.y + (w ? w.y : 0), gap = w ? w.w/2 + .25 : big(e) ? b.hx + .3 : .75, ht = w ? 1.35 : big(e) ? Math.max(1.5, b.hy*1.7) : 1.5;
+  for (const s of [-1,1]){ rect(cx+s*gap, cy, .125, ht, c); for (const v of [-1,1]) rect(cx+s*(gap-.125), cy+v*(ht/2-.0625), .3125, .125, c); }
+}
+function dashed(w,h,c){ g.strokeStyle = c; g.lineWidth = .1; g.setLineDash([.5,.4]); g.strokeRect(-w/2,-h/2,w,h); g.setLineDash([]); }
+function label(s,x,y){ g.fillStyle = '#9aa6c0'; g.font = '.65px system-ui'; g.textAlign = 'center'; g.fillText(s,x,y); }
+function drawSheet(){
+  const mk = (type, x, y, left, o={}) => { const total = type === 'mini' ? 2 : o.total || 7; return {type, x, y, total, words:Array(left).fill('Word'), ...o}; };
+  label('An ordinary Enemy, and a Mini-boss with 2 and 1 Words left', 0, -9.8);
+  drawBody({type:'plain', x:-8, y:-7, words:['a']}); drawBody(mk('mini', -1, -7, 2)); drawBody(mk('mini', 7, -7, 1));
+  label('A 7-Word Boss: full, three typed, last Word', 0, -3.2); [7,4,1].forEach((n,i) => drawBody(mk('boss', (i-1)*8, 0, n)));
+  label('Mini-boss and Boss at each Stage', 0, 4.4);
+  for (let s=1;s<=6;s++){ drawBody(mk('mini', (s-3.5)*6, 6.8, 2, {stage:s})); drawBody(mk('boss', (s-3.5)*6, 10.4, 7, {stage:s})); }
+}
+function draw(){
+  const dpr = devicePixelRatio || 1, cw = innerWidth, ch = innerHeight;
+  if (cv.width !== Math.round(cw*dpr) || cv.height !== Math.round(ch*dpr)){ cv.width = Math.round(cw*dpr); cv.height = Math.round(ch*dpr); }
+  W = cw/(ch/H); U = ch/H * (O.guides && !sheet ? .68 : 1);
+  g.setTransform(1,0,0,1,0,0); g.globalAlpha = 1; g.fillStyle = BG; g.fillRect(0,0,cv.width,cv.height);
+  g.setTransform(U*dpr,0,0,U*dpr,cv.width/2,cv.height/2);
+  const c = sheet ? {x:0,y:0} : cam; g.translate(-c.x, -c.y);
+  for (let i=0;i<150;i++){ const s = hash(i+.3) > .85 ? Q*2 : Q; alpha(.18 + hash(i)*.3, () => rect((hash(i+1)-.5)*W*1.7, (hash(i+2)-.5)*H*1.7, s, s, '#9fb4d8')); }
+  if (sheet) return drawSheet();
+  const f = foes.find(e => e.id === focus), a = f ? Math.atan2(f.y,f.x) : -Math.PI/2;
+  alpha(grace > 0 && Math.floor(T*10)%2 ? .25 : 1, () => { px(0,0,turn([[1.05,0],[-.7,-.8],[-.3,0],[-.7,.8]],a), '#f5f5f5'); px(0,0,turn([[-.42,-.25],[-1,0],[-.42,.25]],a), '#4aa3ff'); });
+  for (const e of foes) drawBody(e);
+  foes.flatMap(drawAttached).sort((p,q) => (q.under - p.under) || (q.d - p.d)).forEach(i => i.f());
+  if (f) drawCursor(f);
+  for (const s of shots) px(s.x*s.t, s.y*s.t, turn([[.4,0],[-.2,-.22],[-.2,.22]], Math.atan2(s.y,s.x)), '#4aa3ff');
+  for (const s of bits) alpha(.85*(1-s.t), () => rect(s.x + Math.cos(s.a)*(.3+s.t), s.y + Math.sin(s.a)*(.3+s.t), Q*1.6, Q*1.6, s.c));
+  if (O.guides){ g.translate(c.x, c.y); dashed(W*1.1, H*1.1, '#ffb35c'); dashed(W, H, '#8fa3c8'); g.translate(-c.x,-c.y); label('slide window', 0, -H*.55-.4); }
+}
+
+/* ---------- panels ---------- */
+function readout(){
+  const e = foes.find(f => f.id === focus && big(f)) || foes.find(f => f.type === 'boss') || foes.find(big);
+  if (!e) return (events || 'No Mini-boss or Boss on the field.');
+  const mine = parts(e, 'list', false).map(r => box(e.x+r.x, e.y+r.y, r.w, r.h));
+  const covers = mine.some(r => overlap(r, box(0,0,1.7,1.7)));
+  const off = mine.filter(r => Math.abs(r.x-cam.x)+r.w/2 > W/2 || Math.abs(r.y-cam.y)+r.h/2 > H/2).length;
+  const others = foes.filter(f => !big(f)).filter(f => { const w = layout(f).words[0]; return mine.some(r => overlap(r, box(f.x+w.x, f.y+w.y, w.w, w.h))); }).length;
+  const xs = mine.flatMap(r => [r.x-r.w/2, r.x+r.w/2]), ys = mine.flatMap(r => [r.y-r.h/2, r.y+r.h/2]);
+  return `${e.type === 'boss' ? 'Boss' : 'Mini-boss'}: ${e.words.length} of ${e.total} Words left, ${Math.hypot(e.x,e.y).toFixed(1)} units away
+List size: ${(Math.max(...xs)-Math.min(...xs)).toFixed(1)} × ${(Math.max(...ys)-Math.min(...ys)).toFixed(1)} units (screen is ${W.toFixed(0)} × ${H})
+List covers the Player: ${covers ? 'YES' : 'no'}
+Parts not fully on screen: ${off}
+Ordinary Words it overlaps: ${others}
+Camera shift: ${cam.x.toFixed(1)}, ${cam.y.toFixed(1)}
+${events}`;
+}
+const scenes = document.getElementById('scenes'), knobs = document.getElementById('knobs');
+const ACTIONS = [
+  ['1','Boss above you', () => scene('above')], ['2','Boss below you', () => scene('below')], ['3','Boss at the side', () => scene('side')],
+  ['4','Boss just spawned', () => { scene('edge'); }], ['5','Two Mini-bosses', () => scene('mini')], ['6','Boss in a crowd', () => scene('crowd')],
+  ['7','18-Word Boss', () => scene('long')], ['8','Finish a Word', () => { const e = foes.find(f => f.id === focus) || foes.find(f => f.type === 'boss') || foes.find(big); if (e){ sheet = false; finish(e); } }],
+  ['9','Move / hold still', () => moving = !moving], ['0','Size sheet', () => sheet = !sheet], ['-','Next Stage', () => { stage = stage%6+1; const s = sheet; scene('above'); sheet = s; }]];
+const buttons = ACTIONS.map(([k,n,f]) => { const b = document.createElement('button'); b.onclick = () => { b.blur(); f(); ui(); }; scenes.appendChild(b); return b; });
+const hide = document.createElement('button'); hide.textContent = 'Esc  Hide panels'; hide.onclick = () => toggle(); scenes.appendChild(hide);
+const selects = KNOBS.map(([group, key, name, values, say]) => {
+  if (group){ const h = document.createElement('h4'); h.textContent = group; knobs.appendChild(h); }
+  const b = document.createElement('button');
+  b.onclick = () => { b.blur(); O[key] = values[(values.indexOf(O[key])+1) % values.length]; if (focus){ const e = foes.find(f => f.id === focus); if (e) goal = cameraTarget(e); } ui(); };
+  knobs.appendChild(b); return () => b.textContent = `${name}: ${say(O[key])}`; });
+function toggle(){ for (const id of ['scenes','opts']){ const el = document.getElementById(id); el.style.display = el.style.display === 'none' ? '' : 'none'; } }
+function ui(){
+  document.getElementById('name').textContent = `${variant} · ${VARIANTS[variant].name}`;
+  document.getElementById('note').innerHTML = `${VARIANTS[variant].note}<br><b>Type to play</b>, capitals included. Tab drops the Focus.`;
+  ACTIONS.forEach(([k,n],i) => buttons[i].textContent = `${k}  ${n}${k === '9' ? (moving ? ' (moving)' : ' (still)') : k === '-' ? ` (now ${stage})` : ''}`);
+  selects.forEach(f => f());
+}
+function cycle(d){ variant = 'ABC'[('ABC'.indexOf(variant)+d+3)%3]; focus = null; goal = {x:0,y:0};
+  try { history.replaceState(null,'','?variant='+variant); } catch {} ui(); }
+document.getElementById('prev').onclick = e => { e.target.blur(); cycle(-1); };
+document.getElementById('next').onclick = e => { e.target.blur(); cycle(1); };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey) return;
+  if (e.key === 'ArrowLeft') return cycle(-1);
+  if (e.key === 'ArrowRight') return cycle(1);
+  if (e.key === 'Escape') return toggle();
+  if (e.key === 'Tab'){ e.preventDefault(); focus = null; goal = {x:0,y:0}; return; }
+  const i = ACTIONS.findIndex(a => a[0] === e.key); if (i >= 0){ buttons[i].click(); return; }
+  if (e.key.length === 1 && e.key !== ' ' && !e.repeat){ e.preventDefault(); sheet = false; type(e.key); }
+});
+const q = new URLSearchParams(location.search);
+if (VARIANTS[(q.get('variant')||'').toUpperCase()]) variant = q.get('variant').toUpperCase();
+for (const [,key,,values] of KNOBS) if (q.has(key)) O[key] = values.find(v => String(v) === q.get(key)) ?? O[key];
+W = innerWidth/(innerHeight/H); scene(q.get('scene') || 'above'); sheet = q.get('sheet') === '1'; if (q.get('hide') === '1') toggle();
+ui();
+let last = performance.now(), tick_n = 0;
+requestAnimationFrame(function tick(now){ const dt = Math.min(.05, (now-last)/1000); last = now; update(dt); draw();
+  if (tick_n++ % 6 === 0) document.getElementById('state').textContent = sheet ? 'Size sheet' : readout(); requestAnimationFrame(tick); });
+</script>
+</html>

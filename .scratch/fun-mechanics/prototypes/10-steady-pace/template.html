@@ -1,0 +1,585 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Ticket "Rewarding a steady pace" (.scratch/fun-mechanics). Not game code.
+     Four looks for the Charge (?variant=A..D), four ways of measuring rhythm running side by side. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steady Pace Prototype</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0e1117; color: #e6e6e6; font: 14px/1.4 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 8px 12px; border-bottom: 1px solid #2a3140; }
+  header p { margin: 0 0 6px; color: #a8aeb8; }
+  header b { color: #e6e6e6; }
+  .knobs { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  select, button, input[type=number] { background: #1a202b; color: #e6e6e6; border: 1px solid #3a4356; border-radius: 4px; padding: 3px 7px; font: inherit; }
+  input[type=number] { width: 5em; }
+  button { cursor: pointer; }
+  main { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #state { position: absolute; top: 8px; left: 10px; white-space: pre; font: 13px/1.55 ui-monospace, monospace; color: #a8aeb8; pointer-events: none; }
+  #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(14,17,23,.84); text-align: center; padding: 16px; overflow: auto; }
+  #overlay .box { max-width: 900px; margin: auto; }
+  h2 { margin: 0 0 8px; font-weight: 600; }
+  table { border-collapse: collapse; margin: 10px auto; font-size: 13px; }
+  td, th { padding: 3px 9px; border-bottom: 1px solid #2a3140; text-align: right; font-weight: normal; }
+  th { color: #a8aeb8; } td:first-child, th:first-child { text-align: left; }
+  tr.on td { color: #ffd76a; }
+  footer { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 8px; border-top: 1px solid #2a3140; flex-wrap: wrap; }
+  footer button.on { background: #e6e6e6; color: #0e1117; border-color: #e6e6e6; }
+</style>
+</head>
+<body>
+<header>
+  <p><b>Question:</b> how should the game measure a steady typing rhythm, and show the Charge it builds, without pulling your eyes off the Words? <span id="watch"></span></p>
+  <div class="knobs" id="knobs">
+    <label>Rhythm is <select id="k-measure">
+      <option value="own" selected>near your own recent speed</option>
+      <option value="comfort">at least your Comfortable Pace share</option>
+      <option value="round">at least the Round's current pace share</option>
+      <option value="even">evenly spaced keys inside a Word</option></select></label>
+    <label>Tolerance <select id="k-band"><option value="0.15">tight</option><option value="0.25" selected>medium</option><option value="0.35">loose</option></select></label>
+    <label>Floor share <select id="k-floor"><option value="0.8">80%</option><option value="1" selected>100%</option><option value="1.2">120%</option><option value="1.4">140%</option></select></label>
+    <label>Full Charge after <select id="k-fill"><option>60</option><option selected>150</option><option>300</option></select> letters</label>
+    <label>Off-rhythm Word <select id="k-off"><option value="0">costs nothing</option><option value="1" selected>costs what it would earn</option><option value="2">costs double</option></select></label>
+    <label>A Typo keeps <select id="k-typo"><option value="0.75" selected>¾</option><option value="0.5">½</option><option value="0">nothing</option></select></label>
+    <label>Faster rhythm earns <select id="k-speed"><option value="ceiling" selected>a higher ceiling</option><option value="rate">faster filling</option><option value="none">nothing extra</option></select></label>
+    <label>Full ceiling at <select id="k-full"><option value="1.2">1.2×</option><option value="1.5" selected>1.5×</option><option value="2">2×</option></select> pace</label>
+    <label>Nothing typed <select id="k-idle"><option value="hold" selected>Charge holds</option><option value="drain">Charge drains slowly</option></select></label>
+    <label>Range circle <select id="k-circle"><option value="line" selected>dashed line</option><option value="disc">soft disc</option></select></label>
+    <label><input type="checkbox" id="k-numbers"> show workings</label>
+    <span style="color:#3a4356">|</span>
+    <label>Comfortable Pace <input type="number" id="k-pace" value="40" min="15" max="150" step="5"> wpm</label>
+    <label>Tiers <select id="k-length"><option value="short" selected>short (~40 s)</option><option value="real">real (~80 s)</option></select></label>
+    <label>Power Enemies per Tier <select id="k-powers"><option>2</option><option selected>4</option><option>8</option></select></label>
+    <label><input type="checkbox" id="k-safe" checked> cannot lose</label>
+    <button id="b-power">Send a Power Enemy</button>
+    <button id="b-skip">Skip to the Boss</button>
+    <button id="b-restart">Restart</button>
+  </div>
+</header>
+<main>
+  <canvas id="c"></canvas>
+  <div id="state"></div>
+  <div id="overlay"><div class="box" id="box"></div></div>
+</main>
+<footer id="bar"></footer>
+
+<script>
+const WORDS = __WORDS__;
+</script>
+
+<script>
+// ---------- Charge module: no DOM in here ----------
+const Charge = (() => {
+  const MEASURES = ['own', 'comfort', 'round', 'even'];
+  const EVEN_LIMIT = { 0.15: 0.3, 0.25: 0.45, 0.35: 0.6 };   // coefficient of variation of key gaps
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+  const create = () => ({
+    speeds: [],          // wpm inside each clean Word, newest last
+    log: [],             // {wpm, verdicts}
+    m: Object.fromEntries(MEASURES.map(k => [k, { charge: 0, held: 0, judged: 0, area: 0, time: 0, atPower: [], last: null }])),
+  });
+
+  // The speed this player has been holding.
+  const heldRate = c => c.speeds.length ? median(c.speeds.slice(-8)) : null;
+
+  // What a measure asks for right now, in wpm.
+  function guide(c, measure, cfg, roundPace) {
+    const r = heldRate(c);
+    if (measure === 'comfort') return { ref: cfg.pace * cfg.floor, lo: cfg.pace * cfg.floor, hi: null };
+    if (measure === 'round') return { ref: roundPace * cfg.floor, lo: roundPace * cfg.floor, hi: null };
+    if (r === null) return { ref: null, lo: null, hi: null };
+    if (measure === 'even') return { ref: r, lo: null, hi: null };
+    return { ref: r, lo: r * (1 - cfg.band), hi: r * (1 + cfg.band) };
+  }
+
+  const ceiling = (rate, cfg) => cfg.speed !== 'ceiling' || rate === null ? 1
+    : clamp(0.35 + 0.65 * (rate / cfg.pace - 0.6) / (cfg.full - 0.6), 0.35, 1);
+
+  // A Word typed without a Typo. gaps = ms between its correct keys, first key excluded.
+  function word(c, gaps, letters, cfg, roundPace) {
+    const total = gaps.reduce((a, b) => a + b, 0);
+    if (gaps.length < 2 || total <= 0) return;
+    const wpm = 12000 * gaps.length / total;
+    const mean = total / gaps.length;
+    const cov = Math.sqrt(gaps.reduce((a, g) => a + (g - mean) ** 2, 0) / gaps.length) / mean;
+    const verdicts = {};
+    for (const k of MEASURES) {
+      const g = guide(c, k, cfg, roundPace), m = c.m[k];
+      let v = 'held';
+      if (k === 'even') v = cov <= EVEN_LIMIT[cfg.band] ? 'held' : 'uneven';
+      else if (k === 'own' && c.speeds.length < 3) v = 'held';
+      else if (g.lo !== null && wpm < g.lo) v = 'slow';
+      else if (g.hi !== null && wpm > g.hi) v = 'fast';
+      verdicts[k] = v; m.last = v; m.judged++;
+      const rate = heldRate(c) ?? wpm, step = letters / cfg.fill;
+      if (v === 'held') {
+        m.held++;
+        const mult = cfg.speed === 'rate' ? clamp(rate / cfg.pace, 0.5, 2) : 1;
+        const top = ceiling(rate, cfg);
+        if (m.charge < top) m.charge = Math.min(top, m.charge + step * mult);
+        else m.charge = Math.max(top, m.charge - step);
+      } else if (v !== 'fast') m.charge = Math.max(0, m.charge - cfg.off * step);   // a fast Word neither earns nor costs
+    }
+    c.speeds.push(wpm); c.log.push({ wpm, cov, verdicts }); if (c.log.length > 40) c.log.shift();
+  }
+
+  // The first Typo on a Word.
+  function typo(c, cfg) { for (const k of MEASURES) { c.m[k].charge *= cfg.typo; c.m[k].last = 'typo'; } }
+
+  function tick(c, dt, idle, cfg) {
+    for (const k of MEASURES) {
+      const m = c.m[k];
+      if (cfg.idle === 'drain' && idle > 2) m.charge = Math.max(0, m.charge - dt / 60);
+      m.area += m.charge * dt; m.time += dt;
+    }
+  }
+
+  return { MEASURES, create, word, typo, tick, guide, heldRate, ceiling };
+})();
+</script>
+
+<script>
+// ---------- Round simulation: no DOM in here ----------
+const Proto = (() => {
+  const BOSS_LEN = { 3: 5, 4: 6, 5: 7, 6: 8, 7: 9, 8: 10 };
+  const VIEW_H = 26, GRACE = 2, PUSH = 6, FREEZE = 4;
+  const POWERS = ['freeze', 'push', 'double', 'life'];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+  const reach = c => 4 + 11 * c;            // radius of freeze and push back, world units
+  const doubleFor = c => 4 + 8 * c;         // seconds of doubled Points
+  const charge = s => s.charge.m[s.cfg.measure].charge;
+
+  function newRound(cfg) {
+    const s = { cfg, t: 0, tier: 3, phase: 'play', enemies: [], focus: null, nextId: 1, lives: 3, maxLives: 3, grace: 0,
+      points: 0, streak: 0, aspect: 1.6, fx: [], flash: '', flashT: 0, double: 0, idle: 0, bag: [], charge: Charge.create(),
+      verdict: null, verdictT: 0 };
+    startTier(s);
+    return s;
+  }
+
+  function startTier(s) {
+    const real = s.cfg.length === 'real';
+    const wave = real ? 17 : 8, rest = real ? 4 : 3;
+    s.segments = [{ type: 'wave', dur: wave }, { type: 'breather', dur: rest }, { type: 'wave', dur: wave },
+      { type: 'breather', dur: rest }, { type: 'wave', dur: wave }, { type: 'boss' }];
+    s.seg = 0; s.segT = 0; s.spawnIn = s.tier === 3 ? 0 : 1; s.ordinaryT = 0; s.ordinaryDur = wave * 3;
+    const n = real ? 5 : 2;
+    s.minis = Array.from({ length: n }, (_, i) => s.ordinaryDur * (i + 0.6) / n);
+    s.powerAt = Array.from({ length: s.cfg.powers }, (_, i) => s.ordinaryDur * (i + 0.3) / s.cfg.powers);
+    s.bossSpawned = false;
+  }
+
+  const waveNo = s => s.segments.slice(0, s.seg + 1).filter(g => g.type === 'wave').length;
+  function targetWpm(s) {
+    const i = s.tier - 3, from = 0.65 + i * 0.11, p = Math.min(1, s.ordinaryT / s.ordinaryDur);
+    let share = from + 0.15 * p;
+    if (s.tier === 3 && s.ordinaryT < (s.cfg.length === 'real' ? 30 : 12)) share = 0.65;
+    return s.cfg.pace * share;
+  }
+
+  const carried = s => new Set(s.enemies.flatMap(e => e.words.slice(0, 3).map(w => w[0])));
+  function newWord(len, used) {
+    const list = WORDS[len] || WORDS[8];
+    for (let i = 0; i < 80; i++) { const w = pick(list); if (!used.has(w[0])) { used.add(w[0]); return w; } }
+    return pick(list);
+  }
+
+  function spawn(s, kind, power) {
+    const used = carried(s);
+    let count = 1;
+    if (kind === 'mini') count = 2;
+    if (kind === 'boss') count = s.cfg.length === 'real' ? BOSS_LEN[s.tier] : Math.ceil(BOSS_LEN[s.tier] / 2);
+    const words = [];
+    for (let i = 0; i < count; i++) {
+      let len = s.tier;
+      if (kind !== 'ord' && Math.random() < 0.7) len = Math.min(10, s.tier + 1 + Math.floor(Math.random() * 2));
+      words.push(newWord(len, i < 3 ? used : new Set(used)));
+    }
+    const hw = VIEW_H * s.aspect / 2 + 0.8, hh = VIEW_H / 2 + 0.8;
+    let x, y;
+    if (Math.random() < s.aspect / (s.aspect + 1)) { x = (Math.random() * 2 - 1) * hw; y = Math.random() < 0.5 ? -hh : hh; }
+    else { y = (Math.random() * 2 - 1) * hh; x = Math.random() < 0.5 ? -hw : hw; }
+    let speed = 1;
+    if (kind !== 'ord') {
+      const chars = words.join('').length, secs = chars / (targetWpm(s) * 5 / 60) + 6;
+      speed = Math.min(0.8, Math.hypot(x, y) / secs);
+    }
+    s.enemies.push({ id: s.nextId++, kind, tier: s.tier, words, x, y, speed, size: kind === 'ord' ? 1.1 : kind === 'mini' ? 1.65 : 2.75, power: power || null, frozen: 0 });
+  }
+
+  function nextPower(s) { if (!s.bag.length) s.bag = shuffle([...POWERS]); return s.bag.pop(); }
+  function sendPower(s) { if (s.phase === 'play') spawn(s, 'ord', nextPower(s)); }
+
+  function say(s, text) { s.flash = text; s.flashT = 2; }
+  function fire(s, e) {
+    const c = charge(s);
+    for (const k of Charge.MEASURES) s.charge.m[k].atPower.push(s.charge.m[k].charge);
+    if (e.power === 'life') { if (s.lives < s.maxLives) { s.lives++; say(s, 'Life restored'); } else say(s, 'Life already full'); }
+    if (e.power === 'double') { s.double += doubleFor(c); say(s, `Double Points ${doubleFor(c).toFixed(0)} s`); }
+    if (e.power === 'freeze' || e.power === 'push') {
+      const R = reach(c); let n = 0;
+      for (const o of s.enemies) {
+        const d = Math.hypot(o.x, o.y);
+        if (o === e || d > R) continue;
+        n++;
+        if (e.power === 'freeze') o.frozen = FREEZE; else { o.x *= (d + PUSH) / d; o.y *= (d + PUSH) / d; }
+      }
+      s.fx.push({ ring: R, t: 0.5, max: 0.5, power: e.power });
+      say(s, `${e.power === 'freeze' ? 'Froze' : 'Pushed back'} ${n}`);
+    }
+  }
+
+  function wordDone(s, e) {
+    e.words.shift(); s.streak++;
+    s.points += (1 + Math.floor(s.streak / 10)) * (s.double > 0 ? 2 : 1);
+    s.fx.push({ x: e.x, y: e.y, t: 0.15, max: 0.15 });
+    if (!e.words.length) { s.enemies = s.enemies.filter(o => o !== e); if (e.power) fire(s, e); }
+    s.focus = null;
+  }
+
+  function visible(s, e) {
+    const hw = VIEW_H * s.aspect / 2, hh = VIEW_H / 2, wy = e.y + e.size / 2 + 0.7;
+    return Math.abs(e.x) < hw + e.words[0].length * 0.24 && Math.abs(wy) < hh + 0.4;
+  }
+
+  function type(s, ch, now) {
+    if (s.phase !== 'play') return;
+    s.idle = 0;
+    if (!s.focus) {
+      const near = s.enemies.filter(e => e.words[0][0] === ch && visible(s, e)).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+      if (!near) { s.streak = 0; Charge.typo(s.charge, s.cfg); s.verdict = 'typo'; s.verdictT = 1; return; }
+      s.focus = { enemy: near.id, k: 0, bad: false, dirty: false, start: null, last: null, gaps: [] };
+    }
+    const f = s.focus, e = s.enemies.find(o => o.id === f.enemy), w = e.words[0];
+    if (w[f.k] !== ch) {
+      s.streak = 0; f.bad = true; e.power = null;
+      if (!f.dirty) { f.dirty = true; Charge.typo(s.charge, s.cfg); s.verdict = 'typo'; s.verdictT = 1; }
+      return;
+    }
+    if (f.k === 0) f.start = now; else f.gaps.push(now - f.last);
+    f.last = now; f.k++; f.bad = false;
+    if (f.k < w.length) return;
+    if (!f.dirty) {
+      const before = s.charge.log.at(-1);
+      Charge.word(s.charge, f.gaps, w.length, s.cfg, targetWpm(s));
+      const entry = s.charge.log.at(-1);
+      if (entry && entry !== before) { s.verdict = entry.verdicts[s.cfg.measure]; s.verdictT = 1; s.lastWpm = entry.wpm; }
+    }
+    wordDone(s, e);
+  }
+  const tab = s => { s.focus = null; };
+
+  function step(s, dt) {
+    if (s.flashT > 0) s.flashT -= dt;
+    if (s.verdictT > 0) s.verdictT -= dt;
+    if (s.phase !== 'play') return;
+    s.t += dt; s.segT += dt; s.idle += dt; s.grace = Math.max(0, s.grace - dt); s.double = Math.max(0, s.double - dt);
+    Charge.tick(s.charge, dt, s.idle, s.cfg);
+    s.fx = s.fx.filter(f => (f.t -= dt) > 0);
+    const g = s.segments[s.seg];
+    if (g.type === 'wave') {
+      s.ordinaryT += dt; s.spawnIn -= dt;
+      if (s.spawnIn <= 0) {
+        const mini = s.minis.length && s.ordinaryT >= s.minis[0];
+        if (mini) s.minis.shift();
+        const power = !mini && s.powerAt.length && s.ordinaryT >= s.powerAt[0];
+        if (power) s.powerAt.shift();
+        spawn(s, mini ? 'mini' : 'ord', power ? nextPower(s) : null);
+        s.spawnIn = 12 * s.tier / targetWpm(s) * 0.85 * (mini ? 2 : 1);
+      }
+    }
+    if (g.type !== 'boss' && s.segT >= g.dur) { s.seg++; s.segT = 0; if (s.segments[s.seg].type === 'breather') s.spawnIn = 0; }
+    if (s.segments[s.seg].type === 'boss') {
+      if (!s.bossSpawned) { s.spawnIn -= dt; if (s.spawnIn <= 0) { spawn(s, 'boss'); s.bossSpawned = true; } }
+      else if (!s.enemies.length) {
+        s.focus = null; s.double = 0;
+        s.phase = s.tier === 8 ? 'won' : 'break';
+        return;
+      }
+    }
+    for (const e of s.enemies) {
+      if (e.frozen > 0) { e.frozen -= dt; continue; }
+      const d = Math.hypot(e.x, e.y), touch = 0.7 + e.size / 2;
+      if (d > touch) { const m = Math.min(d - touch, e.speed * dt); e.x -= e.x / d * m; e.y -= e.y / d * m; }
+      if (Math.hypot(e.x, e.y) <= touch + 0.01 && s.grace <= 0) {
+        if (!s.cfg.safe) s.lives--; else s.lives = Math.max(1, s.lives - 1);
+        s.grace = GRACE;
+        if (e.kind !== 'ord') { const dd = Math.hypot(e.x, e.y), back = VIEW_H / 4; e.x *= (dd + back) / dd; e.y *= (dd + back) / dd; }
+        if (s.lives <= 0) { s.phase = 'over'; return; }
+      }
+    }
+  }
+
+  function continueBreak(s) { if (s.phase !== 'break') return; s.tier++; startTier(s); s.phase = 'play'; s.idle = 0; }
+  function skipToBoss(s) { if (s.phase !== 'play') return; s.seg = s.segments.length - 1; s.segT = 0; s.spawnIn = 0.5; }
+
+  return { VIEW_H, newRound, step, type, tab, continueBreak, skipToBoss, sendPower, waveNo, targetWpm, reach, doubleFor, charge };
+})();
+</script>
+
+<script>
+// ---------- Page shell ----------
+const $ = id => document.getElementById(id);
+const VARIANTS = {
+  A: ['Needle by the Player', 'A dial under the Player. The needle is the speed of the Word you are typing, the green wedge is what counts, the outer arc is the Charge.', 'Watch: do you look down at it? Does it help you hold the rhythm, or only report it?'],
+  B: ['Pacer under the Word', 'A marker runs under the Word you are typing at the speed to keep. Stay inside the green stretch. The Charge is a small bar under the Player.', 'Watch: your eyes stay on the Word, but do you end up chasing the marker and making Typos?'],
+  C: ['Ring around the Player', 'The ring is the Charge: it is as wide as a freeze or push back would reach. It flashes green or amber after each Word.', 'Watch: can you read it without looking? Is a flash after the Word enough to hold a rhythm?'],
+  D: ['Tape at the bottom edge', 'A speed scale and the Charge bar sit out of the way at the bottom of the screen.', 'Watch: do you ever look? Is out of the way better, or simply ignored?'],
+};
+const MEASURE_NAME = { own: 'Own recent speed', comfort: 'Comfortable Pace floor', round: 'Round pace floor', even: 'Even keys' };
+const VERDICT = { held: ['#6fe08a', 'held'], slow: ['#f2b45a', 'slow'], fast: ['#7fb8ff', 'fast'], uneven: ['#f2b45a', 'uneven'], typo: ['#ff5c5c', 'typo'] };
+const POWER = { freeze: ['❄', '#9fe8ff'], push: ['⇱', '#c9a2ff'], double: ['×2', '#ffd76a'], life: ['♥', '#ff8fa3'] };
+let variant = (new URLSearchParams(location.search).get('variant') || 'A').toUpperCase();
+if (!VARIANTS[variant]) variant = 'A';
+let S = null, started = false, paused = false, shown = '', now = performance.now();
+const results = [];
+
+const cfg = () => ({ measure: $('k-measure').value, band: +$('k-band').value, floor: +$('k-floor').value, fill: +$('k-fill').value, off: +$('k-off').value,
+  typo: +$('k-typo').value, speed: $('k-speed').value, full: +$('k-full').value, idle: $('k-idle').value, circle: $('k-circle').value,
+  pace: Math.max(15, +$('k-pace').value || 40), length: $('k-length').value, powers: +$('k-powers').value, safe: $('k-safe').checked });
+
+function restart() { S = Proto.newRound(cfg()); started = false; paused = false; shown = ''; }
+function setVariant(v) {
+  variant = v;
+  try { history.replaceState(null, '', '?variant=' + v); } catch {}
+  $('watch').textContent = VARIANTS[v][2];
+  [...$('bar').children].forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  shown = '';
+}
+for (const [k, [name]] of Object.entries(VARIANTS)) {
+  const b = document.createElement('button'); b.textContent = k + ' — ' + name; b.dataset.v = k;
+  b.onclick = () => { b.blur(); setVariant(k); }; $('bar').appendChild(b);
+}
+// Only these restart the Round; every other knob applies live.
+$('knobs').addEventListener('change', e => { e.target.blur(); if (['k-pace', 'k-length', 'k-powers'].includes(e.target.id)) restart(); else Object.assign(S.cfg, cfg()); });
+$('b-restart').onclick = e => { e.target.blur(); restart(); };
+$('b-power').onclick = e => { e.target.blur(); if (started && !paused) Proto.sendPower(S); };
+$('b-skip').onclick = e => { e.target.blur(); if (started) Proto.skipToBoss(S); };
+
+function pause() { paused = true; }
+addEventListener('keydown', ev => {
+  if (ev.target.matches?.('input[type=number], select') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const k = ev.key;
+  if (/^[1-4]$/.test(k)) { setVariant('ABCD'[+k - 1]); return; }
+  const idle = !started || paused || S.phase !== 'play';
+  if (idle && (k === 'ArrowLeft' || k === 'ArrowRight')) { setVariant('ABCD'[('ABCD'.indexOf(variant) + (k === 'ArrowRight' ? 1 : 3)) % 4]); return; }
+  if (k === 'Tab' || k === ' ' || k === 'Enter') ev.preventDefault();
+  if (!started) { if (k === 'Enter') started = true; return; }
+  if (S.phase === 'over' || S.phase === 'won') { if (k === 'Enter') restart(); return; }
+  if (paused) { if (k === 'Escape' || k === 'Enter') { paused = false; S.focus = null; } return; }
+  if (k === 'Escape') pause();
+  else if (k === 'Tab') Proto.tab(S);
+  else if (k === 'Enter') Proto.continueBreak(S);
+  else if (/^[a-zA-Z]$/.test(k)) Proto.type(S, k.toLowerCase(), ev.timeStamp);
+});
+addEventListener('blur', () => { if (started && S.phase === 'play') pause(); });
+
+const pct = v => Math.round(v * 100) + '%';
+function measureRows() {
+  return Charge.MEASURES.map(k => {
+    const m = S.charge.m[k], at = m.atPower;
+    return `<tr class="${k === S.cfg.measure ? 'on' : ''}"><td>${MEASURE_NAME[k]}</td><td>${m.judged ? pct(m.held / m.judged) : '–'}</td><td>${m.time ? pct(m.area / m.time) : '–'}</td><td>${pct(m.charge)}</td><td>${at.length ? pct(at.reduce((a, b) => a + b, 0) / at.length) : '–'}</td></tr>`;
+  }).join('');
+}
+const measureTable = () => `<p>All four measures judged the same typing. Highlighted: the one you were shown.</p><table><tr><th>Measure</th><th>Words held</th><th>Average Charge</th><th>Charge now</th><th>Charge when a Power fired</th></tr>${measureRows()}</table>`;
+
+// Speeds of the last Words, coloured by the shown measure's verdict.
+function speedChart() {
+  const log = S.charge.log; if (!log.length) return '';
+  const W = 640, H = 110, top = Math.max(S.cfg.pace * 1.5, ...log.map(l => l.wpm)) * 1.05, y = v => H - v / top * H;
+  const r = Charge.heldRate(S.charge);
+  return `<p>Speed inside each of your last ${log.length} clean Words (wpm). Line: your held speed now, ${r.toFixed(0)}. Dashed: Comfortable Pace, ${S.cfg.pace}.</p>
+  <svg width="${W}" height="${H + 6}" style="max-width:100%">
+    <line x1="0" x2="${W}" y1="${y(r)}" y2="${y(r)}" stroke="#6fe08a"/><line x1="0" x2="${W}" y1="${y(S.cfg.pace)}" y2="${y(S.cfg.pace)}" stroke="#a8aeb8" stroke-dasharray="4 4"/>
+    ${log.map((l, i) => `<circle cx="${8 + i * (W - 16) / 39}" cy="${y(l.wpm)}" r="4" fill="${VERDICT[l.verdicts[S.cfg.measure]][0]}"><title>${l.wpm.toFixed(0)} wpm, key unevenness ${l.cov.toFixed(2)}</title></circle>`).join('')}
+  </svg>`;
+}
+
+function overlayHtml() {
+  const [name, what] = VARIANTS[variant];
+  if (!started) return `<h2>${variant} — ${name}</h2><p>${what}</p><p>Type the Word under an Enemy to remove it. Tab drops the Focus. Esc pauses.<br>Enemies with a symbol carry a Power: type them without a Typo. Your Charge sets how far or how long it works.<br>Rhythm is judged only inside a Word, from its first letter to its last. Waiting between Words never counts.</p><p><b>Press Enter to start</b> · keys 1–4 change the look at any time · the settings above apply live</p>${results.join('')}`;
+  if (paused) return `<h2>Paused</h2><p><b>Enter</b> resumes.</p>${measureTable()}${speedChart()}`;
+  if (S.phase === 'over' || S.phase === 'won') return `<h2>${S.phase === 'won' ? 'Round won' : 'Round over'}</h2>${measureTable()}${speedChart()}<p><b>Enter</b> to play again</p>`;
+  if (S.phase === 'break') return `<h2>Break — Tier ${S.tier} cleared</h2><p>The Charge is kept. (The Shop is left out here.)</p>${measureTable()}${speedChart()}<p><b>Press Enter to continue</b></p>`;
+  return '';
+}
+
+const canvas = $('c'), g = canvas.getContext('2d');
+const TIER = { 3: '#5ec8e5', 4: '#6fd68a', 5: '#d6e06a', 6: '#f2b45a', 7: '#ee7f5c', 8: '#e0577f' };
+
+// Speed of the Word being typed; null until it has two gaps.
+function liveWpm() {
+  const f = S.focus; if (!f || f.gaps.length < 2 || f.dirty) return null;
+  const total = f.gaps.reduce((a, b) => a + b, 0), since = now - f.last, mean = total / f.gaps.length;
+  const n = f.gaps.length + (since > mean ? 1 : 0), t = total + (since > mean ? since : 0);   // a stall pulls it down
+  return 12000 * n / t;
+}
+let needle = 1;
+const guideNow = () => Charge.guide(S.charge, S.cfg.measure, S.cfg, Proto.targetWpm(S));
+const flashColour = () => S.verdictT > 0 && S.verdict ? VERDICT[S.verdict][0] : null;
+const topNow = () => Charge.ceiling(Charge.heldRate(S.charge), S.cfg);
+
+function lookNeedle(cx, cy, u) {
+  const gd = guideNow(), live = liveWpm(), R = 3.2 * u, y = cy + 1.1 * u;
+  // Angle: 0.5x to 1.5x of the speed asked for, across the lower half circle.
+  const ang = ratio => Math.PI * (1 - (Math.max(0.5, Math.min(1.5, ratio)) - 0.5));
+  const target = live && gd.ref ? live / gd.ref : (S.verdictT > 0 && gd.ref && S.lastWpm ? S.lastWpm / gd.ref : needle);
+  needle += (target - needle) * 0.18;
+  g.lineWidth = 2; g.strokeStyle = '#3a4356'; g.beginPath(); g.arc(cx, y, R, 0, Math.PI); g.stroke();
+  if (gd.lo !== null) {
+    const a = ang(gd.lo / gd.ref), b = ang((gd.hi ?? gd.ref * 1.5) / gd.ref);
+    g.fillStyle = 'rgba(111,224,138,.18)'; g.beginPath(); g.moveTo(cx, y); g.arc(cx, y, R, Math.min(a, b), Math.max(a, b)); g.fill();
+  }
+  if (S.cfg.measure !== 'even') {
+    const a = ang(needle);
+    g.strokeStyle = flashColour() || '#e6e6e6'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 0.35, y + Math.sin(a) * R * 0.35); g.lineTo(cx + Math.cos(a) * R * 0.97, y + Math.sin(a) * R * 0.97); g.stroke();
+  }
+  g.lineWidth = 6; g.strokeStyle = '#20262f'; g.beginPath(); g.arc(cx, y, R + 8, 0, Math.PI); g.stroke();
+  g.strokeStyle = '#ffd76a'; g.beginPath(); g.arc(cx, y, R + 8, Math.PI - Math.PI * Proto.charge(S), Math.PI); g.stroke();
+  const a = Math.PI * (1 - topNow()); g.lineWidth = 2; g.strokeStyle = '#a8aeb8'; g.beginPath(); g.moveTo(cx + Math.cos(a) * (R + 2), y + Math.sin(a) * (R + 2)); g.lineTo(cx + Math.cos(a) * (R + 15), y + Math.sin(a) * (R + 15)); g.stroke();
+}
+
+function chargeBar(x, y, w, h) {
+  g.fillStyle = '#20262f'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#ffd76a'; g.fillRect(x, y, w * Proto.charge(S), h);
+  g.fillStyle = '#a8aeb8'; g.fillRect(x + w * topNow() - 1, y - 2, 2, h + 4);
+  const c = flashColour(); if (c) { g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(x - 2, y - 2, w + 4, h + 4); }
+}
+
+// Drawn after the Word, on the Focused Enemy.
+function lookPacer(x, y, w, fs) {
+  const f = S.focus, gd = guideNow(); if (!f || !gd.ref || S.cfg.measure === 'even') return;
+  const cw = g.measureText('m').width, x0 = x - cw * w.length / 2, by = y + fs * 0.72;
+  const dt = f.start === null ? 0 : (now - f.start) / 1000;
+  const pos = wpm => Math.min(w.length, (f.start === null ? 0 : 1) + dt * wpm / 12);
+  g.fillStyle = '#2a3140'; g.fillRect(x0, by, cw * w.length, 4);
+  if (gd.lo !== null && f.start !== null) {
+    const a = pos(gd.lo), b = gd.hi ? pos(gd.hi) : w.length;
+    g.fillStyle = 'rgba(111,224,138,.55)'; g.fillRect(x0 + a * cw, by, Math.max(0, b - a) * cw, 4);
+  }
+  g.fillStyle = '#e6e6e6'; g.fillRect(x0 + pos(gd.ref) * cw - 1.5, by - 2, 3, 8);
+  g.fillStyle = f.dirty ? '#ff5c5c' : '#6fe08a'; g.fillRect(x0, by + 6, cw * f.k, 2);
+}
+
+function lookRing(cx, cy, u) {
+  const r = Proto.reach(Proto.charge(S)) * u, c = flashColour();
+  g.strokeStyle = c || '#ffd76a'; g.globalAlpha = c ? 0.25 + 0.45 * Math.max(0, S.verdictT) : 0.22; g.lineWidth = c ? 2 + 3 * Math.max(0, S.verdictT) : 2;
+  g.beginPath(); g.arc(cx, cy, r, 0, 2 * Math.PI); g.stroke(); g.globalAlpha = 1;
+}
+
+function lookTape(W, H) {
+  const gd = guideNow(), live = liveWpm() ?? (S.verdictT > 0 ? S.lastWpm : null);
+  const w = Math.min(420, W - 40), x = (W - w) / 2, y = H - 40, max = S.cfg.pace * 2.5, px = v => x + Math.min(1, v / max) * w;
+  g.fillStyle = '#20262f'; g.fillRect(x, y, w, 6);
+  if (gd.lo !== null) { g.fillStyle = 'rgba(111,224,138,.45)'; g.fillRect(px(gd.lo), y - 3, px(gd.hi ?? max) - px(gd.lo), 12); }
+  if (live) { g.fillStyle = flashColour() || '#e6e6e6'; g.fillRect(px(live) - 2, y - 6, 4, 18); }
+  chargeBar(x, y + 18, w, 10);
+}
+
+function draw() {
+  const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (canvas.width !== Math.round(r.width * d)) canvas.width = Math.round(r.width * d);
+  if (canvas.height !== Math.round(r.height * d)) canvas.height = Math.round(r.height * d);
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height);
+  const u = r.height / Proto.VIEW_H, cx = r.width / 2, cy = r.height / 2;
+  S.aspect = r.width / r.height;
+  g.fillStyle = '#2a3140';
+  for (let x = cx % (2 * u); x < r.width; x += 2 * u) for (let y = cy % (2 * u); y < r.height; y += 2 * u) g.fillRect(x - 1, y - 1, 2, 2);
+  // Gauges go under the Enemies, so no Word is ever hidden by them.
+  if (variant === 'C') lookRing(cx, cy, u);
+  if (variant === 'A') lookNeedle(cx, cy, u);
+  // The range circle, while a freeze or push back Power Enemy is alive.
+  const ranged = S.enemies.find(e => e.power === 'freeze' || e.power === 'push');
+  if (ranged) {
+    g.beginPath(); g.arc(cx, cy, Proto.reach(Proto.charge(S)) * u, 0, 2 * Math.PI);
+    if (S.cfg.circle === 'disc') { g.fillStyle = POWER[ranged.power][1]; g.globalAlpha = 0.07; g.fill(); }
+    else { g.strokeStyle = POWER[ranged.power][1]; g.globalAlpha = 0.45; g.lineWidth = 1.5; g.setLineDash([6, 8]); g.stroke(); g.setLineDash([]); }
+    g.globalAlpha = 1;
+  }
+  g.fillStyle = '#f5f5f5'; g.globalAlpha = S.grace > 0 && Math.floor(S.grace * 8) % 2 ? 0.3 : 1;
+  g.fillRect(cx - 0.7 * u, cy - 0.7 * u, 1.4 * u, 1.4 * u); g.globalAlpha = 1;
+  if (variant === 'B') chargeBar(cx - 2 * u, cy + 1.2 * u, 4 * u, 6);
+  for (const f of S.fx) {
+    if (f.ring) { g.strokeStyle = POWER[f.power][1]; g.globalAlpha = f.t / f.max; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, f.ring * u * (1 - 0.5 * f.t / f.max), 0, 2 * Math.PI); g.stroke(); g.globalAlpha = 1; }
+    else { g.strokeStyle = '#4aa3ff'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + f.x * u, cy + f.y * u); g.stroke(); }
+  }
+  const fs = Math.max(15, 0.9 * u);
+  const list = [...S.enemies].sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y));
+  for (const e of list) {
+    const x = cx + e.x * u, y = cy + e.y * u, h = e.size * u / 2;
+    g.fillStyle = e.frozen > 0 ? '#9fe8ff' : TIER[e.tier];
+    if (e.kind === 'ord') g.fillRect(x - h, y - h, 2 * h, 2 * h);
+    else {
+      const n = e.kind === 'mini' ? 4 : 6;
+      for (const [scale, col] of [[1.15, g.fillStyle], [0.55, '#ffffff55']]) {
+        g.fillStyle = col; g.beginPath();
+        for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * h * scale, y + Math.sin(a) * h * scale); }
+        g.fill();
+      }
+    }
+    if (e.power) {
+      const [sym, col] = POWER[e.power], pulse = 5 + 3 * Math.sin(now / 130);
+      g.strokeStyle = col; g.lineWidth = 2.5; g.strokeRect(x - h - pulse, y - h - pulse, 2 * h + 2 * pulse, 2 * h + 2 * pulse);
+      g.fillStyle = '#0e1117'; g.font = `bold ${Math.round(h * 1.4)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sym, x, y + 1); g.textAlign = 'left';
+    }
+    g.font = `${fs}px ui-monospace, monospace`; g.textBaseline = 'middle';
+    const focused = S.focus && S.focus.enemy === e.id;
+    e.words.slice(0, 3).forEach((w, i) => {
+      const wy = y + h + (0.7 + i * 1.1) * u + (i && focused && variant === 'B' ? 8 : 0);
+      drawWord(w, x, wy, i === 0 && focused ? S.focus : null, i ? 0.55 : 1, fs);
+      if (i === 0 && focused && variant === 'B') lookPacer(x, wy, w, fs);
+    });
+    if (focused) { g.strokeStyle = '#e6e6e6'; g.lineWidth = 2; g.strokeRect(x - h - 6, y - h - 6, 2 * h + 12, 2 * h + 12); }
+  }
+  if (variant === 'D') lookTape(r.width, r.height);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (S.flashT > 0 && S.phase === 'play') { g.fillStyle = '#ffd76a'; g.font = '18px system-ui'; g.fillText(S.flash, cx, cy - 1.8 * u); }
+  g.textAlign = 'left';
+}
+
+function drawWord(w, x, y, f, alpha, fs) {
+  const cw = g.measureText('m').width, x0 = x - cw * w.length / 2;
+  g.globalAlpha = alpha;
+  g.fillStyle = 'rgba(14,17,23,0.6)'; g.fillRect(x0 - 4, y - fs * 0.62, cw * w.length + 8, fs * 1.24);
+  [...w].forEach((ch, i) => {
+    g.fillStyle = f && i < f.k ? '#6fe08a' : f && f.bad && i === f.k ? '#ff5c5c' : '#e6e6e6';
+    g.fillText(ch, x0 + i * cw, y);
+  });
+  g.globalAlpha = 1;
+}
+
+function stateText() {
+  const seg = S.segments[S.seg].type;
+  const part = seg === 'wave' ? 'Wave ' + Proto.waveNo(S) + ' of 3' : seg === 'breather' ? 'Breather' : 'Boss';
+  let text = `Tier ${S.tier} · ${part}\nLives ${'■'.repeat(Math.max(0, S.lives))}${'□'.repeat(S.maxLives - Math.max(0, S.lives))}\nPoints ${S.points} · Streak ${S.streak}${S.double > 0 ? `\nDouble Points ${S.double.toFixed(0)} s` : ''}`;
+  if ($('k-numbers').checked) {
+    const r = Charge.heldRate(S.charge), gd = guideNow(), c = Proto.charge(S);
+    text += `\n\nCharge ${pct(c)} of ${pct(topNow())} ceiling\nHeld speed ${r ? r.toFixed(0) + ' wpm' : '–'}\nAsked ${gd.lo ? gd.lo.toFixed(0) + (gd.hi ? '–' + gd.hi.toFixed(0) : '+') + ' wpm' : S.cfg.measure === 'even' ? 'even keys' : '–'}\nLast Word ${S.charge.log.length ? S.charge.log.at(-1).wpm.toFixed(0) + ' wpm, ' + (S.charge.m[S.cfg.measure].last ?? '') : '–'}\nRound pace ${Proto.targetWpm(S).toFixed(0)} wpm\nReach ${Proto.reach(c).toFixed(1)} · Double ${Proto.doubleFor(c).toFixed(0)} s`;
+  }
+  return text;
+}
+
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(0.1, Math.max(0, (t - last) / 1000)); last = t; now = performance.now();
+  if (started && !paused) Proto.step(S, dt);
+  if (started && !S.recorded && (S.phase === 'over' || S.phase === 'won')) { S.recorded = true; results.push(measureTable()); }
+  draw();
+  $('state').textContent = stateText();
+  const html = overlayHtml();
+  if (html !== shown) { shown = html; $('box').innerHTML = html; $('overlay').style.display = html ? 'flex' : 'none'; }
+  requestAnimationFrame(frame);
+}
+restart();
+setVariant(variant);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

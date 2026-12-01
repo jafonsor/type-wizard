@@ -1,0 +1,720 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Ticket "HUD and Round screens" (.scratch/fun-mechanics). Not game code.
+     Question: what do the screens of a Round show, and where?
+     Three layouts (?v=A|B|C) and the owner's picks from them (?v=D) of every screen (?s=play|bomb|outpost|hangar|start|summary|win) over one fake field.
+     Edit template.html, run build.py, double-click index.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE: HUD and Round screens</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font: 13px/1.4 system-ui, sans-serif; color: #dde; }
+  body { display: flex; flex-direction: column; }
+  main { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; image-rendering: pixelated; }
+  main { overflow: hidden; }
+  footer { background: #f4f4f4; color: #111; padding: 6px 10px; display: flex; flex-direction: column; gap: 5px; border-top: 3px solid #ffcc33; }
+  .row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .row span.sep { color: #bbb; margin: 0 4px; }
+  button { font: inherit; border: 1px solid #bbb; background: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; color: #111; }
+  button.on { background: #222; color: #fff; }
+  #name { min-width: 150px; text-align: center; }
+  #note { color: #444; }
+</style>
+</head>
+<body>
+<main id="main"><canvas id="c"></canvas></main>
+<footer id="foot">
+  <div class="row" id="r1"></div>
+  <div class="row" id="r2"></div>
+  <div id="note"></div>
+</footer>
+<script>
+const FONT = {"!":"0 0 18 18 18 18 18 18 18 0 18 18 0 0 0 0","\"":"0 66 66 66 66 0 0 0 0 0 0 0 0 0 0 0","#":"0 0 6c 6c fe 6c 6c 6c 6c fe 6c 6c 0 0 0 0","$":"0 10 7e d0 d0 d0 7c 16 16 16 16 fc 10 0 0 0","%":"0 0 6 66 6c c 18 18 30 36 66 60 0 0 0 0","&":"0 0 38 6c 6c 6c 38 70 da cc cc 7a 0 0 0 0","'":"0 18 18 18 18 0 0 0 0 0 0 0 0 0 0 0","(":"0 e 18 30 30 60 60 60 60 30 30 18 e 0 0 0",")":"0 70 18 c c 6 6 6 6 c c 18 70 0 0 0","*":"0 0 0 0 66 3c 18 ff 18 3c 66 0 0 0 0 0","+":"0 0 0 0 0 18 18 7e 18 18 0 0 0 0 0 0",",":"0 0 0 0 0 0 0 0 0 0 18 18 30 0 0 0","-":"0 0 0 0 0 0 0 7e 0 0 0 0 0 0 0 0",".":"0 0 0 0 0 0 0 0 0 0 18 18 0 0 0 0","/":"0 6 6 c c 18 18 30 30 60 60 c0 c0 0 0 0","0":"0 0 7c c6 c6 ce de f6 e6 c6 c6 7c 0 0 0 0","1":"0 0 18 38 78 58 18 18 18 18 18 7e 0 0 0 0","2":"0 0 7c c6 6 6 c 18 30 60 c6 fe 0 0 0 0","3":"0 0 7c c6 6 6 3c 6 6 6 c6 7c 0 0 0 0","4":"0 0 c0 c0 cc cc cc cc fe c c c 0 0 0 0","5":"0 0 fe c6 c0 c0 fc 6 6 6 c6 7c 0 0 0 0","6":"0 0 7c c6 c0 c0 fc c6 c6 c6 c6 7c 0 0 0 0","7":"0 0 fe c6 6 6 c 18 30 30 30 30 0 0 0 0","8":"0 0 7c c6 c6 c6 7c c6 c6 c6 c6 7c 0 0 0 0","9":"0 0 7c c6 c6 c6 c6 7e 6 6 c6 7c 0 0 0 0",":":"0 0 0 0 0 18 18 0 0 0 18 18 0 0 0 0",";":"0 0 0 0 0 18 18 0 0 0 18 18 30 0 0 0","<":"0 0 6 c 18 30 60 60 30 18 c 6 0 0 0 0","=":"0 0 0 0 0 7e 0 0 7e 0 0 0 0 0 0 0",">":"0 0 60 30 18 c 6 6 c 18 30 60 0 0 0 0","?":"0 0 7c c6 6 c 18 30 30 0 30 30 0 0 0 0","@":"0 0 0 7c c2 da da da da de c0 7c 0 0 0 0","A":"0 0 7c c6 c6 c6 fe c6 c6 c6 c6 c6 0 0 0 0","B":"0 0 fc c6 c6 c6 fc c6 c6 c6 c6 fc 0 0 0 0","C":"0 0 7e c0 c0 c0 c0 c0 c0 c0 c0 7e 0 0 0 0","D":"0 0 fc c6 c6 c6 c6 c6 c6 c6 c6 fc 0 0 0 0","E":"0 0 7e c0 c0 c0 f8 c0 c0 c0 c0 7e 0 0 0 0","F":"0 0 7e c0 c0 c0 f8 c0 c0 c0 c0 c0 0 0 0 0","G":"0 0 7e c0 c0 c0 de c6 c6 c6 c6 7e 0 0 0 0","H":"0 0 c6 c6 c6 c6 fe c6 c6 c6 c6 c6 0 0 0 0","I":"0 0 7e 18 18 18 18 18 18 18 18 7e 0 0 0 0","J":"0 0 7e 18 18 18 18 18 18 18 18 f0 0 0 0 0","K":"0 0 c6 c6 c6 cc f8 cc c6 c6 c6 c6 0 0 0 0","L":"0 0 c0 c0 c0 c0 c0 c0 c0 c0 c0 7e 0 0 0 0","M":"0 0 c6 ee fe d6 c6 c6 c6 c6 c6 c6 0 0 0 0","N":"0 0 c6 c6 e6 e6 d6 d6 ce ce c6 c6 0 0 0 0","O":"0 0 7c c6 c6 c6 c6 c6 c6 c6 c6 7c 0 0 0 0","P":"0 0 fc c6 c6 c6 fc c0 c0 c0 c0 c0 0 0 0 0","Q":"0 0 7c c6 c6 c6 c6 c6 c6 d6 d6 7c 18 c 0 0","R":"0 0 fc c6 c6 c6 fc c6 c6 c6 c6 c6 0 0 0 0","S":"0 0 7e c0 c0 c0 7c 6 6 6 6 fc 0 0 0 0","T":"0 0 ff 18 18 18 18 18 18 18 18 18 0 0 0 0","U":"0 0 c6 c6 c6 c6 c6 c6 c6 c6 c6 7e 0 0 0 0","V":"0 0 c6 c6 c6 c6 c6 c6 c6 6c 38 10 0 0 0 0","W":"0 0 c6 c6 c6 c6 c6 c6 d6 fe ee c6 0 0 0 0","X":"0 0 c6 c6 c6 6c 38 6c c6 c6 c6 c6 0 0 0 0","Y":"0 0 c6 c6 c6 c6 7e 6 6 6 6 fc 0 0 0 0","Z":"0 0 fe 6 6 c 18 30 60 c0 c0 fe 0 0 0 0","[":"0 3e 30 30 30 30 30 30 30 30 30 30 3e 0 0 0","\\":"0 c0 c0 60 60 30 30 18 18 c c 6 6 0 0 0","]":"0 7c c c c c c c c c c c 7c 0 0 0","^":"0 10 38 6c c6 0 0 0 0 0 0 0 0 0 0 0","_":"0 0 0 0 0 0 0 0 0 0 0 0 0 0 fe 0","`":"0 30 18 c 0 0 0 0 0 0 0 0 0 0 0 0","a":"0 0 0 0 0 7c 6 7e c6 c6 c6 7e 0 0 0 0","b":"0 0 c0 c0 c0 fc c6 c6 c6 c6 c6 fc 0 0 0 0","c":"0 0 0 0 0 7e c0 c0 c0 c0 c0 7e 0 0 0 0","d":"0 0 6 6 6 7e c6 c6 c6 c6 c6 7e 0 0 0 0","e":"0 0 0 0 0 7e c6 c6 fe c0 c0 7e 0 0 0 0","f":"0 0 1e 30 30 30 7c 30 30 30 30 30 0 0 0 0","g":"0 0 0 0 0 7e c6 c6 c6 c6 c6 7c 6 6 fc 0","h":"0 0 c0 c0 c0 fc c6 c6 c6 c6 c6 c6 0 0 0 0","i":"0 0 18 18 0 38 18 18 18 18 18 1c 0 0 0 0","j":"0 0 18 18 0 18 18 18 18 18 18 18 18 18 70 0","k":"0 0 c0 c0 c0 cc d8 f0 f0 d8 cc c6 0 0 0 0","l":"0 0 30 30 30 30 30 30 30 30 30 1c 0 0 0 0","m":"0 0 0 0 0 ec d6 d6 d6 d6 c6 c6 0 0 0 0","n":"0 0 0 0 0 fc c6 c6 c6 c6 c6 c6 0 0 0 0","o":"0 0 0 0 0 7c c6 c6 c6 c6 c6 7c 0 0 0 0","p":"0 0 0 0 0 fc c6 c6 c6 c6 c6 fc c0 c0 c0 0","q":"0 0 0 0 0 7e c6 c6 c6 c6 c6 7e 6 6 6 0","r":"0 0 0 0 0 7e c6 c0 c0 c0 c0 c0 0 0 0 0","s":"0 0 0 0 0 7e c0 c0 7c 6 6 fc 0 0 0 0","t":"0 0 30 30 30 7c 30 30 30 30 30 1e 0 0 0 0","u":"0 0 0 0 0 c6 c6 c6 c6 c6 c6 7e 0 0 0 0","v":"0 0 0 0 0 c6 c6 c6 c6 6c 38 10 0 0 0 0","w":"0 0 0 0 0 c6 c6 d6 d6 d6 d6 6e 0 0 0 0","x":"0 0 0 0 0 c6 6c 38 38 6c c6 c6 0 0 0 0","y":"0 0 0 0 0 c6 c6 c6 c6 c6 c6 7e 6 6 fc 0","z":"0 0 0 0 0 fe 6 c 18 30 60 fe 0 0 0 0","{":"0 e 18 18 18 18 70 70 18 18 18 18 e 0 0 0","|":"0 18 18 18 18 18 18 18 18 18 18 18 18 0 0 0","}":"0 70 18 18 18 18 e e 18 18 18 18 70 0 0 0","~":"0 0 0 0 0 0 32 7e 4c 0 0 0 0 0 0 0"};
+const WORDS = {"3":["yam","sac","red","sum","sly","wet","zoo","cop","fed","ram","per","vat","box","way","gob","oaf","cur","amp","ins","ink","beg","boy","cam","get","led","ode","ken","win","dub","don","gem","pay","rat","gun","goo","jar","bog","pea","met","tee","ups","log","imp","bid","dry","wok","era","ape","dos","boo","big","dim","fad","rig","sky","fly","gal","rib","far","cub","paw","buy","ale","few","rot","elf","ear","tug","elm","axe","ago","pin","par","fur","fix","chi","ton","pit","vow","out","rye","keg","cot","pet","fin","nip","jet","cox","cue","use","tap","bye","tie","yet","web","jaw","hag","ebb","but","own","ate","wry","dip","job","dab","rut","ugh","bus","fro","act","pod","gel","rag","ilk","kit","moo","awe","pus","sic","tea","kin","nit","gum","you","bee","tab","bug","vex","ray","the","pig","bin","pun","gab","arm","wit","zip","tag","mat","map","raw","sin","all","mod","caw","gay","see","its","sit","ran","hug","bow","dye","end","dog","eel","bop","pup","six","sir","huh","cob","tot","toe","lit","rub","day","dig","pew","shy","tow","fry","two","hid","fun","cog","vet","add","fir","bag","peg","hoe","flu","ice","lad","odd","bat","lax","due","age","mom","bay","nay","gym","aid","our","fit","rue","wow","sob","ark","pal","ohs","one","bib","hew","now","joy","ask","sow","hog","icy","hut","fan","mow","rob","bob","urn","coy","rug","nut","mud","col","pas","jug","woe","top","who","opt","pry","dad","nod","art","nun","inn","did","nil","hot","bad","van","sew","fib","bed","con","lop","ohm","man","net","nap","dew","wed","fen","wad","ads","lot","duo","fee","saw","cad","doe","pro","say","fez","hat","lob","too","gag","gnu","her","owe","gas","how","hue","mop","won","eve","cat","dam","his","ban","tan","vie","hip","set","tub","bar","mar","ten","gee","spa","woo","wee","lap","jog","had","wax","rap","hub","gin","aim"],"4":["nods","doth","hunk","jell","eddy","onto","moss","sine","gong","tube","maim","rapt","dirt","cops","cogs","fume","wolf","aunt","park","rums","boor","wool","tens","dens","heir","file","tees","rote","gulp","brew","cube","folk","flow","busy","come","gods","boom","mint","bank","moor","bask","maps","male","jerk","skit","wilt","moth","sown","rush","bust","robs","cool","unit","gown","moms","oral","lain","dent","loom","limb","seam","zips","teed","name","meat","vice","cuts","dips","duff","gems","chum","dots","lion","jute","lyre","blur","wave","tall","wasp","talk","gone","rear","nuns","chew","toll","eked","slow","zinc","vats","wire","dusk","snug","gold","wigs","duty","more","geed","lets","wean","malt","bush","hove","nape","figs","star","tuba","dogs","pail","pays","hush","tuft","gibe","curd","akin","haze","tops","ills","cued","gash","mule","wind","woks","sofa","muck","blog","poem","urns","neck","ball","chop","whip","gait","wisp","lags","palm","bull","nova","doze","pork","vise","yeti","seal","lilt","line","kilo","sled","base","slid","scar","dike","very","died","vane","toys","miss","silt","pomp","pane","step","rang","glen","dare","fern","fund","fame","chug","burr","ores","sent","oafs","ploy","lint","leer","hazy","thaw","faze","ohms","soda","deed","much","best","lock","bulb","morn","atom","gate","axle","zeta","fled","talc","honk","foil","good","keel","rays","zoos","sang","blab","sake","whiz","hour","alto","bird","pelt","span","tape","wart","dins","dams","eyes","reek","bogs","solo","lift","lame","vied","bars","able","pops","sues","ekes","jays","offs","pair","toss","love","burp","gave","swig","wars","well","lull","yowl","shop","weld","rosy","twos","nigh","gist","hare","caps","dost","cull","quiz","real","city","spew","bait","hits","door","rows","duly","dish","ever","gift","abet","clot","beer","etch","laud","ream","prom","inch","runt","furs","pros","help","rich","tent","pony","okra","coma","guns","work","weep","begs","weed","buoy","move","mope","mans","dims","vary","cuff","earn","opal","upon","hilt","coat","cues","worm","sway","germ","tins","calk","oval","gobs","tugs","lush","dumb"],"5":["brews","chewy","creed","armed","seems","crest","peace","tours","hover","gouge","inner","topaz","aorta","flogs","tabby","argue","mimic","abide","gruel","vicar","galls","stray","naval","windy","money","venom","grape","beech","arbor","avert","ample","gourd","lumpy","fuels","mouse","shave","fumed","bribe","wider","wipes","sixty","mamas","stunk","board","apron","lauds","truce","alloy","flint","three","allot","users","spite","plaza","roams","wings","bloom","spank","actor","wiser","grimy","tacos","calks","ovals","mango","canny","hazel","peter","areas","there","aired","sport","cheek","rants","sluts","silly","awake","shark","expel","model","final","honey","jetty","rages","blurs","surly","pitch","wreck","swish","blink","fiber","wound","fires","rhyme","mitts","muddy","paint","barge","balds","whine","weeps","wheel","treat","slier","mucks","brave","diked","crony","rifer","pique","shape","eking","radar","shady","waged","sandy","ratty","fewer","droll","favor","gangs","balks","cleat","holed","rides","yodel","tills","teach","rugby","moped","thick","grief","medal","other","glide","saved","cheep","idiom","throw","drawl","fussy","tweet","costs","ruler","rinks","sweat","wrong","reefs","tests","poach","demon","bikes","vices","fakes","flame","desks","piled","avows","upset","parch","ahead","shone","trash","carol","doers","cared","noble","motif","phase","foxes","evict","mauls","finch","gains","warns","valid","hates","grand","fiche","honor","optic","mails","solar","duded","dryly","elect","tames","paddy","nails","yokel","slide","haler","covet","smell","pound","legal","blimp","tramp","cooks","nicer","elope","riles","timed","peeks","baths","oaths","sword","flees","abort","caste","peeve","balms","ether","chest","snake","along","close","bolts","erode","lager","pizza","ashes","punks","hints","drums","fleet","siren","tapes","raced","frogs","green","elite","suave","exact","loses","baton","flags","pries","seeds","timid","aided","plain","fatal","stamp","merge","herbs","hands","timer","jells","brags","brood","share","leafs","nifty","depth","fords","churn","booed","spurs","cramp","barns","cluck","tools","rough","apart","eager","buffs","harsh","feast","baron","olive","exits","clump","taboo","laugh","casts","fiver","weedy","yours","raked","drunk","beans","gruff","major","midst","maces","lords","punts","chuck","shots","wilds","thong","enjoy","raves","staid","shyer","paled","salty","style","field"],"6":["listed","chokes","subbed","armpit","feared","adages","slower","befits","method","elopes","purple","mixers","blared","goalie","docked","hoaxes","larvae","scotch","welted","jackal","climbs","manner","busing","glazes","wrongs","tucked","rinsed","vilest","snitch","gargle","jested","amazed","fudges","parity","taxied","cowers","footed","champs","reform","poison","sewing","wholes","slogan","pulped","formal","dearer","causal","splash","debuts","pilled","shapes","tufted","spayed","softly","stolid","suntan","bossed","throat","roamed","harden","cheese","pathos","lucked","buffer","carols","wanner","ordeal","cutest","furrow","beards","bayous","habits","daises","babies","coking","cuffed","higher","seaman","ratify","teapot","threat","heifer","emails","salads","faiths","deceit","bellow","fibers","cooked","speaks","muzzle","salves","savage","mangle","blames","loping","marker","pastor","clover","appall","relate","exempt","budget","zodiac","stalks","remiss","thinks","cuddly","fiscal","locker","warmly","yogurt","rarely","whines","fatten","earths","muffle","belted","thence","trails","diesel","lately","moused","vetoes","holing","bucked","teller","grotto","petals","skunks","blotch","vastly","airing","arouse","secret","uptake","sloths","subdue","nimbly","submit","goblin","pieced","camels","sleeps","saying","loaded","toasts","flying","smelts","ciders","plumps","ceased","vetoed","cocoon","trusty","tassel","faints","raises","piston","despot","lanced","delete","tombed","truths","judged","obeyed","toxins","errand","ratted","onsets","mingle","impels","fright","growls","maxima","coughs","actors","ironic","shined","dazing","milled","scenes","fusses","towels","taming","oceans","traits","lacing","galled","tokens","member","kilned","replay","unable","wining","callus","drafts","hissed","claret","jockey","fought","shouts","cannot","impact","sexing","decked","panned","cashes","behalf","barbed","wicked","ladled","impale","doubly","bakers","spends","eights","mature","yearly","banked","wryest","hassle","asleep","hazels","ranges","signed","belied","wishes","braver","deacon","battle","tallow","defter","effort","antler","pearls","incite","wizard","common","gooses","boomed","embers","boosts","cleric","ingest","jailed","digest","sparer","covers","levity","update","wagons","sudden","pranks","cradle","gauges","briefs","drinks","powers","perils","auburn","blimps","pistol","muster","plates","epochs","unites","dainty","badder","hearse","madmen","admire","leaded","sheikh","return","taxing","whiled","limits","whites","haling","cozies","cousin","dubbed","iciest","cheeks","gotten","indoor","roster","koalas","lentil","guinea","camera","ignite","basing","jobbed","carded","laughs","though","dreary","tunics"],"7":["nudging","forward","marbles","blindly","brimmed","sniffle","jamming","wannest","obelisk","entropy","bovines","collate","optical","spirals","freeway","idyllic","troupes","trading","bobsled","strange","finally","legumes","eclipse","mousses","mannish","tabling","triples","twinkle","grouchy","sparing","giggles","jaywalk","admiral","imports","revives","octaves","crumbly","toffees","infects","perched","aquatic","murders","modesty","product","overall","scented","resigns","mistier","modular","peacock","grouses","yellows","huskily","truffle","winners","goggles","relates","bisects","carnage","wriggle","sloshed","resumed","hateful","airmail","burring","options","pertain","shadows","stimuli","hunters","collect","pulsate","mission","deflate","contend","cocoons","rescind","chilled","anomaly","panning","shaming","fattens","getaway","felling","senates","genital","creates","collide","earring","saddest","patrols","sequins","smokers","gumdrop","sobbing","sisters","quorums","crudest","seceded","brusque","parsley","mangoes","loafing","spiking","workman","wittier","expends","matrons","aimless","quavers","surmise","barrier","foolish","jellied","refuels","thicket","stellar","rattles","impulse","benched","usually","breezes","mortify","defiant","canning","moldier","feasted","golfing","hamster","dollies","sleeked","whimper","bananas","rummest","requiem","sundown","adheres","efforts","tidiest","hideous","butcher","balding","pansies","harping","coursed","armored","rashest","extends","setters","nagging","numeral","machine","assault","brushed","glances","nebulae","lathing","pollute","bribing","tingles","pleaded","goulash","ecstasy","swathed","heifers","erected","wagging","mystics","caravan","godlike","stapled","stigmas","hording","freshen","koshers","flashes","lynches","prefabs","mutated","provoke","inhuman","warhead","binding","hearsay","blunder","bugling","pebbles","larking","scaling","roaring","defunct","pinking","twelfth","invited","marcher","ginning","fondles","midways","splices","nibbles","unnerve","lagoons","scatter","disdain","bestows","assured","livable","wayward","bequest","renders","frankly","polygon","blanket","rescues","venture","pokiest","zombies","darting","terrace","chagrin","placard","entwine","correct","almonds","millers","chewing","aspires","writers","coached","hothead","portico","crowing","regular","drunken","bedside","poising","fingers","minnows","fitness","snapped","alcoves","lingers","century","noisier","placate","coinage","meeting","jailing","perturb","density","ceasing","versing","include","italics","plodded","sulkies","gloated","tufting","insider","nominal","reelect","gallant","yearned","painted","surgeon","whisker","endowed","manhood","peanuts","weasels","magenta","gaining","bushing","bridged","apostle","damages","precise","buckets","marshes","skewing","similar","scarier","shocked","intends","bellboy","cinches","dropped","settler","license","curving","mangled","sheriff","charger","fifties","unpacks","convene","fleeced","hopping","stalked","exiting"],"8":["spongier","glamours","starting","separate","drafting","reliably","skimpier","tobaccos","domestic","powerful","liquored","slotting","piloting","synapses","sheriffs","powering","particle","medicate","mimicked","beckoned","deducted","ordinary","classify","bedrocks","dictator","enforces","district","swindler","robuster","legacies","spending","sketches","equalize","surgeons","currency","roughens","stodgier","trophies","snoozing","poachers","creating","evermore","littered","bronzing","reversed","skylight","wordings","dribbles","foraying","absented","stumbled","electors","chillier","glossary","spacious","pinching","cottoned","hoodwink","tutoring","deposits","moreover","condones","averages","sanction","unfairer","archways","hosteled","toboggan","unionize","umpiring","savaging","skimping","pelicans","inhumane","defender","passions","squarely","breather","millions","termites","squatter","interred","abridged","circular","widening","stagnate","trendies","sameness","blotched","familiar","portrait","shortens","refugees","chastise","fourteen","desiring","draining","friended","beetling","apposite","ejection","creation","dwellers","toddling","reclined","fortunes","turnouts","mangrove","exchange","placidly","ministry","haystack","mainland","confound","delaying","gossamer","chickens","stinking","buckling","withdrew","recalled","scarfing","workbook","transact","incubate","assesses","candidly","surmises","chuckles","keepsake","joyfully","grassier","branched","appeases","proudest","pulsated","overlook","shoelace","exporter","jubilees","princess","crassest","creeping","somebody","damaging","cordless","superbly","unsigned","earmarks","orphaned","outdoing","stitched","snowfall","fostered","unloaded","supplied","laborers","tutorial","kickback","aspirant","overalls","carrying","spangles","tarrying","thinning","libelous","bulletin","climbers","recitals","producer","tenuring","tempting","bandaged","televise","eminence","epilogue","enchants","leaguing","handfuls","baptizes","linchpin","acquires","endeavor","seashell","overtake","henchmen","dominate","glimmers","thimbles","adhesion","idealize","examines","declares","fortieth","emergent","spoofing","balloted","murderer","hurdling","teamwork","patterns","mothered","prenatal","incurred","dialogue","resolved","legalize","fleetest","scissors","lathered","inverted","capering","forearms","twisting","platters","cyclists","survives","findings","deprived","mildewed","conveyed","bolsters","randomly","resolves","shelters","sculptor","stowaway","rumbling","exceeded","waysides","comedies","relative","fissures","hypnotic","sisterly","sissiest","infrared","inhibits","aromatic","seasonal","renaming","tailspin","dampened","tasseled","lifeless","networks","unsolved","complied","brisking","reserved","contrite","splurged","fretting","mitigate","vibrated","troopers","receipts","ligament","harpists","reverent","pretends","gymnasts","stricken","chainsaw","shriller","barrener","credible","incoming","insignia","shamrock","syndrome","walloped","growling","eloquent","dropping","slackens","memorize","singeing","vaccines","devolved","severing","rebutted","detained","geysered","position","equities","leaflets","castrate","cabarets","backings","lipstick","kindlier","fanfares","recurred","cockiest","glorious","missions","chowders","neutrons","trebling"]};
+</script>
+<script>
+'use strict';
+const cv = document.getElementById('c'), vg = cv.getContext('2d');
+/* two pixel layers: the field is zoomed out one whole step further than the HUD and menus over it */
+const layer = () => { const c = document.createElement('canvas'); return {c, g:c.getContext('2d'), s:1, W:756, H:420, ox:0, oy:0}; };
+const FIELD = layer(), UI = layer();
+let g = FIELD.g;
+const TAU = Math.PI * 2, U = 16;                       // game pixels per world unit
+const STAGE = ['#5ec8e5','#6fd68a','#d6e06a','#f2b45a','#ee7f5c','#e0577f'];
+const stageCol = n => STAGE[(n - 1) % 6];
+const INK = '#e6e6e6', DIM = '#8a93a8', FAINT = '#3a4258', TYPED = '#6fe08a', LOCK = '#ff5c5c', BG = '#0a0c14', PANEL = '#141926', GOLD = '#ffd23f', ORANGE = '#ff8a4c';
+const BLUE = '#4aa3ff';
+const LEVEL = ['#4aa3ff','#6fd68a','#f2b45a','#ff5c9d'];
+const POWER_COL = {life:'#ff7b8a', freeze:'#a9e8ff', push:'#c79bff', double:GOLD};
+const KIND_NAME = {push:'Shockwave', freeze:'Freeze', double:'Jackpot'};
+const SYMBOLS = '!%()+,-./:=?_';
+const PACE = [20,27,34,41,48,55,62,70,78,86,95,105,116,128,142,158,178,200];
+const MINIS = [2,3,3,4,4,4,5,5,5,5,5,6,7,7,8,9,10,11];
+const LONG = 'adventure breakfast chemistry dangerous education fantastic furniture invisible knowledge landscape lightning mountains orchestra passenger president telephone treatment vegetable wonderful yesterday'.split(' ');
+const ICON = {
+  life:['..xx...xx..','.xxxx.xxxx.','xxxxxxxxxxx','xxxxxxxxxxx','xxxxxxxxxxx','.xxxxxxxxx.','..xxxxxxx..','...xxxxx...','....xxx....','.....x.....'],
+  hollow:['..xx...xx..','.x..x.x..x.','x....x....x','x.........x','x.........x','.x.......x.','..x.....x..','...x...x...','....x.x....','.....x.....'],
+  freeze:['.....x.....','...x.x.x...','.x..xxx..x.','..x..x..x..','.xxx.x.xxx.','xxxxxxxxxxx','.xxx.x.xxx.','..x..x..x..','.x..xxx..x.','...x.x.x...','.....x.....'],
+  push:['.....x.....','....xxx....','...xxxxx...','..x.....x..','.xx.....xx.','xxx.....xxx','.xx.....xx.','..x.....x..','...xxxxx...','....xxx....','.....x.....'],
+  double:['..........xxxx.','.........x....x','..............x','x...x........x.','.x.x........x..','..x........x...','.x.x......x....','x...x....x.....','.........xxxxxx'],
+  bomb:['........x.x','.......x...','......x....','....xxx....','..xxxxxxx..','.xx.xxxxxx.','.x.xxxxxxx.','.xxxxxxxxx.','.xxxxxxxxx.','..xxxxxxx..','....xxx....'],
+};
+
+/* ---------- pixels: every number below is in game pixels ---------- */
+let W = 756, H = 420, cx = 378, cy = 210, T = 0;
+function use(v){ g = v.g; W = v.W; H = v.H; cx = Math.round(W/2); cy = Math.round(H/2); }
+function paste(v){ vg.imageSmoothingEnabled = false; vg.drawImage(v.c, v.ox, v.oy, v.W*v.s, v.H*v.s); }
+const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+function alpha(a, f){ const o = g.globalAlpha; g.globalAlpha = o * a; f(); g.globalAlpha = o; }
+function plate(x, y, w, h, c){ x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+  if (Math.min(w, h) < 6) return R(x, y, w, h, c);
+  if (Math.min(w, h) < 12){ R(x+1,y,w-2,1,c); R(x,y+1,w,h-2,c); R(x+1,y+h-1,w-2,1,c); return; }
+  R(x+2,y,w-4,1,c); R(x+1,y+1,w-2,1,c); R(x,y+2,w,h-4,c); R(x+1,y+h-2,w-2,1,c); R(x+2,y+h-1,w-4,1,c); }
+function frame(x, y, w, h, c){ R(x+2,y,w-4,1,c); R(x+2,y+h-1,w-4,1,c); R(x,y+2,1,h-4,c); R(x+w-1,y+2,1,h-4,c); R(x+1,y+1,1,1,c); R(x+w-2,y+1,1,1,c); R(x+1,y+h-2,1,1,c); R(x+w-2,y+h-2,1,1,c); }
+const tw = (s, k = 1) => s.length * 8 * k;
+/* y is the middle of the line; align l, c or r */
+function text(s, x, y, c = INK, k = 1, align = 'c'){
+  s = String(s); let left = Math.round(align === 'l' ? x : align === 'r' ? x - tw(s,k) : x - tw(s,k)/2); const top = Math.round(y - 7*k);
+  for (let i = 0; i < s.length; i++){ const rows = FONT[s[i]]; if (!rows) continue; g.fillStyle = typeof c === 'string' ? c : c(i);
+    rows.split(' ').forEach((h, j) => { const bits = parseInt(h, 16); for (let b = 0; b < 8; b++) if (bits >> (7-b) & 1) g.fillRect(left + (i*8+b)*k, top + j*k, k, k); }); }
+}
+function sprite(rows, x, y, c, k = 1){ const n = rows[0].length, l = Math.round(x - n*k/2), t = Math.round(y - rows.length*k/2); g.fillStyle = c;
+  rows.forEach((r, j) => { for (let i = 0; i < n; i++) if (r[i] === 'x') g.fillRect(l+i*k, t+j*k, k, k); }); }
+const ngon = (r, n, rot = 0) => Array.from({length:n}, (_, i) => [r*Math.cos(rot + i*TAU/n), r*Math.sin(rot + i*TAU/n)]);
+function inside(x, y, p){ let r = false; for (let i = 0, j = p.length-1; i < p.length; j = i++){ const [ax,ay] = p[i], [bx,by] = p[j]; if ((ay > y) !== (by > y) && x < (bx-ax)*(y-ay)/(by-ay)+ax) r = !r; } return r; }
+function edgeDist(x, y, p){ return Math.min(...p.map(([ax,ay], i) => { const [bx,by] = p[(i+1)%p.length], dx = bx-ax, dy = by-ay, t = Math.max(0, Math.min(1, ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1))); return Math.hypot(x-ax-t*dx, y-ay-t*dy); })); }
+function poly(ox, oy, p, c, edge){ ox = Math.round(ox); oy = Math.round(oy); const xs = p.map(q => q[0]), ys = p.map(q => q[1]); g.fillStyle = c;
+  for (let i = Math.floor(Math.min(...xs)); i < Math.max(...xs); i++) for (let j = Math.floor(Math.min(...ys)); j < Math.max(...ys); j++)
+    if (inside(i+.5, j+.5, p) && (!edge || edgeDist(i+.5, j+.5, p) < edge)) g.fillRect(ox+i, oy+j, 1, 1); }
+const turn = (p, a) => { a = Math.round(a/(TAU/64))*(TAU/64); const c = Math.cos(a), s = Math.sin(a); return p.map(([x,y]) => [x*c-y*s, x*s+y*c]); };
+function ring(x, y, r, c, s = 2, gap = 8){ const n = Math.max(8, Math.floor(TAU*r/gap)); for (let i = 0; i < n; i++) R(x + Math.round(r*Math.cos(i*TAU/n)/2)*2 - s/2, y + Math.round(r*Math.sin(i*TAU/n)/2)*2 - s/2, s, s, c); }
+function nut(x, y, r = 8){ const h = ngon(r, 6); poly(x, y, h, '#d9dee8'); poly(x, y, h, '#6b7488', 1.6); poly(x, y, ngon(r*.42, 8), BG); }
+function ship(x, y, ang, k = 1){ const s = p => turn(p.map(([a,b]) => [a*U*k, b*U*k]), ang);
+  poly(x, y, s([[1.05,0],[-.7,-.8],[-.3,0],[-.7,.8]]), '#f5f5f5'); poly(x, y, s([[-.42,-.25],[-1,0],[-.42,.25]]), BLUE); poly(x, y, ngon(.19*U*k, 8), BG); }
+function disc(x, y, r, c){ for (let j = Math.max(-r, -y) | 0; j < Math.min(r, H - y); j++){ const half = Math.round(Math.sqrt(Math.max(0, r*r - j*j))); R(x - half, y + j, half*2, 1, c); } }
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+const hash = n => { const s = Math.sin(n*127.1)*43758.5453; return s - Math.floor(s); };
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+/* ---------- the fake round ---------- */
+const UP = [
+  {id:'life',   name:'Maximum Life',   word:'hull',  effect:'+1 Life',        out:3, hmax:2},
+  {id:'grace',  name:'Grace Period',   word:'ward',  effect:'+0.25 s',        out:5, hmax:3},
+  {id:'slow',   name:'Slower Enemies', word:'mire',  effect:'4% slower',      out:5, hmax:3},
+  {id:'points', name:'More Points',    word:'greed', effect:'+20% Points',    out:5, hmax:3},
+];
+const COMETS = [{id:'push', word:'shockwave'}, {id:'freeze', word:'freeze'}, {id:'double', word:'jackpot'}];
+let S, variant = 'D', menuStyle = 'C', lastTargets = [], heading = -TAU/4, aimAt = null, aimScreen = '', screen = 'play', auto = true, forceCaps = false, realCaps = false, chargeLabel = true, history_ = 'played', pixelAdj = 0;
+let targets = [], clicks = [], back = 'start';
+const hangar = {ranks:{life:1, grace:1, slow:0, points:2}, off:{grace:true}, unlocked:{push:true, freeze:true, double:false}, bolts:180};
+const permanent = id => hangar.off[id] ? 0 : hangar.ranks[id];
+
+function newRound(stage = 3){
+  const max = 3 + permanent('life');
+  S = {stage, t:14, foes:[], shots:[], signs:[], fx:[], focus:null, nextId:1, lives:max-1, max, grace:0, flash:0,
+       points:190, shown:190, earned:342, bolts:31, streak:47, longest:52, kills:96, letters:620, keys:668, typos:19, time:150,
+       charge:.45, sticky:.52, hold:0, bombs:1, bombsBought:0, restores:0, ch:null, double:0, freeze:0, bought:{}, comet:{}, mf:null,
+       spawnT:1, botT:.5, minis:0, boss:false, won:false, armed:false};
+  add('plain', {a:-.35, d:150}); add('plain', {a:2.75, d:190}); add('power', {a:-2.5, d:170, power:'double'});
+  add('bolt', {a:2.15, d:175}); add('mini', {a:.5, d:230}); add('comet', {a:-1.2, d:200, kind:'push'});
+}
+const bonus = () => Math.floor(S.streak/10);
+const level = () => Math.min(3, Math.floor(S.sticky*4));
+const wordLen = () => Math.min(8, S.stage + 2);
+function newWord(len){ const used = new Set(S.foes.flatMap(f => f.words.map(w => w[0].toLowerCase()))); const l = WORDS[len]; const free = l.filter(w => !used.has(w[0])); return rnd(free.length ? free : l); }
+function add(type, o = {}){
+  const a = o.a ?? Math.random()*TAU, d = o.d ?? Math.min((W/2+30)/Math.abs(Math.cos(a)), (H/2+30)/Math.abs(Math.sin(a)));
+  const e = {id:S.nextId++, type, x:Math.cos(a)*d, y:Math.sin(a)*d*(o.d ? .75 : 1), k:0, lock:false, frozen:0, speed:15, stage:S.stage, ...o};
+  if (type === 'comet'){ e.kind = o.kind ?? rnd(Object.keys(KIND_NAME)); e.words = [Array.from({length:3+e.id%3}, () => rnd(SYMBOLS)).join('')]; e.speed = 28; }
+  else if (type === 'mini' || type === 'boss'){ const n = type === 'mini' ? 2 : Math.min(15, 4 + S.stage); e.total = n; e.words = []; while (e.words.length < n){ const w = rnd(LONG.filter(w => w.length >= wordLen())); const W_ = w[0].toUpperCase() + w.slice(1); if (!e.words.includes(W_)) e.words.push(W_); } e.speed = type === 'mini' ? 7 : 5; }
+  else { e.words = [newWord(wordLen())]; if (type === 'power') e.power = o.power ?? rnd(Object.keys(POWER_COL)); }
+  S.foes.push(e); return e;
+}
+function gain(e, n){ if (e.type === 'bolt'){ S.bolts += n; hangar.bolts += n; } else { S.points += n; S.earned += n; }
+  for (let i = 0; i < Math.min(8, n); i++) S.signs.push({x:e.x + (i%3-1)*6, y:e.y + Math.floor(i/3)*6, t:-.15 - i*.08, bolt:e.type === 'bolt', v:i === 0 ? n - Math.min(8,n) + 1 : 1}); }
+const award = () => Math.max(1, Math.round((1 + bonus()) * (1 + .2*(permanent('points') + (S.bought.points||0))) * (S.double > 0 ? 2 : 1)));
+function power(kind, x, y, r){
+  S.fx.push({type:'burst', x, y, r:kind === 'life' ? 36 : r, t:0, c:POWER_COL[kind]});
+  if (kind === 'life') S.lives = Math.min(S.max, S.lives + 1);
+  if (kind === 'double') S.double = 7;
+  if (kind === 'freeze'){ S.freeze = 4; for (const f of S.foes) if (Math.hypot(f.x-x, f.y-y) < r) f.frozen = 4; }
+  if (kind === 'push') for (const f of S.foes) if (Math.hypot(f.x-x, f.y-y) < r){ const d = Math.hypot(f.x, f.y) || 1; f.x += f.x/d*96; f.y += f.y/d*96; }
+}
+function complete(e){
+  S.shots.push({x:e.x, y:e.y, t:0}); e.words.shift(); e.k = 0; S.focus = null; S.streak++; S.longest = Math.max(S.longest, S.streak); gain(e, award());
+  if (e.words.length) return;
+  S.kills++; S.foes = S.foes.filter(f => f !== e); S.fx.push({type:'die', x:e.x, y:e.y, t:0, c:colourOf(e)});
+  const lv = level();
+  if (e.type === 'power') power(e.power, 0, 0, [4,7,10,12.5][lv]*U);
+  if (e.type === 'comet' && e.kind) power(e.kind, e.x, e.y, [3,4.5,6,7.5][lv]*U);
+}
+const onScreen = e => Math.abs(e.x) < W/2 - 8 && Math.abs(e.y) < H/2 - 8;
+function type(c){
+  if (screen === 'bomb') return typeBomb(c);
+  let e = S.foes.find(f => f.id === S.focus);
+  if (!e){ e = S.foes.filter(f => f.words[0][0] === c && onScreen(f)).sort((a,b) => Math.hypot(a.x,a.y) - Math.hypot(b.x,b.y))[0]; if (!e) return; S.focus = e.id; e.k = 0; e.lock = false; }
+  S.keys++;
+  if (e.words[0][e.k] === c){ e.k++; e.lock = false; S.letters++; S.charge = Math.min(1, S.charge + 1/(4*.3*PACE[S.stage-1])); if (e.k === e.words[0].length) complete(e); }
+  else { if (!e.lock){ S.typos++; S.streak = 0; } e.lock = true; if (e.type === 'power') e.type = 'plain'; if (e.type === 'comet') e.kind = null; }
+}
+function startBomb(){
+  if (!S.bombs || !S.foes.length) return false;
+  S.bombs--; S.focus = null; const w = new Set(); while (w.size < 10) w.add(rnd(WORDS[3 + Math.floor(Math.random()*6)]));
+  S.ch = {words:[...w], i:0, k:0, t:0, started:false, chars:0}; screen = 'bomb'; ui(); return true;
+}
+const bombWpm = () => S.ch && S.ch.chars > 1 && S.ch.t > .2 ? (S.ch.chars/5) / (S.ch.t/60) : 0;
+const bombShare = () => clamp(bombWpm()/PACE[S.stage-1] - .5);
+const bombRadius = () => 5*U + 21.5*U * bombShare();
+function typeBomb(c){
+  const h = S.ch; S.keys++;
+  if (h.words[h.i][h.k] !== c){ S.typos++; S.streak = 0; return blast(5*U); }
+  h.started = true; h.k++; h.chars++; S.letters++;
+  if (h.k === h.words[h.i].length){ S.streak++; S.longest = Math.max(S.longest, S.streak); h.i++; h.k = 0; if (h.i === 10) blast(bombRadius()); }
+}
+function blast(r){
+  S.fx.push({type:'blast', x:0, y:0, r, t:0});
+  S.foes = S.foes.filter(f => { const hit = f.type !== 'mini' && f.type !== 'boss' && Math.hypot(f.x, f.y) < r; if (hit){ S.fx.push({type:'die', x:f.x, y:f.y, t:0, c:colourOf(f)}); if (f.type !== 'bolt') gain(f, award()); } return !hit; });
+  S.ch = null; screen = 'play'; ui();
+}
+const stageLen = () => S.stage === 1 ? 35 : S.stage < 6 ? 35 + 5*(S.stage-1) : 55;
+function endStage(){ S.foes = []; S.shots = []; S.signs = []; S.shown = S.points; S.focus = null; S.double = S.freeze = 0; S.mf = null;
+  if (S.stage === 18){ S.won = true; screen = 'win'; } else screen = 'outpost'; ui(); }
+function nextStage(){ S.stage++; S.t = 0; S.minis = 0; S.boss = false; S.mf = null; screen = 'play'; ui(); }
+
+function update(dt){
+  T += dt; if (!S) return;
+  S.flash = Math.max(0, S.flash - dt);
+  for (const f of S.fx) f.t += dt / (f.type === 'die' ? .7 : 1.5); S.fx = S.fx.filter(f => f.t < 1);
+  if (screen === 'bomb'){
+    if (S.ch.started) S.ch.t += dt;
+    if (auto && (S.botT -= dt) < 0){ S.botT = .2; typeBomb(S.ch.words[S.ch.i][S.ch.k]); }
+    return;
+  }
+  if (screen !== 'play') return;
+  S.time += dt; S.t += dt; S.grace -= dt; S.double -= dt; S.freeze -= dt;
+  const pace = PACE[S.stage-1]*5/60;
+  S.charge = Math.max(0, S.charge - dt * pace * [.4,.65,.9,1.15][Math.min(3, Math.floor(S.charge*4))] / (4*.3*PACE[S.stage-1]));
+  if (S.charge >= S.sticky){ S.sticky = S.charge; S.hold = 1; } else if ((S.hold -= dt) < 0) S.sticky = Math.max(S.charge, S.sticky - dt*.25);
+  for (const e of [...S.foes]){
+    e.frozen -= dt; if (e.frozen > 0) continue;
+    const d = Math.hypot(e.x, e.y) || 1; e.x -= e.x/d*e.speed*dt; e.y -= e.y/d*e.speed*dt;
+    if (d < (e.type === 'boss' ? 38 : e.type === 'mini' ? 26 : 18) && S.grace <= 0){
+      S.lives--; S.grace = 2; S.flash = .3;
+      if (e.type === 'mini' || e.type === 'boss'){ e.x *= 5; e.y *= 5; } else { S.foes = S.foes.filter(f => f !== e); if (S.focus === e.id) S.focus = null; }
+      if (S.lives <= 0){ screen = 'summary'; S.mf = null; ui(); }
+    }
+  }
+  const len = stageLen();
+  if (S.t < len){
+    if (S.minis < MINIS[S.stage-1] && S.t > len*(S.minis + .6)/(MINIS[S.stage-1] + .4)){ S.minis++; add('mini'); }
+    if ((S.spawnT -= dt) < 0){ S.spawnT = 2.1; if (S.foes.length < 9){ const p = Math.random(); add(p < .08 ? 'comet' : p < .17 ? 'bolt' : p < .26 ? 'power' : 'plain'); } }
+  } else if (!S.boss){ S.boss = true; add('boss'); } else if (!S.foes.length) endStage();
+  if (auto && (S.botT -= dt) < 0){
+    let e = S.foes.find(f => f.id === S.focus);
+    if (!e){ e = S.foes.filter(f => Math.abs(f.x) < W/2-50 && Math.abs(f.y) < H/2-60).sort((a,b) => Math.hypot(a.x,a.y) - Math.hypot(b.x,b.y))[0]; S.botT = .5; }
+    if (e){ type(e.words[0][e.id === S.focus ? e.k : 0]); S.botT = Math.max(S.botT, .13); }
+  }
+  for (const s of S.shots) s.t += dt/.3; S.shots = S.shots.filter(s => s.t < 1);
+  for (const s of S.signs){ s.t += dt; if (s.t >= .75) S.shown = Math.min(S.points, S.shown + (s.bolt ? 0 : s.v)); } S.signs = S.signs.filter(s => s.t < .75);
+}
+
+/* ---------- the field ---------- */
+const colourOf = e => e.type === 'comet' ? (e.kind ? POWER_COL[e.kind] : '#8a8f9c') : stageCol(e.stage);
+function drawFoe(e){
+  const x = cx + e.x, y = cy + e.y, c = colourOf(e), ang = Math.atan2(-e.y, -e.x);
+  if (e.type === 'comet'){ const dx = -Math.cos(ang), dy = -Math.sin(ang); for (let i = 7; i > 0; i--){ const s = Math.max(2, Math.round(6*(1-i/9)))*2; alpha(1-i/8, () => plate(x + dx*i*7 - s/2, y + dy*i*7 - s/2, s, s, c)); } poly(x, y, ngon(10, 24), c); if (e.kind) sprite(ICON[e.kind], x, y, BG); }
+  else if (e.type === 'mini' || e.type === 'boss'){ const boss = e.type === 'boss', r = boss ? 25 : 16, n = boss ? 6 : 4, left = e.words.length/e.total;
+    poly(x, y, ngon(r, n), BG); poly(x, y, ngon(r, n), c, 5); poly(x, y, ngon(3 + (boss ? 6 : 4)*left, n), boss ? '#fff' : c); }
+  else { alpha(.55, () => poly(x, y, turn([[-3,-3],[-14,0],[-3,3]], ang), c)); poly(x, y, turn([[16,0],[-9,-10],[-3,0],[-9,10]], ang), c); }
+  if (e.type === 'power'){ ring(x, y, 17, POWER_COL[e.power], 2, 6); R(x-8, y-29, 16, 13, BG); sprite(ICON[e.power], x, y-22, POWER_COL[e.power]); }
+  if (e.type === 'bolt'){ R(x-9, y-29, 18, 14, BG); nut(x, y-22); }
+  if (e.frozen > 0){ const h = ngon(19, 6, TAU/12); alpha(.25, () => poly(x, y, h, '#a9e8ff')); poly(x, y, h, '#a9e8ff', 2); }
+}
+function drawWords(e){
+  const x = cx + e.x; let y = cy + e.y + (e.type === 'boss' ? 36 : e.type === 'mini' ? 28 : 22); const f = S.focus === e.id;
+  e.words.slice(0, 3).forEach((w, i) => { alpha(i ? .55 : 1, () => { plate(x - tw(w)/2 - 2, y - 9, tw(w) + 4, 18, '#080a10cc'); text(w, x, y, k => f && !i && k < e.k ? TYPED : f && !i && e.lock && k === e.k ? LOCK : INK); }); y += 19; });
+  if (e.words.length > 3){ const n = e.words.length - 3; for (let i = 0; i < n; i++) R(x - (n*6-2)/2 + i*6, y - 6, 4, 4, DIM); }
+  if (f){ const r = (e.type === 'boss' ? 32 : e.type === 'mini' ? 23 : 21), c = e.lock ? LOCK : TYPED, ey = cy + e.y;
+    for (const s of [-1,1]){ R(x + s*r - 1, ey - 14, 2, 28, c); for (const v of [-1,1]) R(x + s*r - (s > 0 ? 4 : 0) - (s < 0 ? 1 : 0), ey + v*13 - 1, 5, 2, c); } }
+}
+function stars(){ R(0, 0, W, H, BG); for (let i = 0, n = Math.round(W*H/3500); i < n; i++){ const s = hash(i+.3) > .85 ? 4 : 2; alpha(.18 + hash(i)*.3, () => R(hash(i+1)*W, hash(i+2)*H, s, s, '#9fb4d8')); } }
+function drawField(){
+  if (S.foes.some(f => f.type === 'power' && (f.power === 'freeze' || f.power === 'push'))) [4,7,10,12.5].forEach((r, i) => alpha(i === level() ? .45 : .1, () => ring(cx, cy, r*U, '#cfe0ff', 2, 10)));
+  if (screen === 'bomb'){ const r = bombRadius(); alpha(.08, () => disc(cx, cy, r, ORANGE)); ring(cx, cy, r, ORANGE, 4, 7); }
+  const f = S.foes.find(f => f.id === S.focus);
+  if (S.grace <= 0 || Math.floor(T*8) % 2) ship(cx, cy, f ? Math.atan2(f.y, f.x) : -TAU/4);
+  for (const e of S.foes) drawFoe(e);
+  for (const e of [...S.foes].sort((a,b) => Math.hypot(b.x,b.y) - Math.hypot(a.x,a.y))) drawWords(e);
+  for (const s of S.shots) poly(cx + s.x*s.t, cy + s.y*s.t, turn([[6,0],[-3,-4],[-3,4]], Math.atan2(s.y, s.x)), BLUE);
+  for (const s of S.signs){ if (s.t < 0) continue; const p = Math.pow(clamp((s.t-.15)/.6), 2), x = cx + s.x*(1-p), y = cy + s.y*(1-p); if (s.bolt) nut(x, y, 6); else { R(x-4, y-1, 10, 2, BLUE); R(x, y-5, 2, 10, BLUE); } }
+  for (const e of S.fx){ if (e.type === 'die') alpha(.8*(1-e.t), () => { for (let i = 0; i < 6; i++){ const a = i*TAU/6 + e.x, d = 5 + e.t*15; R(cx + e.x + d*Math.cos(a), cy + e.y + d*Math.sin(a), 3, 3, e.c); } });
+    else { const k = e.r * (1 - Math.pow(1 - Math.min(1, e.t*1.5), 2)); alpha(.75*(1-e.t), () => { ring(cx + e.x, cy + e.y, k, e.type === 'blast' ? '#ffd9a0' : e.c, 4, 7); if (e.type === 'blast') ring(cx, cy, k*.85, ORANGE, 2, 8); }); } }
+}
+function charge(x, y, w){ const pitch = Math.max(5, Math.min(13, Math.floor(w/41.5))), size = pitch - 2, left = Math.round(x - (40*pitch + 12 - 2)/2), lv = level();
+  for (let i = 0; i < 40; i++){ const f = (i+.5)/40, on = f < S.charge, pale = f < S.sticky; alpha(!on && pale ? .35 : 1, () => plate(left + i*pitch + Math.floor(i/10)*4, y, size, Math.max(6, size), on || pale ? LEVEL[lv] : '#1c2338')); }
+  return {left, width:40*pitch + 10}; }
+const caps = () => forceCaps || realCaps;
+/* the Stage as 3 Waves with their breathers, the Mini-bosses as marks and the Boss at the end */
+function stageBar(x, y, w, h = 5){
+  const p = clamp(S.t/stageLen()), c = stageCol(S.stage);
+  for (let i = 0; i < 3; i++){ const a = x + i*w/3, sw = w/3 - 4; R(a, y, sw, h, '#1c2338'); R(a, y, sw*clamp(p*3 - i), h, c); }
+  const n = MINIS[S.stage-1]; for (let i = 0; i < n; i++){ const at = (i+.6)/(n+.4); poly(x + at*w, y + h/2, ngon(4, 4), at <= p ? '#fff' : DIM); }
+  poly(x + w + 6, y + h/2, ngon(7, 6), S.boss ? '#fff' : c);
+}
+/* all 18 Stages in a row */
+function ladder(x, y, w, h, upto, partial, gold){
+  const sw = w/18; for (let i = 0; i < 18; i++){ const a = x + i*sw, done = i < upto - 1; R(a, y, sw - 2, h, '#1c2338');
+    if (gold) R(a, y, sw - 2, h, GOLD); else if (done) R(a, y, sw - 2, h, stageCol(i+1)); else if (i === upto - 1) R(a, y, (sw - 2)*partial, h, stageCol(i+1)); }
+}
+const activeEffects = () => [['double', S.double, 7, 'Points'], ['freeze', S.freeze, 4, 'Freeze']].filter(e => e[1] > 0);
+
+/* ---------- typed words and clickable things on screens ---------- */
+function word(id, w, fn, x, y, k = 1, align = 'c', on = true, base = INK){
+  const f = S.mf && S.mf.id === id;
+  text(w, x, y, i => !on ? FAINT : f && i < S.mf.k ? TYPED : f && S.mf.bad && i === S.mf.k ? LOCK : base, k, align);
+  if (on) targets.push({id, w, fn, x:align === 'l' ? x + tw(w,k)/2 : align === 'r' ? x - tw(w,k)/2 : x, y});
+  if (on && (['play','hangar','start','again','settings','next','back','summary'].includes(id) || id[0] === 't')){ const left = align === 'l' ? x : align === 'r' ? x - tw(w,k) : x - tw(w,k)/2; clicks.push({x:left, y:y-8*k, w:tw(w,k), h:16*k, fn}); }
+}
+function typeMenu(c){
+  let t = S.mf && targets.find(t => t.id === S.mf.id);
+  if (!t){ t = targets.find(t => t.w[0] === c); if (!t) return; S.mf = {id:t.id, k:0, bad:false}; }
+  if (t.w[S.mf.k] === c){ S.mf.k++; S.mf.bad = false; if (S.mf.k === t.w.length){ S.mf = null; t.fn(); } } else S.mf.bad = true;
+}
+function button(label, x, y, fn, c = INK){ const w = tw(label) + 16; plate(x - w/2, y - 12, w, 24, PANEL); frame(x - w/2, y - 12, w, 24, FAINT); text(label, x, y, c); clicks.push({x:x-w/2, y:y-12, w, h:24, fn}); }
+function link(label, x, y, fn, align = 'c', c = DIM){ text(label, x, y, c, 1, align); const left = align === 'l' ? x : align === 'r' ? x - tw(label) : x - tw(label)/2; clicks.push({x:left, y:y-8, w:tw(label), h:16, fn}); }
+const squares = (x, y, filled, max, c = INK, s = 6) => { for (let i = 0; i < max; i++) plate(x + i*(s+2), y - s/2, s, s, i < filled ? c : '#2a3248'); };
+const squaresW = (max, s = 6) => max*(s+2) - 2;
+
+function outpostItems(){
+  const buy = (price, f) => () => { if (S.points >= price){ S.points -= price; S.shown = S.points; f(); } };
+  const items = UP.map(u => { const n = S.bought[u.id]||0, price = 20 + 10*n;
+    return {id:u.id, word:u.word, name:u.name, effect:u.effect + (u.id === 'life' ? ', empty' : ''), rank:n, max:u.out, price, can:n < u.out, why:'all ranks bought',
+      fn:buy(price, () => { S.bought[u.id] = n+1; if (u.id === 'life') S.max++; })}; });
+  const rp = 20 + 10*S.restores;
+  items.push({id:'repair', word:'repair', name:'Restore a Life', effect:'fills one Life', price:rp, can:S.lives < S.max, why:'no empty Life', icon:'life', col:POWER_COL.life, fn:buy(rp, () => { S.restores++; S.lives++; })});
+  const bp = 25 + 15*S.bombsBought;
+  items.push({id:'bomb', word:'bomb', name:'Bomb', effect:'fire with Enter', rank:S.bombs, max:2, price:bp, can:S.bombs < 2, why:'holding 2', icon:'bomb', col:ORANGE, fn:buy(bp, () => { S.bombs++; S.bombsBought++; })});
+  for (const k of COMETS){ const r = S.comet[k.id], un = hangar.unlocked[k.id], price = r === undefined ? 30 : 20 + 10*r;
+    items.push({id:'c'+k.id, word:k.word, name:KIND_NAME[k.id] + ' Comet', effect:r === undefined ? 'Comets appear' : 'stronger', rank:r||0, max:3, price, can:un && (r === undefined || r < 3), why:un ? 'all ranks bought' : 'locked in Hangar', locked:!un, icon:k.id, col:POWER_COL[k.id], got:r !== undefined,
+      fn:buy(price, () => { S.comet[k.id] = r === undefined ? 0 : r+1; })}); }
+  for (const i of items) i.on = i.can && S.points >= i.price;
+  return items;
+}
+function hangarItems(){
+  const items = UP.map(u => { const n = hangar.ranks[u.id], price = [25,60,150][n];
+    return {id:u.id, word:u.word, name:u.name, effect:u.effect, rank:n, max:u.hmax, price, can:n < u.hmax, why:'all ranks bought', owned:n > 0, off:!!hangar.off[u.id],
+      toggle:() => { hangar.off[u.id] = !hangar.off[u.id]; }, fn:() => { if (hangar.bolts >= price){ hangar.bolts -= price; hangar.ranks[u.id]++; } }}; });
+  for (const k of COMETS){ const un = hangar.unlocked[k.id];
+    items.push({id:'c'+k.id, word:k.word, name:KIND_NAME[k.id] + ' Comet', effect:'for the Outpost', price:40, can:!un, why:'unlocked', icon:k.id, col:POWER_COL[k.id], comet:true,
+      fn:() => { if (hangar.bolts >= 40){ hangar.bolts -= 40; hangar.unlocked[k.id] = true; } }}); }
+  for (const i of items) i.on = i.can && hangar.bolts >= i.price;
+  return items;
+}
+const go = s => () => { if (s === 'hangar') back = screen; screen = s; if (S) S.mf = null; ui(); };
+const play = () => { newRound(1); S.t = 0; S.foes = []; S.lives = S.max; S.points = S.shown = S.earned = S.bolts = S.kills = S.letters = S.keys = S.typos = S.longest = 0; S.time = 0; S.bombs = 0; S.charge = S.sticky = 0; screen = 'play'; ui(); };
+const leaveHangar = () => go(back === 'hangar' ? 'start' : back)();
+const reset = () => { if (S.armed){ history_ = 'first'; S.armed = false; hangar.bolts = 0; S.streak = 0; for (const u of UP) hangar.ranks[u.id] = 0; hangar.unlocked = {}; } else S.armed = true; };
+const furthest = () => history_ === 'first' ? '' : history_ === 'won' ? 'Round won' : 'Furthest Stage 7';
+const stats = () => ({wpm:(S.letters/5/(S.time/60 || 1)).toFixed(1), acc:(100*(1 - S.typos/(S.keys||1))).toFixed(1) + '%'});
+const upgradeLine = () => UP.map(u => ({u, h:permanent(u.id), o:S.bought[u.id]||0})).filter(x => x.h || x.o);
+function resetLink(x, y, align){ link(S.armed ? 'Really reset?' : 'Reset progress', x, y, reset, align, S.armed ? LOCK : DIM); }
+
+/* ====================================================================== A: corners and cards */
+const A = {
+  name:'Corners and cards',
+  note:'HUD split between the four corners and the top centre; Streak Meter above the ship, as today. Screens are centred cards. Moving around is by Enter and clicks; only purchases are typed. A Hangar switch is clicked. Winning is a banner on the Round Summary.',
+  hud(){
+    link('Menu', cx, 11, go('start'));
+    text('Stage ' + S.stage, cx, 27, stageCol(S.stage)); stageBar(cx - 100, 39, 200);
+    for (let i = 0; i < S.max; i++) sprite(i < S.lives ? ICON.life : ICON.hollow, 15 + i*15, 14, i < S.lives ? '#fff' : DIM);
+    for (let i = 0; i < 2; i++) sprite(ICON.bomb, 15 + i*15, 33, i < S.bombs ? ORANGE : '#2a3248');
+    if (S.bombs) text('Enter', 46, 33, DIM, 1, 'l');
+    text(S.shown, W - 8, 18, INK, 2, 'r'); text('Points', W - 14 - tw(String(S.shown), 2), 21, DIM, 1, 'r');
+    text(S.bolts, W - 8, 42, INK, 1, 'r'); nut(W - 20 - tw(String(S.bolts)), 42, 7);
+    const m = S.streak % 10; squares(cx - squaresW(10, 4)/2, cy - 27, m, 10, BLUE, 4); if (bonus()) text('+' + bonus(), cx + 34, cy - 27, BLUE, 1, 'l');
+    const bar = charge(cx, H - 14, W*.62); if (chargeLabel) text('Charge', bar.left - 10, H - 9, DIM, 1, 'r');
+    text('Streak ' + S.streak, cx, H - 28, INK);
+    activeEffects().forEach((e, i) => { const y = H - 34 - i*22; sprite(ICON[e[0]], W - 20, y, POWER_COL[e[0]]); R(W - 82, y - 2, 50, 4, '#1c2338'); R(W - 32 - 50*e[1]/e[2], y - 2, 50*e[1]/e[2], 4, POWER_COL[e[0]]); });
+    if (caps()){ const s = 'CAPS LOCK IS ON'; plate(cx - tw(s)/2 - 8, H - 58, tw(s) + 16, 20, LOCK); text(s, cx, H - 48, '#fff'); }
+  },
+  challenge(){
+    const h = S.ch; alpha(.35, () => R(0, 0, W, H, '#000'));
+    text('Bomb Challenge', cx, 34, ORANGE, 2);
+    for (let r = 0; r < 2; r++){ const row = h.words.slice(r*5, r*5+5), total = row.reduce((s,w) => s + tw(w) + 20, -20); let x = cx - total/2;
+      row.forEach((w, j) => { const i = r*5 + j, y = cy - 110 + r*24; plate(x - 4, y - 10, tw(w) + 8, 20, i === h.i ? '#2a3248' : '#080a10dd');
+        text(w, x, y, k => i < h.i || (i === h.i && k < h.k) ? TYPED : INK, 1, 'l'); x += tw(w) + 20; }); }
+    text(Math.round(bombWpm()) + ' wpm', cx, cy + 40, ORANGE, 2); text('A Typo sets it off at the lowest range', cx, H - 20, DIM);
+  },
+  card(i, x, y, w, items, money, unit){
+    const it = items[i]; plate(x, y, w, 96, PANEL); frame(x, y, w, 96, it.on ? '#4a5474' : '#222a3e');
+    word(it.id, it.word, it.fn, x + w/2, y + 15, 1, 'c', it.on);
+    if (it.icon) sprite(ICON[it.icon], x + 11, y + 15, it.on ? it.col : FAINT);
+    text(it.name.replace(' Comet', ''), x + w/2, y + 33, DIM);
+    const fx = it.effect.replace(', empty', '').replace('for the Outpost', '');
+    text(fx.length*8 > w - 6 ? fx.replace(' Points', '') : fx, x + w/2, y + 49, '#6b7590');
+    if (it.max) squares(x + w/2 - squaresW(it.max)/2, y + 65, it.rank, it.max, it.col || BLUE);
+    if (it.can){ const s = String(it.price); text(s + ' ' + unit, x + w/2, y + 83, money >= it.price ? INK : LOCK); }
+    else text(it.why.replace('locked in Hangar', 'locked'), x + w/2, y + 83, DIM);
+  },
+  rows(items, split, money, unit, top, extra){
+    const w = Math.min(132, Math.floor((W - 24)/5) - 8);
+    [items.slice(0, split), items.slice(split)].forEach((row, r) => { let x = cx - (row.length*(w+8) - 8)/2;
+      row.forEach((it, j) => { const i = r*split + j, y = top + r*(extra ? 122 : 104); this.card(i, x, y, w, items, money, unit); if (extra && !r) extra(it, x, y + 100, w); x += w + 8; }); });
+  },
+  outpost(){
+    text('Trader Outpost', cx, 30, INK, 2); text('after Stage ' + S.stage, cx, 56, DIM); text(S.points + ' Points', cx, 84, BLUE, 2);
+    const items = outpostItems(); this.rows(items, 4, S.points, 'pts', cy - 90);
+    text('Lives', cx - 60, cy + 128, DIM); for (let i = 0; i < S.max; i++) sprite(i < S.lives ? ICON.life : ICON.hollow, cx - 24 + i*15, cy + 128, i < S.lives ? '#fff' : DIM);
+    button('Enter: Stage ' + (S.stage+1), cx, H - 26, nextStage);
+  },
+  hangar(){
+    text('Hangar', cx, 30, INK, 2); nut(cx - 30, 64, 9); text(hangar.bolts, cx - 14, 64, INK, 2, 'l');
+    this.rows(hangarItems(), 4, hangar.bolts, 'Bolts', cy - 100, (it, x, y, w) => { if (!it.owned) return; button(it.off ? 'off' : 'on', x + w/2, y + 10, it.toggle, it.off ? DIM : TYPED); });
+    button('Enter: back', cx, H - 26, leaveHangar);
+  },
+  start(){
+    text('Type Wizard', cx, 60, INK, 3); ship(cx, 125, -TAU/4, 2);
+    if (history_ !== 'first'){ const f = furthest(); if (history_ === 'won') nut(cx - tw(f)/2 - 14, 175, 8); text(f, cx, 175, history_ === 'won' ? GOLD : INK); }
+    button('Play', cx, 212, play, TYPED); button('Hangar', cx, 242, go('hangar')); button('Settings (local build)', cx, 272, () => {});
+    text('Streak ' + S.streak + '    Bonus +' + bonus() + '    Bolts ' + hangar.bolts, cx, H - 44, DIM); resetLink(W - 10, H - 14, 'r');
+  },
+  summary(){
+    this.table();
+    button('Enter: play again', cx - 100, H - 26, play, TYPED); button('Hangar', cx + 30, H - 26, go('hangar')); button('Start', cx + 110, H - 26, go('start'));
+  },
+  table(){
+    const won = screen === 'win' || S.won, st = stats();
+    if (won){ plate(cx - 170, 8, 340, 44, '#3a3010'); frame(cx - 170, 8, 340, 44, GOLD); text('Round won', cx, 23, GOLD, 2); text('all 18 Stages', cx, 43, GOLD); }
+    else { text('Round over', cx, 22, INK, 2); text('in Stage ' + S.stage, cx, 44, DIM); }
+    const rows = [['Points', S.earned], ['Bolts', S.bolts], ['Words per minute', st.wpm], ['Accuracy', st.acc], ['Kills', S.kills], ['Longest Streak', S.longest], ['Streak', S.streak], ['Furthest Stage', won ? 'won' : Math.max(7, S.stage)]];
+    rows.forEach((r, i) => { const y = 74 + i*19; text(r[0], cx - 120, y, DIM, 1, 'l'); text(r[1], cx + 120, y, INK, 1, 'r'); });
+    text('Upgrades', cx - 120, 234, DIM, 1, 'l'); text('Hangar', cx + 40, 234, GOLD, 1, 'l'); text('Outpost', cx + 100, 234, BLUE, 1, 'l');
+    upgradeLine().forEach((x, i) => { const y = 252 + i*17; text(x.u.name, cx - 104, y, INK, 1, 'l'); squares(cx + 40, y, x.h, x.u.hmax, GOLD); squares(cx + 100, y, x.o, x.u.out, BLUE); });
+  },
+  enter:{outpost:nextStage, hangar:leaveHangar, summary:play, win:play, start:play},
+};
+A.win = A.summary;
+
+/* ====================================================================== B: console and ledger */
+const B = {
+  name:'Console and ledger',
+  note:'Everything lives in one strip at the bottom with the Charge in its middle; the top of the screen stays clear. The Streak Meter moves into the strip. Screens are ledgers (one line per thing) and are driven entirely by typing: a capitalised word flips a Hangar switch. Winning gets its own screen before the Round Summary.',
+  hud(){
+    link('Menu', 8, 12, go('start'), 'l');
+    const top = H - 38; R(0, top, W, 38, PANEL);
+    const tag = 'Stage ' + S.stage; stageBar(tw(tag) + 24, top - 2, W - tw(tag) - 42, 4); plate(4, top - 10, tw(tag) + 10, 18, PANEL); text(tag, 9, top - 1, stageCol(S.stage), 1, 'l');
+    const y = top + 22;
+    for (let i = 0; i < S.max; i++) sprite(i < S.lives ? ICON.life : ICON.hollow, 15 + i*14, y, i < S.lives ? '#fff' : DIM);
+    for (let i = 0; i < 2; i++) sprite(ICON.bomb, 28 + S.max*14 + i*15, y, i < S.bombs ? ORANGE : '#2a3248');
+    const bar = charge(cx, y - 4, Math.min(W*.4, 330)); if (chargeLabel) text('Charge', bar.left - 10, y, DIM, 1, 'r');
+    const bw = String(S.bolts), pw = String(S.shown);
+    text(bw, W - 8, y, INK, 1, 'r'); nut(W - 18 - tw(bw), y, 7);
+    text(pw, W - 38 - tw(bw), y, BLUE, 1, 'r'); text('pts', W - 42 - tw(bw) - tw(pw), y, DIM, 1, 'r');
+    const sx = bar.left + bar.width + 14, sw = String(S.streak); text(sw, sx, y - 5, INK, 1, 'l'); if (bonus()) text('+' + bonus(), sx + tw(sw) + 8, y - 5, BLUE, 1, 'l'); squares(sx, y + 8, S.streak % 10, 10, BLUE, 3);
+    let ex = 8; for (const e of activeEffects()){ const s = e[3] + ' ' + Math.ceil(e[1]) + 's'; plate(ex, top - 34, tw(s) + 26, 20, PANEL); sprite(ICON[e[0]], ex + 11, top - 24, POWER_COL[e[0]]); text(s, ex + 21, top - 24, POWER_COL[e[0]], 1, 'l'); ex += tw(s) + 32; }
+    if (caps()){ R(0, H - 2, W, 2, LOCK); const s = 'CAPS LOCK'; plate(W - tw(s) - 20, top - 34, tw(s) + 12, 20, LOCK); text(s, W - 14, top - 24, '#fff', 1, 'r'); }
+  },
+  challenge(){
+    const h = S.ch, y = cy - 84; alpha(.35, () => R(0, 0, W, H, '#000'));
+    R(0, y - 26, W, 52, '#080a10e6');
+    text('BOMB', 10, y - 40, ORANGE, 1, 'l');
+    const w = h.words[h.i], half = tw(w, 2)/2; text(w, cx, y, k => k < h.k ? TYPED : INK, 2);
+    let x = cx + half + 24; for (let i = h.i+1; i < 10 && x < W; i++){ text(h.words[i], x, y, DIM, 1, 'l'); x += tw(h.words[i]) + 16; }
+    x = cx - half - 24; for (let i = h.i-1; i >= 0 && x > 0; i--){ alpha(.4, () => text(h.words[i], x, y, TYPED, 1, 'r')); x -= tw(h.words[i]) + 16; }
+    squares(cx - squaresW(10)/2, y + 38, h.i, 10, ORANGE);
+    const r = bombShare(); plate(cx - 204, cy + 44, 408, 42, '#080a10e6'); R(cx - 100, cy + 52, 200, 6, '#1c2338'); R(cx - 100, cy + 52, 200*r, 6, ORANGE);
+    text(Math.round(bombWpm()) + ' wpm', cx, cy + 74, ORANGE); text('lowest', cx - 108, cy + 55, DIM, 1, 'r'); text('whole field', cx + 108, cy + 55, DIM, 1, 'l');
+  },
+  ledger(title, money, items, hang){
+    const w = Math.min(640, W - 24), x = cx - w/2, top = 62, rh = hang ? 28 : 24;
+    text(title, x, 28, INK, 2, 'l'); money(x + w, 28);
+    items.forEach((it, i) => { const y = top + i*rh; if (i % 2 === 0) R(x - 6, y - rh/2 + 1, w + 12, rh - 2, '#141926aa');
+      word(it.id, it.word, it.fn, x, y, 1, 'l', it.on);
+      if (it.icon) sprite(ICON[it.icon], x + 92, y, it.on ? it.col : DIM);
+      text(it.name, x + 106, y, it.on ? INK : DIM, 1, 'l');
+      if (it.max) squares(x + w - (hang ? 238 : 190), y, it.rank, it.max, it.col || BLUE);
+      text(it.effect, x + 290, y, it.on ? DIM : FAINT, 1, 'l');
+      text(it.can ? it.price : it.why.replace('locked in Hangar', 'locked').replace('all ranks bought', 'full').replace('no empty Life', 'none empty'), x + w - (hang ? 90 : 0), y, it.can ? (it.on ? INK : LOCK) : DIM, 1, 'r');
+      if (hang && it.owned){ const sw = it.word[0].toUpperCase() + it.word.slice(1); word('t' + it.id, sw, it.toggle, x + w - 40, y, 1, 'r', true, it.off ? DIM : TYPED); text(it.off ? 'off' : 'on', x + w, y, it.off ? DIM : TYPED, 1, 'r'); }
+    });
+    return {x, w, bottom:top + items.length*rh};
+  },
+  outpost(){
+    const b = this.ledger('Trader Outpost', (x, y) => text(S.points + ' pts', x, y, BLUE, 2, 'r'), outpostItems());
+    text('Lives', b.x, b.bottom + 12, DIM, 1, 'l'); for (let i = 0; i < S.max; i++) sprite(i < S.lives ? ICON.life : ICON.hollow, b.x + 56 + i*15, b.bottom + 12, i < S.lives ? '#fff' : DIM);
+    text('Type a word to buy', b.x, H - 20, DIM, 1, 'l'); link('Enter: Stage ' + (S.stage+1), b.x + b.w, H - 20, nextStage, 'r', INK);
+  },
+  hangar(){
+    const b = this.ledger('Hangar', (x, y) => { text(hangar.bolts, x, y, INK, 2, 'r'); nut(x - tw(String(hangar.bolts), 2) - 16, y, 9); }, hangarItems(), true);
+    text('Type a word to buy, its capital to switch', b.x, H - 20, DIM, 1, 'l'); link('Enter: back', b.x + b.w, H - 20, leaveHangar, 'r', INK);
+  },
+  start(){
+    const x = Math.max(24, W*.14);
+    text('Type Wizard', x, 60, INK, 3, 'l'); ship(W*.76, cy, -TAU*.36, 3);
+    if (history_ !== 'first'){ text(history_ === 'won' ? 'Round won' : 'Furthest Stage', x, 110, history_ === 'won' ? GOLD : DIM, 1, 'l'); if (history_ !== 'won') text('7', x + tw('Furthest Stage '), 110, INK, 1, 'l'); }
+    text('Streak ' + S.streak + '  +' + bonus(), x, 130, DIM, 1, 'l'); nut(x + 7, 150, 7); text(hangar.bolts, x + 20, 150, DIM, 1, 'l');
+    word('play', 'play', play, x, 200, 2, 'l'); word('hangar', 'hangar', go('hangar'), x, 238, 2, 'l'); word('settings', 'settings', () => {}, x, 276, 2, 'l'); text('local build only', x + tw('settings', 2) + 12, 278, FAINT, 1, 'l');
+    resetLink(x, H - 20, 'l');
+  },
+  summary(){
+    const st = stats(), w = Math.min(560, W - 24), x = cx - w/2;
+    text(S.won ? 'Round won' : 'Round over', x, 28, S.won ? GOLD : INK, 2, 'l'); text(S.won ? 'all 18 Stages' : 'in Stage ' + S.stage, x + w, 30, DIM, 1, 'r');
+    ladder(x, 48, w, 5, S.won ? 19 : S.stage, clamp(S.t/stageLen()), S.won);
+    const L = [['Points', S.earned], ['Bolts', S.bolts], ['Kills', S.kills], ['Furthest Stage', S.won ? 'won' : Math.max(7, S.stage)]], Rr = [['Words per minute', st.wpm], ['Accuracy', st.acc], ['Longest Streak', S.longest], ['Streak', S.streak]];
+    [[L, x], [Rr, x + w/2 + 16]].forEach(([rows, rx]) => rows.forEach((r, i) => { const y = 80 + i*22; text(r[0], rx, y, DIM, 1, 'l'); text(r[1], rx + w/2 - 16, y, INK, 1, 'r'); }));
+    R(x, 172, w, 1, FAINT); text('Upgrades', x, 190, DIM, 1, 'l'); text('Hangar', x + w - 150, 190, GOLD, 1, 'l'); text('Outpost', x + w - 66, 190, BLUE, 1, 'l');
+    upgradeLine().forEach((u, i) => { const y = 210 + i*19; text(u.u.name, x, y, INK, 1, 'l'); squares(x + w - 150, y, u.h, u.u.hmax, GOLD); squares(x + w - 66, y, u.o, u.u.out, BLUE); });
+    word('again', 'again', play, cx - 150, H - 28, 2); word('hangar', 'hangar', go('hangar'), cx, H - 28, 2); word('start', 'start', go('start'), cx + 150, H - 28, 2);
+  },
+  win(){
+    text('Round won', cx, cy - 142, GOLD, 4); ship(cx, cy, -TAU/4, 3); for (let i = 0; i < 18; i++){ const a = -TAU/4 + i*TAU/18; poly(cx + 90*Math.cos(a), cy + 90*Math.sin(a), turn([[10,0],[-6,-6],[-2,0],[-6,6]], a + TAU/2), stageCol(i+1)); }
+    text('All 18 Stages', cx, cy + 128, INK, 2); link('Enter: Round Summary', cx, H - 24, go('summary'));
+  },
+  enter:{outpost:nextStage, hangar:leaveHangar, summary:play, win:() => { S.won = true; go('summary')(); }, start:play},
+};
+
+/* ====================================================================== C: around the ship */
+const C = {
+  name:'Around the ship',
+  note:'What matters while typing sits around the ship: Lives under it, Bombs beside it, the Streak Meter as a ring, effects above it. A line across the top shows all 18 Stages. Screens keep the ship in the middle with things around it; Enter and typed words both work. Winning turns the 18-Stage line gold on the Round Summary.',
+  hud(){
+    ladder(6, 4, W - 12, 5, S.stage, clamp(S.t/stageLen()));
+    const boss = S.boss ? '  Boss' : ''; text('Stage ' + S.stage + boss, cx, 20, stageCol(S.stage));
+    link('Menu', 8, 22, go('start'), 'l');
+    const bw = String(S.bolts); text(bw, W - 8, 22, INK, 1, 'r'); nut(W - 18 - tw(bw), 22, 7); text(S.shown, W - 40 - tw(bw), 22, BLUE, 1, 'r'); text('pts', W - 44 - tw(bw) - tw(String(S.shown)), 22, DIM, 1, 'r');
+    for (let i = 0; i < 10; i++){ const a = -TAU/4 + (i+.5)*TAU/10; plate(cx + 25*Math.cos(a) - 2, cy + 25*Math.sin(a) - 2, 4, 4, i < S.streak % 10 ? BLUE : '#232b42'); }
+    if (bonus()) text('+' + bonus(), cx + 34, cy - 20, BLUE, 1, 'l');
+    const lw = S.max*11 - 2; for (let i = 0; i < S.max; i++){ const x = cx - lw/2 + i*11; plate(x, cy + 33, 9, 7, i < S.lives ? '#fff' : '#232b42'); if (i >= S.lives) frame(x, cy + 33, 9, 7, DIM); }
+    for (let i = 0; i < S.bombs; i++) sprite(ICON.bomb, cx - 40, cy - 6 + i*14, ORANGE);
+    activeEffects().forEach((e, i, all) => { const x = cx - (all.length - 1)*16 + i*32, y = cy - 45; sprite(ICON[e[0]], x, y, POWER_COL[e[0]]); R(x - 10, y + 9, 20*e[1]/e[2], 2, POWER_COL[e[0]]); });
+    charge(cx, H - 14, W*.62); if (chargeLabel) text('Charge', cx, H - 28, DIM);
+    text('Streak ' + S.streak, 8, H - 12, DIM, 1, 'l');
+    if (caps()){ const s = 'CAPS LOCK'; plate(cx - tw(s)/2 - 5, cy + 46, tw(s) + 10, 18, LOCK); text(s, cx, cy + 55, '#fff'); }
+  },
+  challenge(){
+    const h = S.ch; alpha(.35, () => R(0, 0, W, H, '#000'));
+    for (let i = 0; i < 10; i++){ const d = i - h.i, w = h.words[i];
+      if (d === 0){ plate(cx - tw(w,2)/2 - 6, cy + 26, tw(w,2) + 12, 34, '#080a10ee'); text(w, cx, cy + 43, k => k < h.k ? TYPED : INK, 2); }
+      else if (d > 0){ const y = cy + 72 + (d-1)*18; alpha(Math.max(.35, 1 - d*.1), () => { plate(cx - tw(w)/2 - 3, y - 9, tw(w) + 6, 18, '#080a10cc'); text(w, cx, y, INK); }); }
+      else if (d > -5) alpha(.5 + d*.1, () => text(w, cx, cy - 30 + (d+1)*17, TYPED)); }
+    text(Math.round(bombWpm()), cx + 110, cy - 4, ORANGE, 3, 'l'); text('wpm', cx + 110, cy + 22, ORANGE, 1, 'l');
+    text(10 - h.i, cx - 110, cy - 4, INK, 3, 'r'); text('left', cx - 110, cy + 22, DIM, 1, 'r');
+  },
+  around(items, money, hang){
+    const rx = Math.min(300, W/2 - 78), ry = Math.min(146, H/2 - 62), n = items.length;
+    items.forEach((it, i) => { const a = -TAU/4 + i*TAU/n, x = cx + rx*Math.cos(a), y = cy + 6 + ry*Math.sin(a);
+      alpha(.35, () => { for (let k = .3; k < .72; k += .08) R(cx + rx*Math.cos(a)*k, cy + 6 + ry*Math.sin(a)*k, 2, 2, it.on ? (it.col || BLUE) : FAINT); });
+      plate(x - 62, y - 32, 124, 66, '#141926ee');
+      word(it.id, it.word, it.fn, x, y - 21, 1, 'c', it.on);
+      if (it.icon) sprite(ICON[it.icon], x - 51, y - 21, it.on ? it.col : FAINT);
+      text(it.name.replace(' Comet', '').replace('Slower Enemies', 'Slower'), x, y - 5, DIM);
+      if (it.max) squares(x - squaresW(it.max)/2, y + 9, it.rank, it.max, hang && it.off ? DIM : it.col || BLUE);
+      text(it.can ? it.price + (hang ? ' Bolts' : ' pts') : it.why.replace('locked in Hangar', 'locked').replace('all ranks bought', 'full'), x, y + 23, it.can ? (money >= it.price ? INK : LOCK) : DIM);
+      if (hang && it.owned){ link(it.off ? 'off' : 'on', x + 60, y - 21, it.toggle, 'r', it.off ? DIM : TYPED); frame(x - 62, y - 32, 124, 66, it.off ? FAINT : TYPED); clicks.push({x:x-62, y:y-12, w:124, h:46, fn:it.toggle}); }
+    });
+    ship(cx, cy - 6, -TAU/4, 2);
+  },
+  outpost(){
+    text('Trader Outpost', 8, 16, INK, 1, 'l'); text('after Stage ' + S.stage, 8, 34, DIM, 1, 'l');
+    this.around(outpostItems(), S.points);
+    text(S.points + ' pts', cx, cy + 34, BLUE, 2);
+    const lw = S.max*11 - 2; for (let i = 0; i < S.max; i++){ const x = cx - lw/2 + i*11; plate(x, cy + 52, 9, 7, i < S.lives ? '#fff' : '#232b42'); if (i >= S.lives) frame(x, cy + 52, 9, 7, DIM); }
+    link('Enter: Stage ' + (S.stage+1), W - 8, 16, nextStage, 'r', INK);
+  },
+  hangar(){
+    text('Hangar', 8, 16, INK, 1, 'l'); text('click on/off to switch', 8, 34, DIM, 1, 'l');
+    this.around(hangarItems(), hangar.bolts, true);
+    nut(cx - 28, cy + 36, 9); text(hangar.bolts, cx - 12, cy + 36, INK, 2, 'l');
+    link('Enter: back', W - 8, 16, leaveHangar, 'r', INK);
+  },
+  start(){
+    if (history_ !== 'first'){ ladder(20, 24, W - 40, 8, history_ === 'won' ? 19 : 7, 1, history_ === 'won'); text(furthest(), cx, 48, history_ === 'won' ? GOLD : INK); }
+    text('Type Wizard', cx, cy - 78, INK, 3); (this.ship || upShip)(cx, cy - 8, 3);
+    word('play', 'play', play, cx, cy + 66, 3);
+    word('hangar', 'hangar', go('hangar'), cx - 150, cy + 12, 2); nut(cx - 168, cy + 38, 7); text(hangar.bolts, cx - 154, cy + 38, DIM, 1, 'l');
+    word('settings', 'settings', () => {}, cx + 156, cy + 12, 2); text('local build', cx + 156, cy + 38, FAINT);
+    text('Streak ' + S.streak + '  +' + bonus(), cx, H - 40, DIM); resetLink(W - 10, H - 14, 'r');
+  },
+  summary(){
+    const won = screen === 'win' || S.won, st = stats();
+    ladder(20, 14, W - 40, 8, won ? 19 : S.stage, clamp(S.t/stageLen()), won);
+    text(won ? 'Round won' : 'Round over in Stage ' + S.stage, cx, 40, won ? GOLD : INK, 2); text(won ? 'all 18 Stages' : 'Furthest Stage ' + Math.max(7, S.stage), cx, 62, DIM);
+    (this.ship || upShip)(cx, cy - 28, 2);
+    const big = (v, l, x, y, c) => { text(v, x, y, c || INK, 3); text(l, x, y + 28, DIM); };
+    big(S.earned, 'Points', cx - 190, cy - 76, BLUE); big(S.bolts, 'Bolts', cx - 190, cy - 8); big(st.wpm, 'words per minute', cx + 190, cy - 76); big(st.acc, 'accuracy', cx + 190, cy - 8);
+    [['Kills', S.kills], ['Longest Streak', S.longest], ['Streak', S.streak]].forEach((r, i) => { const x = cx + (i-1)*160; text(r[1], x, cy + 50, INK, 2); text(r[0], x, cy + 72, DIM); });
+    const u = upgradeLine(); u.forEach((x, i) => { const px = cx + (i - (u.length-1)/2)*140, y = cy + 98; text(x.u.name, px, y, DIM); const wa = squaresW(x.u.hmax) , wb = squaresW(x.u.out), l = px - (wa+wb+8)/2; squares(l, y + 14, x.h, x.u.hmax, GOLD); squares(l + wa + 8, y + 14, x.o, x.u.out, BLUE); });
+    word('again', 'again', play, cx - 150, H - 24, 2); word('hangar', 'hangar', go('hangar'), cx, H - 24, 2); word('start', 'start', go('start'), cx + 150, H - 24, 2);
+  },
+  enter:{outpost:nextStage, hangar:leaveHangar, summary:play, win:play, start:play},
+};
+C.win = C.summary;
+
+/* ====================================================================== D: the owner's picks */
+const upShip = (x, y, k) => ship(x, y, -TAU/4, k);
+const hintLine = (s, y) => text(s, cx, y, '#b7c0d8');
+/* the ship eases round to the word whose first letter has been typed, and stays on it */
+function menuShip(x, y, k){
+  if (aimScreen !== screen){ aimScreen = screen; aimAt = null; heading = -TAU/4; }
+  const t = S.mf && [...targets, ...lastTargets].find(t => t.id === S.mf.id); if (t) aimAt = {x:t.x, y:t.y};
+  const d = (aimAt ? Math.atan2(aimAt.y - y, aimAt.x - x) : -TAU/4) - heading; heading += Math.atan2(Math.sin(d), Math.cos(d)) * .25;
+  ship(x, y, heading, k);
+}
+const D = {
+  name:'Your picks',
+  note:'A for the HUD (Points and Bolts moved top left, Lives under the ship as in C), Stage progress and the Bomb Challenge. Outpost and Hangar: A\'s cards around the ship. Every screen move is a typed word, each menu says what to type, and the ship turns to the word. Winning from B. Start page and Round Summary like C. Only the field is zoomed out.',
+  hud(){
+    link('Menu', cx, 11, go('start'));
+    text('Stage ' + S.stage, cx, 27, stageCol(S.stage)); stageBar(cx - 100, 39, 200);
+    let x = 8; text(S.shown, x, 17, INK, 2, 'l'); x += tw(String(S.shown), 2) + 5; text('Points', x, 20, DIM, 1, 'l'); x += tw('Points') + 16;
+    nut(x + 7, 18, 7); text(S.bolts, x + 19, 19, INK, 1, 'l'); x += 19 + tw(String(S.bolts)) + 18;
+    for (let i = 0; i < 2; i++) sprite(ICON.bomb, x + 6 + i*15, 18, i < S.bombs ? ORANGE : '#2a3248'); if (S.bombs) text('Enter', x + 36, 19, DIM, 1, 'l');
+    const bar = charge(cx, H - 14, W*.62); if (chargeLabel) text('Charge', bar.left - 10, H - 9, DIM, 1, 'r');
+    text('Streak ' + S.streak, cx, H - 28, INK);
+    activeEffects().forEach((e, i) => { const y = H - 34 - i*22; sprite(ICON[e[0]], W - 20, y, POWER_COL[e[0]]); R(W - 82, y - 2, 50, 4, '#1c2338'); R(W - 32 - 50*e[1]/e[2], y - 2, 50*e[1]/e[2], 4, POWER_COL[e[0]]); });
+    if (caps()){ const s = 'CAPS LOCK IS ON'; plate(cx - tw(s)/2 - 8, H - 58, tw(s) + 16, 20, LOCK); text(s, cx, H - 48, '#fff'); }
+  },
+  /* drawn on the field, at its zoom, because it hangs on the ship */
+  attached(){
+    const lw = S.max*11 - 2; for (let i = 0; i < S.max; i++){ const lx = cx - lw/2 + i*11; plate(lx, cy + 33, 9, 7, i < S.lives ? '#fff' : '#232b42'); if (i >= S.lives) frame(lx, cy + 33, 9, 7, DIM); }
+    squares(cx - squaresW(10, 4)/2, cy - 27, S.streak % 10, 10, BLUE, 4); if (bonus()) text('+' + bonus(), cx + 34, cy - 27, BLUE, 1, 'l');
+  },
+  challenge(){ A.challenge(); },
+  /* A's cards round the ship: two down each side and the rest in an arc over it; returns the ship's height */
+  ring(items, money, unit, hang, title, sub_, leave, leaveFn, hint){
+    const w = 124, ch = hang ? 120 : 96, o = Math.max(0, Math.round((H - 416)/2));
+    const top = items.length - 4, mid = (top - 1)/2, pitch = Math.min(138, (W - w - 8)/(top - 1)), sx = Math.min(312, W/2 - 64), sideTop = o + (hang ? 86 : 180);
+    const at = [[-sx + 22, sideTop + ch + 6], [-sx, sideTop], ...Array.from({length:top}, (_, i) => [(i - mid)*pitch, o + 56 + Math.round(20*((i - mid)/mid)**2)]), [sx, sideTop], [sx - 22, sideTop + ch + 6]];
+    text(title, cx, o + 18, INK, 2); text(sub_, cx, o + 42, DIM);
+    word(leave, leave, leaveFn, cx, o + (hang ? 362 : 344), 2); hintLine(hint, o + (hang ? 404 : 402));
+    items.forEach((it, i) => { const x = Math.round(cx + at[i][0] - w/2), y = at[i][1];
+      A.card(i, x, y, w, items, money, unit);
+      if (hang && it.owned){ const sw = it.word[0].toUpperCase() + it.word.slice(1), c = it.off ? DIM : TYPED; plate(x + 14, y + 99, w - 28, 20, PANEL); frame(x + 14, y + 99, w - 28, 20, it.off ? FAINT : TYPED);
+        word('t' + it.id, sw, it.toggle, x + 22, y + 109, 1, 'l', true, c); text(it.off ? 'off' : 'on', x + w - 22, y + 109, c, 1, 'r'); } });
+    return o + (hang ? 242 : 216);
+  },
+  outpost(){
+    const oy = this.ring(outpostItems(), S.points, 'pts', false, 'Trader Outpost', 'after Stage ' + S.stage, 'next', nextStage, 'Type a word to buy, or next to start Stage ' + (S.stage+1));
+    text(S.points + ' pts', cx, oy + 46, BLUE, 2);
+    const lw = S.max*11 - 2; for (let i = 0; i < S.max; i++){ const x = cx - lw/2 + i*11; plate(x, oy + 62, 9, 7, i < S.lives ? '#fff' : '#232b42'); if (i >= S.lives) frame(x, oy + 62, 9, 7, DIM); }
+    menuShip(cx, oy, 2);
+  },
+  hangar(){
+    const oy = this.ring(hangarItems(), hangar.bolts, 'Bolts', true, 'Hangar', 'permanent', 'back', leaveHangar, 'Type a word to buy, its capital (Hull) to switch, or back to leave');
+    nut(cx - 28, oy + 46, 9); text(hangar.bolts, cx - 12, oy + 46, INK, 2, 'l');
+    menuShip(cx, oy, 2);
+  },
+  start(){
+    const hint = 'Type play, hangar or settings';
+    if (menuStyle === 'C'){ C.start.call({ship:menuShip}); return hintLine(hint, cy + 112); }
+    const o = Math.max(0, Math.round((H - 340)/2) - 20);
+    text('Type Wizard', cx, o + 60, INK, 3);
+    if (history_ !== 'first'){ const f = furthest(); if (history_ === 'won') nut(cx - tw(f)/2 - 14, o + 98, 8); text(f, cx, o + 98, history_ === 'won' ? GOLD : INK); }
+    word('hangar', 'hangar', go('hangar'), cx - 160, o + 236, 2); word('play', 'play', play, cx, o + 250, 3); word('settings', 'settings', () => {}, cx + 170, o + 236, 2); text('local build', cx + 170, o + 260, FAINT);
+    menuShip(cx, o + 160, 2); hintLine(hint, o + 292);
+    text('Streak ' + S.streak + '    Bonus +' + bonus() + '    Bolts ' + hangar.bolts, cx, H - 40, DIM); resetLink(W - 10, H - 14, 'r');
+  },
+  summary(){
+    const hint = 'Type again, hangar or start';
+    if (menuStyle === 'C'){ C.summary.call({ship:menuShip}); return hintLine(hint, H - 52); }
+    const o = Math.max(0, Math.round((H - 420)/2));
+    g.save(); g.translate(0, o); A.table(); g.restore();
+    word('again', 'again', play, cx - 160, o + 378, 2); word('hangar', 'hangar', go('hangar'), cx, o + 378, 2); word('start', 'start', go('start'), cx + 160, o + 378, 2);
+    menuShip(cx, o + 335, 1); hintLine(hint, o + 408);
+  },
+  win(){
+    text('Round won', cx, cy - 142, GOLD, 4); for (let i = 0; i < 18; i++){ const a = -TAU/4 + i*TAU/18; poly(cx + 90*Math.cos(a), cy + 90*Math.sin(a), turn([[10,0],[-6,-6],[-2,0],[-6,6]], a + TAU/2), stageCol(i+1)); }
+    text('All 18 Stages', cx, cy + 118, INK, 2); word('summary', 'summary', go('summary'), cx, cy + 160, 2); hintLine('Type summary to see your Round', cy + 190); menuShip(cx, cy, 3);
+  },
+  enter:{},
+};
+const LOOKS = {A, B, C, D};
+
+/* ---------- loop, input, toolbar ---------- */
+function draw(){
+  const L = LOOKS[variant], playing = screen === 'play' || screen === 'bomb';
+  lastTargets = targets; targets = []; clicks = [];
+  vg.fillStyle = BG; vg.fillRect(0, 0, cv.width, cv.height);
+  if (playing){ use(FIELD); g.globalAlpha = 1; stars(); drawField(); if (screen === 'play' && L.attached) L.attached(); paste(FIELD); }
+  use(UI); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+  if (playing){ if (screen === 'play') L.hud(); else L.challenge(); if (S.flash > 0) alpha(S.flash, () => R(0, 0, W, H, '#f00')); }
+  else { stars(); L[screen](); }
+  paste(UI); use(FIELD);
+}
+function resize(){
+  const m = document.getElementById('main'), d = devicePixelRatio || 1, dw = Math.round(m.clientWidth*d), dh = Math.round(m.clientHeight*d);
+  UI.s = Math.max(1, Math.floor(dh/400) + pixelAdj); FIELD.s = Math.max(UI.s - 1, Math.min(UI.s, Math.ceil(d)));   // never under one CSS pixel per game pixel
+  for (const [v, fit] of [[FIELD, Math.ceil], [UI, Math.floor]]){ v.W = fit(dw/v.s); v.H = fit(dh/v.s); v.ox = Math.round((dw - v.W*v.s)/2); v.oy = Math.round((dh - v.H*v.s)/2);
+    if (v.c.width !== v.W || v.c.height !== v.H){ v.c.width = v.W; v.c.height = v.H; } }
+  if (cv.width !== dw || cv.height !== dh){ cv.width = dw; cv.height = dh; }
+  cv.style.width = dw/d + 'px'; cv.style.height = dh/d + 'px';
+  use(FIELD);
+}
+const SCREENS = [['play','Play'], ['bomb','Bomb Challenge'], ['outpost','Trader Outpost'], ['hangar','Hangar'], ['start','Start page'], ['summary','Round Summary'], ['win','Win']];
+function show(s){
+  if (s === 'bomb'){ if (screen === 'bomb') return; screen = 'play'; S.bombs = Math.max(1, S.bombs); if (!S.foes.length) for (let i = 0; i < 5; i++) add('plain', {d:120 + i*25}); startBomb(); return; }
+  S.ch = null; S.mf = null; S.won = s === 'win';
+  if (s === 'hangar') back = screen === 'hangar' ? back : screen;
+  if (s === 'play' && (S.lives <= 0 || !S.foes.length)){ newRound(S.stage); }
+  if (s === 'outpost') S.points = Math.max(S.points, 190);
+  screen = s; ui();
+}
+function btn(row, label, fn){ const b = document.createElement('button'); b.textContent = label; b.onclick = () => { b.blur(); fn(); ui(); }; row.appendChild(b); return b; }
+const r1 = document.getElementById('r1'), r2 = document.getElementById('r2'), dyn = [];
+const sep = row => { const s = document.createElement('span'); s.className = 'sep'; s.textContent = '|'; row.appendChild(s); };
+function cycle(d){ variant = 'ABCD'[('ABCD'.indexOf(variant) + d + 4) % 4]; if (S) S.mf = null; aimAt = null; heading = -TAU/4; ui(); }
+btn(r1, '←', () => cycle(-1)); const nameEl = document.createElement('b'); nameEl.id = 'name'; r1.appendChild(nameEl); btn(r1, '→', () => cycle(1)); sep(r1);
+SCREENS.forEach(([id, label], i) => { const b = btn(r1, (i+1) + ' ' + label, () => show(id)); dyn.push(() => b.className = screen === id ? 'on' : ''); });
+const toggles = [['Autoplay', () => auto, () => auto = !auto], ['Caps Lock', () => forceCaps, () => forceCaps = !forceCaps], ['"Charge" label', () => chargeLabel, () => chargeLabel = !chargeLabel]];
+for (const [label, get, flip] of toggles){ const b = btn(r2, label, flip); dyn.push(() => b.className = get() ? 'on' : ''); }
+sep(r2);
+btn(r2, 'x2 Points', () => { show('play'); S.double = 7; }); btn(r2, 'Freeze', () => { show('play'); power('freeze', 0, 0, 160); });
+btn(r2, 'Lose a Life', () => { show('play'); S.lives = Math.max(1, S.lives - 1); S.flash = .3; }); btn(r2, '+ Bomb', () => S.bombs = Math.min(2, S.bombs + 1));
+btn(r2, 'Boss', () => { show('play'); S.t = stageLen(); S.boss = false; }); btn(r2, 'End Stage', () => endStage()); btn(r2, 'Next Stage', () => { S.stage = S.stage % 18 + 1; S.t = 0; S.minis = 0; S.boss = false; });
+btn(r2, '+100 Points & Bolts', () => { S.points += 100; S.shown = S.points; hangar.bolts += 100; });
+const hb = btn(r2, '', () => history_ = {first:'played', played:'won', won:'first'}[history_]); dyn.push(() => hb.textContent = 'Start page: ' + {first:'before first Round', played:'played', won:'won'}[history_]);
+const mb = btn(r2, '', () => menuStyle = menuStyle === 'C' ? 'A' : 'C'); dyn.push(() => { mb.textContent = 'D start and summary: like ' + menuStyle; mb.style.display = variant === 'D' ? '' : 'none'; });
+sep(r2);
+btn(r2, 'Pixels -', () => { pixelAdj--; resize(); }); btn(r2, 'Pixels +', () => { pixelAdj++; resize(); }); btn(r2, 'Restart demo', () => { newRound(); screen = 'play'; });
+function ui(){
+  nameEl.textContent = variant + ' · ' + LOOKS[variant].name;
+  document.getElementById('note').textContent = LOOKS[variant].note + '   Keys: ← → layout, 1-7 screen, ` hides this bar. Typing takes over from Autoplay.';
+  for (const f of dyn) f();
+  try { history.replaceState(null, '', '?v=' + variant + '&s=' + screen + (menuStyle === 'A' ? '&menu=A' : '')); } catch {}
+}
+addEventListener('keydown', e => {
+  realCaps = e.getModifierState && e.getModifierState('CapsLock');
+  if (e.metaKey || e.ctrlKey) return;
+  if (e.key === 'ArrowLeft') return cycle(-1);
+  if (e.key === 'ArrowRight') return cycle(1);
+  if (e.key === '`'){ const f = document.getElementById('foot'); f.style.display = f.style.display === 'none' ? '' : 'none'; resize(); return; }
+  if (/^[1-7]$/.test(e.key)){ show(SCREENS[+e.key - 1][0]); return; }
+  if (e.key === 'Tab'){ e.preventDefault(); if (screen === 'play') S.focus = null; else S.mf = null; return; }
+  if (e.key === 'Escape'){ if (screen === 'play') go('start')(); else if (screen === 'hangar') leaveHangar(); return; }
+  if (e.key === 'Enter'){ e.preventDefault(); if (screen === 'play') startBomb(); else if (LOOKS[variant].enter[screen]) LOOKS[variant].enter[screen](); return; }
+  if (e.key.length === 1 && e.key !== ' ' && !e.repeat){ e.preventDefault();
+    if (screen === 'play' || screen === 'bomb'){ if (auto){ auto = false; if (screen === 'play') S.focus = null; ui(); } type(e.key); } else typeMenu(e.key); }
+});
+addEventListener('keyup', e => { realCaps = e.getModifierState && e.getModifierState('CapsLock'); });
+cv.addEventListener('click', e => { const b = cv.getBoundingClientRect(), x = ((e.clientX - b.left)/b.width*cv.width - UI.ox)/UI.s, y = ((e.clientY - b.top)/b.height*cv.height - UI.oy)/UI.s;
+  const c = [...clicks].reverse().find(c => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h); if (c) c.fn(); });
+addEventListener('resize', () => { resize(); draw(); });
+
+const q = new URLSearchParams(location.search);
+if (LOOKS[(q.get('v')||'').toUpperCase()]) variant = q.get('v').toUpperCase();
+if (q.get('menu') === 'A') menuStyle = 'A';
+if (q.get('type')) setTimeout(() => { draw(); for (const c of q.get('type')){ typeMenu(c); draw(); } for (let i = 0; i < 30; i++) draw(); });
+const wanted = q.get('s'), sim = +q.get('sim') || 0;
+ui(); resize(); newRound();
+for (let t = 0; t < sim; t += .05) update(.05);
+if (SCREENS.some(s => s[0] === wanted) && wanted !== 'play') show(wanted);
+if (sim && screen === 'bomb') for (let t = 0; t < 2; t += .05) update(.05);
+if (q.get('caps')) forceCaps = true;
+if (q.get('fx')){ S.double = 5; S.freeze = 3; S.bombs = 2; }
+ui(); resize(); draw();
+let last = performance.now();
+if (!q.get('still')) requestAnimationFrame(function tick(now){ const dt = Math.min(.05, (now - last)/1000); last = now; update(dt); draw(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

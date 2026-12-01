@@ -1,0 +1,492 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Ticket "Upgrade stop or no stop" (.scratch/fun-mechanics). Not game code. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upgrade Stop Prototype</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0e1117; color: #e6e6e6; font: 14px/1.4 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 8px 12px; border-bottom: 1px solid #2a3140; }
+  header p { margin: 0 0 6px; color: #a8aeb8; }
+  header b { color: #e6e6e6; }
+  .knobs { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+  select, button, input[type=number] { background: #1a202b; color: #e6e6e6; border: 1px solid #3a4356; border-radius: 4px; padding: 3px 7px; font: inherit; }
+  input[type=number] { width: 5em; }
+  button { cursor: pointer; }
+  main { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #state { position: absolute; top: 8px; left: 10px; white-space: pre; font: 13px/1.55 ui-monospace, monospace; color: #a8aeb8; pointer-events: none; }
+  #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(14,17,23,.8); text-align: center; padding: 16px; overflow: auto; }
+  #overlay .box { max-width: 860px; margin: auto; }
+  h2 { margin: 0 0 8px; font-weight: 600; }
+  .cards { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
+  .card { width: 180px; border: 1px solid #3a4356; border-radius: 8px; padding: 12px; background: #151a23; }
+  .card .word { font: 24px ui-monospace, monospace; margin: 8px 0 2px; }
+  .card .word .t { color: #6fe08a; } .card .word .l { color: #ff5c5c; text-decoration: underline; }
+  .card small { color: #a8aeb8; display: block; }
+  .card.off { opacity: .4; }
+  table { border-collapse: collapse; margin: 10px auto; font-size: 13px; }
+  td, th { padding: 3px 9px; border-bottom: 1px solid #2a3140; text-align: right; font-weight: normal; }
+  th { color: #a8aeb8; } td:first-child, th:first-child { text-align: left; }
+  footer { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 8px; border-top: 1px solid #2a3140; flex-wrap: wrap; }
+  footer button.on { background: #e6e6e6; color: #0e1117; border-color: #e6e6e6; }
+</style>
+</head>
+<body>
+<header>
+  <p><b>Question:</b> how should a player choose Upgrades during a Round without losing the typing flow, if at all? <span id="watch"></span></p>
+  <div class="knobs" id="knobs">
+    <label data-for="ABCD">Options offered <select id="k-options"><option>2</option><option selected>3</option><option>4</option></select></label>
+    <label data-for="AB">An offer every <select id="k-every"><option>10</option><option selected>20</option><option>30</option><option>45</option></select> Words</label>
+    <label data-for="ACD">Pick by <select id="k-pick"><option value="word" selected>typing its word</option><option value="number">number key</option></select></label>
+    <label data-for="AC">Back to play <select id="k-return"><option value="ready" selected>after 1.5 s get-ready</option><option value="now">straight away</option></select></label>
+    <label data-for="D">Break upgrades <select id="k-price"><option value="free" selected>free pick of one</option><option value="buy">bought with Round Points</option></select></label>
+    <span style="color:#3a4356">|</span>
+    <label>Comfortable Pace <input type="number" id="k-pace" value="40" min="15" max="150" step="5"> wpm</label>
+    <label>Tiers <select id="k-length"><option value="short" selected>short (~40 s)</option><option value="real">real (~80 s)</option></select></label>
+    <label><input type="checkbox" id="k-safe"> cannot lose</label>
+    <button id="b-offer" data-for="ABC">Offer now</button>
+    <button id="b-skip">Skip to the Boss</button>
+    <button id="b-restart">Restart</button>
+  </div>
+</header>
+<main>
+  <canvas id="c"></canvas>
+  <div id="state"></div>
+  <div id="overlay"><div class="box" id="box"></div></div>
+</main>
+<footer id="bar"></footer>
+
+<script>
+const WORDS = __WORDS__;
+</script>
+
+<script>
+// ---------- Rules module: no DOM in here ----------
+const Proto = (() => {
+  const UPGRADES = [
+    { id: 'life',   name: 'Extra Life',     text: '+1 maximum Life, filled',        max: 3, words: ['heart','vigor','mend','endure','blood','pulse'] },
+    { id: 'grace',  name: 'Longer Grace',   text: '+0.5 s Grace Period',            max: 3, words: ['shield','ward','guard','cloak','armour','buckler'] },
+    { id: 'slow',   name: 'Slower Enemies', text: 'Enemies move 6% slower',         max: 3, words: ['mire','frost','drag','tangle','sludge','quagmire'] },
+    { id: 'points', name: 'More Points',    text: '+25% Points',                    max: 3, words: ['greed','bounty','harvest','jewel','wealth','tribute'] },
+  ];
+  const BOSS_LEN = { 3: 5, 4: 6, 5: 7, 6: 8, 7: 9, 8: 10 };
+  const VIEW_H = 26, GRACE = 2;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+
+  function newRound(cfg) {
+    const s = { cfg, t: 0, tier: 3, phase: 'play', enemies: [], offer: null, queued: 0, choice: null,
+      focus: null, nextId: 1, lives: 3, maxLives: 3, grace: 0, ready: 0, ranks: { life: 0, grace: 0, slow: 0, points: 0 },
+      points: 0, earned: 0, streak: 0, completed: 0, sinceOffer: 0, aspect: 1.6, fx: [], flash: '',
+      stats: { typed: 0, typos: 0, stops: 0, choosing: 0, picks: 0, afterTyped: 0, afterTypos: 0, afterUntil: 0, resumeAt: null, delays: [], offerLivesLost: 0 } };
+    startTier(s);
+    return s;
+  }
+
+  function startTier(s) {
+    const real = s.cfg.length === 'real';
+    const wave = real ? 17 : 8, rest = real ? 4 : 3;
+    s.segments = [{ type: 'wave', dur: wave }, { type: 'breather', dur: rest }, { type: 'wave', dur: wave },
+      { type: 'breather', dur: rest }, { type: 'wave', dur: wave }, { type: 'boss' }];
+    s.seg = 0; s.segT = 0; s.spawnIn = s.tier === 3 ? 0 : 1; s.ordinaryT = 0; s.ordinaryDur = wave * 3;
+    const n = real ? 5 : 2;
+    s.minis = Array.from({ length: n }, (_, i) => s.ordinaryDur * (i + 0.6) / n);
+    s.bossSpawned = false; s.breatherOffer = false;
+  }
+
+  const waveNo = s => s.segments.slice(0, s.seg + 1).filter(g => g.type === 'wave').length;
+  function targetWpm(s) {
+    const i = s.tier - 3, from = 0.65 + i * 0.11, p = Math.min(1, s.ordinaryT / s.ordinaryDur);
+    let share = from + 0.15 * p;
+    if (s.tier === 3 && s.ordinaryT < (s.cfg.length === 'real' ? 30 : 12)) share = 0.65;
+    return s.cfg.pace * share;
+  }
+
+  function carried(s) {
+    const set = new Set();
+    for (const e of s.enemies) for (const w of e.words.slice(0, 3)) set.add(w[0]);
+    if (s.offer) for (const o of s.offer) set.add(o.word[0]);
+    return set;
+  }
+  function newWord(len, used) {
+    const list = WORDS[len] || WORDS[8];
+    for (let i = 0; i < 80; i++) { const w = pick(list); if (!used.has(w[0])) { used.add(w[0]); return w; } }
+    return pick(list);
+  }
+
+  function spawn(s, kind) {
+    const used = carried(s);
+    let count = 1;
+    if (kind === 'mini') count = 2;
+    if (kind === 'boss') count = s.cfg.length === 'real' ? BOSS_LEN[s.tier] : Math.ceil(BOSS_LEN[s.tier] / 2);
+    const words = [];
+    for (let i = 0; i < count; i++) {
+      let len = s.tier;
+      if (kind !== 'ord' && Math.random() < 0.7) len = Math.min(10, s.tier + 1 + Math.floor(Math.random() * 2));
+      words.push(newWord(len, i < 3 ? used : new Set(used)));
+    }
+    const hw = VIEW_H * s.aspect / 2 + 0.8, hh = VIEW_H / 2 + 0.8;
+    let x, y;
+    if (Math.random() < s.aspect / (s.aspect + 1)) { x = (Math.random() * 2 - 1) * hw; y = Math.random() < 0.5 ? -hh : hh; }
+    else { y = (Math.random() * 2 - 1) * hh; x = Math.random() < 0.5 ? -hw : hw; }
+    let speed = 1;
+    if (kind !== 'ord') {
+      const chars = words.join('').length, secs = chars / (targetWpm(s) * 5 / 60) + 6;
+      speed = Math.min(0.8, Math.hypot(x, y) / secs);
+    }
+    s.enemies.push({ id: s.nextId++, kind, tier: s.tier, words, x, y, speed, size: kind === 'ord' ? 1.1 : kind === 'mini' ? 1.65 : 2.75 });
+  }
+
+  const available = s => UPGRADES.filter(u => s.ranks[u.id] < u.max);
+  function makeOptions(s, count, used) {
+    return shuffle(available(s)).slice(0, count).map(u => {
+      const free = u.words.filter(w => !used.has(w[0]));
+      const word = pick(free.length ? free : u.words); used.add(word[0]);
+      return { id: u.id, word };
+    });
+  }
+
+  function openChoice(s, source) {
+    const buying = source === 'break' && s.cfg.price === 'buy';
+    const options = makeOptions(s, buying ? 4 : s.cfg.options, new Set());
+    if (!options.length) return;
+    s.choice = { source, options, focus: null, k: 0, bad: false, guard: 0.5, buying, done: false };
+    s.stats.stops++;
+    if (source !== 'break') s.phase = 'choice';
+  }
+
+  function offerNow(s) {
+    if (s.phase !== 'play' || !available(s).length) return;
+    const v = s.cfg.variant;
+    if (v === 'B') { if (s.offer) s.queued++; else s.offer = makeOptions(s, s.cfg.options, carried(s)); }
+    else if (v === 'A' || v === 'C') openChoice(s, v);
+  }
+
+  function apply(s, id) {
+    s.ranks[id]++; s.stats.picks++;
+    if (id === 'life') { s.maxLives++; s.lives++; }
+    s.flash = UPGRADES.find(u => u.id === id).name; s.flashT = 2;
+  }
+  const price = (s, id) => 30 + 20 * s.ranks[id];
+
+  function resume(s) { s.stats.afterUntil = s.t + 5; s.stats.resumeAt = s.t; }
+
+  function choose(s, i) {
+    const c = s.choice;
+    if (!c || c.guard > 0 || c.done || !c.options[i]) return;
+    const id = c.options[i].id;
+    if (s.ranks[id] >= UPGRADES.find(u => u.id === id).max) return;
+    if (c.buying) {
+      if (s.points < price(s, id)) return;
+      s.points -= price(s, id); apply(s, id); c.focus = null; c.k = 0; c.bad = false; return;
+    }
+    apply(s, id);
+    if (c.source === 'break') { c.done = true; return; }
+    s.choice = null;
+    if (s.cfg.ret === 'ready') { s.phase = 'ready'; s.ready = 1.5; } else { s.phase = 'play'; resume(s); }
+  }
+
+  function continueBreak(s) {
+    if (s.phase !== 'break') return;
+    const c = s.choice;
+    if (c && !c.buying && !c.done) return;
+    s.choice = null; s.tier++; startTier(s); s.phase = 'play'; resume(s);
+  }
+
+  function wordDone(s, e) {
+    const w = e.words.shift();
+    s.streak++; s.completed++; s.sinceOffer++;
+    const gain = (1 + Math.floor(s.streak / 10)) * (1 + 0.25 * s.ranks.points);
+    s.points += gain; s.earned += gain;
+    s.fx.push({ x: e.x, y: e.y, t: 0.15 });
+    if (!e.words.length) s.enemies = s.enemies.filter(o => o !== e);
+    s.focus = null;
+    const v = s.cfg.variant;
+    if ((v === 'A' || v === 'B') && s.sinceOffer >= s.cfg.every) { s.sinceOffer = 0; offerNow(s); }
+    return w;
+  }
+
+  function count(s, ok) {
+    s.stats.typed++; if (!ok) s.stats.typos++;
+    if (s.t < s.stats.afterUntil) { s.stats.afterTyped++; if (!ok) s.stats.afterTypos++; }
+    if (ok && s.stats.resumeAt !== null) { s.stats.delays.push(s.t - s.stats.resumeAt); s.stats.resumeAt = null; }
+  }
+
+  function visible(s, e) {
+    const hw = VIEW_H * s.aspect / 2, hh = VIEW_H / 2, wy = e.y + e.size / 2 + 0.7;
+    return Math.abs(e.x) < hw + e.words[0].length * 0.24 && Math.abs(wy) < hh + 0.4;
+  }
+
+  // Targets are Enemies and, in variant B, the offered words.
+  function type(s, ch) {
+    const c = s.choice;
+    if (c && (s.phase === 'choice' || s.phase === 'break')) {
+      if (c.guard > 0 || c.done || s.cfg.pick === 'number') return;
+      if (c.focus === null) {
+        const i = c.options.findIndex(o => o.word[0] === ch);
+        if (i < 0) return;
+        c.focus = i; c.k = 0;
+      }
+      const w = c.options[c.focus].word;
+      if (w[c.k] === ch) { c.k++; c.bad = false; if (c.k === w.length) { const i = c.focus; c.focus = null; c.k = 0; choose(s, i); } }
+      else c.bad = true;
+      return;
+    }
+    if (s.phase !== 'play') return;
+    if (!s.focus) {
+      const near = s.enemies.filter(e => e.words[0][0] === ch && visible(s, e)).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+      const oi = s.offer ? s.offer.findIndex(o => o.word[0] === ch) : -1;
+      if (near) s.focus = { enemy: near.id, k: 0, bad: false };
+      else if (oi >= 0) s.focus = { option: oi, k: 0, bad: false };
+      else { count(s, false); s.streak = 0; return; }
+    }
+    const f = s.focus;
+    const e = f.enemy ? s.enemies.find(o => o.id === f.enemy) : null;
+    const w = e ? e.words[0] : s.offer[f.option].word;
+    if (w[f.k] !== ch) { count(s, false); s.streak = 0; f.bad = true; return; }
+    count(s, true); f.k++; f.bad = false;
+    if (f.k < w.length) return;
+    if (e) wordDone(s, e);
+    else {
+      const id = s.offer[f.option].id; s.offer = null; s.focus = null; apply(s, id);
+      if (s.queued > 0 && available(s).length) { s.queued--; s.offer = makeOptions(s, s.cfg.options, carried(s)); }
+    }
+  }
+  function tab(s) { if (s.choice) { s.choice.focus = null; s.choice.k = 0; s.choice.bad = false; } else s.focus = null; }
+
+  function step(s, dt) {
+    if (s.flashT > 0) s.flashT -= dt;
+    if (s.choice) { s.choice.guard -= dt; if (!s.choice.done) s.stats.choosing += dt; }
+    if (s.phase === 'ready') { s.ready -= dt; if (s.ready <= 0) { s.phase = 'play'; resume(s); } return; }
+    if (s.phase !== 'play') return;
+    s.t += dt; s.segT += dt; s.grace = Math.max(0, s.grace - dt);
+    s.fx = s.fx.filter(f => (f.t -= dt) > 0);
+    const g = s.segments[s.seg];
+    if (g.type === 'wave') {
+      s.ordinaryT += dt; s.spawnIn -= dt;
+      if (s.spawnIn <= 0) {
+        const mini = s.minis.length && s.ordinaryT >= s.minis[0];
+        if (mini) s.minis.shift();
+        spawn(s, mini ? 'mini' : 'ord');
+        s.spawnIn = 12 * s.tier / targetWpm(s) * 0.85 * (mini ? 2 : 1);
+      }
+    }
+    if (g.type !== 'boss' && s.segT >= g.dur) {
+      s.seg++; s.segT = 0;
+      if (s.segments[s.seg].type === 'breather') s.breatherOffer = true;
+    }
+    // C: asked in a breather, but only between Words.
+    if (s.breatherOffer && s.cfg.variant === 'C' && !s.focus) { s.breatherOffer = false; offerNow(s); if (s.phase !== 'play') return; }
+    if (s.segments[s.seg].type === 'breather' && s.segT === 0) s.spawnIn = 0;
+    if (s.segments[s.seg].type === 'boss') {
+      if (!s.bossSpawned) { s.spawnIn -= dt; if (s.spawnIn <= 0) { spawn(s, 'boss'); s.bossSpawned = true; } }
+      else if (!s.enemies.length) {
+        s.focus = null;
+        if (s.offer) { s.offer = null; s.queued++; }
+        if (s.tier === 8) { s.phase = 'won'; return; }
+        s.phase = 'break';
+        if (s.cfg.variant === 'D') openChoice(s, 'break');
+        return;
+      }
+    }
+    // An offer carried over a Break (B) comes back on the next Tier.
+    if (!s.offer && s.queued > 0 && s.cfg.variant === 'B' && s.enemies.length && available(s).length) { s.queued--; s.offer = makeOptions(s, s.cfg.options, carried(s)); }
+    const slow = 1 - 0.06 * s.ranks.slow;
+    for (const e of s.enemies) {
+      const d = Math.hypot(e.x, e.y), touch = 0.7 + e.size / 2;
+      if (d > touch) { const m = Math.min(d - touch, e.speed * slow * dt); e.x -= e.x / d * m; e.y -= e.y / d * m; }
+      if (Math.hypot(e.x, e.y) <= touch + 0.01 && s.grace <= 0) {
+        if (!s.cfg.safe) s.lives--;
+        s.grace = GRACE + 0.5 * s.ranks.grace;
+        if (s.offer) s.stats.offerLivesLost++;
+        if (e.kind !== 'ord') { const back = (VIEW_H / 2) / 2; const dd = Math.hypot(e.x, e.y); e.x *= (dd + back) / dd; e.y *= (dd + back) / dd; }
+        if (s.lives <= 0) { s.phase = 'over'; return; }
+      }
+    }
+  }
+
+  function skipToBoss(s) { if (s.phase !== 'play') return; s.seg = s.segments.length - 1; s.segT = 0; s.spawnIn = 0.5; }
+
+  return { UPGRADES, VIEW_H, newRound, step, type, tab, choose, continueBreak, offerNow, skipToBoss, price, waveNo, targetWpm };
+})();
+</script>
+
+<script>
+// ---------- Page shell ----------
+const $ = id => document.getElementById(id);
+const VARIANTS = {
+  A: ['Pause on progress', 'Every so many Words the field freezes at once and asks you to choose.', 'Watch: does the interruption break your rhythm? Do keys you were about to type leak into the menu?'],
+  B: ['Typed while playing', 'The offer appears at the bottom; type one of its words whenever you like. Nothing stops.', 'Watch: do you ever get round to it? Does reading the cards pull your eyes off the Enemies?'],
+  C: ['Pause in a breather', 'The field freezes between Waves, once you are between Words (twice per Tier).', 'Watch: does a stop at a lull feel better than one at a random moment? Is twice per Tier too much?'],
+  D: ['At the Break only', 'Upgrades are offered on the empty field after each Boss (five times in a winning Round).', 'Watch: is one stop per Tier enough to make Rounds feel different?'],
+  E: ['No in-Round choice', 'No Upgrades during a Round. Breaks still happen.', 'Watch: with Waves and Bosses already there, do you miss choosing?'],
+};
+let variant = (new URLSearchParams(location.search).get('variant') || 'A').toUpperCase();
+if (!VARIANTS[variant]) variant = 'A';
+let S = null, started = false, paused = false, shown = '';
+const results = [];
+
+const cfg = () => ({ variant, options: +$('k-options').value, every: +$('k-every').value, pick: $('k-pick').value, ret: $('k-return').value,
+  price: $('k-price').value, pace: Math.max(15, +$('k-pace').value || 40), length: $('k-length').value, safe: $('k-safe').checked });
+
+function restart() { S = Proto.newRound(cfg()); started = false; paused = false; shown = ''; }
+
+function setVariant(v) {
+  variant = v;
+  try { history.replaceState(null, '', '?variant=' + v); } catch {}
+  document.querySelectorAll('[data-for]').forEach(el => el.style.display = el.dataset.for.includes(v) ? '' : 'none');
+  $('watch').textContent = VARIANTS[v][2];
+  [...$('bar').children].forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  restart();
+}
+for (const [k, [name]] of Object.entries(VARIANTS)) {
+  const b = document.createElement('button'); b.textContent = k + ' — ' + name; b.dataset.v = k;
+  b.onclick = () => { b.blur(); setVariant(k); }; $('bar').appendChild(b);
+}
+$('knobs').addEventListener('change', e => { e.target.blur(); if (e.target.id === 'k-safe') S.cfg.safe = e.target.checked; else restart(); });
+$('b-restart').onclick = e => { e.target.blur(); restart(); };
+$('b-offer').onclick = e => { e.target.blur(); if (started) Proto.offerNow(S); };
+$('b-skip').onclick = e => { e.target.blur(); if (started) Proto.skipToBoss(S); };
+
+addEventListener('keydown', ev => {
+  if (ev.target.matches?.('input, select') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const k = ev.key;
+  const idle = !started || paused || S.phase === 'over' || S.phase === 'won';
+  if (idle && (k === 'ArrowLeft' || k === 'ArrowRight')) {
+    const keys = Object.keys(VARIANTS); setVariant(keys[(keys.indexOf(variant) + (k === 'ArrowRight' ? 1 : 4)) % 5]); return;
+  }
+  if (k === 'Tab' || k === ' ' || k === 'Enter') ev.preventDefault();
+  if (!started) { if (k === 'Enter') started = true; return; }
+  if (S.phase === 'over' || S.phase === 'won') { if (k === 'Enter') restart(); return; }
+  if (k === 'Escape') { paused = !paused; return; }
+  if (paused) { paused = false; return; }
+  if (k === 'Tab') Proto.tab(S);
+  else if (k === 'Enter') Proto.continueBreak(S);
+  else if (/^[1-4]$/.test(k)) { if (S.cfg.pick === 'number' && S.cfg.variant !== 'B') Proto.choose(S, +k - 1); }
+  else if (/^[a-zA-Z]$/.test(k)) Proto.type(S, k.toLowerCase());
+});
+addEventListener('blur', () => { if (started) paused = true; });
+
+const wordHtml = (w, k, bad) => `<span class="t">${w.slice(0, k)}</span>` + (bad ? `<span class="l">${w[k]}</span>${w.slice(k + 1)}` : w.slice(k));
+
+function cardsHtml() {
+  const c = S.choice;
+  return '<div class="cards">' + c.options.map((o, i) => {
+    const u = Proto.UPGRADES.find(u => u.id === o.id), maxed = S.ranks[o.id] >= u.max;
+    const poor = c.buying && S.points < Proto.price(S, o.id);
+    const how = S.cfg.pick === 'number' ? `<div class="word">${i + 1}</div>` : `<div class="word">${c.focus === i ? wordHtml(o.word, c.k, c.bad) : o.word}</div>`;
+    return `<div class="card${maxed || poor ? ' off' : ''}"><b>${u.name}</b><small>${u.text}</small>${how}<small>rank ${S.ranks[o.id]} of ${u.max}${c.buying ? ' · ' + (maxed ? 'maxed' : Proto.price(S, o.id) + ' Points') : ''}</small></div>`;
+  }).join('') + '</div>';
+}
+
+function statsRow() {
+  const st = S.stats, pct = (a, b) => b ? (100 * a / b).toFixed(1) + '%' : '–';
+  const delay = st.delays.length ? (st.delays.reduce((a, b) => a + b, 0) / st.delays.length).toFixed(1) + ' s' : '–';
+  return [S.cfg.variant + ' — ' + VARIANTS[S.cfg.variant][0], S.phase === 'won' ? 'won' : 'Tier ' + S.tier,
+    Math.round(S.t) + ' s', st.stops, st.choosing.toFixed(0) + ' s', st.picks, pct(st.typos, st.typed), pct(st.afterTypos, st.afterTyped), delay];
+}
+const tableHtml = rows => `<table><tr><th>Variant</th><th>Reached</th><th>Play</th><th>Stops</th><th>Choosing</th><th>Upgrades</th><th>Typos overall</th><th>Typos 5 s after resuming</th><th>First key after resuming</th></tr>${rows.map(r => '<tr>' + r.map(x => `<td>${x}</td>`).join('') + '</tr>').join('')}</table>`;
+
+function overlayHtml() {
+  const [name, what] = VARIANTS[variant];
+  if (!started) return `<h2>${variant} — ${name}</h2><p>${what}</p><p>Type the Word under an Enemy to remove it. Tab drops the Focus. Esc pauses.</p><p><b>Press Enter to start</b> · ← → change variant</p>${results.length ? tableHtml(results) : ''}`;
+  if (paused) return `<h2>Paused</h2><p>Any key resumes.</p>${tableHtml([...results, statsRow()])}`;
+  if (S.phase === 'over' || S.phase === 'won') return `<h2>${S.phase === 'won' ? 'Round won' : 'Round over'}</h2>${tableHtml(results)}<p><b>Enter</b> to play again · ← → change variant</p>`;
+  if (S.phase === 'choice') return `<h2>Choose an Upgrade</h2>${cardsHtml()}`;
+  if (S.phase === 'break') {
+    const c = S.choice, can = !c || c.buying || c.done;
+    return `<h2>Break — Tier ${S.tier} cleared</h2>${c && !c.done ? (c.buying ? `<p>${Math.floor(S.points)} Round Points. Buy what you like (Bombs would be sold here too).</p>` : '<p>Take one.</p>') + cardsHtml() : c ? `<p>Taken: ${S.flash}</p>` : ''}<p>${can ? '<b>Press Enter to continue</b>' : ''}</p>`;
+  }
+  return '';
+}
+
+const canvas = $('c'), g = canvas.getContext('2d');
+const TIER = { 3: '#5ec8e5', 4: '#6fd68a', 5: '#d6e06a', 6: '#f2b45a', 7: '#ee7f5c', 8: '#e0577f' };
+
+function draw() {
+  const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (canvas.width !== Math.round(r.width * d)) canvas.width = Math.round(r.width * d);
+  if (canvas.height !== Math.round(r.height * d)) canvas.height = Math.round(r.height * d);
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height);
+  const u = r.height / Proto.VIEW_H, cx = r.width / 2, cy = r.height / 2;
+  S.aspect = r.width / r.height;
+  g.fillStyle = '#2a3140';
+  for (let x = cx % (2 * u); x < r.width; x += 2 * u) for (let y = cy % (2 * u); y < r.height; y += 2 * u) g.fillRect(x - 1, y - 1, 2, 2);
+  g.fillStyle = '#f5f5f5'; g.globalAlpha = S.grace > 0 && Math.floor(S.grace * 8) % 2 ? 0.3 : 1;
+  g.fillRect(cx - 0.7 * u, cy - 0.7 * u, 1.4 * u, 1.4 * u); g.globalAlpha = 1;
+  for (const f of S.fx) { g.strokeStyle = '#4aa3ff'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + f.x * u, cy + f.y * u); g.stroke(); }
+  const fs = Math.max(15, 0.9 * u);
+  g.font = `${fs}px ui-monospace, monospace`; g.textBaseline = 'middle';
+  // Offer cards go under the Enemies, so no Word is ever hidden by them.
+  if (S.offer) {
+    const cw = Math.min(220, r.width / S.offer.length - 12), total = S.offer.length * (cw + 12) - 12;
+    S.offer.forEach((o, i) => {
+      const up = Proto.UPGRADES.find(q => q.id === o.id), x = cx - total / 2 + i * (cw + 12), y = r.height - 82;
+      g.fillStyle = 'rgba(21,26,35,0.82)'; g.fillRect(x, y, cw, 72); g.strokeStyle = '#8a7a3a'; g.lineWidth = 1; g.strokeRect(x, y, cw, 72);
+      g.font = '13px system-ui'; g.textAlign = 'center'; g.fillStyle = '#a8aeb8'; g.fillText(up.name, x + cw / 2, y + 16); g.fillText(up.text, x + cw / 2, y + 33);
+      g.textAlign = 'left'; g.font = `${fs}px ui-monospace, monospace`;
+      drawWord(o.word, x + cw / 2, y + 55, S.focus && S.focus.option === i ? S.focus : null, 1, fs);
+    });
+  }
+  g.font = `${fs}px ui-monospace, monospace`;
+  const list = [...S.enemies].sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y));
+  for (const e of list) {
+    const x = cx + e.x * u, y = cy + e.y * u, h = e.size * u / 2;
+    g.fillStyle = TIER[e.tier];
+    if (e.kind === 'ord') g.fillRect(x - h, y - h, 2 * h, 2 * h);
+    else {
+      const n = e.kind === 'mini' ? 4 : 6;
+      for (const [scale, col] of [[1.15, TIER[e.tier]], [0.55, '#ffffff55']]) {
+        g.fillStyle = col; g.beginPath();
+        for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * h * scale, y + Math.sin(a) * h * scale); }
+        g.fill();
+      }
+    }
+    e.words.slice(0, 3).forEach((w, i) => drawWord(w, x, y + h + (0.7 + i * 1.1) * u, i === 0 && S.focus && S.focus.enemy === e.id ? S.focus : null, i ? 0.55 : 1, fs));
+    if (S.focus && S.focus.enemy === e.id) { g.strokeStyle = '#e6e6e6'; g.lineWidth = 2; g.strokeRect(x - h - 6, y - h - 6, 2 * h + 12, 2 * h + 12); }
+  }
+  if (S.phase === 'ready') { g.fillStyle = '#e6e6e6'; g.textAlign = 'center'; g.font = '28px system-ui'; g.fillText('get ready', cx, cy - 3 * u); g.textAlign = 'left'; }
+  if (S.flashT > 0 && S.phase === 'play') { g.fillStyle = '#ffd76a'; g.textAlign = 'center'; g.font = '18px system-ui'; g.fillText('+ ' + S.flash, cx, cy - 1.8 * u); g.textAlign = 'left'; }
+}
+
+function drawWord(w, x, y, f, alpha, fs) {
+  const cw = g.measureText('m').width, x0 = x - cw * w.length / 2;
+  g.globalAlpha = alpha;
+  g.fillStyle = 'rgba(14,17,23,0.6)'; g.fillRect(x0 - 4, y - fs * 0.62, cw * w.length + 8, fs * 1.24);
+  [...w].forEach((ch, i) => {
+    g.fillStyle = f && i < f.k ? '#6fe08a' : f && f.bad && i === f.k ? '#ff5c5c' : '#e6e6e6';
+    g.fillText(ch, x0 + i * cw, y);
+  });
+  g.globalAlpha = 1;
+}
+
+function stateText() {
+  const seg = S.segments[S.seg].type;
+  const part = seg === 'wave' ? 'Wave ' + Proto.waveNo(S) + ' of 3' : seg === 'breather' ? 'Breather' : 'Boss';
+  const v = S.cfg.variant;
+  const next = v === 'A' || v === 'B' ? `\nNext offer in ${Math.max(0, S.cfg.every - S.sinceOffer)} Words${S.queued ? `  (+${S.queued} waiting)` : ''}` : '';
+  return `Tier ${S.tier} · ${part}\nLives ${'■'.repeat(Math.max(0, S.lives))}${'□'.repeat(S.maxLives - Math.max(0, S.lives))}\nPoints ${Math.floor(S.points)} · Streak ${S.streak}\nPace ${Math.round(Proto.targetWpm(S))} wpm\n` +
+    Proto.UPGRADES.map(u => `${u.name.padEnd(15)}${'●'.repeat(S.ranks[u.id])}${'○'.repeat(u.max - S.ranks[u.id])}`).join('\n') + next;
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const before = S.phase;
+  if (started && !paused) Proto.step(S, dt);
+  if (started && !S.recorded && (S.phase === 'over' || S.phase === 'won')) { S.recorded = true; results.push(statsRow()); }
+  draw();
+  $('state').textContent = stateText();
+  const html = overlayHtml();
+  if (html !== shown) { shown = html; $('box').innerHTML = html; $('overlay').style.display = html ? 'flex' : 'none'; }
+  requestAnimationFrame(frame);
+}
+setVariant(variant);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
