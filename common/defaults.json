@@ -1,0 +1,48 @@
+{
+  "startingLives": 3,
+  "gracePeriod": 2,
+  "enemiesPerStage": 100,
+  "firstStage": 1,
+  "lastStage": 6,
+  "streakGroupSize": 10,
+
+  "intervalStart": 2,
+  "intervalEnd": 0.7,
+  "spawnRadius": 0,
+  "enemySpeed": 1,
+
+  "worldHeight": 26,
+  "cameraTimeConstant": 0.6,
+  "cameraInset": 0.1,
+  "playerMargin": 3,
+  "cameraFollow": 0.1,
+
+  "shotDuration": 0.12,
+  "plusFlyDuration": 1,
+  "plusHold": 0.15,
+  "plusStagger": 0.08,
+  "plusStaggerMax": 1.5,
+  "plusSpreadRadius": 0.6,
+  "cursorSnapTime": 0.15,
+  "cursorSnapScale": 2.5,
+  "cursorPulseAmount": 0.06,
+  "cursorPulsePeriod": 0.8,
+
+  "maxTickDt": 0.1,
+
+  "stage1Colour": "#5ec8e5",
+  "stage2Colour": "#6fd68a",
+  "stage3Colour": "#d6e06a",
+  "stage4Colour": "#f2b45a",
+  "stage5Colour": "#ee7f5c",
+  "stage6Colour": "#e0577f",
+  "playerColour": "#f5f5f5",
+  "backgroundColour": "#0e1117",
+  "wordPlateOpacity": 0.5,
+  "dotGridColour": "#2a3140",
+  "letterDefaultColour": "#e6e6e6",
+  "letterTypedColour": "#6fe08a",
+  "letterLockColour": "#ff5c5c",
+  "shotStartColour": "#4aa3ff",
+  "shotEndColour": "#ff3b3b"
+}

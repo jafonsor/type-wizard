@@ -41,9 +41,10 @@ import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.Words (Words, drawWord, fullBag)
 
--- | Spawns every Enemy that is due. A Tick is at most @maxTickDt@ long and an
--- interval at least 0.2 s, so this rarely loops; it stops at the first spawn
--- that cannot be made (no Word available), which is then owed. The Round's
+-- | Spawns every Enemy that is due: several in one Tick when the intervals are
+-- shorter than the Tick. It stops at the first spawn that cannot be made (no
+-- Word available), which is then owed, so even an interval of 0 ends (at two
+-- Words per start letter). The Round's
 -- first Enemy (no id given out yet) is due at once. It, like an owed spawn, is
 -- made alone and restarts the wait from zero; any other spawn keeps the time
 -- beyond its wait (see /Spawn timing/).
@@ -87,7 +88,7 @@ stageLetters stage = stage + 2
 --
 -- Each rectangle, once outside, stays outside further along the ray, because
 -- the window reaches further above and below the Player than 'wordOffset' (a
--- @worldHeight@ of at least 8, the setting's minimum, gives 4).
+-- @worldHeight@ of at least 4, the setting's minimum, gives 2).
 spawnDistance :: Settings -> Double -> Double -> Int -> Double
 spawnDistance cfg aspect angle letters =
   max (clearOf 0 (enemySize, enemySize)) (clearOf (negate wordOffset) (wordTextSize letters))

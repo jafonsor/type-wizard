@@ -56,6 +56,12 @@ flag strict
   default: False
   manual: True
 
+-- The local build, `nix build .#local` (ADR 0007). Off for the deployed one.
+flag local-settings
+  description: Compile the Settings page in, with its own browser storage for settings and progress
+  default: False
+  manual: True
+
 common common
   default-language: GHC2024
 
@@ -196,13 +202,19 @@ library
     -- LANGUAGE extensions used by modules in this package.
     -- other-extensions:
 
+    -- The local build (see the flag above): the Settings page, and the pragmas
+    -- that put its button, its page and its storage in.
+    if flag(local-settings)
+      cpp-options:     -DLOCAL_SETTINGS
+      exposed-modules: Frontend.Settings
+      build-depends:   containers
+
     -- Other library packages from which modules are imported.
     build-depends:    base
                       --
                     , common
                       --
                     , bytestring
-                    , containers
                     , file-embed
                     , jsaddle
                     , obelisk-frontend

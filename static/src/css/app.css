@@ -6,6 +6,13 @@ button { font: inherit; margin-right: 0.5rem; }
    colour is mixed from the system colours, so it follows light and dark. */
 .setting { margin-bottom: 0.75rem; }
 .setting-description { margin: 0.15rem 0 0; font-size: 0.85rem; line-height: 1.35; color: color-mix(in srgb, CanvasText 70%, Canvas); }
+/* The top of the Settings page: what differs from the defaults, and the copy of the defaults file. */
+.changes li { margin-bottom: 0.25rem; }
+.changes li button { margin-left: 0.5rem; }
+.copy-defaults { margin-bottom: 1rem; }
+.copy-defaults textarea { width: 100%; font: 0.8rem ui-monospace, monospace; }
+/* "Reset progress", set apart from the Start page's other buttons. */
+.reset-progress { margin-top: 2rem; }
 
 /* The game page: the canvas fills the window; the page's controls sit over it. */
 .game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; background: #0e1117; }

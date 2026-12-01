@@ -1,10 +1,10 @@
 -- | Saved progress (spec sections 8 and 12): Total Points, Streak and Bonus.
--- These are saved state, not settings, and have their own key and codec.
--- Pure: the @localStorage@ access is in the frontend.
+-- These are saved state, not settings, and have their own key
+-- ('Game.Build.saveKey') and codec. Pure: the @localStorage@ access is in the
+-- frontend.
 module Game.Save
   ( Save (..)
   , emptySave
-  , storageKey
   , currentVersion
   , clampSave
   , encodeSave
@@ -33,9 +33,6 @@ data Save = Save
 
 emptySave :: Save
 emptySave = Save {totalPoints = 0, streak = 0, bonus = 0}
-
-storageKey :: Text
-storageKey = "typewizard.save"
 
 currentVersion :: Int
 currentVersion = 1

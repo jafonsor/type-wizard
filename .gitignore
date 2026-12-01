@@ -21,6 +21,7 @@ flake.lock
 
 # Static export (tools/export-site.sh)
 site/
+site-local/
 
 # direnv
 .direnv/

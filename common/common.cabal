@@ -45,6 +45,9 @@ build-type:         Simple
 extra-doc-files:
 
 -- Extra source files to be distributed with the package, such as examples, or a tutorial module.
+-- The defaults file, read at compile time (Game.Settings.DefaultsFile);
+-- haskell.nix copies only the files a package names.
+extra-source-files: defaults.json
 
 flag strict
   description: Build with options, such as -Werror, which are inconvenient for development but good for CI
@@ -182,6 +185,7 @@ library
     -- Modules exported by the library.
     exposed-modules:  Common
                       Common.Route
+                      Game.Build
                       Game.Debug
                       Game.Layout
                       Game.Save
@@ -192,7 +196,7 @@ library
                       Game.Words
 
     -- Modules included in this library but not exported: the parts behind
-    -- Game.State and Game.Scene.
+    -- Game.Settings, Game.State and Game.Scene.
     other-modules:    Game.Camera
                       Game.Cursor
                       Game.Enemy
@@ -201,6 +205,9 @@ library
                       Game.Scene.Hud
                       Game.Scene.Paint
                       Game.Scene.World
+                      Game.Settings.DefaultsFile
+                      Game.Settings.Fields
+                      Game.Settings.Record
                       Game.State.Core
                       Game.State.Hits
                       Game.State.Round
@@ -220,6 +227,7 @@ library
                     , renderer
                     , scientific
                     , splitmix
+                    , template-haskell
                     , text
 
     -- Directories containing source files.
@@ -231,8 +239,10 @@ test-suite common-test
     type:             exitcode-stdio-1.0
     main-is:          Main.hs
     other-modules:    AnimationTests
+                      BuildTests
                       CameraTests
                       CursorTests
+                      DefaultsTests
                       FeedbackTests
                       HitTests
                       SceneTests
@@ -247,6 +257,7 @@ test-suite common-test
                     , bytestring
                     , common
                     , containers
+                    , file-embed
                     , HUnit
                     , renderer
                     , splitmix

@@ -1,8 +1,11 @@
+{-# LANGUAGE CPP #-}
+
 -- | The @localStorage@ seam (spec section 12): a thin wrapper over the JS shim
 -- @static/src/js/storage.js@ (@window.TypeWizardStorage@). Every call also
 -- tolerates the shim being absent or throwing, so a failure means defaults
 -- on load and a dropped write on store. The pure codecs are in
--- "Game.Settings" and "Game.Save".
+-- "Game.Settings" and "Game.Save"; what each build reads and writes, and under
+-- which keys, is "Game.Build".
 --
 -- The interface is @JSM@ rather than the spec's bare @IO@, because the
 -- calls go through the JavaScript context.
@@ -15,25 +18,36 @@ module Frontend.Storage
 
 import Control.Exception (SomeException)
 import Control.Monad (void)
+import Data.Foldable (for_)
 import Data.Text (Text)
 import Language.Javascript.JSaddle
 
+import Game.Build
 import Game.Save (Save, decodeSave, emptySave, encodeSave)
-import Game.Save qualified as Save
-import Game.Settings (Settings, decodeSettings, defaultSettings, encodeSettings)
-import Game.Settings qualified as Settings
+import Game.Settings (Settings)
+
+-- | Which build this page is: the local one when compiled with the cabal flag
+-- @local-settings@.
+thisBuild :: Build
+#if defined(LOCAL_SETTINGS)
+thisBuild = Local
+#else
+thisBuild = Deployed
+#endif
 
 loadSave :: JSM Save
-loadSave = maybe emptySave decodeSave <$> load Save.storageKey
+loadSave = maybe emptySave decodeSave <$> load (saveKey thisBuild)
 
 storeSave :: Save -> JSM ()
-storeSave = store Save.storageKey . encodeSave
+storeSave = store (saveKey thisBuild) . encodeSave
 
+-- | The deployed build reads nothing: it gets the defaults.
 loadSettings :: JSM Settings
-loadSettings = maybe defaultSettings decodeSettings <$> load Settings.storageKey
+loadSettings = startingSettings thisBuild <$> maybe (pure Nothing) load (settingsKey thisBuild)
 
+-- | The deployed build writes nothing.
 storeSettings :: Settings -> JSM ()
-storeSettings = store Settings.storageKey . encodeSettings
+storeSettings s = for_ (storedSettings thisBuild s) (uncurry store)
 
 -- | The stored text, or 'Nothing' if there is none or storage failed.
 load :: Text -> JSM (Maybe Text)
