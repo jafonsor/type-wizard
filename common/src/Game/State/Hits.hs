@@ -1,0 +1,95 @@
+-- | Hits, Lives, the Grace Period and the Hit feedback.
+--
+-- /Hits./ After the Enemies move in a Tick, an Enemy touching the Player
+-- (distance within 'contactDistance', plus rounding slack) with no Grace Period
+-- active is a Hit: one Life lost, and a Grace Period of @gracePeriod@ seconds
+-- starts. Several touching Enemies are still one Hit per moment. @graceStart@ is
+-- the @roundTime@ at which the Grace began (Grace is active while
+-- @roundTime < graceStart + gracePeriod@; Round time is the clamped Tick sum, so
+-- it never counts a blur). When Grace ends and an Enemy still touches, the next
+-- Hit comes at once and its Grace starts at the scheduled end of the last one
+-- (not at the Tick that noticed it), so a parked Enemy costs a Life every Grace
+-- Period without drift. A Hit never touches the Streak and an Enemy is not
+-- removed by touching. At 0 Lives the Round ends
+-- ('Game.State.Round.endRound').
+--
+-- /Hit feedback./ A start-time record on the same clock as the Kill records
+-- (@lastTime@, see "Game.KillAnim"). @hitAt@ is the Tick clock of the latest
+-- Hit (the Tick that noticed it, so a re-Hit at the scheduled Grace end is up to
+-- one frame late; the fatal Hit sets it too). The builder evaluates
+-- 'playerAlphaAt' (blink: full for 'blinkPeriod', dim for 'blinkPeriod', ...,
+-- full first, only while 'graceActive' so it stops with the Grace Period, at
+-- Round end and in 'Over'; while paused the Grace is frozen so the blink goes
+-- on) and 'hitFlashAt' (0.3 at the Hit, linear to 0 over 'hitFlashTime', which
+-- finishes behind the Summary). 'liveHit' drops @hitAt@ once its Grace and flash
+-- are over.
+module Game.State.Hits
+  ( resolveHit
+  , graceActive
+  , graceRemaining
+    -- * The feedback
+  , playerAlphaAt
+  , hitFlashAt
+  , liveHit
+  ) where
+
+import Game.Enemy (Enemy)
+import Game.Layout (blinkDimAlpha, blinkPeriod, contactDistance, hitFlashAlpha, hitFlashTime)
+import Game.Settings (Settings (..))
+import Game.State.Core
+import Game.State.Round (endRound)
+
+-- | Is an Enemy touching the Player? (Parked Enemies sit at 'contactDistance'
+-- up to rounding.)
+touching :: GameState -> Enemy -> Bool
+touching st e = distanceToPlayer st e <= contactDistance + 1e-6
+
+-- | The Grace Period is running.
+graceActive :: GameState -> Bool
+graceActive st = case st.graceStart of
+  Just t0 -> st.roundTime < t0 + st.roundSettings.gracePeriod
+  Nothing -> False
+
+-- | Seconds of Grace left, 'Nothing' when none is running.
+graceRemaining :: GameState -> Maybe Double
+graceRemaining st = case st.graceStart of
+  Just t0 | graceActive st -> Just (t0 + st.roundSettings.gracePeriod - st.roundTime)
+  _ -> Nothing
+
+-- | The Hit rule, once per Tick after movement: an ended Grace is cleared,
+-- then, with no Grace running, any touching Enemy is one Hit.
+resolveHit :: GameState -> GameState
+resolveHit st = case st.graceStart of
+  Just t0
+    | graceActive st -> st
+    | otherwise -> hitIfTouching (t0 + st.roundSettings.gracePeriod) st { graceStart = Nothing }
+  Nothing -> hitIfTouching st.roundTime st
+
+-- | One Life lost (however many Enemies touch) and a Grace Period starting at
+-- the given Round time; the last Life ends the Round.
+hitIfTouching :: Double -> GameState -> GameState
+hitIfTouching startAt st
+  | not (any (touching st) st.enemies) = st
+  | st.lives <= 1 = endRound st { lives = 0, hitAt = st.lastTime }
+  | otherwise = st { lives = st.lives - 1, graceStart = Just startAt, hitAt = st.lastTime }
+
+-- | The Player's opacity at time t: 'blinkDimAlpha' on the odd 'blinkPeriod's
+-- after the latest Hit while the Grace Period lasts, else 1.
+playerAlphaAt :: GameState -> Double -> Double
+playerAlphaAt st t = case st.hitAt of
+  Just h | graceActive st, t >= h, odd (floor ((t - h) / blinkPeriod) :: Int) -> blinkDimAlpha
+  _ -> 1
+
+-- | The red full-screen overlay's alpha at time t: 'hitFlashAlpha' at the
+-- latest Hit, linear to 0 over 'hitFlashTime', 0 before and after.
+hitFlashAt :: GameState -> Double -> Double
+hitFlashAt st t = case st.hitAt of
+  Just h | t >= h, t < h + hitFlashTime -> hitFlashAlpha * (1 - (t - h) / hitFlashTime)
+  _ -> 0
+
+-- | The @hitAt@ record to keep at this Tick's timestamp: none once its Grace
+-- and flash are both over.
+liveHit :: Double -> GameState -> Maybe Double
+liveHit now st = case st.hitAt of
+  Just h | graceActive st || now < h + hitFlashTime -> Just h
+  _ -> Nothing

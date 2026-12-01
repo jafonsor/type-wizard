@@ -1,0 +1,64 @@
+-- | What the world and the HUD of the scene builder share: the colours that
+-- come from the settings or are fixed, and the placing of a node.
+module Game.Scene.Paint
+  ( hexColour
+  , stageColour
+  , shotColour
+  , trackColour
+  , v2
+  , at
+  ) where
+
+import Data.Text (Text)
+import Data.Text qualified as T
+import Numeric (readHex)
+import Renderer
+
+import Game.Settings (Settings (..))
+import Game.State (Vec2 (..))
+
+-- | The dim colour of the meter's track (the dot-grid grey, spec section 9).
+trackColour :: Colour
+trackColour = hexColour "#2a3140"
+
+-- | The Shot colour for a Streak (spec section 9): the ramp has 11 stops, one
+-- per completed group of the Streak, from the settings' start colour at 0 to
+-- the end colour at 10 groups (100 by default) and beyond. It spans 10 groups
+-- whatever the group size, so it follows it. Each channel is interpolated
+-- linearly between the two colours' @#rrggbb@ values (not in linear light).
+shotColour :: Settings -> Int -> Colour
+shotColour cfg strk = Colour (lerp r0 r1) (lerp g0 g1) (lerp b0 b1) 1
+  where
+    Colour r0 g0 b0 _ = hexColour cfg.shotStartColour
+    Colour r1 g1 b1 _ = hexColour cfg.shotEndColour
+    stop = max 0 (min 10 (strk `div` max 1 cfg.streakGroupSize))
+    t = fromIntegral stop / 10 :: Float
+    lerp a b = a * (1 - t) + b * t
+
+v2 :: Vec2 -> V2
+v2 p = V2 (realToFrac p.vx) (realToFrac p.vy)
+
+-- | A node's place and size, unrotated.
+at :: V2 -> Float -> Float -> Transform
+at p w h = Transform p 0 (V2 w h)
+
+-- | The settings colour of a Stage (1 to 6; others clamp to the nearest).
+stageColour :: Settings -> Int -> Colour
+stageColour cfg s = hexColour $ case max 1 (min 6 s) of
+  1 -> cfg.stage1Colour
+  2 -> cfg.stage2Colour
+  3 -> cfg.stage3Colour
+  4 -> cfg.stage4Colour
+  5 -> cfg.stage5Colour
+  _ -> cfg.stage6Colour
+
+-- | @#rrggbb@ to opaque 'Colour'. Settings keep colours valid; anything else
+-- reads as magenta so a bad value is visible.
+hexColour :: Text -> Colour
+hexColour t = case T.unpack t of
+  ['#', a, b, c, d, e, f] | Just r <- byte a b, Just g <- byte c d, Just bl <- byte e f -> Colour r g bl 1
+  _ -> Colour 1 0 1 1
+  where
+    byte h l = case readHex [h, l] of
+      [(n :: Int, "")] -> Just (fromIntegral n / 255)
+      _ -> Nothing

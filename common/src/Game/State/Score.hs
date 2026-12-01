@@ -1,0 +1,145 @@
+-- | Scoring and the Round's counters: what a Kill and a Typo do ('onKill' and
+-- 'onTypo'), and the figures that follow from them.
+--
+-- /Scoring./ A Kill increments the Streak first, then pays @1 + floor
+-- (Streak / group size)@ Points (group size is the Round's snapshot of the
+-- @streakGroupSize@ setting; no cap). A Typo clears the Streak at once; Tab
+-- and wrong letters while Locked do not touch it. 'streakBonus' and 'meterFill'
+-- are derived from the Streak, so a Typo clears them with it. @longestStreak@
+-- counts only this Round's consecutive Kills (from 0 at @Start@, whatever
+-- Streak was carried in). How the saved progress is carried into a Round and the
+-- Points are banked out of it is "Game.State.Round".
+--
+-- /Counters./ @correctKeys@ and @wrongKeys@ feed 'accuracy'; the correct
+-- characters of 'wpm' are the correct Keystrokes (every correct Keystroke
+-- types one character of a Word). @roundTime@ is the sum of the clamped Tick
+-- steps, so a blur never counts as typing time.
+module Game.State.Score
+  ( onKill
+  , onTypo
+  , correct
+  , wrong
+    -- * The Streak and what follows from it
+  , streakBonus
+  , meterFill
+  , meterViewAt
+  , progressSave
+    -- * Counters
+  , accuracy
+  , correctChars
+  , wpm
+  ) where
+
+import Control.Applicative ((<|>))
+import Data.Maybe (fromMaybe)
+
+import Game.Enemy (Enemy (..))
+import Game.KillAnim (newKillAnim)
+import Game.Meter (LabelView (..), MeterView (..), meterAfterKill, meterAfterTypo, meterShownAt)
+import Game.Save (Save)
+import Game.Save qualified as Save
+import Game.Settings (Settings (..))
+import Game.State.Core
+
+-- | The Kill: the Enemy goes, the Focus drops, the Streak goes up by one and
+-- /then/ the Kill pays @1 + floor (new Streak / group size)@ Points.
+onKill :: Enemy -> GameState -> GameState
+onKill e st = st
+  { enemies = filter ((/= e.enemyId) . (.enemyId)) st.enemies
+  , focus = NoFocus
+  , kills = st.kills + 1
+  , streak = streak'
+  , roundPoints = st.roundPoints + points
+  , runKills = run
+  , longestStreak = max st.longestStreak run
+  , groupCompletedAt = if streak' `mod` size == 0 then Just st.roundTime else st.groupCompletedAt
+  , killAnims = st.killAnims <> [anim]
+  , animRng = Rng g'
+  , meterAnim = Just (meterAfterKill t0 size (meterViewAt st t0) streak')
+  }
+  where
+    t0 = fromMaybe 0 st.lastTime
+    size = groupSize st
+    streak' = st.streak + 1
+    points = 1 + streak' `div` size
+    run = st.runKills + 1
+    (anim, g') = newKillAnim st.roundSettings t0 st.playerPos e streak' points (unRng st.animRng)
+
+-- | A Typo at letter k of Enemy i: the Word locks, expecting the same letter,
+-- and the Streak (so the Bonus and the meter) clears at once. @longestStreak@
+-- keeps the best run so far.
+onTypo :: Int -> Int -> GameState -> GameState
+onTypo i k st = st
+  { focus = Locked i k
+  , typos = st.typos + 1
+  , streak = 0
+  , runKills = 0
+  , groupCompletedAt = Nothing
+  , meterAnim = meterAfterTypo t0 (meterViewAt st t0)
+  }
+  where
+    t0 = fromMaybe 0 st.lastTime
+
+-- | The Round's group size (at least 1, so a hand-made state cannot divide by 0).
+groupSize :: GameState -> Int
+groupSize st = max 1 st.roundSettings.streakGroupSize
+
+-- | Bonus: the completed groups of the Streak, @floor (Streak / group size)@.
+streakBonus :: GameState -> Int
+streakBonus st = st.streak `div` groupSize st
+
+-- | The Streak Meter's fill, 0 up to (not including) 1: progress through the
+-- current group, @(Streak mod group size) / group size@. A Kill that completes
+-- a group leaves 0 (see @groupCompletedAt@ for the full-then-clears moment).
+meterFill :: GameState -> Double
+meterFill st = fromIntegral (st.streak `mod` groupSize st) / fromIntegral (groupSize st)
+
+-- | The meter at rest: the static view of the state's Streak.
+restView :: GameState -> MeterView
+restView st = MeterView
+  { mvFill = meterFill st
+  , mvWhite = False
+  , mvStreak = st.streak
+  , mvLabel = if streakBonus st >= 1 then Just (LabelView (streakBonus st) 1 1) else Nothing
+  }
+
+-- | The meter evaluated at time t (the builder's clock, @lastTime@ base): the
+-- record's animation, or the rest view when there is none or it is over.
+meterViewAt :: GameState -> Double -> MeterView
+meterViewAt st = meterShownAt (groupSize st) (restView st) st.meterAnim
+
+-- | The saved progress after the state's latest change: the Streak and its
+-- Bonus (derived with the Round's group size, so the stored pair is
+-- consistent), the Total Points left as they were.
+progressSave :: GameState -> Save -> Save
+progressSave st sv = sv { Save.streak = st.streak, Save.bonus = streakBonus st }
+
+-- | Counts a correct, or a wrong, Keystroke.
+correct, wrong :: GameState -> GameState
+correct st = (stamp st) { correctKeys = st.correctKeys + 1 }
+wrong st = (stamp st) { wrongKeys = st.wrongKeys + 1 }
+
+-- | Notes the Round time of the first Keystroke.
+stamp :: GameState -> GameState
+stamp st = st { firstKeyAt = st.firstKeyAt <|> Just st.roundTime }
+
+-- | Accuracy in percent: correct / (correct + wrong) Keystrokes, 100 when
+-- there are none.
+accuracy :: GameState -> Double
+accuracy st
+  | total == 0 = 100
+  | otherwise = 100 * fromIntegral st.correctKeys / fromIntegral total
+  where
+    total = st.correctKeys + st.wrongKeys
+
+-- | Correct characters typed: one per correct Keystroke.
+correctChars :: GameState -> Int
+correctChars = (.correctKeys)
+
+-- | Words per minute: (correct characters / 5) over the minutes from the
+-- first Keystroke to now (the last Tick; Round end freezes it, as no Tick
+-- advances an Over state). 0 before there is any time to divide by.
+wpm :: GameState -> Double
+wpm st = case st.firstKeyAt of
+  Just t0 | st.roundTime > t0 -> (fromIntegral (correctChars st) / 5) / ((st.roundTime - t0) / 60)
+  _ -> 0

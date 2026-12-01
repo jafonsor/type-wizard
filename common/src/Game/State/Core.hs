@@ -1,0 +1,217 @@
+-- | The state itself: its types, its start, and the questions about it that
+-- several rules ask. The rules that change it are in the other @Game.State@
+-- modules, which all import this one; "Game.State" is the interface to the
+-- whole.
+module Game.State.Core
+  ( Seed
+  , Rng (..)
+  , Phase (..)
+  , Focus (..)
+  , focusInfo
+  , GameState (..)
+  , RoundResult (..)
+  , initialState
+    -- * Enemies
+  , findEnemy
+  , focusedEnemy
+  , distanceToPlayer
+  , distanceKey
+  , closestKey
+    -- * The Camera and the Kill animations now
+  , cameraNow
+  , activeShots
+  , activePlusSigns
+  ) where
+
+import Data.IntMap.Strict (IntMap)
+import Data.IntMap.Strict qualified as IntMap
+import Data.Maybe (fromMaybe)
+import Data.Word (Word64)
+import System.Random.SplitMix (SMGen, mkSMGen, unseedSMGen)
+
+import Game.Camera (CameraAnim, cameraCentreAt, restingCamera)
+import Game.Cursor (CursorAnim)
+import Game.Enemy (Enemy (..), Vec2 (..))
+import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
+import Game.Layout (defaultAspect)
+import Game.Meter (MeterAnim)
+import Game.Settings (Settings (..), defaultSettings)
+import Game.Words (Bag)
+
+type Seed = Word64
+
+-- | The generator, comparable (splitmix's own has no 'Eq'): two are equal when
+-- they are at the same point of the same stream.
+newtype Rng = Rng { unRng :: SMGen }
+  deriving stock (Show)
+
+instance Eq Rng where
+  Rng a == Rng b = unseedSMGen a == unseedSMGen b
+
+data Phase = Idle | Running | Over
+  deriving stock (Eq, Show)
+
+-- | Who is being typed (the table's Idle, Focused and Locked). k is the number
+-- of letters typed; the expected letter is Word index k.
+data Focus
+  = NoFocus
+  | Focused Int Int -- ^ Enemy id, k
+  | Locked Int Int -- ^ Enemy id, k (the letter expected next is Word index k)
+  deriving stock (Eq, Show)
+
+-- | The Enemy id and the typed count k, when there is a Focus.
+focusInfo :: Focus -> Maybe (Int, Int)
+focusInfo = \case
+  NoFocus -> Nothing
+  Focused i k -> Just (i, k)
+  Locked i k -> Just (i, k)
+
+data GameState = GameState
+  { phase :: Phase
+  , roundSettings :: Settings -- ^ snapshot taken at @Start@
+  , enemies :: [Enemy] -- ^ in spawn order
+  , spawnCounts :: IntMap Int -- ^ Enemies spawned so far, per Stage
+  , nextEnemyId :: Int
+  , currentStage :: Int
+  , sinceSpawn :: Double -- ^ seconds since the last spawn (or since @Start@)
+  , spawnOwed :: Bool -- ^ a spawn fell due and no Word could be drawn (see "Game.State.Spawn")
+  , bags :: IntMap Bag -- ^ one Word bag per Word length, made on first use
+  , rng :: Rng
+  , playerPos :: Vec2 -- ^ the Player does not move
+  , lastTime :: Maybe Double -- ^ the previous Tick's time; 'Nothing' until the first
+  , viewAspect :: Double -- ^ width over height of the view, from @Aspect@
+  , focus :: Focus
+  , correctKeys :: Int -- ^ correct Keystrokes this Round
+  , wrongKeys :: Int -- ^ Focused Typos plus wrong letters while Locked
+  , typos :: Int -- ^ Typos this Round (not the wrong letters while Locked)
+  , kills :: Int
+  , streak :: Int -- ^ consecutive Kills, carried in at @Start@; a Typo clears it
+  , roundPoints :: Int -- ^ Points earned this Round
+  , runKills :: Int -- ^ consecutive Kills this Round (0 at @Start@, cleared by a Typo)
+  , longestStreak :: Int -- ^ the longest 'runKills' this Round
+  , totalPoints :: Int -- ^ Total Points as carried in at @Start@ (plus the Round Points once the Round is Over)
+  , groupCompletedAt :: Maybe Double
+    -- ^ 'roundTime' of the latest Kill that completed a group (the meter then
+    -- reads empty again: full-then-clears). A Typo clears it. The animation
+    -- reads it; the state itself only records it.
+  , roundTime :: Double -- ^ seconds of Round time (sum of the clamped Tick steps)
+  , firstKeyAt :: Maybe Double -- ^ 'roundTime' at the first Keystroke
+  , lives :: Int -- ^ Lives left; the Round's @startingLives@ at @Start@
+  , graceStart :: Maybe Double -- ^ 'roundTime' at which the running Grace Period began
+  , paused :: Bool -- ^ the window lost focus; the Round logic is frozen
+  , windowFocused :: Bool -- ^ the window has focus (after a @Blur@, until @Focus@)
+  , roundResult :: Maybe RoundResult -- ^ set when the Round ends ('Over')
+  , killAnims :: [KillAnim] -- ^ the Shots and Plus Signs in flight, oldest first
+  , camera :: CameraAnim -- ^ the Camera's current easing record
+  , cursor :: Maybe CursorAnim
+    -- ^ the Cursor's start-time record while an Enemy has Focus (see "Game.Cursor")
+  , hitAt :: Maybe Double
+    -- ^ the Tick clock at the latest Hit (start-time record of the Hit feedback:
+    -- the Player's blink and the red flash are evaluated from it)
+  , meterAnim :: Maybe MeterAnim
+    -- ^ the Streak Meter's current animation record (see "Game.Meter")
+  , animRng :: Rng
+    -- ^ the generator for the Plus Signs' random places, derived from the
+    -- Round's seed; separate from 'rng' so animations never change the Words
+    -- or spawn angles of a seed
+  }
+  deriving stock (Eq, Show)
+
+-- | What a finished Round reports (the Round Summary's rows and the payload
+-- of @RoundEnded@). 'resTotalPoints' is the Total Points after banking.
+data RoundResult = RoundResult
+  { resPoints :: Int
+  , resTotalPoints :: Int
+  , resWpm :: Double
+  , resAccuracy :: Double
+  , resKills :: Int
+  , resLongestStreak :: Int
+  , resStreak :: Int
+  }
+  deriving stock (Eq, Show)
+
+-- | Before the first @Start@.
+initialState :: GameState
+initialState = GameState
+  { phase = Idle
+  , roundSettings = defaultSettings
+  , enemies = []
+  , spawnCounts = IntMap.empty
+  , nextEnemyId = 0
+  , currentStage = defaultSettings.firstStage
+  , sinceSpawn = 0
+  , spawnOwed = False
+  , bags = IntMap.empty
+  , rng = Rng (mkSMGen 0)
+  , playerPos = Vec2 0 0
+  , lastTime = Nothing
+  , viewAspect = defaultAspect
+  , focus = NoFocus
+  , correctKeys = 0
+  , wrongKeys = 0
+  , typos = 0
+  , kills = 0
+  , streak = 0
+  , roundPoints = 0
+  , runKills = 0
+  , longestStreak = 0
+  , totalPoints = 0
+  , groupCompletedAt = Nothing
+  , roundTime = 0
+  , firstKeyAt = Nothing
+  , lives = defaultSettings.startingLives
+  , graceStart = Nothing
+  , paused = False
+  , windowFocused = True
+  , roundResult = Nothing
+  , killAnims = []
+  , camera = restingCamera defaultSettings.cameraTimeConstant (Vec2 0 0)
+  , cursor = Nothing
+  , hitAt = Nothing
+  , meterAnim = Nothing
+  , animRng = Rng (mkSMGen 0)
+  }
+
+-- | The Enemy being typed, if any.
+focusedEnemy :: GameState -> Maybe Enemy
+focusedEnemy st = focusInfo st.focus >>= \(i, _) -> findEnemy i st
+
+-- | The Enemy with this id, if it is still there.
+findEnemy :: Int -> GameState -> Maybe Enemy
+findEnemy i st = case filter ((== i) . (.enemyId)) st.enemies of
+  e : _ -> Just e
+  [] -> Nothing
+
+distanceToPlayer :: GameState -> Enemy -> Double
+distanceToPlayer st e = sqrt (dx * dx + dy * dy)
+  where
+    dx = e.enemyPos.vx - st.playerPos.vx
+    dy = e.enemyPos.vy - st.playerPos.vy
+
+-- | The distance to the Player as the game compares it, in whole millionths of
+-- a unit: parked Enemies sit at 'Game.Layout.contactDistance' up to rounding,
+-- and that is a tie, not a win for whichever rounded lower. Used by the Focus
+-- choice, the Words' Draw Order and the choice of the start letter a spawn
+-- repeats. An 'Integer', because 'Int' has 32 bits in the wasm build, which
+-- millionths of a unit overflow past about 2147 units.
+distanceKey :: GameState -> Enemy -> Integer
+distanceKey st e = round (1e6 * distanceToPlayer st e)
+
+-- | The order "closest to the Player": by 'distanceKey', a tie going to the
+-- earlier spawn (the smaller id). Used by the Focus choice and the choice of
+-- the start letter to repeat.
+closestKey :: GameState -> Enemy -> (Integer, Int)
+closestKey st e = (distanceKey st e, e.enemyId)
+
+-- | The Camera centre as of the last Tick ('Nothing' time reads as 0): where the
+-- last frame drawn had it. 'Game.State.Typing.wordVisible' judges by it.
+cameraNow :: GameState -> Vec2
+cameraNow st = cameraCentreAt (fromMaybe 0 st.lastTime) st.camera
+
+-- | Shots in flight at a time (the Dev hook's count).
+activeShots :: Double -> GameState -> Int
+activeShots t st = length [ () | k <- st.killAnims, t < shotArrival k ]
+
+-- | Plus Signs on show at a time (arrived, not yet at the Player).
+activePlusSigns :: Double -> GameState -> Int
+activePlusSigns t st = length [ () | k <- st.killAnims, p <- k.kaSigns, t >= shotArrival k, t < signEnd k p ]

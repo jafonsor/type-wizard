@@ -1,7 +1,8 @@
 -- | The sizes of the visual spec (section 9) that the rules also depend on,
--- in world units. 'Game.State' needs them for contact (an Enemy parks where
--- it touches the Player) and 'Game.Scene' for drawing; both import them from
--- here so the picture and the rule cannot disagree.
+-- in world units. The rules behind "Game.State" need them for contact (an
+-- Enemy parks where it touches the Player) and the scene builder behind
+-- "Game.Scene" for drawing; both import them from here so the picture and the
+-- rule cannot disagree.
 module Game.Layout
   ( playerSize
   , enemySize
