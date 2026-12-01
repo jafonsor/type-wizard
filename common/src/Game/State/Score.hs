@@ -2,8 +2,8 @@
 -- 'onTypo'), and the figures that follow from them.
 --
 -- /Scoring./ A Kill increments the Streak first, then pays @1 + floor
--- (Streak / group size)@ Points (group size is the Round's snapshot of the
--- @streakGroupSize@ setting; no cap). A Typo clears the Streak at once; Tab
+-- (Streak / group size)@ Points (group size is the @streakGroupSize@ setting in
+-- force at that Kill; no cap). A Typo clears the Streak at once; Tab
 -- and wrong letters while Locked do not touch it. 'streakBonus' and 'meterFill'
 -- are derived from the Streak, so a Typo clears them with it. @longestStreak@
 -- counts only this Round's consecutive Kills (from 0 at @Start@, whatever
@@ -63,7 +63,7 @@ onKill e st = st
     streak' = st.streak + 1
     points = 1 + streak' `div` size
     run = st.runKills + 1
-    (anim, g') = newKillAnim st.roundSettings t0 st.playerPos e streak' points (unRng st.animRng)
+    (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e streak' points (unRng st.animRng)
 
 -- | A Typo at letter k of Enemy i: the Word locks, expecting the same letter,
 -- and the Streak (so the Bonus and the meter) clears at once. @longestStreak@
@@ -75,14 +75,14 @@ onTypo i k st = st
   , streak = 0
   , runKills = 0
   , groupCompletedAt = Nothing
-  , meterAnim = meterAfterTypo t0 (meterViewAt st t0)
+  , meterAnim = meterAfterTypo t0 (groupSize st) (meterViewAt st t0)
   }
   where
     t0 = fromMaybe 0 st.lastTime
 
--- | The Round's group size (at least 1, so a hand-made state cannot divide by 0).
+-- | The group size in force (at least 1, so a hand-made state cannot divide by 0).
 groupSize :: GameState -> Int
-groupSize st = max 1 st.roundSettings.streakGroupSize
+groupSize st = max 1 st.liveSettings.streakGroupSize
 
 -- | Bonus: the completed groups of the Streak, @floor (Streak / group size)@.
 streakBonus :: GameState -> Int
@@ -100,16 +100,17 @@ restView st = MeterView
   { mvFill = meterFill st
   , mvWhite = False
   , mvStreak = st.streak
+  , mvGroup = groupSize st
   , mvLabel = if streakBonus st >= 1 then Just (LabelView (streakBonus st) 1 1) else Nothing
   }
 
 -- | The meter evaluated at time t (the builder's clock, @lastTime@ base): the
 -- record's animation, or the rest view when there is none or it is over.
 meterViewAt :: GameState -> Double -> MeterView
-meterViewAt st = meterShownAt (groupSize st) (restView st) st.meterAnim
+meterViewAt st = meterShownAt (restView st) st.meterAnim
 
 -- | The saved progress after the state's latest change: the Streak and its
--- Bonus (derived with the Round's group size, so the stored pair is
+-- Bonus (derived with the group size in force, so the stored pair is
 -- consistent), the Total Points left as they were.
 progressSave :: GameState -> Save -> Save
 progressSave st sv = sv { Save.streak = st.streak, Save.bonus = streakBonus st }

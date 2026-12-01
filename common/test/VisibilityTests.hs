@@ -117,12 +117,12 @@ edgeRows = TestLabel "edges" $ TestList
       (typeKeys "e" (roundOf [enemyAt 0 (22, 0) "elephant"])).focus @?= Focused 0 1
       hidden "cat" (22, 0)
 
-  , "the screen is the Round's world height: the same Word shows at height 30 and not at 20" ~: do
+  , "the screen is the world height in force: the same Word shows at height 30 and not at 20" ~: do
       let tall = cfg { worldHeight = 30 }
           st = step tall testWords (Tick 10) (step tall testWords (Aspect 2) (scoredRound tall emptySave [enemyAt 0 (25, 14) "cat"]))
       (step tall testWords (Key 'c') st).focus @?= Focused 0 1
-      -- the Settings given later do not count: the Round has its snapshot
-      (step cfg testWords (Key 'c') st).focus @?= Focused 0 1
+      -- the height handed in with the key is the one that counts
+      (step cfg testWords (Key 'c') st).focus @?= NoFocus
       hidden "height 20" (25, 14)
 
   , "the screen has the latest aspect: a wider view reveals the Word, a narrower one hides it" ~: do
@@ -286,25 +286,27 @@ cameraRows = TestLabel "camera" $ TestList
   , "the screen is the last frame drawn: at every frame of a slide out and back, a letter takes the Focus exactly when that frame's Camera shows the Word" ~: do
       -- the page draws the state it has at Frame.time and then applies the Tick
       -- of that time, before any later key
-      let frames st (t : ts) =
+      let still = cfg { enemySpeed = 0 }
+          input i = step still testWords i
+          frames st (t : ts) =
             let drawn = sceneAt t st
-                after = tickTo t st
+                after = input (Tick t) st
             in (drawn, after) : frames after ts
           frames _ [] = []
           check name probe (drawn, after) = do
             let want = onScreen' probe after drawn
-                got = (focusInfo (typeKeys [T.head probe.enemyWord] after).focus) == Just (probe.enemyId, 1)
+                typed = input (Key (T.head probe.enemyWord)) after
+                got = focusInfo typed.focus == Just (probe.enemyId, 1)
             assertEqual (name <> " at " <> show after.lastTime) want got
             pure want
-          still = cfg { enemySpeed = 0 }
           -- "cat" is Focused on the way out, so each probe there Tabs first
           st0 = step still testWords (Tick 10) (step still testWords (Aspect 2) (scoredRound still emptySave [cat, dog]))
-          slid = step still testWords (Key 'c') st0
+          slid = input (Key 'c') st0
           out = frames slid [ 10 + 0.01 * i | i <- [1 .. 100] ]
           -- Tab between two frames: the next key still sees the last frame
-          tabbed = press Tab (snd (last out))
+          tabbed = input Tab (snd (last out))
           home = frames tabbed [ 11 + 0.01 * i | i <- [1 .. 100] ]
-      seenOut <- mapM (check "out" dog . fmap (press Tab)) out
+      seenOut <- mapM (check "out" dog . fmap (input Tab)) out
       seenHome <- mapM (check "home" dog) home
       assertBool "hidden, then shown, on the way out" (not (and (take 1 seenOut)) && last seenOut)
       assertBool "shown, then hidden, on the way back" (and (take 1 seenHome) && not (last seenHome))

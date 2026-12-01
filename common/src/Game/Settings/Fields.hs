@@ -93,7 +93,7 @@ fieldTable defaults =
       "The Stage a Round starts at, with Words 2 letters longer than its number; raising it above the Last Stage raises that too."
       Rules (.firstStage) (\v s -> s {firstStage = v}) (const 1) (const 6)
   , whole "lastStage" "Last Stage"
-      "The highest Stage a Round reaches; it cannot be lower than the First Stage."
+      "The Stage a Round climbs no further than (it never goes back down); it cannot be lower than the First Stage."
       Rules (.lastStage) (\v s -> s {lastStage = v}) (fromIntegral . (.firstStage)) (const 6)
   , whole "streakGroupSize" "Streak group size"
       "How many Kills without a Typo fill the Streak Meter and add 1 to the Bonus; lower means more Points."
@@ -122,7 +122,7 @@ fieldTable defaults =
       "When Focus begins, the Camera tries to bring the whole Word at least this far inside the screen edges."
       Camera (.cameraInset) (\v s -> s {cameraInset = v}) (const 0) (const 100)
   , real "playerMargin" "Player margin (units)"
-      "A Camera slide never brings the Player closer to a screen edge than this, even if the Word stays off screen."
+      "When Focus begins, the Camera never slides the Player closer to an edge than this, even if the Word stays off screen."
       Camera (.playerMargin) (\v s -> s {playerMargin = v}) (const 0) (const 100)
   , real "cameraFollow" "Camera follow"
       "How far towards a Focused Enemy the Camera slides, or further to show its Word; higher spawns Enemies further out."

@@ -4,6 +4,7 @@ module Game.Scene.Paint
   ( hexColour
   , stageColour
   , shotColour
+  , rampColour
   , trackColour
   , v2
   , at
@@ -27,11 +28,17 @@ trackColour = hexColour "#2a3140"
 -- whatever the group size, so it follows it. Each channel is interpolated
 -- linearly between the two colours' @#rrggbb@ values (not in linear light).
 shotColour :: Settings -> Int -> Colour
-shotColour cfg strk = Colour (lerp r0 r1) (lerp g0 g1) (lerp b0 b1) 1
+shotColour cfg = rampColour cfg cfg.streakGroupSize
+
+-- | 'shotColour' with a group size other than the settings' own: that of a
+-- record made earlier, which keeps its place on the ramp while the ramp's two
+-- colours are those in force.
+rampColour :: Settings -> Int -> Int -> Colour
+rampColour cfg group strk = Colour (lerp r0 r1) (lerp g0 g1) (lerp b0 b1) 1
   where
     Colour r0 g0 b0 _ = hexColour cfg.shotStartColour
     Colour r1 g1 b1 _ = hexColour cfg.shotEndColour
-    stop = max 0 (min 10 (strk `div` max 1 cfg.streakGroupSize))
+    stop = max 0 (min 10 (strk `div` max 1 group))
     t = fromIntegral stop / 10 :: Float
     lerp a b = a * (1 - t) + b * t
 

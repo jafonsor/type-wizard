@@ -63,7 +63,7 @@ cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
       _ -> cfg.letterTypedColour
     bracket c e side = [bar, arm 1, arm (-1)]
       where
-        gapScale = cursorScaleAt cfg t c
+        gapScale = cursorScaleAt t c
         V2 ex ey = v2 e.enemyPos
         f = realToFrac :: Double -> Float
         th = f cursorThickness
@@ -79,7 +79,8 @@ cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
 --
 -- The Shot is a triangle 'shotLength' long (its centre travels from the
 -- Player to the Enemy's position with quadratic ease-out, pointing along
--- travel) in the 'shotColour' of the Streak after the Kill. When it arrives
+-- travel) in the 'shotColour' of the Streak after the Kill, by the group size at
+-- the Kill. When it arrives
 -- the Enemy square goes and the signs appear at the Enemy's position plus
 -- their offset, hold, then fly to the Player with quadratic ease-in, each
 -- after its own delay (so one after another), shrinking to 'plusShrinkScale'
@@ -88,7 +89,7 @@ cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
 killNodes :: Settings -> Double -> KillAnim -> [Node]
 killNodes cfg t k = dying <> shot <> concatMap sign k.kaSigns
   where
-    shotCol = shotColour cfg k.kaStreak
+    shotCol = rampColour cfg k.kaGroup k.kaStreak
     arrival = shotArrival k
     from = v2 k.kaFrom
     to = v2 k.kaTo
@@ -136,7 +137,7 @@ meterNodes cfg t st = Group (at (v2 st.playerPos) 1 1) (track : fill <> label)
     view = meterViewAt st t
     (mw, mh) = (realToFrac (fst meterSize), realToFrac (snd meterSize))
     y = realToFrac meterOffset
-    c = if view.mvWhite then Colour 1 1 1 1 else shotColour cfg view.mvStreak
+    c = if view.mvWhite then Colour 1 1 1 1 else rampColour cfg view.mvGroup view.mvStreak
     w = mw * realToFrac view.mvFill
     track = Square (at (V2 0 y) mw mh) trackColour
     fill = [ Square (at (V2 (negate mw / 2 + w / 2) y) w mh) c | w > 0 ]
@@ -145,7 +146,7 @@ meterNodes cfg t st = Group (at (v2 st.playerPos) 1 1) (track : fill <> label)
           [ (ch, Colour lr lg lb (realToFrac l.lvAlpha)) | ch <- '+' : show l.lvBonus ]
       | Just l <- [view.mvLabel]
       , let s = realToFrac l.lvScale
-            Colour lr lg lb _ = shotColour cfg view.mvStreak ]
+            Colour lr lg lb _ = rampColour cfg view.mvGroup view.mvStreak ]
 
 -- | An Enemy square in its Stage's colour.
 enemySquare :: Settings -> Enemy -> Node

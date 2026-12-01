@@ -4,9 +4,10 @@
 -- (distance within 'contactDistance', plus rounding slack) with no Grace Period
 -- active is a Hit: one Life lost, and a Grace Period of @gracePeriod@ seconds
 -- starts. Several touching Enemies are still one Hit per moment. @graceStart@ is
--- the @roundTime@ at which the Grace began (Grace is active while
--- @roundTime < graceStart + gracePeriod@; Round time is the clamped Tick sum, so
--- it never counts a blur). When Grace ends and an Enemy still touches, the next
+-- the @roundTime@ at which the Grace began and @graceLength@ the setting as it
+-- was then, which a Grace keeps whatever the setting becomes (Grace is active
+-- while @roundTime < graceStart + graceLength@; Round time is the clamped Tick
+-- sum, so it never counts a pause). When Grace ends and an Enemy still touches, the next
 -- Hit comes at once and its Grace starts at the scheduled end of the last one
 -- (not at the Tick that noticed it), so a parked Enemy costs a Life every Grace
 -- Period without drift. A Hit never touches the Streak and an Enemy is not
@@ -47,13 +48,13 @@ touching st e = distanceToPlayer st e <= contactDistance + 1e-6
 -- | The Grace Period is running.
 graceActive :: GameState -> Bool
 graceActive st = case st.graceStart of
-  Just t0 -> st.roundTime < t0 + st.roundSettings.gracePeriod
+  Just t0 -> st.roundTime < t0 + st.graceLength
   Nothing -> False
 
 -- | Seconds of Grace left, 'Nothing' when none is running.
 graceRemaining :: GameState -> Maybe Double
 graceRemaining st = case st.graceStart of
-  Just t0 | graceActive st -> Just (t0 + st.roundSettings.gracePeriod - st.roundTime)
+  Just t0 | graceActive st -> Just (t0 + st.graceLength - st.roundTime)
   _ -> Nothing
 
 -- | The Hit rule, once per Tick after movement: an ended Grace is cleared,
@@ -62,7 +63,7 @@ resolveHit :: GameState -> GameState
 resolveHit st = case st.graceStart of
   Just t0
     | graceActive st -> st
-    | otherwise -> hitIfTouching (t0 + st.roundSettings.gracePeriod) st { graceStart = Nothing }
+    | otherwise -> hitIfTouching (t0 + st.graceLength) st { graceStart = Nothing }
   Nothing -> hitIfTouching st.roundTime st
 
 -- | One Life lost (however many Enemies touch) and a Grace Period starting at
@@ -71,7 +72,12 @@ hitIfTouching :: Double -> GameState -> GameState
 hitIfTouching startAt st
   | not (any (touching st) st.enemies) = st
   | st.lives <= 1 = endRound st { lives = 0, hitAt = st.lastTime }
-  | otherwise = st { lives = st.lives - 1, graceStart = Just startAt, hitAt = st.lastTime }
+  | otherwise = st
+      { lives = st.lives - 1
+      , graceStart = Just startAt
+      , graceLength = st.liveSettings.gracePeriod
+      , hitAt = st.lastTime
+      }
 
 -- | The Player's opacity at time t: 'blinkDimAlpha' on the odd 'blinkPeriod's
 -- after the latest Hit while the Grace Period lasts, else 1.

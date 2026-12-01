@@ -20,6 +20,7 @@ import CursorTests (cursorTests)
 import DefaultsTests (defaultsTests)
 import FeedbackTests (feedbackTests)
 import HitTests (hitTests)
+import LiveSettingsTests (liveSettingsTests)
 import SceneTests (sceneTests)
 import ScoringTests (scoringTests)
 import StateTests (stateTests)
@@ -29,7 +30,7 @@ import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests])
+  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field

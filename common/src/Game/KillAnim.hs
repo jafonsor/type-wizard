@@ -2,9 +2,11 @@
 --
 -- A Kill appends one 'KillAnim' record (the Shot and the Plus Signs of that
 -- Kill) to the state's @killAnims@. A record is a start time plus the
--- endpoints, durations and each sign's random place and delay, all fixed at the
--- Kill ('newKillAnim'); the scene builder evaluates and eases it at its own
--- @Frame.time@. The step only creates records (at a Kill) and drops expired ones
+-- endpoints, durations, the group size that picks the colour's place on the Shot
+-- ramp, and each sign's random place and delay, all fixed at the Kill
+-- ('newKillAnim'), so a change of a setting leaves the Shots and Plus Signs
+-- already out as they were; only the colours themselves follow the settings at
+-- once. The scene builder evaluates and eases it at its own @Frame.time@. The step only creates records (at a Kill) and drops expired ones
 -- (on a Tick). The signs leave their hold one by one, in creation order,
 -- 'signGap' apart. @roundPoints@ rises at the Kill; the HUD's Points Counter
 -- lags it until the signs end, which the builder also works out from these
@@ -40,10 +42,11 @@ data KillAnim = KillAnim
   , kaTo :: Vec2 -- ^ the Enemy's position at the Kill
   , kaStage :: Int -- ^ the Enemy's Stage (colour of the dying square drawn until the Shot arrives)
   , kaStreak :: Int -- ^ the Streak /after/ the Kill: the Shot colour and the Plus Signs' colour
+  , kaGroup :: Int -- ^ the Streak group size at the Kill, which places that Streak on the colour ramp
   , kaPoints :: Int -- ^ the Points paid (1 + Bonus), which may exceed the signs drawn
   , kaShotDur :: Double
   , kaHold :: Double
-  , kaFly :: Double -- ^ the three durations, from the Round's settings snapshot
+  , kaFly :: Double -- ^ the three durations, as the settings had them at the Kill
   , kaSigns :: [PlusSign] -- ^ one per Point
   }
   deriving stock (Eq, Show)
@@ -69,6 +72,7 @@ newKillAnim cfg t player e streakAfter points g = (anim, g')
       , kaTo = e.enemyPos
       , kaStage = e.enemyStage
       , kaStreak = streakAfter
+      , kaGroup = max 1 cfg.streakGroupSize
       , kaPoints = points
       , kaShotDur = cfg.shotDuration
       , kaHold = cfg.plusHold

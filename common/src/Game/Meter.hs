@@ -12,7 +12,10 @@
 -- pop in progress, finishing it at the pop's own speed. 'Game.State.step' drops
 -- the record once it ends, so it does not grow. The state's @groupCompletedAt@
 -- stays the @roundTime@ record of the completing Kill; the builder uses the
--- raw-clock 'MeterKind' 'MeterComplete' record instead.
+-- raw-clock 'MeterKind' 'MeterComplete' record instead. A record keeps the
+-- group size it was made with ('maGroup'), and a view the one its fill and
+-- colour were worked out with ('mvGroup'), so a change of the setting leaves an
+-- animation already running as it was.
 module Game.Meter
   ( MeterKind (..)
   , MeterView (..)
@@ -41,23 +44,25 @@ data LabelView = LabelView { lvBonus :: Int, lvScale :: Double, lvAlpha :: Doubl
 
 -- | The Streak Meter as drawn at one time: the fill (0 to 1; 1 only during a
 -- completion's flash and the start of its emptying), whether the bar is white,
--- the Streak whose 'Game.Scene.shotColour' colours it, and the label (hidden
--- at Bonus 0).
+-- the Streak and the group size whose 'Game.Scene.shotColour' colours it, and
+-- the label (hidden at Bonus 0).
 data MeterView = MeterView
   { mvFill :: Double
   , mvWhite :: Bool
   , mvStreak :: Int
+  , mvGroup :: Int
   , mvLabel :: Maybe LabelView
   }
   deriving stock (Eq, Show)
 
 -- | The meter's animation record: the event, its time, the view shown at that
--- moment, and the Streak after it.
+-- moment, the Streak after it and the group size at it.
 data MeterAnim = MeterAnim
   { maStart :: Double
   , maKind :: MeterKind
   , maFrom :: MeterView
   , maStreak :: Int
+  , maGroup :: Int
   }
   deriving stock (Eq, Show)
 
@@ -70,14 +75,15 @@ meterAfterKill t size shown streakAfter = MeterAnim
   , maKind = if streakAfter `mod` size == 0 then MeterComplete else MeterGrow
   , maFrom = shown
   , maStreak = streakAfter
+  , maGroup = size
   }
 
--- | The record of a Typo at time @t@, from the view shown then; none when there
--- is nothing on show to empty or fade.
-meterAfterTypo :: Double -> MeterView -> Maybe MeterAnim
-meterAfterTypo t shown
+-- | The record of a Typo at time @t@, from the group size and the view shown
+-- then; none when there is nothing on show to empty or fade.
+meterAfterTypo :: Double -> Int -> MeterView -> Maybe MeterAnim
+meterAfterTypo t size shown
   | shown.mvFill <= 0 && not shown.mvWhite && isNothing shown.mvLabel = Nothing
-  | otherwise = Just MeterAnim { maStart = t, maKind = MeterTypo, maFrom = shown, maStreak = 0 }
+  | otherwise = Just MeterAnim { maStart = t, maKind = MeterTypo, maFrom = shown, maStreak = 0, maGroup = size }
 
 -- | How long a Grow keeps going: the fill, or a pop it inherited, whichever is longer.
 meterAnimEnd :: MeterAnim -> Double
@@ -93,19 +99,20 @@ popRemaining v = case v.mvLabel of
   Nothing -> 0
 
 -- | The meter evaluated at time t (the builder's clock, the records' base),
--- from the group size and the view at rest: the record's animation, or the rest
--- view when there is none or it is over. All ramps are linear.
-meterShownAt :: Int -> MeterView -> Maybe MeterAnim -> Double -> MeterView
-meterShownAt size rest anim t = case anim of
-  Just a | t < meterAnimEnd a -> animView size a (max 0 (t - a.maStart))
+-- from the view at rest: the record's animation, or the rest view when there is
+-- none or it is over. All ramps are linear.
+meterShownAt :: MeterView -> Maybe MeterAnim -> Double -> MeterView
+meterShownAt rest anim t = case anim of
+  Just a | t < meterAnimEnd a -> animView a (max 0 (t - a.maStart))
   _ -> rest
 
-animView :: Int -> MeterAnim -> Double -> MeterView
-animView size a u = case a.maKind of
+animView :: MeterAnim -> Double -> MeterView
+animView a u = case a.maKind of
   MeterGrow -> MeterView
     { mvFill = a.maFrom.mvFill + (target - a.maFrom.mvFill) * ramp meterGrowTime
     , mvWhite = False
     , mvStreak = a.maStreak
+    , mvGroup = a.maGroup
     , mvLabel = if bonus >= 1
         then Just (LabelView bonus (max 1 (maybe 1 (.lvScale) a.maFrom.mvLabel - u * (labelPopScale - 1) / labelPopTime)) 1)
         else Nothing
@@ -114,17 +121,19 @@ animView size a u = case a.maKind of
     { mvFill = if u < meterFlashTime then 1 else 1 - clamp01 ((u - meterFlashTime) / meterEmptyTime)
     , mvWhite = u < meterFlashTime
     , mvStreak = a.maStreak
+    , mvGroup = a.maGroup
     , mvLabel = Just (LabelView bonus (labelPopScale + (1 - labelPopScale) * ramp labelPopTime) 1)
     }
   MeterTypo -> MeterView
     { mvFill = a.maFrom.mvFill * (1 - ramp typoFadeTime)
     , mvWhite = False
     , mvStreak = a.maFrom.mvStreak
+    , mvGroup = a.maFrom.mvGroup
     , mvLabel = fmap (\l -> l { lvAlpha = l.lvAlpha * (1 - ramp typoFadeTime) }) a.maFrom.mvLabel
     }
   where
-    bonus = a.maStreak `div` size
-    target = fromIntegral (a.maStreak `mod` size) / fromIntegral size
+    bonus = a.maStreak `div` a.maGroup
+    target = fromIntegral (a.maStreak `mod` a.maGroup) / fromIntegral a.maGroup
     ramp d = clamp01 (u / d)
 
 clamp01 :: Double -> Double

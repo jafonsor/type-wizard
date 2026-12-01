@@ -392,18 +392,18 @@ staggerRows = TestLabel "stagger" $ TestList
       length st.killAnims @?= 2
       sequence_ [ assertNears "delays" [0, 0.08] (map (.psDelay) k.kaSigns) | k <- st.killAnims ]
 
-  , "the delays are fixed at the Kill from the Round's settings: later settings change nothing" ~: do
-      let kill cfg later = foldl' (flip (step later testWords . Key)) (roundAt cfg (streakFor 4) [cat]) ("cat" :: String)
-          round1 = cfg0 { plusStagger = 0.2, plusStaggerMax = 5 }
+  , "the delays are fixed at the Kill from the settings then in force: later settings change nothing" ~: do
+      let kill cfg = foldl' (flip (step cfg testWords . Key)) (roundAt cfg (streakFor 4) [cat]) ("cat" :: String)
+          atKill = cfg0 { plusStagger = 0.2, plusStaggerMax = 5 }
           other = cfg0 { plusStagger = 0.5, plusStaggerMax = 0.1 }
-          st = kill round1 other
+          st = kill atKill
           end = 10.12 + 0.15 + 0.6 + 1
-      assertNears "the Round's gap" (apart 0.2 4) (delays st)
-      assertNears "the Round's cap" (apart 0.05 4) (delays (kill cfg0 { plusStaggerMax = 0.15 } other))
+      assertNears "the gap" (apart 0.2 4) (delays st)
+      assertNears "the cap" (apart 0.05 4) (delays (kill cfg0 { plusStaggerMax = 0.15 }))
       assertNears "end" [end] [killAnimEnd (anim st)]
       -- the builder and the expiry read the record, not the settings they are given
-      mapM_ (\t -> do signs (animNodes other t st) @?= signs (animNodes round1 t st)
-                      pointsLine other t st @?= pointsLine round1 t st) [10.5, 11.5, 11.8]
+      mapM_ (\t -> do signs (animNodes other t st) @?= signs (animNodes atKill t st)
+                      pointsLine other t st @?= pointsLine atKill t st) [10.5, 11.5, 11.8]
       length (step other testWords (Tick (end - 0.001)) st).killAnims @?= 1
       (step other testWords (Tick (end + 0.001)) st).killAnims @?= []
 

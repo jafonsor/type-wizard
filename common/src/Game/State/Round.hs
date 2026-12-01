@@ -2,7 +2,9 @@
 --
 -- /Start./ A Round begins at the first Stage with an empty field and its
 -- counters at 0. It carries the saved progress in (its Streak and Total Points;
--- the saved Bonus is ignored and re-derived).
+-- the saved Bonus is ignored and re-derived). The First Stage and Starting
+-- Lives are read here and nowhere else, so a change to them waits for the next
+-- Round. A Round that starts while the settings panel is open starts paused.
 --
 -- /End./ 'endRound' (at 0 Lives, see "Game.State.Hits") makes the Phase
 -- 'Over': Focus and Lock drop, the Enemies are discarded with no Points,
@@ -31,20 +33,25 @@ import Game.State.Core
 import Game.State.Score (accuracy, wpm)
 
 -- | Round start (spec section 4): first Stage, empty field, counters 0. The
--- view aspect carries over.
+-- view aspect and whether the settings panel is open carry over.
 startRound :: Settings -> Seed -> Save -> GameState -> GameState
 startRound settings seed carried st = initialState
   { phase = Running
   , streak = max 0 carried.streak
   , totalPoints = max 0 carried.totalPoints
-  , roundSettings = settings
+  , liveSettings = settings
   , currentStage = settings.firstStage
-  , lives = max 1 settings.startingLives
+  , lives = startLives
+  , maxLives = startLives
+  , paused = st.panelOpen
+  , panelOpen = st.panelOpen
   , rng = Rng (mkSMGen seed)
   , animRng = Rng (mkSMGen (seed `xor` 0x9e3779b97f4a7c15))
   , viewAspect = st.viewAspect
   , camera = restingCamera settings.cameraTimeConstant (Vec2 0 0)
   }
+  where
+    startLives = max 1 settings.startingLives
 
 -- | Lives are 0: Over. Focus and Lock drop, the Enemies are discarded with no
 -- Points, the Round Points are banked into @totalPoints@ and the result is kept.

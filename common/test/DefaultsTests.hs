@@ -145,7 +145,7 @@ playable cfg = all fine (zip [0 :: Int ..] (playRound cfg))
       all (\e -> finite [e.enemyPos.vx, e.enemyPos.vy]) st.enemies
         && (n `mod` 20 /= 0 || all (drawn st) [now, now + 0.03, now + 1])
     drawn st t =
-      all instanceFinite (flatten (16 / 9) (buildScene st.roundSettings (Frame (Viewport 1600 900 (16 / 9)) t) st))
+      all instanceFinite (flatten (16 / 9) (buildScene st.liveSettings (Frame (Viewport 1600 900 (16 / 9)) t) st))
     instanceFinite i = case (i.affine, i.colour) of
       (Affine a b c e x y, Drawn.Colour r g bl al) -> finite (map realToFrac [a, b, c, e, x, y, r, g, bl, al])
     finite :: [Double] -> Bool

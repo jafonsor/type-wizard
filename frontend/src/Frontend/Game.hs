@@ -19,7 +19,9 @@
 -- * the key shim (@static/src/js/keys.js@) listens to @keydown@ on @window@
 --   while this canvas is attached and fires one @Key c@ or @Tab@ per
 --   Keystroke through @newTriggerEvent@ (Tab's default is prevented in JS);
--- * the inputs are merged into one event and folded with 'step';
+-- * the inputs are merged into one event and folded with 'step' under the
+--   app's current 'Settings', so a change applies to the Round in play (see
+--   "Game.State"); the Scene is built with the settings the state holds;
 -- * every new state is written to an 'IORef' (the handoff cell, never an
 --   @MVar@: the pull only peeks and never blocks);
 -- * the pull returns @Nothing@ until the first state exists, then a freshly
@@ -41,6 +43,14 @@
 -- /Blur./ The key shim reports window @blur@, @focus@ and any pointer press
 -- as inputs; 'step' keeps the pause (see "Game.State"), and a DOM overlay
 -- says "Paused, click or press any key to resume" while @paused@ is set.
+--
+-- /Settings panel./ In the local build the page has a panel over the game
+-- ("Frontend.Settings"), and tells the canvas whether it is open: that is the
+-- 'S.SettingsPanel' input, which pauses the Round. While it is open the key
+-- shim reports no key and no pointer press, 'step' would not resume on one
+-- anyway, Enter and Escape do nothing, the Round Summary's buttons do nothing,
+-- and the Paused overlay is not shown, so the field is in full view. The
+-- deployed build passes a panel that is always closed.
 --
 -- Dev hook: with @?hook@ in the page URL each new state also writes a JSON
 -- summary to @window.TypeWizardGame.json@ (@TypeWizardGame.state()@ parses
@@ -86,13 +96,13 @@ data Choice = PlayAgain | BackToStart
 
 -- | The canvas, filling the window behind the page's controls, with the game
 -- on it. If the renderer cannot start (no WebGL), the page shows the reason
--- in place of a blank canvas. The Settings are snapshotted by @Start@ as the
--- page opens, so editing them elsewhere never changes a Round.
+-- in place of a blank canvas. The last argument says whether the settings panel
+-- is open.
 gameCanvas
   :: (DomBuilder t m, Prerender t m)
-  => Words -> Dynamic t Settings -> Dynamic t Save -> m (GameOut t)
-gameCanvas ws settings save = do
-  out <- gameCanvas' ws settings save
+  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> m (GameOut t)
+gameCanvas ws settings save panelShown = do
+  out <- gameCanvas' ws settings save panelShown
   pure GameOut
     { goSave = switchDyn (goSave <$> out)
     , goRoundEnded = switchDyn (goRoundEnded <$> out)
@@ -101,8 +111,8 @@ gameCanvas ws settings save = do
 
 gameCanvas'
   :: (DomBuilder t m, Prerender t m)
-  => Words -> Dynamic t Settings -> Dynamic t Save -> m (Dynamic t (GameOut t))
-gameCanvas' ws settings save = prerender (pure (GameOut never never never)) $ mdo
+  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> m (Dynamic t (GameOut t))
+gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never never)) $ mdo
   (canvas, _) <- elAttr' "canvas" ("class" =: "game-canvas") blank
   pb <- getPostBuild
   (tickE, fireTick) <- newTriggerEvent
@@ -121,22 +131,25 @@ gameCanvas' ws settings save = prerender (pure (GameOut never never never)) $ md
         , pure . S.Aspect <$> aspectE
         , pure . S.Tick <$> tickE
         , pure . keyInput <$> keyE
+        , pure . S.SettingsPanel <$> updated panelShown
         ]
   gameState <- foldDyn (\(s, is) st -> foldl' (flip (step s ws)) st is) initialState
     (attachWith (,) (current settings) inputs)
 
-  -- Enter plays again, but only while the Round Summary shows.
+  -- Enter plays again, but only while the Round Summary shows. With the
+  -- settings panel open, neither Enter nor Escape does anything.
   let isOver = (\st -> st.phase == Over) <$> current gameState
-      enterPlay = () <$ gate isOver (ffilter (== "Enter") keyE)
-      escapeE = () <$ ffilter (== "Escape") keyE
+      closed = not <$> current panelShown
+      enterPlay = () <$ gate ((&&) <$> isOver <*> closed) (ffilter (== "Enter") keyE)
+      escapeE = () <$ gate closed (ffilter (== "Escape") keyE)
 
   -- The Round Summary (Phase Over) and the Paused overlay (blur).
   overDyn <- holdUniqDyn (S.roundResult <$> gameState)
   panels <- dyn $ ffor overDyn \case
     Nothing -> pure never
     Just r -> summaryPanel r
-  choice <- switchHold never panels
-  pausedDyn <- holdUniqDyn (S.paused <$> gameState)
+  choice <- gate closed <$> switchHold never panels
+  pausedDyn <- holdUniqDyn ((\st open -> st.paused && not open) <$> gameState <*> panelShown)
   dyn_ $ ffor pausedDyn \p -> when p $
     elAttr "div" ("class" =: "paused-overlay" <> "data-paused" =: "") (text "Paused, click or press any key to resume")
   let playAgain = leftmost [() <$ ffilter (== PlayAgain) choice, enterPlay]
@@ -218,7 +231,7 @@ pullScene cell lastAspect fireTick fireAspect frame = do
     writeIORef lastAspect (Just ratio)
     fireAspect ratio
   fireTick frame.time
-  fmap (\st -> buildScene st.roundSettings frame st) <$> readIORef cell
+  fmap (\st -> buildScene st.liveSettings frame st) <$> readIORef cell
 
 -- | A seed from the clock: the wall clock in microseconds plus the
 -- high-resolution timer's fraction, so two visits in one millisecond differ.

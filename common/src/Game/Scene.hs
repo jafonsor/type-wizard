@@ -8,7 +8,8 @@
 --
 -- The Camera centre is the Camera record ('GameState.camera') evaluated at
 -- @Frame.time@ (spec section 9, "Game.Camera"), at the world height of the
--- Round's settings. The overlay holds the HUD, which the Camera does not move,
+-- settings given (the page gives the state's @liveSettings@, so colours and the
+-- view height change at once). The overlay holds the HUD, which the Camera does not move,
 -- and after it, last (on top), the red Hit overlay (only while its alpha is
 -- above 0).
 module Game.Scene

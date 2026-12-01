@@ -29,7 +29,9 @@
 -- Camera eases back, behind the Summary too (Ticks in 'Over' still arrive at the
 -- builder's clock). Like a Kill record, a retarget starts up to one frame early
 -- (the key event is between two frames). @Start@ resets the Camera to rest on
--- the Player. Spawning does not read the Camera.
+-- the Player. Spawning does not read the Camera. A change of the Camera settings
+-- or of the view height leaves the record as it is: the next retarget reads
+-- them.
 module Game.Camera
   ( CameraAnim (..)
   , restingCamera
@@ -45,7 +47,8 @@ import Game.Layout (wordOffset, wordTextSize)
 import Game.Settings (Settings (..))
 
 -- | The Camera's easing record: from 'caFrom' at 'caStart' (the Tick clock)
--- toward 'caTarget' with time constant 'caTau' (a snapshot of the Round's setting).
+-- toward 'caTarget' with time constant 'caTau' (the setting as it was when the
+-- record was made).
 data CameraAnim = CameraAnim
   { caStart :: Double
   , caFrom :: Vec2

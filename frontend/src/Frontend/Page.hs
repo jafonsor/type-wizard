@@ -1,7 +1,8 @@
 {-# LANGUAGE CPP #-}
 
 -- | The pages and the switch between them: Start and Game, and in the local
--- build (cabal flag @local-settings@, ADR 0007) Settings. The current page is a
+-- build (cabal flag @local-settings@, ADR 0007) Settings, which is also a panel
+-- over the Game page. The current page is a
 -- 'Dynamic' held above the switch; there is no URL routing and no
 -- @routeLink@ (spec section 8). Above the switch also sit the two pieces of
 -- state that outlive a page: the 'Settings' record and the 'Save' (spec
@@ -20,7 +21,7 @@ import Reflex.Dom.Core
 
 import Frontend.Game (GameOut (..), gameCanvas)
 #if defined(LOCAL_SETTINGS)
-import Frontend.Settings (settingsPage)
+import Frontend.Settings (settingsPage, settingsPanel)
 #endif
 import Frontend.Storage (loadSave, loadSettings, storeSave, storeSettings)
 import Frontend.Words (allWords, gameWords)
@@ -84,12 +85,14 @@ pageWidget settings save = \case
     pure (pageOnly (leftmost [Game <$ play, toSettings])) { saveEdit = progress }
   Game -> section "game" "Game" do
     menu <- button "Menu"
-    out <- gameCanvas gameWords settings save
+    (panelOpen, edits) <- gamePanel settings
+    out <- gameCanvas gameWords settings save panelOpen
     -- RoundEnded: the root banks the Round Points once (the Over transition
     -- fires once per Round) and the save is stored by the persistence below.
     -- Menu, Escape and "Back to start" leave; leaving mid-Round banks nothing.
     pure (pageOnly (Start <$ leftmost [menu, goLeave out]))
-      { saveEdit = mergeWith (.) [goSave out, bankRound <$> goRoundEnded out] }
+      { settingsEdit = edits
+      , saveEdit = mergeWith (.) [goSave out, bankRound <$> goRoundEnded out] }
 #if defined(LOCAL_SETTINGS)
   Settings -> section "settings" "Settings" do
     back <- button "Back"
@@ -109,6 +112,20 @@ settingsButton :: DomBuilder t m => m (Event t Page)
 settingsButton = fmap (Settings <$) (button "Settings")
 #else
 settingsButton = pure never
+#endif
+
+-- | The Game page's button to the settings panel and the panel, which only the
+-- local build has: whether it is open, and the edits made in it.
+#if defined(LOCAL_SETTINGS)
+gamePanel
+  :: (DomBuilder t m, PostBuild t m, MonadHold t m, MonadFix m, Prerender t m)
+  => Dynamic t S.Settings -> m (Dynamic t Bool, Event t (S.Settings -> S.Settings))
+gamePanel = settingsPanel
+#else
+gamePanel
+  :: (Reflex t, Monad m)
+  => Dynamic t S.Settings -> m (Dynamic t Bool, Event t (S.Settings -> S.Settings))
+gamePanel _ = pure (constDyn False, never)
 #endif
 
 -- | A page: a wrapper tagged with @data-page@ and a title.

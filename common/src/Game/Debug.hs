@@ -43,9 +43,12 @@ stateSummary st = object
   , "accuracy" .= accuracy st
   , "wpm" .= wpm st
   , "lives" .= st.lives
+  , "maxLives" .= st.maxLives
   , "graceActive" .= graceActive st
   , "graceRemaining" .= graceRemaining st
   , "paused" .= st.paused
+  , "panelOpen" .= st.panelOpen
+  , "sinceSpawn" .= st.sinceSpawn
   , "windowFocused" .= st.windowFocused
   , "roundTime" .= st.roundTime
   , "lastTime" .= st.lastTime
@@ -64,7 +67,7 @@ stateSummary st = object
       , "target" .= vec st.camera.caTarget, "tau" .= st.camera.caTau
       , "centre" .= vec (cameraNow st) ]
   , "cursor" .= fmap (\c -> object [ "enemy" .= c.cuEnemy, "start" .= c.cuStart
-                                    , "scale" .= cursorScaleAt st.roundSettings (fromMaybe 0 st.lastTime) c ]) st.cursor
+                                    , "scale" .= cursorScaleAt (fromMaybe 0 st.lastTime) c ]) st.cursor
   , "roundResult" .= fmap resultSummary st.roundResult
   , "enemies" .=
       [ object

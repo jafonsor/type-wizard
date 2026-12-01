@@ -245,6 +245,7 @@ test-suite common-test
                       DefaultsTests
                       FeedbackTests
                       HitTests
+                      LiveSettingsTests
                       SceneTests
                       ScoringTests
                       StateTests

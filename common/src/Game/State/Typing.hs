@@ -65,7 +65,7 @@ closestMatching c st = case filter matches st.enemies of
 -- | Is the Enemy's Word Visible (ADR 0003): does its text ('wordTextSize',
 -- centred 'wordOffset' below the Enemy) overlap, by more than an edge, the
 -- rectangle the screen shows? That rectangle is centred on the Camera as the
--- last frame drawn had it ('cameraNow', which may be mid-slide), is the Round's
+-- last frame drawn had it ('cameraNow', which may be mid-slide), is
 -- @worldHeight@ high and has the view aspect. The HUD and the page's controls
 -- over the canvas hide nothing. An overlap of a billionth of a unit or less on
 -- either axis is an edge, so that rounding cannot make a touching Word Visible
@@ -76,7 +76,7 @@ wordVisible st e =
     && overlaps (e.enemyPos.vy - wordOffset - centre.vy) (halfH + textHeight / 2)
   where
     centre = cameraNow st
-    halfH = st.roundSettings.worldHeight / 2
+    halfH = st.liveSettings.worldHeight / 2
     halfW = halfH * st.viewAspect
     (textWidth, textHeight) = wordTextSize (T.length e.enemyWord)
     -- One axis: the two centres are this far apart, and the two overlap by

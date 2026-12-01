@@ -201,10 +201,10 @@ overRows = TestLabel "over" $ TestList
       (roundOf c emptySave []).lives @?= 2
       map (.phase) sts @?= [Running, Over]
 
-  , "the Round snapshots startingLives: a different setting later does not change a Round" ~: do
+  , "settings changed in the middle of a Round leave its Lives and its running Grace Period alone" ~: do
       let st = roundOf cfg emptySave [touch 0]
           later = step cfg { startingLives = 1, gracePeriod = 10 } testWords (Tick 100.5) st
-      later.lives @?= 1 -- the Round's 0.5 s Grace, not the new 10 s
+      later.lives @?= 1 -- the 0.5 s Grace ended on time, and the next Hit took one Life
   ]
 
 -- | A Round with a Typo, a Kill and a later Hit: carried in Streak 7, Total 5.

@@ -68,7 +68,11 @@ focusInfo = \case
 
 data GameState = GameState
   { phase :: Phase
-  , roundSettings :: Settings -- ^ snapshot taken at @Start@
+  , liveSettings :: Settings
+    -- ^ the settings in force: those handed to 'Game.State.step' with the
+    -- latest input (after @Start@). A change applies the next time a value is
+    -- read; what was made from a value keeps it (@maxLives@, @graceLength@ and
+    -- the start-time records).
   , enemies :: [Enemy] -- ^ in spawn order
   , spawnCounts :: IntMap Int -- ^ Enemies spawned so far, per Stage
   , nextEnemyId :: Int
@@ -96,9 +100,12 @@ data GameState = GameState
     -- reads it; the state itself only records it.
   , roundTime :: Double -- ^ seconds of Round time (sum of the clamped Tick steps)
   , firstKeyAt :: Maybe Double -- ^ 'roundTime' at the first Keystroke
-  , lives :: Int -- ^ Lives left; the Round's @startingLives@ at @Start@
+  , lives :: Int -- ^ Lives left
+  , maxLives :: Int -- ^ the Lives the Round started with: @startingLives@ as it was at @Start@
   , graceStart :: Maybe Double -- ^ 'roundTime' at which the running Grace Period began
-  , paused :: Bool -- ^ the window lost focus; the Round logic is frozen
+  , graceLength :: Double -- ^ how long that Grace Period lasts: @gracePeriod@ as it was at the Hit
+  , paused :: Bool -- ^ the window lost focus or the settings panel was opened; the Round logic is frozen
+  , panelOpen :: Bool -- ^ the settings panel is open: nothing resumes the Round
   , windowFocused :: Bool -- ^ the window has focus (after a @Blur@, until @Focus@)
   , roundResult :: Maybe RoundResult -- ^ set when the Round ends ('Over')
   , killAnims :: [KillAnim] -- ^ the Shots and Plus Signs in flight, oldest first
@@ -134,7 +141,7 @@ data RoundResult = RoundResult
 initialState :: GameState
 initialState = GameState
   { phase = Idle
-  , roundSettings = defaultSettings
+  , liveSettings = defaultSettings
   , enemies = []
   , spawnCounts = IntMap.empty
   , nextEnemyId = 0
@@ -160,8 +167,11 @@ initialState = GameState
   , roundTime = 0
   , firstKeyAt = Nothing
   , lives = defaultSettings.startingLives
+  , maxLives = defaultSettings.startingLives
   , graceStart = Nothing
+  , graceLength = 0
   , paused = False
+  , panelOpen = False
   , windowFocused = True
   , roundResult = Nothing
   , killAnims = []

@@ -1,8 +1,23 @@
 -- | The game's state and its one pure step (spec sections 4 and 7). No
--- renderer, no Reflex, no IO: 'step' takes the 'Settings' (read at 'Start'
--- only, where they are snapshotted), the word list, an 'Input' and the state,
--- and returns the next state. The random generator is a field, seeded by
--- 'Start', so a fixed seed gives a fixed game.
+-- renderer, no Reflex, no IO: 'step' takes the 'Settings' in force, the word
+-- list, an 'Input' and the state, and returns the next state. The random
+-- generator is a field, seeded by 'Start', so a fixed seed gives a fixed game.
+--
+-- /Settings./ Those given with the latest input are in force (@liveSettings@),
+-- so a change applies to the Round in play the next time a value is read
+-- (spec section 17 of the fun-mechanics plan), and nothing already made is
+-- rebuilt:
+--
+-- * read on every Tick or frame, so at once: the Enemy speed, the longest tick,
+--   the view height and the colours;
+-- * read at a spawn: the waits, the counts, the Last Stage and the spawn place
+--   (see "Game.State.Spawn");
+-- * read when a record is made, which keeps it: the Shot and Plus Signs at a
+--   Kill ("Game.KillAnim"), the Camera slide and the Cursor at a change of Focus
+--   ("Game.Camera", "Game.Cursor"), the Grace Period at a Hit
+--   ("Game.State.Hits"), the Streak Meter's animation at a Kill or Typo
+--   ("Game.Meter");
+-- * read at 'Start' only: Starting Lives and the First Stage.
 --
 -- This module is the whole interface of the rules: it holds the inputs, 'step'
 -- and the order a step does things in, and passes on what the page, the scene
@@ -24,6 +39,11 @@
 -- marks the window focused again; the next 'Key', 'Tab' or 'Click' while paused
 -- and focused resumes and is swallowed (it is not a Keystroke). Anything
 -- before 'Focus' is ignored. The scene builder's own clock is not paused.
+--
+-- /Settings panel./ 'SettingsPanel' 'True' pauses a Running Round the same way
+-- and, while the panel is open, no 'Key', 'Tab' or 'Click' resumes it (the
+-- window's focus is still followed). 'SettingsPanel' 'False' leaves it paused:
+-- the next 'Key', 'Tab' or 'Click' resumes and is swallowed, as above.
 --
 -- /Order inside a Tick./ Existing Enemies move first, then a Hit is judged, then
 -- due Enemies spawn (unless the Hit ended the Round), so an Enemy is exactly at
@@ -112,7 +132,7 @@ import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
 import Game.State.Round (bankRound, roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressSave, streakBonus, wpm)
-import Game.State.Spawn (spawnDistance, spawnDue, spawnInterval, spawnedIn, stageLetters, totalSpawned)
+import Game.State.Spawn (spawnDistance, spawnDue, spawnInterval, spawnedIn, stageLetters, totalSpawned, waitedAfter)
 import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 
@@ -133,18 +153,26 @@ data Input
   | Blur -- ^ the window lost focus: freeze the Round
   | Focus -- ^ the window has focus again (it does not resume by itself)
   | Click -- ^ a pointer press; resumes a paused Round that has its focus back
+  | SettingsPanel Bool -- ^ the settings panel was opened ('True') or closed
   deriving stock (Eq, Show)
 
--- | One input. The rules are 'stepRules'; afterwards the Camera is retargeted
--- if the Focused Enemy changed ('retarget') and the Cursor record is created,
--- replaced or cleared to match the Focus ('followCursor').
+-- | One input, under the settings in force. They are taken into the state (see
+-- /Settings/), the rules are 'stepRules', and afterwards the Camera is
+-- retargeted if the Focused Enemy changed ('retarget') and the Cursor record is
+-- created, replaced or cleared to match the Focus ('followCursor'). Before the
+-- first 'Start' there is no Round to take them into.
 step :: Settings -> Words -> Input -> GameState -> GameState
 step settings ws input st = followCursor (retarget st new)
-  where new = stepRules settings ws input st
+  where
+    current
+      | st.phase == Idle = st
+      | otherwise = st { liveSettings = settings }
+    new = stepRules settings ws input current
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of
   Start seed carried -> startRound settings seed carried st
+  SettingsPanel open -> st { panelOpen = open, paused = st.paused || (open && st.phase == Running) }
   Tick now | st.phase == Running, st.paused -> expire now st { lastTime = Just now }
   Tick now | st.phase == Running -> expire now (tick ws now st)
   Tick now | st.phase == Over -> expire now st -- finish the animations behind the Summary, nothing else
@@ -159,9 +187,10 @@ stepRules settings ws input st = case input of
   _ -> st
 
 -- | A 'Key', 'Tab' or 'Click' while paused: resumes if the window has its focus
--- back; either way the input is swallowed (never a Keystroke).
+-- back and the settings panel is closed; either way the input is swallowed
+-- (never a Keystroke).
 wake :: GameState -> GameState
-wake st = if st.windowFocused then st { paused = False } else st
+wake st = if st.windowFocused && not st.panelOpen then st { paused = False } else st
 
 -- | A Tick of a Round in play (see /Order inside a Tick/).
 tick :: Words -> Double -> GameState -> GameState
@@ -169,14 +198,14 @@ tick ws now st = case resolveHit st' of
   hit | hit.phase == Running -> spawnDue ws hit
       | otherwise -> hit
   where
-    cfg = st.roundSettings
+    cfg = st.liveSettings
     dt = case st.lastTime of
       Nothing -> 0
       Just prev -> max 0 (min cfg.maxTickDt (now - prev))
     st' = st
       { lastTime = Just now
       , roundTime = st.roundTime + dt
-      , sinceSpawn = st.sinceSpawn + dt
+      , sinceSpawn = waitedAfter dt st
       , enemies = map (advance cfg dt st.playerPos) st.enemies
       }
 
@@ -199,7 +228,7 @@ retarget old new
   | otherwise = new
   where
     focusId = fmap fst . focusInfo . (.focus)
-    cfg = new.roundSettings
+    cfg = new.liveSettings
     target = case focusedEnemy new of
       Just e -> cameraTarget cfg new.viewAspect new.playerPos e
       Nothing -> new.playerPos
@@ -209,4 +238,5 @@ retarget old new
 -- | After an input, keep the Cursor record in step with the Focus
 -- ('followFocus').
 followCursor :: GameState -> GameState
-followCursor new = new { cursor = followFocus (fromMaybe 0 new.lastTime) (fst <$> focusInfo new.focus) new.cursor }
+followCursor new = new
+  { cursor = followFocus new.liveSettings (fromMaybe 0 new.lastTime) (fst <$> focusInfo new.focus) new.cursor }

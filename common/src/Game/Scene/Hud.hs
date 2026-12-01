@@ -4,7 +4,7 @@
 -- Top-right "Points N" (the Points Counter: this Round's Points less the Plus
 -- Signs that have not reached the Player yet, see 'pointsCounter') and
 -- "Total N" (Total Points) as two lines, bottom-centre "Streak N". Top-left is
--- the Lives row: one 0.4 square per starting Life, white while kept and dim (the
+-- the Lives row: one 0.4 square per Life the Round started with, white while kept and dim (the
 -- meter track's grey) once lost. Bottom-left is the small "Esc: menu" hint.
 -- (The DOM Menu control is at the top-centre, so nothing overlaps the Lives.)
 module Game.Scene.Hud
@@ -57,15 +57,15 @@ escHint = "Esc: menu"
 hintColour :: Colour
 hintColour = hexColour "#7d8590"
 
--- | The Lives row, top-left: one square per Life of the Round's @startingLives@
--- (a hand-made state with more Lives than that shows them all), the first
--- 'lives' white and the rest dim.
+-- | The Lives row, top-left: one square per Life the Round started with
+-- (@maxLives@; a hand-made state with more Lives than that shows them all), the
+-- first 'lives' white and the rest dim.
 livesNodes :: Settings -> Frame -> GameState -> [Node]
 livesNodes cfg frame st =
   [ Square (at (V2 (x0 + fromIntegral i * (sz + gap)) y) sz sz) (if i < st.lives then lifeColour else trackColour)
   | i <- [0 .. total - 1] ]
   where
-    total = max st.lives (max 1 st.roundSettings.startingLives) :: Int
+    total = max st.lives st.maxLives
     halfH = realToFrac cfg.worldHeight / 2
     halfW = halfH * frame.viewport.aspect
     sz = realToFrac lifeSize

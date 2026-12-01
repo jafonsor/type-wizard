@@ -11,6 +11,16 @@
 -- spawn does not shorten the second's wait. An Enemy's Word has its Stage's
 -- letters ('stageLetters').
 --
+-- /Changed settings./ Every value is read at the spawn it concerns, so the
+-- waits, the counts, the Last Stage and the spawn place follow the settings in
+-- force from the next spawn. Nothing spawned or counted is redone: the Round
+-- never goes back a Stage (above a lowered Last Stage it stays where it is), and
+-- a Stage that a lower count has filled gives way to the next at the next spawn.
+-- A wait that has become no longer than the time already waited makes one Enemy
+-- due at once, and, as after an owed spawn, the next follows a full wait later:
+-- 'waitedAfter' forgets the time beyond the new wait, so there is never a burst
+-- of overdue Enemies.
+--
 -- A spawn that falls due when no Word can be drawn (the start letters rule of
 -- "Game.Words", which reads every Enemy's Word, Visible or not, the closest
 -- Enemy's first) is owed: @spawnOwed@ is set, the Stage counters stay, and every
@@ -23,6 +33,7 @@
 -- ('spawnDistance', which reads the view aspect, never the Camera).
 module Game.State.Spawn
   ( spawnDue
+  , waitedAfter
   , spawnInterval
   , stageLetters
   , spawnDistance
@@ -58,9 +69,38 @@ spawnDue ws st
         | otherwise -> spawnDue ws st' { sinceSpawn = st.sinceSpawn - wait }
   where
     first = st.nextEnemyId == 0
-    wait
-      | first = 0
-      | otherwise = spawnInterval st.roundSettings (spawnedIn st st.currentStage + 1)
+    wait = nextWait st
+
+-- | The time waited for the next spawn once a Tick has added @dt@ to it. If the
+-- wait, as the settings in force give it, was over before this Tick, the answer
+-- is the wait itself: the spawn is due and nothing is carried over to the one
+-- after. With unchanged settings that happens only to the Round's first spawn
+-- and to an owed one, which restart the wait from zero anyway, since any other
+-- spawn is made as soon as its wait is over. It does happen after a change that
+-- shortened the wait.
+waitedAfter :: Double -> GameState -> Double
+waitedAfter dt st
+  | st.sinceSpawn >= wait = wait
+  | otherwise = st.sinceSpawn + dt
+  where
+    wait = nextWait st
+
+-- | The wait before the next spawn.
+nextWait :: GameState -> Double
+nextWait st
+  | st.nextEnemyId == 0 = 0
+  | otherwise = spawnInterval st.liveSettings (spawnedIn st (nextStage st) + 1)
+
+-- | The Stage the next spawn belongs to: the current one, or the one after it
+-- when the current one has had its Enemies and is not the last. Never an
+-- earlier one.
+nextStage :: GameState -> Int
+nextStage st
+  | spawnedIn st stage >= cfg.enemiesPerStage && stage < cfg.lastStage = stage + 1
+  | otherwise = stage
+  where
+    cfg = st.liveSettings
+    stage = st.currentStage
 
 -- | The interval rule: the wait before Enemy @k@ (from 1) of a Stage. The
 -- Round's first Enemy does not wait for it.
@@ -110,8 +150,8 @@ spawnDistance cfg aspect angle letters =
 -- 'Nothing' when no Word can be drawn.
 spawnOne :: Words -> GameState -> Maybe GameState
 spawnOne ws st = do
-  let cfg = st.roundSettings
-      stage = st.currentStage
+  let cfg = st.liveSettings
+      stage = nextStage st
       letters = stageLetters stage
       carried = map (.enemyWord) (sortOn (closestKey st) st.enemies)
       bag = IntMap.findWithDefault fullBag letters st.bags
@@ -125,16 +165,16 @@ spawnOne ws st = do
         , enemyWord = word
         , enemyStage = stage
         }
-      count = spawnedIn st stage + 1
-      stage' = if count >= cfg.enemiesPerStage && stage < cfg.lastStage then stage + 1 else stage
-  pure st
-    { enemies = st.enemies <> [enemy]
-    , spawnCounts = IntMap.insert stage count st.spawnCounts
-    , nextEnemyId = st.nextEnemyId + 1
-    , currentStage = stage'
-    , bags = IntMap.insert letters bag' st.bags
-    , rng = Rng g2
-    }
+      spawned = st
+        { enemies = st.enemies <> [enemy]
+        , spawnCounts = IntMap.insert stage (spawnedIn st stage + 1) st.spawnCounts
+        , nextEnemyId = st.nextEnemyId + 1
+        , currentStage = stage
+        , bags = IntMap.insert letters bag' st.bags
+        , rng = Rng g2
+        }
+  -- The Stage moves on with the spawn that fills it.
+  pure spawned { currentStage = nextStage spawned }
 
 -- | Enemies spawned so far in a Stage.
 spawnedIn :: GameState -> Int -> Int

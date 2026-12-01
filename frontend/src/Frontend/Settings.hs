@@ -1,5 +1,6 @@
--- | The Settings page of the local build (ADR 0007). The cabal flag
--- @local-settings@ lists this module; the deployed build does not compile it.
+-- | The Settings page of the local build (ADR 0007), and the same page as a
+-- panel over the game. The cabal flag @local-settings@ lists this module; the
+-- deployed build does not compile it.
 --
 -- It shows, in order: the values that differ from the defaults, each with its
 -- own reset, or "All defaults"; "Copy defaults file"; the groups of fields with
@@ -8,6 +9,7 @@
 -- ("Game.Settings").
 module Frontend.Settings
   ( settingsPage
+  , settingsPanel
   ) where
 
 import Control.Monad (void)
@@ -33,6 +35,29 @@ settingsPage settings = do
   groupEdits <- traverse (settingsGroup settings) S.groups
   resetAll <- button "Reset all"
   pure (leftmost (valueReset : (S.resetAll <$ resetAll) : groupEdits))
+
+-- | The Game page's "Settings" button and the panel it opens, closed to begin
+-- with: whether it is open, and the edits. The panel is 'settingsPage' under a
+-- "Close settings" button and a title, built anew each time it is opened. The
+-- key shim (@static/src/js/keys.js@) knows both by their @data-@ attributes: it
+-- reports nothing to the game while the panel is in the page, and leaves a press
+-- of the button to the browser.
+settingsPanel
+  :: (DomBuilder t m, PostBuild t m, MonadHold t m, MonadFix m, Prerender t m)
+  => Dynamic t S.Settings -> m (Dynamic t Bool, Event t (S.Settings -> S.Settings))
+settingsPanel settings = mdo
+  (toggle, _) <- elAttr' "button" ("type" =: "button" <> "data-settings-toggle" =: "") (text "Settings")
+  open <- holdUniqDyn =<< holdDyn False (leftmost [True <$ domEvent Click toggle, False <$ close])
+  shown <- dyn $ ffor open \case
+    False -> pure (never, never)
+    True -> elAttr "div" ("class" =: "settings-panel" <> "data-settings-panel" =: "") do
+      done <- button "Close settings"
+      el "h2" $ text "Settings"
+      inPanel <- settingsPage settings
+      pure (done, inPanel)
+  close <- switchHold never (fst <$> shown)
+  edits <- switchHold never (snd <$> shown)
+  pure (open, edits)
 
 -- | The values that differ from the defaults, each worded
 -- "name: default → current" with its own "Reset", or "All defaults".

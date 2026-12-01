@@ -105,7 +105,7 @@ sceneTests = TestLabel "scene" $ TestList
 
   , "the Stage colours follow the settings" ~: do
       let cfg = defaultSettings { stage1Colour = "#010203", stage2Colour = "#a0b0c0" }
-          st = stateWithTwoStages { roundSettings = cfg }
+          st = stateWithTwoStages { liveSettings = cfg }
           colours = [ c | sq <- enemySquares (sceneOf cfg st), Just (_, _, c) <- [squareAt sq] ]
       assertBool "Stage 1 colour present" (hexColour "#010203" `elem` colours)
       assertBool "Stage 2 colour present" (hexColour "#a0b0c0" `elem` colours)
@@ -199,7 +199,7 @@ sceneTests = TestLabel "scene" $ TestList
 
   , "the plate follows the background colour setting" ~: do
       let cfg = defaultSettings { backgroundColour = "#102030" }
-          st = (roundWith [enemyAt 0 (6, 0) "cats"]) { roundSettings = cfg }
+          st = (roundWith [enemyAt 0 (6, 0) "cats"]) { liveSettings = cfg }
       [ c | (plate, _) <- wordPairs (sceneOf cfg st), Just (_, _, c) <- [squareAt plate] ] @?= [withAlpha 0.5 (hexColour "#102030")]
 
   , "the plate's alpha is the wordPlateOpacity setting; its size, place and the Draw Order do not change" ~: do
@@ -258,7 +258,7 @@ sceneTests = TestLabel "scene" $ TestList
 
   , "letters: the three colours come from the settings and differ" ~: do
       let cfg = defaultSettings { letterDefaultColour = "#010101", letterTypedColour = "#020202", letterLockColour = "#030303" }
-          st = (keys "cax" fourLetters) { roundSettings = cfg }
+          st = (keys "cax" fourLetters) { liveSettings = cfg }
           cols = focusColoursWith cfg st 0
       cols @?= map hexColour ["#020202", "#020202", "#030303", "#010101"]
       assertBool "the defaults differ" (deflt /= typed && typed /= lock && deflt /= lock)

@@ -35,6 +35,15 @@
 //     swallowing it); the shim has no state of its own. Like the key listener,
 //     they live only while the canvas is attached.
 //
+// The settings panel (local build only): while an element with
+// `data-settings-panel` is in the document, no key and no press is reported and
+// no default is prevented, so Tab, typing and clicking work as on any page.
+// That covers the key or click that closes the panel, which is seen before the
+// panel goes. Window `blur` and `focus` are still reported. Its button
+// (`data-settings-toggle`) is left to the browser too: a press of it, and Enter
+// or Space with it focused, open the panel and are not reported. Without these
+// elements, as in the deployed build, none of this does anything.
+//
 // Test hook: `TypeWizardKeys.stats` counts attaches, detaches, letters and
 // Tabs sent (`sent`) and the other events sent (`events`).
 (function () {
@@ -42,6 +51,14 @@
 
   var WAIT_FRAMES = 120; // frames a canvas may take to be attached before the shim gives up
   var stats = { attached: 0, detached: 0, sent: 0, active: 0, events: 0 };
+
+  function panelOpen() {
+    return document.querySelector("[data-settings-panel]") !== null;
+  }
+
+  function onPanelButton(target) {
+    return !!(target && target.closest && target.closest("[data-settings-toggle]"));
+  }
 
   function attach(canvas, callback) {
     var seen = false;
@@ -70,6 +87,8 @@
     function onKey(e) {
       if (!alive()) return;
       if (!canvas.isConnected) return;
+      if (panelOpen()) return;
+      if (onPanelButton(e.target) && (e.key === "Enter" || e.key === " ")) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Tab") {
         e.preventDefault();
@@ -98,7 +117,11 @@
 
     function onBlur() { if (alive()) { stats.events++; callback("Blur"); } }
     function onFocus() { if (alive()) { stats.events++; callback("Focus"); } }
-    function onMouse() { if (alive()) { stats.events++; callback("Click"); } }
+    function onMouse(e) {
+      if (!alive() || panelOpen() || onPanelButton(e.target)) return;
+      stats.events++;
+      callback("Click");
+    }
 
     // Capture phase, so nothing on the page can swallow the key first.
     window.addEventListener("keydown", onKey, true);

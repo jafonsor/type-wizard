@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Check that the deployed build holds nothing of the Settings page and that the
-# local build holds it all (docs/adr/0007), by the strings in each one's wasm.
+# Check that the deployed build holds nothing of the Settings page, nor of the
+# panel that shows it over the game and its button, and that the local build
+# holds it all (docs/adr/0007), by the strings in each one's wasm. (The key shim
+# and the style sheet, which both builds serve, name the panel's attributes and
+# class and do nothing without them.)
 #
 #   tools/check-builds.sh DEPLOYED LOCAL
 #
@@ -40,6 +43,10 @@ for s in \
   "setting-description" \
   "How long the Player is safe after a Hit" \
   "The colour of the squares of Enemies in Stage 1" \
+  "Close settings" \
+  "settings-panel" \
+  "data-settings-panel" \
+  "data-settings-toggle" \
   "typewizard.local.settings" \
   "typewizard.local.save"
 do
@@ -60,5 +67,5 @@ for w in "$deployed" "$local_"; do
   holds "$w" "Reset progress" || fail "$w lacks \"Reset progress\""
 done
 
-[ "$failed" -eq 0 ] && echo "check-builds: the deployed build is free of the Settings page; the local build has it"
+[ "$failed" -eq 0 ] && echo "check-builds: the deployed build is free of the Settings page, its panel and its button; the local build has them"
 exit "$failed"

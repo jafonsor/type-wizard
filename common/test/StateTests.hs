@@ -85,13 +85,13 @@ startTests = TestLabel "start" $ TestList
       st.playerPos @?= Vec2 0 0
       st.lastTime @?= Nothing
 
-  , "Start snapshots the Settings: later Settings arguments do not change the Round" ~: do
+  , "the Settings handed to a step are in force from that input on, in a Round already started" ~: do
       let cfgA = tinyCfg { enemySpeed = 4 }
           cfgB = tinyCfg { enemySpeed = 0.2, maxTickDt = 0.5 }
           st0 = step cfgA testWords (Start 1 emptySave) initialState
           st1 = foldl' (flip (step cfgB testWords)) st0 [Tick 0, Tick 0.1]
-      st1.roundSettings @?= cfgA
-      st1.roundSettings.enemySpeed @?= 4
+      st0.liveSettings @?= cfgA
+      st1.liveSettings @?= cfgB
 
   , "Start resets a Round in progress and keeps the view aspect" ~: do
       let mid = step tinyCfg testWords (Aspect 2) (runTicks tinyCfg testWords 1 0.05 400)
@@ -148,7 +148,7 @@ after cfg is st = drop 1 (scanl (flip (step cfg testWords)) st is)
 atSpawnPlace :: Double -> GameState -> Assertion
 atSpawnPlace aspect st = case st.enemies of
   [e] -> assertNear ("distance at aspect " <> show aspect) 1e-9
-    (spawnDistance st.roundSettings aspect (angleOf st e) (T.length e.enemyWord)) (distanceToPlayer st e)
+    (spawnDistance st.liveSettings aspect (angleOf st e) (T.length e.enemyWord)) (distanceToPlayer st e)
   es -> assertFailure ("one Enemy, got " <> show (length es))
 
 -- | The angle of the ray from the Player to an Enemy.
@@ -158,9 +158,10 @@ angleOf st e = atan2 (e.enemyPos.vy - st.playerPos.vy) (e.enemyPos.vx - st.playe
 firstSpawnTests :: Test
 firstSpawnTests = TestLabel "first Enemy" $ TestList
   [ "Start itself spawns nothing; the first Tick spawns the first Enemy, whatever the interval" ~: do
-      let st0 = step tinyCfg { intervalStart = 10, intervalEnd = 10 } testWords (Start 1 emptySave) initialState
+      let slow = tinyCfg { intervalStart = 10, intervalEnd = 10 }
+          st0 = step slow testWords (Start 1 emptySave) initialState
       st0.enemies @?= []
-      let st = step tinyCfg testWords (Tick 1000) st0
+      let st = step slow testWords (Tick 1000) st0
       (length st.enemies, totalSpawned st, st.sinceSpawn, st.spawnOwed) @?= (1, 1, 0, False)
       st.roundTime @?= 0
 
@@ -452,9 +453,9 @@ movementTests = TestLabel "movement" $ TestList
         && any (\e -> e.enemyPos.vy > 0) st.enemies && any (\e -> e.enemyPos.vy < 0) st.enemies)
 
   , "an Enemy moves toward the Player at enemySpeed units per second, along its ray" ~: do
-      let st0 = handPlaced [Enemy 0 (Vec2 6 8) "cat" 1]
-            (step tinyCfg { intervalStart = 10, intervalEnd = 10 } testWords (Start 1 emptySave) initialState)
-          st = foldl' (flip (step tinyCfg testWords)) st0 (ticksOf (\i -> i * 0.1) 20)
+      let slow = tinyCfg { intervalStart = 10, intervalEnd = 10 }
+          st0 = handPlaced [Enemy 0 (Vec2 6 8) "cat" 1] (step slow testWords (Start 1 emptySave) initialState)
+          st = foldl' (flip (step slow testWords)) st0 (ticksOf (\i -> i * 0.1) 20)
       case st.enemies of
         [e] -> do
           assertNear "distance after 2 s at speed 1" 1e-9 8 (distanceToPlayer st e)
@@ -580,12 +581,12 @@ lettersOver es = nub [ spawnedLetter 100 (dueWith seed es) | seed <- [1 .. 30] ]
 -- is Visible, and the Round's own world height is put back afterwards.
 killClosest :: Settings -> Words -> Char -> GameState -> GameState
 killClosest cfg ws c st = case focusedEnemy focused of
-  Just e -> restore (foldl' (flip (step cfg ws . Key)) focused (T.unpack (T.drop 1 e.enemyWord)))
+  Just e -> restore (foldl' (flip (step seeing ws . Key)) focused (T.unpack (T.drop 1 e.enemyWord)))
   Nothing -> st
   where
-    seeing = st { roundSettings = st.roundSettings { worldHeight = 1e6 } }
-    focused = step cfg ws (Key c) seeing
-    restore s = s { roundSettings = st.roundSettings }
+    seeing = cfg { worldHeight = 1e6 }
+    focused = step seeing ws (Key c) st
+    restore s = s { liveSettings = st.liveSettings }
 
 firstLetters :: GameState -> [Char]
 firstLetters st = map (T.head . (.enemyWord)) st.enemies
