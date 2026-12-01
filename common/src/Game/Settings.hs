@@ -49,9 +49,9 @@ data Settings = Settings
   { -- Rules
     startingLives :: Int
   , gracePeriod :: Double
-  , enemiesPerTier :: Int
-  , firstTier :: Int
-  , lastTier :: Int
+  , enemiesPerStage :: Int
+  , firstStage :: Int -- ^ 1 to 6
+  , lastStage :: Int -- ^ 'firstStage' to 6
   , streakGroupSize :: Int
     -- Spawning
   , intervalStart :: Double
@@ -78,12 +78,12 @@ data Settings = Settings
     -- Timing
   , maxTickDt :: Double
     -- Colours, as @#rrggbb@
-  , tier3Colour :: Text
-  , tier4Colour :: Text
-  , tier5Colour :: Text
-  , tier6Colour :: Text
-  , tier7Colour :: Text
-  , tier8Colour :: Text
+  , stage1Colour :: Text
+  , stage2Colour :: Text
+  , stage3Colour :: Text
+  , stage4Colour :: Text
+  , stage5Colour :: Text
+  , stage6Colour :: Text
   , playerColour :: Text
   , backgroundColour :: Text
   , wordPlateOpacity :: Double -- ^ of a Word's backing plate (background colour), 0 to 1
@@ -102,9 +102,9 @@ defaultSettings :: Settings
 defaultSettings = Settings
   { startingLives = 3
   , gracePeriod = 2
-  , enemiesPerTier = 100
-  , firstTier = 3
-  , lastTier = 8
+  , enemiesPerStage = 100
+  , firstStage = 1
+  , lastStage = 6
   , streakGroupSize = 10
   , intervalStart = 2
   , intervalEnd = 0.7
@@ -126,12 +126,12 @@ defaultSettings = Settings
   , cursorPulseAmount = 0.06
   , cursorPulsePeriod = 0.8
   , maxTickDt = 0.1
-  , tier3Colour = "#5ec8e5"
-  , tier4Colour = "#6fd68a"
-  , tier5Colour = "#d6e06a"
-  , tier6Colour = "#f2b45a"
-  , tier7Colour = "#ee7f5c"
-  , tier8Colour = "#e0577f"
+  , stage1Colour = "#5ec8e5"
+  , stage2Colour = "#6fd68a"
+  , stage3Colour = "#d6e06a"
+  , stage4Colour = "#f2b45a"
+  , stage5Colour = "#ee7f5c"
+  , stage6Colour = "#e0577f"
   , playerColour = "#f5f5f5"
   , backgroundColour = "#0e1117"
   , wordPlateOpacity = 0.5
@@ -206,7 +206,7 @@ colour key label description get put =
   Field key label description Colours (Colour (ColourSpec (get defaultSettings) get put))
 
 -- | Every field, in an order that puts a field after the one its bounds read
--- ('firstTier' before 'lastTier', 'intervalStart' before 'intervalEnd'), so one
+-- ('firstStage' before 'lastStage', 'intervalStart' before 'intervalEnd'), so one
 -- pass of 'clampSettings' settles the cross-field rules.
 fields :: [Field]
 fields =
@@ -216,24 +216,24 @@ fields =
   , real "gracePeriod" "Grace Period (s)"
       "How long the Player is safe after a Hit; an Enemy still touching the Player when this ends Hits again."
       Rules (.gracePeriod) (\v s -> s {gracePeriod = v}) (const 0.5) (const 10)
-  , whole "enemiesPerTier" "Enemies per Tier"
-      "How many Enemies each Tier has before the next starts (the Last Tier never ends); the spawn interval shrinks over them."
-      Rules (.enemiesPerTier) (\v s -> s {enemiesPerTier = v}) (const 10) (const 200)
-  , whole "firstTier" "First Tier"
-      "The Word length of a Round's first Enemies; raising it above the Last Tier raises that too."
-      Rules (.firstTier) (\v s -> s {firstTier = v}) (const 3) (const 8)
-  , whole "lastTier" "Last Tier"
-      "The Word length at which Tiers stop rising; it cannot be lower than the First Tier."
-      Rules (.lastTier) (\v s -> s {lastTier = v}) (fromIntegral . (.firstTier)) (const 8)
+  , whole "enemiesPerStage" "Enemies per Stage"
+      "How many Enemies each Stage has before the next starts (the Last Stage never ends); the spawn interval shrinks over them."
+      Rules (.enemiesPerStage) (\v s -> s {enemiesPerStage = v}) (const 10) (const 200)
+  , whole "firstStage" "First Stage"
+      "The Stage a Round starts at, with Words 2 letters longer than its number; raising it above the Last Stage raises that too."
+      Rules (.firstStage) (\v s -> s {firstStage = v}) (const 1) (const 6)
+  , whole "lastStage" "Last Stage"
+      "The highest Stage a Round reaches; it cannot be lower than the First Stage."
+      Rules (.lastStage) (\v s -> s {lastStage = v}) (fromIntegral . (.firstStage)) (const 6)
   , whole "streakGroupSize" "Streak group size"
       "How many Kills without a Typo fill the Streak Meter and add 1 to the Bonus; lower means more Points."
       Rules (.streakGroupSize) (\v s -> s {streakGroupSize = v}) (const 2) (const 50)
 
   , real "intervalStart" "Spawn interval at start (s)"
-      "Seconds between Enemies as each Tier begins (a Round's first appears at once); lower is more crowded."
+      "Seconds between Enemies as each Stage begins (a Round's first appears at once); lower is more crowded."
       Spawning (.intervalStart) (\v s -> s {intervalStart = v}) (const 0.5) (const 10)
   , real "intervalEnd" "Spawn interval at end (s)"
-      "Seconds between Enemies by the end of each Tier, kept from then on in the Last Tier; never above the start value."
+      "Seconds between Enemies by the end of each Stage, kept from then on in the Last Stage; never above the start value."
       Spawning (.intervalEnd) (\v s -> s {intervalEnd = v}) (const 0.2) (.intervalStart)
   , real "spawnRadius" "Extra spawn distance (units)"
       "Extra distance added to where Enemies appear off screen; higher means they take longer to show up and arrive."
@@ -293,24 +293,24 @@ fields =
       "The most time the Round can advance in one screen update; a longer gap slows play, and higher allows bigger jumps."
       Timing (.maxTickDt) (\v s -> s {maxTickDt = v}) (const 0.02) (const 0.5)
 
-  , colour "tier3Colour" "Tier 3"
-      "The colour of the squares of Enemies with 3-letter Words."
-      (.tier3Colour) (\v s -> s {tier3Colour = v})
-  , colour "tier4Colour" "Tier 4"
-      "The colour of the squares of Enemies with 4-letter Words."
-      (.tier4Colour) (\v s -> s {tier4Colour = v})
-  , colour "tier5Colour" "Tier 5"
-      "The colour of the squares of Enemies with 5-letter Words."
-      (.tier5Colour) (\v s -> s {tier5Colour = v})
-  , colour "tier6Colour" "Tier 6"
-      "The colour of the squares of Enemies with 6-letter Words."
-      (.tier6Colour) (\v s -> s {tier6Colour = v})
-  , colour "tier7Colour" "Tier 7"
-      "The colour of the squares of Enemies with 7-letter Words."
-      (.tier7Colour) (\v s -> s {tier7Colour = v})
-  , colour "tier8Colour" "Tier 8"
-      "The colour of the squares of Enemies with 8-letter Words."
-      (.tier8Colour) (\v s -> s {tier8Colour = v})
+  , colour "stage1Colour" "Stage 1"
+      "The colour of the squares of Enemies in Stage 1, whose Words have 3 letters."
+      (.stage1Colour) (\v s -> s {stage1Colour = v})
+  , colour "stage2Colour" "Stage 2"
+      "The colour of the squares of Enemies in Stage 2, whose Words have 4 letters."
+      (.stage2Colour) (\v s -> s {stage2Colour = v})
+  , colour "stage3Colour" "Stage 3"
+      "The colour of the squares of Enemies in Stage 3, whose Words have 5 letters."
+      (.stage3Colour) (\v s -> s {stage3Colour = v})
+  , colour "stage4Colour" "Stage 4"
+      "The colour of the squares of Enemies in Stage 4, whose Words have 6 letters."
+      (.stage4Colour) (\v s -> s {stage4Colour = v})
+  , colour "stage5Colour" "Stage 5"
+      "The colour of the squares of Enemies in Stage 5, whose Words have 7 letters."
+      (.stage5Colour) (\v s -> s {stage5Colour = v})
+  , colour "stage6Colour" "Stage 6"
+      "The colour of the squares of Enemies in Stage 6, whose Words have 8 letters."
+      (.stage6Colour) (\v s -> s {stage6Colour = v})
   , colour "playerColour" "Player"
       "The colour of the Player's square."
       (.playerColour) (\v s -> s {playerColour = v})
@@ -369,7 +369,7 @@ clampField f s = case f.fieldSpec of
     where v = c.getColour s
 
 -- | Brings every field inside its bounds, including the cross-field rules
--- (@intervalEnd <= intervalStart@, @lastTier >= firstTier@; the dependent
+-- (@intervalEnd <= intervalStart@, @lastStage >= firstStage@; the dependent
 -- field moves). Idempotent.
 clampSettings :: Settings -> Settings
 clampSettings s0 = foldl' (flip clampField) s0 fields
@@ -442,12 +442,14 @@ migrations = [(1, moveOldDefaults), (2, moveCalmerDefaults)]
 -- end.
 --
 -- Both columns are history: a later change of a default needs its own step.
+-- The step also moved @enemiesPerTier@, as records then named
+-- 'enemiesPerStage', from 50 to 100. No setting reads the Tier names any more,
+-- so what a record holds under them is dropped and the step does not list it.
 moveOldDefaults :: Object -> Object
 moveOldDefaults o = moveDefaults (filter (not . clampsEnd) changed) o
   where
     changed =
       [ ("worldHeight", 20, 26)
-      , ("enemiesPerTier", 50, 100)
       , ("intervalStart", 3, 2)
       , ("intervalEnd", 1, 0.7)
       , ("plusFlyDuration", 0.5, 1)

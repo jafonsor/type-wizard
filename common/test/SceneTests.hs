@@ -19,9 +19,9 @@ import TypingTests (enemyAt, keys, roundWith)
 frame :: Frame
 frame = Frame (Viewport 1600 900 (16 / 9)) 12.5
 
--- | A Round long enough to have Enemies of Tier 3 and 4.
-stateWithBothTiers :: GameState
-stateWithBothTiers = runTicks tinyCfg testWords 5 0.05 700
+-- | A Round long enough to have Enemies of Stages 1 and 2.
+stateWithTwoStages :: GameState
+stateWithTwoStages = runTicks tinyCfg testWords 5 0.05 700
 
 sceneOf :: Settings -> GameState -> Scene
 sceneOf cfg = buildScene cfg frame
@@ -60,7 +60,7 @@ textOf _ = Nothing
 sceneTests :: Test
 sceneTests = TestLabel "scene" $ TestList
   [ "the background is the first world node, a square in the background colour covering the view" ~:
-      case sceneOf defaultSettings stateWithBothTiers of
+      case sceneOf defaultSettings stateWithTwoStages of
         Scene _ (bg : _) _ -> case squareAt bg of
           Just (V2 0 0, V2 w h, c) -> do
             c @?= hexColour defaultSettings.backgroundColour
@@ -70,56 +70,59 @@ sceneTests = TestLabel "scene" $ TestList
         _ -> assertFailure "no world"
 
   , "the dot grid comes second, with the visual spec's spacing, radius and colour" ~:
-      case (sceneOf defaultSettings stateWithBothTiers).sceneWorld of
+      case (sceneOf defaultSettings stateWithTwoStages).sceneWorld of
         _ : DotGrid sp r c : _ -> do
           (sp, r) @?= (2, 0.08)
           c @?= hexColour defaultSettings.dotGridColour
         other -> assertFailure ("second node is not the dot grid: " <> show (take 2 other))
 
   , "the Player is a 1.2 square at the centre in the Player colour, drawn third" ~:
-      case (sceneOf defaultSettings stateWithBothTiers).sceneWorld of
+      case (sceneOf defaultSettings stateWithTwoStages).sceneWorld of
         _ : _ : p : _ -> squareAt p @?= Just (V2 0 0, V2 1.2 1.2, hexColour "#f5f5f5")
         _ -> assertFailure "no Player"
 
   , "the Camera is fixed on the Player at the settings' world height" ~: do
-      (sceneOf defaultSettings stateWithBothTiers).sceneCamera @?= Camera (V2 0 0) 26
-      (sceneOf defaultSettings { worldHeight = 30 } stateWithBothTiers).sceneCamera @?= Camera (V2 0 0) 30
+      (sceneOf defaultSettings stateWithTwoStages).sceneCamera @?= Camera (V2 0 0) 26
+      (sceneOf defaultSettings { worldHeight = 30 } stateWithTwoStages).sceneCamera @?= Camera (V2 0 0) 30
 
   , "there is one Square, one plate and one Text per Enemy" ~: do
-      let sc = sceneOf defaultSettings stateWithBothTiers
-      let n = length stateWithBothTiers.enemies
+      let sc = sceneOf defaultSettings stateWithTwoStages
+      let n = length stateWithTwoStages.enemies
       length (enemySquares sc) @?= n
       length (wordTexts sc) @?= n
       length (wordPairs sc) @?= n
       length sc.sceneWorld @?= 4 + 3 * n
-      assertBool "Enemies of two Tiers" (length (filter ((== 4) . (.enemyTier)) stateWithBothTiers.enemies) > 0)
+      assertBool "Enemies of two Stages" (length (filter ((== 2) . (.enemyStage)) stateWithTwoStages.enemies) > 0)
 
-  , "an Enemy is a 1.0 square at its position in its Tier's colour" ~:
+  , "an Enemy is a 1.0 square at its position in its Stage's colour" ~:
       sequence_
         [ do
             (p, sz, c) <- maybe (assertFailure "not a square" >> undefined) pure (squareAt sq)
             p @?= V2 (realToFrac e.enemyPos.vx) (realToFrac e.enemyPos.vy)
             sz @?= V2 1 1
-            c @?= hexColour (if e.enemyTier == 3 then defaultSettings.tier3Colour else defaultSettings.tier4Colour)
-        | (e, sq) <- zip stateWithBothTiers.enemies (enemySquares (sceneOf defaultSettings stateWithBothTiers)) ]
+            c @?= hexColour (if e.enemyStage == 1 then defaultSettings.stage1Colour else defaultSettings.stage2Colour)
+        | (e, sq) <- zip stateWithTwoStages.enemies (enemySquares (sceneOf defaultSettings stateWithTwoStages)) ]
 
-  , "the Tier colours follow the settings" ~: do
-      let cfg = defaultSettings { tier3Colour = "#010203", tier4Colour = "#a0b0c0" }
-          st = stateWithBothTiers { roundSettings = cfg }
+  , "the Stage colours follow the settings" ~: do
+      let cfg = defaultSettings { stage1Colour = "#010203", stage2Colour = "#a0b0c0" }
+          st = stateWithTwoStages { roundSettings = cfg }
           colours = [ c | sq <- enemySquares (sceneOf cfg st), Just (_, _, c) <- [squareAt sq] ]
-      assertBool "tier 3 colour present" (hexColour "#010203" `elem` colours)
-      assertBool "tier 4 colour present" (hexColour "#a0b0c0" `elem` colours)
-      assertBool "default colours gone" (hexColour defaultSettings.tier3Colour `notElem` colours)
+      assertBool "Stage 1 colour present" (hexColour "#010203" `elem` colours)
+      assertBool "Stage 2 colour present" (hexColour "#a0b0c0" `elem` colours)
+      assertBool "default colours gone" (hexColour defaultSettings.stage1Colour `notElem` colours)
 
-  , "all six Tier colours map to their settings fields" ~: do
+  , "all six Stage colours map to their settings fields" ~: do
       let cfg = defaultSettings
-      map (tierColour cfg) [3 .. 8] @?= map hexColour
-        [cfg.tier3Colour, cfg.tier4Colour, cfg.tier5Colour, cfg.tier6Colour, cfg.tier7Colour, cfg.tier8Colour]
-      assertBool "they differ" (length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] (map (tierColour cfg) [3 .. 8])) == 6)
+      map (stageColour cfg) [1 .. 6] @?= map hexColour
+        [cfg.stage1Colour, cfg.stage2Colour, cfg.stage3Colour, cfg.stage4Colour, cfg.stage5Colour, cfg.stage6Colour]
+      assertBool "they differ" (length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] (map (stageColour cfg) [1 .. 6])) == 6)
+
+  , "a number outside 1 to 6 takes the colour of the nearest Stage" ~:
+      map (stageColour defaultSettings) [-3, 0, 7, 100] @?= map (stageColour defaultSettings) [1, 1, 6, 6]
 
   , "the Word is centred, 1.25 below the Enemy centre, 0.9 high, in the default letter colour" ~: do
-      let sc = sceneOf defaultSettings stateWithBothTiers
-          expected = [ (T.unpack e.enemyWord, realToFrac e.enemyPos.vx, realToFrac e.enemyPos.vy - 1.25 :: Float) | e <- stateWithBothTiers.enemies ]
+      let sc = sceneOf defaultSettings stateWithTwoStages
+          expected = [ (T.unpack e.enemyWord, realToFrac e.enemyPos.vx, realToFrac e.enemyPos.vy - 1.25 :: Float) | e <- stateWithTwoStages.enemies ]
           got = [ (str, x, y) | tx <- wordTexts sc, Just (V2 x y, _, _, str, _) <- [textOf tx] ]
       sortOn' got @?= sortOn' expected
       sequence_
@@ -130,8 +133,8 @@ sceneTests = TestLabel "scene" $ TestList
         | tx <- wordTexts sc, Just (_, anchor, h, str, cols) <- [textOf tx] ]
 
   , "Enemy squares are drawn after the Player (on top of it) and in spawn order" ~:
-      [ p | sq <- enemySquares (sceneOf defaultSettings stateWithBothTiers), Just (p, _, _) <- [squareAt sq] ]
-        @?= [ V2 (realToFrac e.enemyPos.vx) (realToFrac e.enemyPos.vy) | e <- stateWithBothTiers.enemies ]
+      [ p | sq <- enemySquares (sceneOf defaultSettings stateWithTwoStages), Just (p, _, _) <- [squareAt sq] ]
+        @?= [ V2 (realToFrac e.enemyPos.vx) (realToFrac e.enemyPos.vy) | e <- stateWithTwoStages.enemies ]
 
   , "Draw Order: all Enemy squares, then all Words (plate then Text), in that order in the world" ~: do
       let st = roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "dust", enemyAt 2 (3, 3) "ring"]
@@ -234,8 +237,8 @@ sceneTests = TestLabel "scene" $ TestList
       length (sceneOf defaultSettings (roundWith [])).sceneWorld @?= 4
 
   , "the scene is a fresh value for each frame (same state, any frame)" ~:
-      buildScene defaultSettings frame stateWithBothTiers
-        @?= buildScene defaultSettings frame { time = 99 } stateWithBothTiers
+      buildScene defaultSettings frame stateWithTwoStages
+        @?= buildScene defaultSettings frame { time = 99 } stateWithTwoStages
 
   , "letters: the first k of the Focused Word are typed-coloured, the rest default" ~:
       assertEqual "colours" [typed, typed, deflt, deflt] (focusColours (keys "ca" fourLetters) 0)

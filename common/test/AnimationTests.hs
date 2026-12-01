@@ -128,7 +128,7 @@ shotRows = TestLabel "shot" $ TestList
   [ "at the Kill the Shot is at the Player centre, 0.5 long and pointing along travel, with the dying Enemy square under it" ~: do
       case animNodes cfg0 10 oneKill of
         [Square (Transform (V2 6 0) _ (V2 1 1)) c, Triangle (Transform (V2 sx sy) r (V2 l w)) col] -> do
-          c @?= tierColour cfg0 3
+          c @?= stageColour cfg0 1
           (sx, sy, l, w) @?= (0, 0, 0.5, 0.3)
           assertNear "rotation" 0 r
           col @?= shotColour cfg0 1

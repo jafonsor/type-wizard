@@ -67,16 +67,17 @@
 -- /Spawn timing./ The first Enemy of the Round has no wait: it spawns on the
 -- first Tick that can (Running, not paused, a Word to draw). The wait before
 -- every other Enemy is measured from the previous spawn; before Enemy @k@ of a
--- Tier (counting from 1) it runs linearly from 'intervalStart' at @k = 1@ to
--- 'intervalEnd' at @k = enemiesPerTier@, and later Enemies of the last Tier
--- hold at 'intervalEnd'. After 'enemiesPerTier' spawns the Tier advances (up to
--- 'lastTier') and the next Tier's ramp starts again at 'intervalStart', so the
--- first Enemy of a later Tier waits that long. Time that passed before the first
--- spawn does not shorten the second's wait.
+-- Stage (counting from 1) it runs linearly from 'intervalStart' at @k = 1@ to
+-- 'intervalEnd' at @k = enemiesPerStage@, and later Enemies of the last Stage
+-- hold at 'intervalEnd'. After 'enemiesPerStage' spawns the Stage advances (up to
+-- 'lastStage') and the next Stage's ramp starts again at 'intervalStart', so the
+-- first Enemy of a later Stage waits that long. Time that passed before the first
+-- spawn does not shorten the second's wait. An Enemy's Word has its Stage's
+-- letters ('stageLetters').
 --
 -- A spawn that falls due when no Word can be drawn (the start letters rule of
 -- "Game.Words", which reads every Enemy's Word, Visible or not, the closest
--- Enemy's first) is owed: 'spawnOwed' is set, the Tier counters stay, and every
+-- Enemy's first) is owed: 'spawnOwed' is set, the Stage counters stay, and every
 -- Tick tries again. Only that one spawn is owed. It is made on the first Tick a
 -- Word can be drawn, and the next one is a full interval after it; the time
 -- spent waiting is dropped.
@@ -180,6 +181,7 @@ module Game.State
   , step
     -- * Pieces the tests and the scene use
   , spawnInterval
+  , stageLetters
   , spawnDistance
   , distanceToPlayer
   , distanceKey
@@ -271,7 +273,7 @@ data Enemy = Enemy
   { enemyId :: Int
   , enemyPos :: Vec2
   , enemyWord :: Text
-  , enemyTier :: Int
+  , enemyStage :: Int -- ^ the Stage it spawned in
   }
   deriving stock (Eq, Show)
 
@@ -294,12 +296,12 @@ data GameState = GameState
   { phase :: Phase
   , roundSettings :: Settings -- ^ snapshot taken at 'Start'
   , enemies :: [Enemy] -- ^ in spawn order
-  , spawnCounts :: IntMap Int -- ^ Enemies spawned so far, per Tier
+  , spawnCounts :: IntMap Int -- ^ Enemies spawned so far, per Stage
   , nextEnemyId :: Int
-  , currentTier :: Int
+  , currentStage :: Int
   , sinceSpawn :: Double -- ^ seconds since the last spawn (or since 'Start')
   , spawnOwed :: Bool -- ^ a spawn fell due and no Word could be drawn (see /Spawn timing/)
-  , bags :: IntMap Bag -- ^ one Word bag per Tier, made on first use
+  , bags :: IntMap Bag -- ^ one Word bag per Word length, made on first use
   , rng :: Rng
   , playerPos :: Vec2 -- ^ the Player does not move
   , lastTime :: Maybe Double -- ^ the previous Tick's time; 'Nothing' until the first
@@ -348,7 +350,7 @@ data KillAnim = KillAnim
   { kaStart :: Double -- ^ the Tick clock (@Frame.time@ base) at the Kill
   , kaFrom :: Vec2 -- ^ the Player's centre
   , kaTo :: Vec2 -- ^ the Enemy's position at the Kill
-  , kaTier :: Int -- ^ the Enemy's Tier (colour of the dying square drawn until the Shot arrives)
+  , kaStage :: Int -- ^ the Enemy's Stage (colour of the dying square drawn until the Shot arrives)
   , kaStreak :: Int -- ^ the Streak /after/ the Kill: the Shot colour and the Plus Signs' colour
   , kaPoints :: Int -- ^ the Points paid (1 + Bonus), which may exceed the signs drawn
   , kaShotDur :: Double
@@ -438,7 +440,7 @@ initialState = GameState
   , enemies = []
   , spawnCounts = IntMap.empty
   , nextEnemyId = 0
-  , currentTier = defaultSettings.firstTier
+  , currentStage = defaultSettings.firstStage
   , sinceSpawn = 0
   , spawnOwed = False
   , bags = IntMap.empty
@@ -495,7 +497,7 @@ stepRules settings ws input st = case input of
   Aspect a | a > 0 && not (isInfinite a) -> st { viewAspect = a }
   _ -> st
 
--- | Round start (spec section 4): first Tier, empty field, counters 0. The
+-- | Round start (spec section 4): first Stage, empty field, counters 0. The
 -- view aspect carries over.
 startRound :: Settings -> Seed -> Save -> GameState -> GameState
 startRound settings seed carried st = initialState
@@ -503,7 +505,7 @@ startRound settings seed carried st = initialState
   , streak = max 0 carried.streak
   , totalPoints = max 0 carried.totalPoints
   , roundSettings = settings
-  , currentTier = settings.firstTier
+  , currentStage = settings.firstStage
   , lives = max 1 settings.startingLives
   , rng = Rng (mkSMGen seed)
   , animRng = Rng (mkSMGen (seed `xor` 0x9e3779b97f4a7c15))
@@ -791,16 +793,20 @@ spawnDue ws st
     first = st.nextEnemyId == 0
     wait
       | first = 0
-      | otherwise = spawnInterval st.roundSettings (spawnedIn st st.currentTier + 1)
+      | otherwise = spawnInterval st.roundSettings (spawnedIn st st.currentStage + 1)
 
--- | The interval rule: the wait before Enemy @k@ (from 1) of a Tier. The
+-- | The interval rule: the wait before Enemy @k@ (from 1) of a Stage. The
 -- Round's first Enemy does not wait for it.
 spawnInterval :: Settings -> Int -> Double
 spawnInterval cfg k
   | n <= 1 = cfg.intervalStart
   | otherwise = cfg.intervalStart + (cfg.intervalEnd - cfg.intervalStart) * (fromIntegral (min k n - 1) / fromIntegral (n - 1))
   where
-    n = cfg.enemiesPerTier
+    n = cfg.enemiesPerStage
+
+-- | The letters of a Stage's Words: two more than its number.
+stageLetters :: Int -> Int
+stageLetters stage = stage + 2
 
 -- | How far from the Player an Enemy appears (spec section 1 of the calmer
 -- view, ADR 0001), for a view aspect, the angle of its ray (radians,
@@ -833,15 +839,16 @@ spawnDistance cfg aspect angle letters =
         pastSide = (halfW + w / 2) / abs (cos angle)
         pastTopOrBottom = (halfH + h / 2 - (if up > 0 then dy else negate dy)) / abs up
 
--- | Draws a Word and an angle, adds the Enemy and advances the Tier counters.
+-- | Draws a Word and an angle, adds the Enemy and advances the Stage counters.
 -- 'Nothing' when no Word can be drawn.
 spawnOne :: Words -> GameState -> Maybe GameState
 spawnOne ws st = do
   let cfg = st.roundSettings
-      tier = st.currentTier
+      stage = st.currentStage
+      letters = stageLetters stage
       carried = map (.enemyWord) (sortOn (closestKey st) st.enemies)
-      bag = IntMap.findWithDefault fullBag tier st.bags
-  (word, bag', g1) <- drawWord ws tier carried bag (unRng st.rng)
+      bag = IntMap.findWithDefault fullBag letters st.bags
+  (word, bag', g1) <- drawWord ws letters carried bag (unRng st.rng)
   let (u, g2) = nextDouble g1
       angle = 2 * pi * u
       r = spawnDistance cfg st.viewAspect angle (T.length word)
@@ -849,22 +856,22 @@ spawnOne ws st = do
         { enemyId = st.nextEnemyId
         , enemyPos = Vec2 (st.playerPos.vx + r * cos angle) (st.playerPos.vy + r * sin angle)
         , enemyWord = word
-        , enemyTier = tier
+        , enemyStage = stage
         }
-      count = spawnedIn st tier + 1
-      tier' = if count >= cfg.enemiesPerTier && tier < cfg.lastTier then tier + 1 else tier
+      count = spawnedIn st stage + 1
+      stage' = if count >= cfg.enemiesPerStage && stage < cfg.lastStage then stage + 1 else stage
   pure st
     { enemies = st.enemies <> [enemy]
-    , spawnCounts = IntMap.insert tier count st.spawnCounts
+    , spawnCounts = IntMap.insert stage count st.spawnCounts
     , nextEnemyId = st.nextEnemyId + 1
-    , currentTier = tier'
-    , bags = IntMap.insert tier bag' st.bags
+    , currentStage = stage'
+    , bags = IntMap.insert letters bag' st.bags
     , rng = Rng g2
     }
 
--- | Enemies spawned so far in a Tier.
+-- | Enemies spawned so far in a Stage.
 spawnedIn :: GameState -> Int -> Int
-spawnedIn st tier = IntMap.findWithDefault 0 tier st.spawnCounts
+spawnedIn st stage = IntMap.findWithDefault 0 stage st.spawnCounts
 
 totalSpawned :: GameState -> Int
 totalSpawned = sum . IntMap.elems . (.spawnCounts)
@@ -974,7 +981,7 @@ onKill e st = st
       { kaStart = fromMaybe 0 st.lastTime
       , kaFrom = st.playerPos
       , kaTo = e.enemyPos
-      , kaTier = e.enemyTier
+      , kaStage = e.enemyStage
       , kaStreak = streak'
       , kaPoints = points
       , kaShotDur = cfg.shotDuration

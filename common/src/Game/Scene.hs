@@ -31,7 +31,7 @@
 module Game.Scene
   ( buildScene
   , shotColour
-  , tierColour
+  , stageColour
   , hexColour
   ) where
 
@@ -117,7 +117,7 @@ killNodes cfg t k = dying <> shot <> concatMap sign k.kaSigns
     V2 tx ty = to
     (dx, dy) = (tx - fx, ty - fy)
     dying =
-      [ Square (at to (realToFrac enemySize) (realToFrac enemySize)) (tierColour cfg k.kaTier) | t < arrival ]
+      [ Square (at to (realToFrac enemySize) (realToFrac enemySize)) (stageColour cfg k.kaStage) | t < arrival ]
     shot =
       [ Triangle (Transform (lerpV from to (realToFrac (easeOut p))) (atan2 dy dx) (V2 (realToFrac shotLength) (realToFrac shotWidth))) shotCol
       | t < arrival
@@ -254,9 +254,9 @@ shotColour cfg strk = Colour (lerp r0 r1) (lerp g0 g1) (lerp b0 b1) 1
     t = fromIntegral stop / 10 :: Float
     lerp a b = a * (1 - t) + b * t
 
--- | An Enemy square in its Tier colour.
+-- | An Enemy square in its Stage's colour.
 enemySquare :: Settings -> Enemy -> Node
-enemySquare cfg e = Square (at (v2 e.enemyPos) (realToFrac enemySize) (realToFrac enemySize)) (tierColour cfg e.enemyTier)
+enemySquare cfg e = Square (at (v2 e.enemyPos) (realToFrac enemySize) (realToFrac enemySize)) (stageColour cfg e.enemyStage)
 
 -- | The Enemies in Word draw order (Draw Order): farthest from the Player
 -- (Enemy centre to Player centre) first, nearest last so it is on top; ties
@@ -296,15 +296,15 @@ v2 p = V2 (realToFrac p.vx) (realToFrac p.vy)
 at :: V2 -> Float -> Float -> Transform
 at p w h = Transform p 0 (V2 w h)
 
--- | The settings colour of a Tier (3 to 8; others clamp to the nearest).
-tierColour :: Settings -> Int -> Colour
-tierColour cfg t = hexColour $ case max 3 (min 8 t) of
-  3 -> cfg.tier3Colour
-  4 -> cfg.tier4Colour
-  5 -> cfg.tier5Colour
-  6 -> cfg.tier6Colour
-  7 -> cfg.tier7Colour
-  _ -> cfg.tier8Colour
+-- | The settings colour of a Stage (1 to 6; others clamp to the nearest).
+stageColour :: Settings -> Int -> Colour
+stageColour cfg s = hexColour $ case max 1 (min 6 s) of
+  1 -> cfg.stage1Colour
+  2 -> cfg.stage2Colour
+  3 -> cfg.stage3Colour
+  4 -> cfg.stage4Colour
+  5 -> cfg.stage5Colour
+  _ -> cfg.stage6Colour
 
 -- | @#rrggbb@ to opaque 'Colour'. Settings keep colours valid; anything else
 -- reads as magenta so a bad value is visible.

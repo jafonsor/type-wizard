@@ -19,7 +19,7 @@ import Game.State
 stateSummary :: GameState -> Value
 stateSummary st = object
   [ "phase" .= show st.phase
-  , "tier" .= st.currentTier
+  , "stage" .= st.currentStage
   , "spawned" .= object [ Key.fromString (show t) .= n | (t, n) <- IntMap.toList st.spawnCounts ]
   , "totalSpawned" .= totalSpawned st
   , "enemyCount" .= length st.enemies
@@ -68,7 +68,7 @@ stateSummary st = object
   , "roundResult" .= fmap resultSummary st.roundResult
   , "enemies" .=
       [ object
-          [ "id" .= e.enemyId, "word" .= e.enemyWord, "tier" .= e.enemyTier
+          [ "id" .= e.enemyId, "word" .= e.enemyWord, "stage" .= e.enemyStage
           , "x" .= e.enemyPos.vx, "y" .= e.enemyPos.vy, "distance" .= distanceToPlayer st e ]
       | e <- st.enemies ]
   ]

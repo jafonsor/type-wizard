@@ -70,19 +70,44 @@ settingsTests = TestLabel "settings" $ TestList
       defaultSettings.startingLives @?= 3
       defaultSettings.shotDuration @?= 0.12
       defaultSettings.maxTickDt @?= 0.1
-      defaultSettings.tier3Colour @?= "#5ec8e5"
+      defaultSettings.stage1Colour @?= "#5ec8e5"
       defaultSettings.shotEndColour @?= "#ff3b3b"
-  , "the game-improvements defaults: zoomed out, longer Tiers, denser spawning" ~: do
+  , "the game-improvements defaults: zoomed out, longer Stages, denser spawning" ~: do
       defaultSettings.worldHeight @?= 26
-      defaultSettings.enemiesPerTier @?= 100
+      defaultSettings.enemiesPerStage @?= 100
       defaultSettings.intervalStart @?= 2
       defaultSettings.intervalEnd @?= 0.7
-  , "the new defaults sit inside their ranges (world height 8 to 60, per Tier 10 to 200)" ~: do
+  , "the new defaults sit inside their ranges (world height 8 to 60, per Stage 10 to 200)" ~: do
       let b k = fieldBounds (num k) defaultSettings
       b "worldHeight" @?= (8, 60)
-      b "enemiesPerTier" @?= (10, 200)
+      b "enemiesPerStage" @?= (10, 200)
       b "intervalStart" @?= (0.5, 10)
       b "intervalEnd" @?= (0.2, 2)
+
+  , "the Stage rules: whole Rules numbers with their labels, defaults 100, 1 and 6" ~: do
+      let keys = ["enemiesPerStage", "firstStage", "lastStage"]
+      map (\k -> (field k).fieldLabel) keys @?= ["Enemies per Stage", "First Stage", "Last Stage"]
+      sequence_ [ ((field k).fieldGroup, (num k).integral) @?= (Rules, True) | k <- keys ]
+      map (`numberOf` defaultSettings) keys @?= [100, 1, 6]
+  , "the First and Last Stage run from 1 to 6, the Last from the First" ~: do
+      fieldBounds (num "firstStage") defaultSettings @?= (1, 6)
+      fieldBounds (num "lastStage") defaultSettings @?= (1, 6)
+      fieldBounds (num "lastStage") (edit "firstStage" 4 defaultSettings) @?= (4, 6)
+      map (\x -> (edit "firstStage" x defaultSettings).firstStage) [0, 9] @?= [1, 6]
+  , "the six Stage colours: Colours fields labelled Stage 1 to Stage 6, with today's colours in order" ~: do
+      let colours = map stageColourField stages
+      map (.fieldLabel) colours @?= map (\n -> "Stage " <> tshow n) stages
+      map (.fieldGroup) colours @?= replicate 6 Colours
+      map (\f -> (col f.fieldKey).colourDefault) colours
+        @?= ["#5ec8e5", "#6fd68a", "#d6e06a", "#f2b45a", "#ee7f5c", "#e0577f"]
+  , "each Stage colour's sentence names its Stage and that Stage's letters" ~:
+      map (\n -> (stageColourField n).fieldDescription) stages
+        @?= map (\n -> "The colour of the squares of Enemies in Stage " <> tshow n <> ", whose Words have "
+                         <> tshow (n + 2) <> " letters.") stages
+  , "the stored record holds the Stage settings under their Stage names" ~:
+      let record = encodeSettings (edit "firstStage" 2 (edit "lastStage" 5 (edit "enemiesPerStage" 30 defaultSettings)))
+      in map (`lookupKey` record) ["enemiesPerStage", "firstStage", "lastStage", "stage1Colour", "stage6Colour"]
+           @?= map Just [Number 30, Number 2, Number 5, String "#5ec8e5", String "#e0577f"]
 
   , "the Camera follow setting: default and range (calmer view, section 2)" ~: do
       defaultSettings.cameraFollow @?= 0.1
@@ -139,9 +164,9 @@ settingsTests = TestLabel "settings" $ TestList
 
   , "an edit above the max clamps to the max" ~: (edit "startingLives" 99 defaultSettings).startingLives @?= 10
   , "an edit below the min clamps to the min" ~: (edit "gracePeriod" 0 defaultSettings).gracePeriod @?= 0.5
-  , "a whole-number field rounds" ~: (edit "enemiesPerTier" 20.6 defaultSettings).enemiesPerTier @?= 21
+  , "a whole-number field rounds" ~: (edit "enemiesPerStage" 20.6 defaultSettings).enemiesPerStage @?= 21
   , "clamping is idempotent" ~:
-      let s = clampSettings defaultSettings {startingLives = 500, intervalEnd = 9, lastTier = 1}
+      let s = clampSettings defaultSettings {startingLives = 500, intervalEnd = 9, lastStage = 0}
       in clampSettings s @?= s
 
   , "intervalEnd is clamped to intervalStart when intervalStart drops" ~:
@@ -151,11 +176,11 @@ settingsTests = TestLabel "settings" $ TestList
       (edit "intervalEnd" 9 defaultSettings).intervalEnd @?= 2
   , "intervalEnd's max follows intervalStart" ~:
       snd (fieldBounds (num "intervalEnd") (edit "intervalStart" 7 defaultSettings)) @?= 7
-  , "lastTier is raised to firstTier when firstTier rises past it" ~:
-      let s = edit "firstTier" 8 (edit "lastTier" 5 defaultSettings)
-      in (s.firstTier, s.lastTier) @?= (8, 8)
-  , "lastTier cannot be set below firstTier" ~:
-      (edit "lastTier" 3 (edit "firstTier" 6 defaultSettings)).lastTier @?= 6
+  , "lastStage is raised to firstStage when firstStage rises past it" ~:
+      let s = edit "firstStage" 6 (edit "lastStage" 3 defaultSettings)
+      in (s.firstStage, s.lastStage) @?= (6, 6)
+  , "lastStage cannot be set below firstStage" ~:
+      (edit "lastStage" 1 (edit "firstStage" 4 defaultSettings)).lastStage @?= 4
   , "an invalid colour edit falls back to the default" ~:
       (setColour (col "playerColour") "red" defaultSettings).playerColour @?= "#f5f5f5"
   , "a colour edit is lower-cased" ~:
@@ -191,7 +216,7 @@ settingsTests = TestLabel "settings" $ TestList
   , "codec round trip, edited" ~:
       let s = edit "intervalStart" 4.25 $ edit "spawnRadius" 2.5 $ edit "plusSpreadRadius" 1.5
                 $ edit "plusStagger" 0.31 $ edit "plusStaggerMax" 3.25
-                $ edit "wordPlateOpacity" 0.75 $ setColour (col "tier5Colour") "#102030" defaultSettings
+                $ edit "wordPlateOpacity" 0.75 $ setColour (col "stage3Colour") "#102030" defaultSettings
       in decodeSettings (encodeSettings s) @?= s
   , "the stored JSON carries version 3" ~:
       lookupKey "version" (encodeSettings defaultSettings) @?= Just (Number 3)
@@ -220,17 +245,17 @@ settingsTests = TestLabel "settings" $ TestList
         `seq` let s = decodeSettings "{\"version\":2,\"startingLives\":\"five\",\"gracePeriod\":true,\"enemySpeed\":null}"
               in (s.startingLives, s.gracePeriod, s.enemySpeed) @?= (3, 2, 1)
   , "a wrong-typed colour falls back to its default" ~:
-      (decodeSettings "{\"version\":2,\"playerColour\":12,\"tier3Colour\":\"blue\"}").playerColour @?= "#f5f5f5"
+      (decodeSettings "{\"version\":2,\"playerColour\":12,\"stage1Colour\":\"blue\"}").playerColour @?= "#f5f5f5"
   , "an invalid colour string falls back to its default" ~:
-      (decodeSettings "{\"version\":2,\"tier3Colour\":\"blue\"}").tier3Colour @?= "#5ec8e5"
+      (decodeSettings "{\"version\":2,\"stage1Colour\":\"blue\"}").stage1Colour @?= "#5ec8e5"
   , "a fractional value in a whole-number field falls back" ~:
       (decodeSettings "{\"version\":2,\"startingLives\":4.5}").startingLives @?= 3
   , "an out-of-range stored value is clamped" ~:
       let s = decodeSettings "{\"version\":2,\"startingLives\":99,\"gracePeriod\":-3,\"worldHeight\":1e999}"
       in (s.startingLives, s.gracePeriod, s.worldHeight) @?= (10, 0.5, 60)
   , "a stored cross-field violation clamps the dependent field" ~:
-      let s = decodeSettings "{\"version\":2,\"intervalStart\":2,\"intervalEnd\":5,\"firstTier\":7,\"lastTier\":4}"
-      in (s.intervalEnd, s.lastTier) @?= (2, 7)
+      let s = decodeSettings "{\"version\":2,\"intervalStart\":2,\"intervalEnd\":5,\"firstStage\":5,\"lastStage\":2}"
+      in (s.intervalEnd, s.lastStage) @?= (2, 5)
   , "an upper-case stored colour is normalised" ~:
       (decodeSettings "{\"version\":2,\"playerColour\":\"#ABCDEF\"}").playerColour @?= "#abcdef"
   , "version mismatch (older, no migration) gives defaults, ignoring the fields" ~:
@@ -253,6 +278,11 @@ settingsTests = TestLabel "settings" $ TestList
       fmap (const ()) (migrateWith [] 4 KeyMap.empty) @?= Nothing
   ]
   where
+    stages :: [Int]
+    stages = [1, 2, 3, 4, 5, 6]
+    tshow :: Int -> Text
+    tshow = T.pack . show
+    stageColourField n = field ("stage" <> tshow n <> "Colour")
     uniq :: Eq a => [a] -> [a]
     uniq = foldr (\x acc -> if x `elem` acc then acc else x : acc) []
     -- A capital first, one full stop at the end and none before it, no line
@@ -282,7 +312,6 @@ numberOf k = (num k).getNum
 movedDefaults :: [(Text, Double, Double, Double)]
 movedDefaults =
   [ ("worldHeight", 20, 26, 30)
-  , ("enemiesPerTier", 50, 100, 60)
   , ("intervalStart", 3, 2, 4)
   , ("intervalEnd", 1, 0.7, 1.5)
   , ("plusFlyDuration", 0.5, 1, 0.8)
@@ -291,7 +320,7 @@ movedDefaults =
 
 nearOldDefaults :: [(Text, Double)]
 nearOldDefaults =
-  [ ("worldHeight", 20.5), ("enemiesPerTier", 51), ("intervalStart", 3.01)
+  [ ("worldHeight", 20.5), ("intervalStart", 3.01)
   , ("intervalEnd", 0.99), ("plusFlyDuration", 0.51), ("plusHold", 0.1001) ]
 
 -- | The defaults the calmer-view spec changed: key, version 2 default, version
@@ -305,7 +334,9 @@ calmerDefaults =
   ]
 
 -- | What the version 2 build (commit 6fd256c) stored on a first visit with no
--- edit, copied from a browser.
+-- edit, copied from a browser, less the keys under Tier names (Enemies per
+-- Tier, First and Last Tier and the six Tier colours): no setting reads them any
+-- more.
 versionTwoRecord :: Text
 versionTwoRecord =
   "{\"backgroundColour\":\"#0e1117\",\"cameraFollow\":0.25,\"cameraInset\":2,\
@@ -314,10 +345,10 @@ versionTwoRecord =
   \\"cursorPulsePeriod\":0.8000000000000000444089209850062616169452667236328125,\
   \\"cursorSnapScale\":2.5,\
   \\"cursorSnapTime\":0.1499999999999999944488848768742172978818416595458984375,\
-  \\"dotGridColour\":\"#2a3140\",\"enemiesPerTier\":100,\"enemySpeed\":1,\"firstTier\":3,\
+  \\"dotGridColour\":\"#2a3140\",\"enemySpeed\":1,\
   \\"gracePeriod\":2,\
   \\"intervalEnd\":0.6999999999999999555910790149937383830547332763671875,\
-  \\"intervalStart\":2,\"lastTier\":8,\"letterDefaultColour\":\"#e6e6e6\",\
+  \\"intervalStart\":2,\"letterDefaultColour\":\"#e6e6e6\",\
   \\"letterLockColour\":\"#ff5c5c\",\"letterTypedColour\":\"#6fe08a\",\
   \\"maxTickDt\":0.1000000000000000055511151231257827021181583404541015625,\
   \\"playerColour\":\"#f5f5f5\",\"playerMargin\":3,\"plusFlyDuration\":1,\
@@ -327,19 +358,17 @@ versionTwoRecord =
   \\"plusStaggerMax\":1.5,\
   \\"shotDuration\":0.11999999999999999555910790149937383830547332763671875,\
   \\"shotEndColour\":\"#ff3b3b\",\"shotStartColour\":\"#4aa3ff\",\"spawnRadius\":1,\
-  \\"startingLives\":3,\"streakGroupSize\":10,\"tier3Colour\":\"#5ec8e5\",\
-  \\"tier4Colour\":\"#6fd68a\",\"tier5Colour\":\"#d6e06a\",\"tier6Colour\":\"#f2b45a\",\
-  \\"tier7Colour\":\"#ee7f5c\",\"tier8Colour\":\"#e0577f\",\"version\":2,\
+  \\"startingLives\":3,\"streakGroupSize\":10,\"version\":2,\
   \\"wordPlateOpacity\":0.5,\"worldHeight\":26}"
 
 -- | What the version 1 build (commit 35c99a8) stored on a first visit with no
--- edit, copied from a browser: every setting, some numbers written out as the
--- exact binary value.
+-- edit, copied from a browser: every setting but those under Tier names (as in
+-- 'versionTwoRecord'), some numbers written out as the exact binary value.
 versionOneRecord :: Text
 versionOneRecord =
   "{\"backgroundColour\":\"#0e1117\",\"cameraInset\":2,\"cameraTimeConstant\":0.25,\
-  \\"dotGridColour\":\"#2a3140\",\"enemiesPerTier\":50,\"enemySpeed\":1,\"firstTier\":3,\
-  \\"gracePeriod\":2,\"intervalEnd\":1,\"intervalStart\":3,\"lastTier\":8,\
+  \\"dotGridColour\":\"#2a3140\",\"enemySpeed\":1,\
+  \\"gracePeriod\":2,\"intervalEnd\":1,\"intervalStart\":3,\
   \\"letterDefaultColour\":\"#e6e6e6\",\"letterLockColour\":\"#ff5c5c\",\
   \\"letterTypedColour\":\"#6fe08a\",\
   \\"maxTickDt\":0.1000000000000000055511151231257827021181583404541015625,\
@@ -348,21 +377,19 @@ versionOneRecord =
   \\"plusSpreadRadius\":0.59999999999999997779553950749686919152736663818359375,\
   \\"shotDuration\":0.11999999999999999555910790149937383830547332763671875,\
   \\"shotEndColour\":\"#ff3b3b\",\"shotStartColour\":\"#4aa3ff\",\"spawnRadius\":1,\"startingLives\":3,\
-  \\"streakGroupSize\":10,\"tier3Colour\":\"#5ec8e5\",\"tier4Colour\":\"#6fd68a\",\
-  \\"tier5Colour\":\"#d6e06a\",\"tier6Colour\":\"#f2b45a\",\"tier7Colour\":\"#ee7f5c\",\
-  \\"tier8Colour\":\"#e0577f\",\"version\":1,\"wordLookahead\":10,\"worldHeight\":20}"
+  \\"streakGroupSize\":10,\"version\":1,\"wordLookahead\":10,\"worldHeight\":20}"
 
 migrationTests :: Test
 migrationTests = TestLabel "settings migration" $ TestList
   [ "each old default moves to its new default" ~:
       sequence_ [ assertEqual (T.unpack k) new (numberOf k (stored 1 [(k, old)])) | (k, old, new, _) <- movedDefaults ]
-  , "each moves on its own, whatever the other five hold" ~:
+  , "each moves on its own, whatever the other four hold" ~:
       sequence_
         [ assertEqual (T.unpack (moving <> " old, reading " <> k)) (if k == moving then new else custom) (numberOf k s)
         | (moving, was, _, _) <- movedDefaults
         , let s = stored 1 ((moving, was) : [ (k, c) | (k, _, _, c) <- movedDefaults, k /= moving ])
         , (k, _, new, custom) <- movedDefaults ]
-  , "each customised value is kept, whatever the other five hold" ~:
+  , "each customised value is kept, whatever the other four hold" ~:
       sequence_
         [ assertEqual (T.unpack (kept <> " customised, reading " <> k)) (if k == kept then custom else new) (numberOf k s)
         | (kept, _, _, mine) <- movedDefaults
@@ -451,7 +478,7 @@ migrationTests = TestLabel "settings migration" $ TestList
                        , f.fieldKey `notElem` [ k | (k, _, _, _) <- calmerDefaults ] ] ]
   , "version 2 to 3: a missing key takes the current default" ~:
       stored 2 [] @?= defaultSettings
-  , "a version 1 record goes through both steps: all ten old defaults move" ~:
+  , "a version 1 record goes through both steps: all nine old defaults move" ~:
       stored 1 ([ (k, old) | (k, old, _, _) <- movedDefaults ] <> [ (k, old) | (k, old, _, _) <- calmerDefaults ])
         @?= defaultSettings
   , "a version 1 record keeps its customised calmer values through both steps" ~:
