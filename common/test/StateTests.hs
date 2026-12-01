@@ -357,6 +357,28 @@ stageTests = TestLabel "stages" $ TestList
       let (spawned, _) = climb 11
       nub [ (s, T.length w) | (_, w, s, _, _) <- spawned ] @?= [ (s, s + 2) | s <- [1 .. 6] ]
 
+  , "with Words of up to 14 letters in the list, Rounds spawn only 3 to 8, each its Stage's length" ~:
+      sequence_
+        [ do
+            let (spawned, final) = climbWith longClimbWords seed
+            [ (w, s) | (_, w, s, _, _) <- spawned, T.length w /= stageLetters s ] @?= []
+            sort (nub [ T.length w | (_, w, _, _, _) <- spawned ]) @?= [3 .. 8]
+            final.currentStage @?= 6
+        | seed <- [1 .. 20] ]
+
+  , "Words of 9 letters and more in the list change nothing: a seed gives the same Round" ~:
+      sequence_ [ climbWith longClimbWords seed @?= climb seed | seed <- [1 .. 20] ]
+
+  , "a spawn with no free Word of its Stage's length is owed, never given a longer one" ~:
+      sequence_
+        [ do
+            let own = lettered "ab" [T.replicate (stageLetters s - 1) "a"]
+                ws = mkWords (own <> lettered ['a' .. 'h'] [ T.replicate (n - 1) "b" | n <- [stageLetters s + 1 .. 14] ])
+                st = runTicks tinyCfg { firstStage = s, lastStage = s } ws 3 0.125 320
+            sort (map (.enemyWord) st.enemies) @?= own
+            st.spawnOwed @?= True
+        | s <- [1 .. 6] ]
+
   , "Stage advances after enemiesPerStage spawns, not before" ~: do
       let sts = trace tinyCfg testWords 5 0.02 3000
           afterN n = [ st | st <- sts, totalSpawned st == n ]
@@ -919,8 +941,17 @@ determinismTests = TestLabel "determinism" $ TestList
 
 -- | Words of 3 to 8 letters, three for each of the start letters a to h.
 climbWords :: Words
-climbWords = mkWords (concat
-  [ lettered ['a' .. 'h'] [ T.replicate n "a", T.replicate n "b", T.snoc (T.replicate (n - 1) "a") 'c' ] | n <- [2 .. 7] ])
+climbWords = mkWords (climbList [3 .. 8])
+
+-- | 'climbWords' with the Words of 9 to 14 letters too.
+longClimbWords :: Words
+longClimbWords = mkWords (climbList [3 .. 14])
+
+-- | Three Words of each of these lengths for each of the start letters a to h.
+climbList :: [Int] -> [Text]
+climbList lengths = concat
+  [ lettered ['a' .. 'h'] [ T.replicate (n - 1) "a", T.replicate (n - 1) "b", T.snoc (T.replicate (n - 2) "a") 'c' ]
+  | n <- lengths ]
 
 -- | The default rules with 5 Enemies in each of the six Stages, and Lives and
 -- Grace to outlast the Round.
@@ -931,17 +962,21 @@ climbCfg = defaultSettings
 -- | 45 s of a Round that Kills its oldest Enemy every 2.5 s: every spawn (Tick
 -- number, Word, Stage and place), and the state at the end.
 climb :: Seed -> ([(Int, Text, Int, Double, Double)], GameState)
-climb seed = go 0 (step climbCfg climbWords (Start seed emptySave) initialState)
+climb = climbWith climbWords
+
+-- | 'climb' with a word list.
+climbWith :: Words -> Seed -> ([(Int, Text, Int, Double, Double)], GameState)
+climbWith ws seed = go 0 (step climbCfg ws (Start seed emptySave) initialState)
   where
     go :: Int -> GameState -> ([(Int, Text, Int, Double, Double)], GameState)
     go i st
       | i > 360 = ([], st)
       | otherwise =
-          let ticked = step climbCfg climbWords (Tick (100 + 0.125 * fromIntegral i)) st
+          let ticked = step climbCfg ws (Tick (100 + 0.125 * fromIntegral i)) st
               new = [ (i, e.enemyWord, e.enemyStage, e.enemyPos.vx, e.enemyPos.vy)
                     | e <- drop (length st.enemies) ticked.enemies ]
               next = case ticked.enemies of
-                e : _ | i `mod` 20 == 19 -> killClosest climbCfg climbWords (T.head e.enemyWord) ticked
+                e : _ | i `mod` 20 == 19 -> killClosest climbCfg ws (T.head e.enemyWord) ticked
                 _ -> ticked
               (later, end) = go (i + 1) next
           in (new <> later, end)

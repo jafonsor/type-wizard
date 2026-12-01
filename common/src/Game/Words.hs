@@ -75,7 +75,7 @@ data Bucket = Bucket
 -- | Builds the buckets. Blank entries and repeated Words are dropped; order
 -- inside a bucket is the list's order.
 --
--- The list has some 24,000 Words and this runs in the browser, so nothing here
+-- The list has some 38,000 Words and this runs in the browser, so nothing here
 -- may be quadratic: repeats are found through a set, and each bucket is built
 -- back to front (appending to its end would walk it once per Word).
 mkWords :: [Text] -> Words

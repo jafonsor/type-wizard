@@ -1,9 +1,10 @@
 # Word list sources
 
-`words.txt` holds the Words of the game: one lowercase `[a-z]{3,8}` word per
-line, sorted by length and then alphabetically. It is generated; do not edit it
-by hand. `tools/make-words.sh` rebuilds it from the pinned inputs below, and
-`tools/check-words.sh` checks the committed file without the network.
+`words.txt` holds the Words of the game: one lowercase `[a-z]{3,14}` word per
+line (3 to 14 letters), sorted by length and then alphabetically. It is
+generated; do not edit it by hand. `tools/make-words.sh` rebuilds it from the
+pinned inputs below, and `tools/check-words.sh` checks the committed file
+without the network.
 
 ## Sources
 
@@ -32,7 +33,9 @@ filter: odd but real words stay.
 
 ## Filters
 
-1. Only entries that are `[a-z]{3,8}` as SCOWL writes them. Capitalised entries
+Every filter applies to every length.
+
+1. Only entries that are `[a-z]{3,14}` as SCOWL writes them. Capitalised entries
    (proper nouns) are dropped, not lowercased, and so are entries with
    apostrophes, accents or other characters.
 2. Words SCOWL tags `offensive-*` or `vulgar-*` are removed: any word so tagged

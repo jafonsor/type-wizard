@@ -29,7 +29,9 @@ for f in "$words" "$exclude" "$@"; do
 done
 [ "$(tail -c1 "$words" | wc -l)" -eq 1 ] || fail "no newline at the end of $words"
 
-none "lines that are not [a-z]{3,8}" "$(grep -vnE '^[a-z]{3,8}$' "$words" || true)"
+none "lines that are not [a-z]{3,14}" "$(grep -vnE '^[a-z]{3,14}$' "$words" || true)"
+# A list cut short (at 8 letters, say) breaks no other rule.
+none "lengths with no word" "$(awk '{ n[length($0)]++ } END { for (i = 3; i <= 14; i++) if (!n[i]) print i }' "$words")"
 none "repeated words" "$(sort "$words" | uniq -d)"
 awk '{ print length($0), $0 }' "$words" | sort -k1,1n -k2,2 | cut -d' ' -f2- |
   cmp -s - "$words" || fail "not sorted by length, then alphabetically"
@@ -58,19 +60,19 @@ present mix civic civil mimic vivid
 why="Roman numerals"
 absent xci xcix xiv
 why="US spelling"
-present color center theater gray
-absent colour centre theatre grey
+present color center theater gray organization neighborhood
+absent colour centre theatre grey organisation neighbourhood
 why="plurals and verb forms"
-present dogs walked walking
+present dogs walked walking dictionaries understandings
 why="proper nouns"
-absent london monday paris
+absent london monday paris wednesday christmas protestants christianity
 why="abbreviations"
 absent rpm
 why="SCOWL's offensive and vulgar tags"
 absent bugger buggers
 why="the LDNOOBW list"
-absent sex nude
+absent sex nude undressing domination pornography masturbation
 
 [ "$failed" -eq 0 ] || exit 1
 echo "check-words: $words passes, $(wc -l <"$words" | tr -d ' ') words"
-awk '{ n[length($0)]++ } END { for (i = 3; i <= 8; i++) printf "  %d letters: %d\n", i, n[i] }' "$words"
+awk '{ n[length($0)]++ } END { for (i = 3; i <= 14; i++) printf "  %d letters: %d\n", i, n[i] }' "$words"

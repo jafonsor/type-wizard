@@ -127,7 +127,7 @@ Dev hook: open the Game page with `?hook` (for example `http://localhost:8765/ty
 
 ### Spawning
 
-**Stages.** A Round climbs through Stages numbered 1 to 6; a Stage's Words are two letters longer than its number (`Game.State.Spawn.stageLetters`), 3 to 8. It starts at the `firstStage` setting ("First Stage", default 1), moves to the next after `enemiesPerStage` spawns ("Enemies per Stage", default 100) and stays in the `lastStage` one ("Last Stage", default 6, never below the first) until the Round ends. An Enemy keeps the Stage it spawned in, which colours it (the six colour settings `stage1Colour` to `stage6Colour`, "Stage 1" to "Stage 6").
+**Stages.** A Round climbs through Stages numbered 1 to 6; a Stage's Words are two letters longer than its number (`Game.State.Spawn.stageLetters`), 3 to 8 (the word list goes up to 14). It starts at the `firstStage` setting ("First Stage", default 1), moves to the next after `enemiesPerStage` spawns ("Enemies per Stage", default 100) and stays in the `lastStage` one ("Last Stage", default 6, never below the first) until the Round ends. An Enemy keeps the Stage it spawned in, which colours it (the six colour settings `stage1Colour` to `stage6Colour`, "Stage 1" to "Stage 6").
 
 **When.** The first Enemy of a Round has no wait: it spawns on the first Tick that can (Running, not paused, a Word to draw), which is the first Tick after `Start` unless the window lost focus before it. Every other Enemy waits from the previous spawn, along the per-Stage ramp (`spawnInterval`: `intervalStart` before a Stage's first Enemy to `intervalEnd` before its last), so the first Enemy of a later Stage waits `intervalStart`. A spawn made on time keeps the time past its wait; the first spawn and an owed one restart the wait from zero.
 
@@ -135,7 +135,7 @@ Dev hook: open the Game page with `?hook` (for example `http://localhost:8765/ty
 
 The aspect is the one the page last reported. The page reports it before the first `Tick` of a visit, and `Start` keeps it, so the first Enemy never uses the 16:9 the state assumes until then.
 
-Spec: `.scratch/calmer-view/spec.md` section 1, ADR 0001. Tests: the "first Enemy", "ramp", "stages" and "spawn place" groups of `common/test/StateTests.hs`; its "determinism" group pins what a seed gives, one Round through all six Stages included (spawn Ticks, Words, Stages and places).
+Spec: `.scratch/calmer-view/spec.md` section 1, ADR 0001. Tests: the "first Enemy", "ramp", "stages" and "spawn place" groups of `common/test/StateTests.hs`; its "determinism" group pins what a seed gives, one Round through all six Stages included (spawn Ticks, Words, Stages and places), and the "stages" group that every spawned Word has its Stage's length, whatever else the list holds.
 
 ### Words and start letters
 
@@ -149,7 +149,7 @@ There is no record of the letters in use: they follow from the carried Words, so
 
 **The bag.** One bag per Word length, held in `GameState.bags`: the Words of that length still to draw, all of them at the start of a Round. A spawn takes one of the bag's Words that fit (an allowed start letter, not carried) at random, each with the same chance, from the Round's seeded generator, so a seed gives a fixed sequence of Words for the same inputs. A freed letter therefore comes back only as often as its share of those Words. The 10 latest draws of the length (at most its Word count less one) are left out while another Word fits; when only they do, one of them is taken. When the bag holds no Word that fits and the length's list does, the Words of the letters being tried go back into the bag, the carried ones excepted, and every other letter's Words stay as they were. So a Word returns only after every other Word of its start letter and length has been drawn or while the rest are carried. With the embedded list, no letter goes back while the Round holds 20 or fewer Enemies; with more, letters with a few Words of a length (`q` and `z` in Stage 1) run out and bring theirs back each time they are the ones to use.
 
-**Owed spawn.** When a spawn falls due and no Word can be drawn, `spawnOwed` is set and every Tick tries again; the Stage counters do not move. Only that one spawn is owed: it is made on the first Tick a Word can be drawn, and the next follows a full spawn interval later. With the embedded list (no Word starts with `x`) the limit is 49 Enemies in Stage 1 and 50 in later Stages. Each length's bucket and bag keep their Words by start letter, so neither a spawn nor a Tick with a spawn owed walks the list.
+**Owed spawn.** When a spawn falls due and no Word can be drawn, `spawnOwed` is set and every Tick tries again; the Stage counters do not move. Only that one spawn is owed: it is made on the first Tick a Word can be drawn, and the next follows a full spawn interval later. With the embedded list (no Word of 3 to 8 letters starts with `x`) the limit is 49 Enemies in Stage 1 and 50 in later Stages. Each length's bucket and bag keep their Words by start letter, so neither a spawn nor a Tick with a spawn owed walks the list.
 
 Spec: `.scratch/better-words/spec.md` section 2. Tests: `common/test/WordsTests.hs` and the "start letters" and "owed spawns" groups of `common/test/StateTests.hs`.
 
@@ -268,12 +268,14 @@ The Stage settings (`enemiesPerStage`, `firstStage`, `lastStage`, `stage1Colour`
 
 The Start page shows `Words: N`, the line count of the embedded file.
 
-The file is generated: real English words (SCOWL version 2, size 35, US spelling), `[a-z]{3,8}`, sorted by length, with offensive words filtered out. `frontend/words/SOURCES.md` names the sources, their pinned revisions, the filters and the licences; SCOWL's `Copyright` is beside it.
+The file is generated: real English words (SCOWL version 2, size 35, US spelling), `[a-z]{3,14}` (3 to 14 letters), sorted by length, with offensive words filtered out at every length. `frontend/words/SOURCES.md` names the sources, their pinned revisions, the filters and the licences; SCOWL's `Copyright` is beside it.
 
 ```
 tools/make-words.sh    # rebuild words.txt and Copyright (needs the network, git, python3, sqlite3)
 tools/check-words.sh   # check the committed list; no network
 ```
+
+A Round draws only the lengths its Stages ask for, 3 to 8 (see "Spawning"); no Enemy carries a longer Word yet. `check-words.sh` prints the count of each length and fails on a length with no Word.
 
 The game build runs neither and needs no network. To exclude a word, add it to `frontend/words/exclude.txt` (exact words: list each form) and run `tools/make-words.sh`, which fails, leaving `words.txt` as it was, if the list breaks a rule `check-words.sh` knows.
 
