@@ -23,7 +23,7 @@ import Data.Text (Text)
 import Language.Javascript.JSaddle
 
 import Game.Build
-import Game.Save (Save, decodeSave, emptySave, encodeSave)
+import Game.Save (LoadedSave (..), SaveSlot, decodeSave, emptySave, slotText)
 import Game.Settings (Settings)
 
 -- | Which build this page is: the local one when compiled with the cabal flag
@@ -35,11 +35,14 @@ thisBuild = Local
 thisBuild = Deployed
 #endif
 
-loadSave :: JSM Save
-loadSave = maybe emptySave decodeSave <$> load (saveKey thisBuild)
+-- | What the build's save key holds: nothing stored is the empty save.
+loadSave :: JSM LoadedSave
+loadSave = maybe (Loaded emptySave) decodeSave <$> load (saveKey thisBuild)
 
-storeSave :: Save -> JSM ()
-storeSave = store (saveKey thisBuild) . encodeSave
+-- | Writes the slot's progress, unless it holds none to write (it was found
+-- written by a newer build, see "Game.Save").
+storeSave :: SaveSlot -> JSM ()
+storeSave sl = for_ (slotText sl) (store (saveKey thisBuild))
 
 -- | The deployed build reads nothing: it gets the defaults.
 loadSettings :: JSM Settings

@@ -1,12 +1,15 @@
--- | Hits, the Grace Period, Lives, Round end, banking and Blur (spec section 4,
+-- | Hits, the Grace Period, Lives, Round end (nothing is banked) and Blur (spec section 4,
 -- "Hit, Grace Period, Lives, Round end"; section 8, "Blur"), on hand-made
 -- Rounds with a fixed seed and the injected Word list.
 module HitTests (hitTests) where
 
-import Data.Maybe (catMaybes, fromMaybe)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
+import Data.Set qualified as Set
 import Test.HUnit
 
-import Game.Save (Save (..), emptySave)
+import Game.Save (CometKind (..), Owned (..), Save (..), Upgrade (..), emptySave)
+import Game.Save qualified as Sv
 import Game.Settings (Settings (..))
 import Game.State
 import Game.Summary (fixed1, summaryRows)
@@ -23,9 +26,9 @@ roundOf :: Settings -> Save -> [Enemy] -> GameState
 roundOf c save es = step c testWords (Tick 100)
   (handPlaced es (step c testWords (Start 1 save) initialState))
 
--- | A Save with these Total Points and Streak.
-sv :: Int -> Int -> Save
-sv t s = Save { totalPoints = t, streak = s, bonus = 0 }
+-- | A Save with this Streak.
+sv :: Int -> Save
+sv s = emptySave { Sv.streak = s }
 
 -- | The Round Result of a state that has one.
 resultOf :: GameState -> RoundResult
@@ -78,7 +81,7 @@ hitRows = TestLabel "hit" $ TestList
       [ distanceToPlayer st e > 1.1 | st <- sts, e <- st.enemies ] @?= replicate 4 True
 
   , "a Hit never touches the Streak, Bonus, runs or Points" ~: do
-      let carried = (sv 5 7)
+      let carried = (sv 7)
           st0 = roundOf cfg carried []
           st = roundOf cfg carried [touch 0]
       st.lives @?= 2
@@ -207,13 +210,13 @@ overRows = TestLabel "over" $ TestList
       later.lives @?= 1 -- the 0.5 s Grace ended on time, and the next Hit took one Life
   ]
 
--- | A Round with a Typo, a Kill and a later Hit: carried in Streak 7, Total 5.
+-- | A Round with a Typo, a Kill and a later Hit: carried in Streak 7.
 finished :: GameState
 finished = step c testWords (Tick 160) withTouch
   where
     c = cfg { startingLives = 1 }
     start = step c testWords (Tick 100) (handPlaced [enemyAt 0 (6, 0) "cat", enemyAt 1 (0, 9) "dog"]
-      (step c testWords (Start 1 (sv 5 7)) initialState))
+      (step c testWords (Start 1 (sv 7)) initialState))
     typed = typeKeys c "cat" (press c Tab (typeKeys c "dx" start))
     withTouch = typed { enemies = typed.enemies <> [touch 5] }
 
@@ -232,34 +235,33 @@ resultRows = TestLabel "result" $ TestList
           r.resStreak @?= 1
           r.resAccuracy @?= 80
           r.resWpm @?= 0.8 -- (4 chars / 5) over 1 minute
-          r.resTotalPoints @?= 6 -- Total 5 + 1 banked
 
   , "the Round Result agrees with the Over state (WPM and Accuracy are frozen at Round end)" ~: do
       let r = resultOf finished
       (r.resWpm, r.resAccuracy) @?= (wpm finished, accuracy finished)
-      finished.totalPoints @?= r.resTotalPoints
       finished.roundPoints @?= r.resPoints
 
   , "a Round with no Keystrokes: Accuracy 100, WPM 0, Points 0, Streak as carried in" ~: do
       let c = cfg { startingLives = 1 }
-          st = roundOf c (sv 9 4) [touch 0]
+          st = roundOf c (sv 4) [touch 0]
           r = resultOf st
-      (r.resPoints, r.resTotalPoints, r.resWpm, r.resAccuracy, r.resKills, r.resLongestStreak, r.resStreak) @?= (0, 9, 0, 100, 0, 0, 4)
+      (r.resPoints, r.resWpm, r.resAccuracy, r.resKills, r.resLongestStreak, r.resStreak) @?= (0, 0, 100, 0, 0, 4)
 
-  , "Start after Over resets the Round but carries the Streak and the banked Total Points" ~: do
+  , "Start after Over resets the Round but carries the Streak, and the Round's Points end with it" ~: do
       let r = resultOf finished
-          saved = bankRound r (sv 5 r.resStreak)
+          saved = progressSave finished (sv 0)
           again = step cfg testWords (Start 2 saved) finished
       again.phase @?= Running
       (again.lives, again.graceStart, again.roundResult, again.enemies, again.roundPoints, again.kills, again.longestStreak)
         @?= (3, Nothing, Nothing, [], 0, 0, 0)
-      (again.streak, again.totalPoints) @?= (1, 6)
+      again.streak @?= r.resStreak
+      again.roundPoints @?= 0
       (again.correctKeys, again.wrongKeys, again.roundTime) @?= (0, 0, 0)
       again.focus @?= NoFocus
   ]
 
 bankRows :: Test
-bankRows = TestLabel "bank" $ TestList
+bankRows = TestLabel "nothing banked" $ TestList
   [ "roundEnded is the Running to Over transition, once" ~: do
       let running = roundOf cfg { startingLives = 1 } emptySave []
           over = step cfg { startingLives = 1 } testWords (Tick 100.5) running { enemies = [touch 0] }
@@ -269,22 +271,26 @@ bankRows = TestLabel "bank" $ TestList
       roundEnded running running @?= Nothing
       roundEnded over running @?= Nothing
 
-  , "banking adds the Round Points to the saved Total Points exactly once over a re-emitted Over state" ~: do
-      let start = roundOf cfg { startingLives = 1 } (sv 100 3) [enemyAt 0 (6, 0) "cat"]
+  , "nothing is banked at Round end: the save after a Round with Points differs from the one before only in the Streak and Bonus" ~: do
+      let before = emptySave
+            { bolts = 77, furthestStage = Just 4, won = True, streak = 3, bonus = 0
+            , unlockedComets = Set.fromList [Freeze], hangar = Map.fromList [(MaxLife, Owned 2 False)] }
+          start = roundOf cfg { startingLives = 1 } before [enemyAt 0 (6, 0) "cat"]
           killed = typeKeys cfg "cat" start
-          withHit = killed { enemies = [touch 1] }
-          over = step cfg { startingLives = 1 } testWords (Tick 101) withHit
-          -- the states the network would emit: Running ... Over, then Over again and again
-          emitted = [start, killed, withHit, over, step cfg testWords (Tick 102) over, press cfg (Key 'a') over, over]
-          results = catMaybes (zipWith roundEnded emitted (drop 1 emitted))
-          saved = foldl' (flip bankRound) (sv 100 3) results
-      length results @?= 1
-      saved.totalPoints @?= 100 + 1
-      saved.streak @?= 3
+          over = step cfg { startingLives = 1 } testWords (Tick 101) killed { enemies = [touch 1] }
+          -- every save the page would store from the Round's states, in order
+          stored = [ progressSave st before | st <- [start, killed, over] ]
+          after = progressSave over before
+      over.phase @?= Over
+      over.roundPoints @?= 1
+      after @?= before { streak = 4, bonus = 0 }
+      assertBool "the Round's Point is in no saved field" (all (\sv' -> sv' { streak = 0, bonus = 0 } == before { streak = 0, bonus = 0 }) stored)
 
-  , "banking does not touch the Streak or Bonus" ~: do
-      let r = RoundResult 4 14 0 100 0 0 9
-      bankRound r Save { totalPoints = 10, streak = 9, bonus = 0 } @?= Save { totalPoints = 14, streak = 9, bonus = 0 }
+  , "re-emitted Over states change nothing in the save" ~: do
+      let start = roundOf cfg { startingLives = 1 } (sv 3) [enemyAt 0 (6, 0) "cat"]
+          over = step cfg { startingLives = 1 } testWords (Tick 101) (typeKeys cfg "cat" start) { enemies = [touch 1] }
+          again = [over, step cfg testWords (Tick 102) over, press cfg (Key 'a') over, over]
+      map (`progressSave` sv 3) again @?= replicate 4 (progressSave over (sv 3))
   ]
 
 blurRows :: Test
@@ -358,10 +364,10 @@ blurRows = TestLabel "blur" $ TestList
 
 summaryRowsTests :: Test
 summaryRowsTests = TestLabel "summary rows" $ TestList
-  [ "the seven rows, in the spec's order, with the formatted values" ~: do
-      let r = RoundResult { resPoints = 12, resTotalPoints = 345, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2 }
+  [ "the six rows, in the spec's order, with the formatted values" ~: do
+      let r = RoundResult { resPoints = 12, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2 }
       summaryRows r @?=
-        [ ("points", "Points", "12"), ("total", "Total Points", "345"), ("wpm", "WPM", "41.3")
+        [ ("points", "Points", "12"), ("wpm", "WPM", "41.3")
         , ("accuracy", "Accuracy", "93.3%"), ("kills", "Kills", "9"), ("longest", "Longest Streak", "6"), ("streak", "Streak", "2") ]
 
   , "fixed1 rounds to one decimal" ~: do

@@ -111,7 +111,7 @@ meterViewAt st = meterShownAt (restView st) st.meterAnim
 
 -- | The saved progress after the state's latest change: the Streak and its
 -- Bonus (derived with the group size in force, so the stored pair is
--- consistent), the Total Points left as they were.
+-- consistent); the rest of the save is left as it was.
 progressSave :: GameState -> Save -> Save
 progressSave st sv = sv { Save.streak = st.streak, Save.bonus = streakBonus st }
 

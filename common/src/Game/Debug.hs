@@ -38,7 +38,6 @@ stateSummary st = object
   , "roundPoints" .= st.roundPoints
   , "longestStreak" .= st.longestStreak
   , "meter" .= meterFill st
-  , "totalPoints" .= st.totalPoints
   , "groupCompletedAt" .= st.groupCompletedAt
   , "accuracy" .= accuracy st
   , "wpm" .= wpm st
@@ -99,7 +98,7 @@ vec p = object ["x" .= p.vx, "y" .= p.vy]
 
 resultSummary :: RoundResult -> Value
 resultSummary r = object
-  [ "points" .= r.resPoints, "totalPoints" .= r.resTotalPoints, "wpm" .= r.resWpm
+  [ "points" .= r.resPoints, "wpm" .= r.resWpm
   , "accuracy" .= r.resAccuracy, "kills" .= r.resKills
   , "longestStreak" .= r.resLongestStreak, "streak" .= r.resStreak ]
 

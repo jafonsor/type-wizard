@@ -116,7 +116,6 @@ module Game.State
   , graceActive
   , graceRemaining
   , roundEnded
-  , bankRound
   ) where
 
 import Data.Maybe (fromMaybe)
@@ -130,7 +129,7 @@ import Game.Save (Save)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
-import Game.State.Round (bankRound, roundEnded, startRound)
+import Game.State.Round (roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressSave, streakBonus, wpm)
 import Game.State.Spawn (spawnDistance, spawnDue, spawnInterval, spawnedIn, stageLetters, totalSpawned, waitedAfter)
 import Game.State.Typing (keystroke, wordVisible)
@@ -142,7 +141,7 @@ data Input
   | Tick Double -- ^ the frame time in seconds (the rAF clock)
   | Start Seed Save
     -- ^ the seed, and the saved progress carried in: the Streak (the Bonus
-    -- and the meter follow from it) and the Total Points. The page reads it
+    -- and the meter follow from it). The page reads it
     -- from the app's @Dynamic Save@ when it fires this.
   | Aspect Double
     -- ^ the view's width over height; where an Enemy spawns, the Camera's

@@ -2,8 +2,7 @@
 -- which the Camera does not move.
 --
 -- Top-right "Points N" (the Points Counter: this Round's Points less the Plus
--- Signs that have not reached the Player yet, see 'pointsCounter') and
--- "Total N" (Total Points) as two lines, bottom-centre "Streak N". Top-left is
+-- Signs that have not reached the Player yet, see 'pointsCounter'), bottom-centre "Streak N". Top-left is
 -- the Lives row: one 0.4 square per Life the Round started with, white while kept and dim (the
 -- meter track's grey) once lost. Bottom-left is the small "Esc: menu" hint.
 -- (The DOM Menu control is at the top-centre, so nothing overlaps the Lives.)
@@ -18,13 +17,12 @@ import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State (GameState (..), KillAnim (..), Phase (..), signEnd)
 
--- | The HUD: the Lives row, top-right Points and Total (right-anchored lines),
+-- | The HUD: the Lives row, top-right Points (right-anchored),
 -- bottom-centre Streak, bottom-left Esc hint.
 hudNodes :: Settings -> Frame -> GameState -> [Node]
 hudNodes cfg frame st =
   livesNodes cfg frame st <>
   [ line AnchorRight (halfW - m) (halfH - m - h / 2) ("Points " <> show (pointsCounter frame.time st))
-  , line AnchorRight (halfW - m) (halfH - m - h * 1.75) ("Total " <> show st.totalPoints)
   , line AnchorCentre 0 (negate halfH + m + h / 2) ("Streak " <> show st.streak)
   , Text (Transform (V2 (negate halfW + m) (negate halfH + m + hh / 2)) 0 (V2 1 1)) AnchorLeft hh
       [ (ch, hintColour) | ch <- escHint ]

@@ -93,7 +93,6 @@ data GameState = GameState
   , roundPoints :: Int -- ^ Points earned this Round
   , runKills :: Int -- ^ consecutive Kills this Round (0 at @Start@, cleared by a Typo)
   , longestStreak :: Int -- ^ the longest 'runKills' this Round
-  , totalPoints :: Int -- ^ Total Points as carried in at @Start@ (plus the Round Points once the Round is Over)
   , groupCompletedAt :: Maybe Double
     -- ^ 'roundTime' of the latest Kill that completed a group (the meter then
     -- reads empty again: full-then-clears). A Typo clears it. The animation
@@ -125,10 +124,9 @@ data GameState = GameState
   deriving stock (Eq, Show)
 
 -- | What a finished Round reports (the Round Summary's rows and the payload
--- of @RoundEnded@). 'resTotalPoints' is the Total Points after banking.
+-- of @RoundEnded@).
 data RoundResult = RoundResult
   { resPoints :: Int
-  , resTotalPoints :: Int
   , resWpm :: Double
   , resAccuracy :: Double
   , resKills :: Int
@@ -162,7 +160,6 @@ initialState = GameState
   , roundPoints = 0
   , runKills = 0
   , longestStreak = 0
-  , totalPoints = 0
   , groupCompletedAt = Nothing
   , roundTime = 0
   , firstKeyAt = Nothing

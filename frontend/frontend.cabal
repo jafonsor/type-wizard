@@ -207,7 +207,6 @@ library
     if flag(local-settings)
       cpp-options:     -DLOCAL_SETTINGS
       exposed-modules: Frontend.Settings
-      build-depends:   containers
 
     -- Other library packages from which modules are imported.
     build-depends:    base
@@ -215,6 +214,7 @@ library
                     , common
                       --
                     , bytestring
+                    , containers
                     , file-embed
                     , jsaddle
                     , obelisk-frontend

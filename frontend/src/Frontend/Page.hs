@@ -14,6 +14,7 @@ module Frontend.Page
   ) where
 
 import Control.Monad.Fix (MonadFix)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Language.Javascript.JSaddle (liftJSM)
@@ -25,8 +26,7 @@ import Frontend.Settings (settingsPage, settingsPanel)
 #endif
 import Frontend.Storage (loadSave, loadSettings, storeSave, storeSettings)
 import Frontend.Words (allWords, gameWords)
-import Game.Save (Save (..), emptySave)
-import Game.State (bankRound)
+import Game.Save (Save (..), SaveSlot (..), editSlot, emptySlot, resetSlot, slotFromLoad)
 import Game.Settings qualified as S
 
 data Page
@@ -42,7 +42,7 @@ data Page
 data PageOut t = PageOut
   { pageRequest :: Event t Page
   , settingsEdit :: Event t (S.Settings -> S.Settings)
-  , saveEdit :: Event t (Save -> Save)
+  , saveEdit :: Event t (SaveSlot -> SaveSlot)
   }
 
 pageOnly :: Reflex t => Event t Page -> PageOut t
@@ -57,7 +57,7 @@ pageSwitch
   => m ()
 pageSwitch = mdo
   page <- holdDyn Start requested
-  out <- dyn (pageWidget settings save <$> page)
+  out <- dyn (pageWidget settings save locked <$> page)
   requested <- switchHold never (pageRequest <$> out)
   settingsEdits <- switchHold never (settingsEdit <$> out)
   saveEdits <- switchHold never (saveEdit <$> out)
@@ -65,18 +65,19 @@ pageSwitch = mdo
     pb <- getPostBuild
     performEvent (liftJSM ((,) <$> loadSettings <*> loadSave) <$ pb)
   settings <- foldDyn ($) S.defaultSettings (leftmost [const . fst <$> loaded, settingsEdits])
-  save <- foldDyn ($) emptySave (leftmost [const . snd <$> loaded, saveEdits])
+  slot <- foldDyn ($) emptySlot (leftmost [const . slotFromLoad . snd <$> loaded, saveEdits])
+  let save = slotSave <$> slot
+      locked = not . slotWritable <$> slot
   prerender_ blank do
     performEvent_ (liftJSM . storeSettings <$> updated settings)
-    performEvent_ (liftJSM . storeSave <$> updated save)
+    performEvent_ (liftJSM . storeSave <$> updated slot)
 
 pageWidget
   :: (DomBuilder t m, PostBuild t m, MonadHold t m, MonadFix m, Prerender t m)
-  => Dynamic t S.Settings -> Dynamic t Save -> Page -> m (PageOut t)
-pageWidget settings save = \case
-  Start -> section "start" "Start" do
+  => Dynamic t S.Settings -> Dynamic t Save -> Dynamic t Bool -> Page -> m (PageOut t)
+pageWidget settings save locked = \case
+  Start -> sectionWith (lockedAttr <$> locked) "start" "Start" do
     el "p" $ text $ "Words: " <> T.pack (show (length allWords))
-    stat "total-points" "Total Points" (.totalPoints)
     stat "streak" "Streak" (.streak)
     stat "bonus" "Bonus" (.bonus)
     play <- button "Play"
@@ -87,12 +88,11 @@ pageWidget settings save = \case
     menu <- button "Menu"
     (panelOpen, edits) <- gamePanel settings
     out <- gameCanvas gameWords settings save panelOpen
-    -- RoundEnded: the root banks the Round Points once (the Over transition
-    -- fires once per Round) and the save is stored by the persistence below.
-    -- Menu, Escape and "Back to start" leave; leaving mid-Round banks nothing.
+    -- The Round's Points end with it: nothing is banked. The Streak and Bonus
+    -- are saved per Kill or Typo, and stored by the persistence above.
     pure (pageOnly (Start <$ leftmost [menu, goLeave out]))
       { settingsEdit = edits
-      , saveEdit = mergeWith (.) [goSave out, bankRound <$> goRoundEnded out] }
+      , saveEdit = editSlot <$> goSave out }
 #if defined(LOCAL_SETTINGS)
   Settings -> section "settings" "Settings" do
     back <- button "Back"
@@ -135,18 +135,35 @@ section key title body =
     el "h1" $ text title
     body
 
+-- | A page whose wrapper also carries these attributes, which change.
+sectionWith
+  :: (DomBuilder t m, PostBuild t m)
+  => Dynamic t (Map.Map Text Text) -> Text -> Text -> m a -> m a
+sectionWith extra key title body =
+  elDynAttr "section" (Map.insert "data-page" key <$> extra) do
+    el "h1" $ text title
+    body
+
+-- | @data-save-locked@ on the Start page while the stored progress came from
+-- a newer build and is left alone (no text: what to tell the player is the
+-- owner's to decide).
+lockedAttr :: Bool -> Map.Map Text Text
+lockedAttr True = Map.singleton "data-save-locked" ""
+lockedAttr False = Map.empty
+
 -- | "Reset progress", on the Start page of every build: it needs a second
--- click, "Really reset?", and then clears Total Points, Streak and Bonus. The
--- settings are left alone.
+-- click, "Really reset?", and then clears all the saved progress. The settings
+-- are left alone. It is also the one thing that overwrites a record from a
+-- newer build ('resetSlot').
 resetProgress
   :: (DomBuilder t m, MonadHold t m, MonadFix m, PostBuild t m)
-  => m (Event t (Save -> Save))
+  => m (Event t (SaveSlot -> SaveSlot))
 resetProgress = elClass "div" "reset-progress" do
   rec armed <- holdDyn False (leftmost [True <$ arm, False <$ confirm])
       (b, _) <- el' "button" $ dynText (label <$> armed)
       let click = domEvent Click b
           arm = gate (not <$> current armed) click
           confirm = gate (current armed) click
-  pure (const emptySave <$ confirm)
+  pure (resetSlot <$ confirm)
   where
     label a = if a then "Really reset?" else "Reset progress"

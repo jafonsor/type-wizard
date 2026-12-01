@@ -15,7 +15,7 @@
 --   after that frame's @Aspect@ and @Tick@, so 'step' judges which Words are
 --   Visible by the aspect and the Camera centre of the last frame drawn;
 -- * entering the page fires @Start seed save@ with a clock-derived seed and
---   the app's current 'Save' (the carried-in Streak and Total Points);
+--   the app's current 'Save' (the carried-in Streak);
 -- * the key shim (@static/src/js/keys.js@) listens to @keydown@ on @window@
 --   while this canvas is attached and fires one @Key c@ or @Tab@ per
 --   Keystroke through @newTriggerEvent@ (Tab's default is prevented in JS);
@@ -31,14 +31,11 @@
 -- just happened fires one @Save -> Save@ edit (the Streak and its Bonus) that
 -- the page switch applies to the app's @Dynamic Save@ and stores.
 --
--- /Round end./ 'S.roundEnded' compares each new state with the one before it
--- and yields the 'S.RoundResult' on the Running to Over transition only, so the
--- one @RoundEnded@ event per Round goes out of the page ('goRoundEnded'); the
--- app root banks it ('S.bankRound') and saves. While the Phase is Over the
--- page shows the Round Summary (a DOM panel over the frozen canvas). "Play
--- again" and Enter (Over only) re-fire @Start@ with a fresh seed and the
--- current 'Save'; "Back to start" and Escape leave ('goLeave'). Leaving a
--- Round that is not Over banks nothing.
+-- /Round end./ At 0 Lives the Phase is Over and the page shows the Round
+-- Summary (a DOM panel over the frozen canvas). The Round's Points end with the
+-- Round: nothing is saved at its end (the Streak and Bonus were saved per Kill
+-- or Typo). "Play again" and Enter (Over only) re-fire @Start@ with a fresh
+-- seed and the current 'Save'; "Back to start" and Escape leave ('goLeave').
 --
 -- /Blur./ The key shim reports window @blur@, @focus@ and any pointer press
 -- as inputs; 'step' keeps the pause (see "Game.State"), and a DOM overlay
@@ -82,11 +79,9 @@ import Game.Words (Words)
 import Renderer
 
 -- | What the page hands out: edits of the app's 'Save' (the Streak after a
--- Kill or Typo), the one 'RoundResult' of each finished Round, and a request
--- to leave to Start (Escape, "Back to start").
+-- Kill or Typo) and a request to leave to Start (Escape, "Back to start").
 data GameOut t = GameOut
   { goSave :: Event t (Save -> Save)
-  , goRoundEnded :: Event t RoundResult
   , goLeave :: Event t ()
   }
 
@@ -105,14 +100,13 @@ gameCanvas ws settings save panelShown = do
   out <- gameCanvas' ws settings save panelShown
   pure GameOut
     { goSave = switchDyn (goSave <$> out)
-    , goRoundEnded = switchDyn (goRoundEnded <$> out)
     , goLeave = switchDyn (goLeave <$> out)
     }
 
 gameCanvas'
   :: (DomBuilder t m, Prerender t m)
   => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> m (Dynamic t (GameOut t))
-gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never never)) $ mdo
+gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never)) $ mdo
   (canvas, _) <- elAttr' "canvas" ("class" =: "game-canvas") blank
   pb <- getPostBuild
   (tickE, fireTick) <- newTriggerEvent
@@ -160,9 +154,6 @@ gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never n
         (\old new -> if new.kills > old.kills || new.typos > old.typos then Just (S.progressSave new) else Nothing)
         (current gameState) (updated gameState)
 
-  -- The Running to Over transition, once per Round.
-  let roundEndedE = attachWithMaybe S.roundEnded (current gameState) (updated gameState)
-
   -- The only writer of the handoff cell.
   performEvent_ $ ffor (updated gameState) \st -> do
     liftIO (writeIORef cell (Just st))
@@ -190,7 +181,7 @@ gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never n
   dyn_ $ ffor failure \case
     Nothing -> blank
     Just err -> elAttr "p" ("class" =: "game-error" <> "data-error" =: "renderer") (text err)
-  pure GameOut { goSave = progress, goRoundEnded = roundEndedE, goLeave = leftmost [backToStart, escapeE] }
+  pure GameOut { goSave = progress, goLeave = leftmost [backToStart, escapeE] }
 
 -- | What the key shim sends: @"Tab"@, one lowercase letter, @"Blur"@,
 -- @"Focus"@, @"Click"@, or @"Enter"@, @"Escape"@, @"Other"@ (a key that is no

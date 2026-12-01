@@ -310,18 +310,18 @@ sceneTests = TestLabel "scene" $ TestList
       meterLabel st @?= Nothing
       meterFillWidth st @?= 0
 
-  , "the HUD: top-right \"Points N\" and \"Total N\" lines, bottom-centre \"Streak N\"" ~: do
-      let st = (scoredRound tinyCfg emptySave { Sv.totalPoints = 321, Sv.streak = 12 } []) { roundPoints = 8 }
+  , "the HUD: top-right \"Points N\" (no Total Points), bottom-centre \"Streak N\"" ~: do
+      let st = (scoredRound tinyCfg emptySave { Sv.bolts = 321, Sv.streak = 12 } []) { roundPoints = 8 }
           sc = sceneOf defaultSettings st
           hud = [ (p, a, str) | n <- sc.sceneOverlay, Just (p, a, _, str, _) <- [textOf n], str /= "Esc: menu" ]
-      map (\(_, _, str) -> str) hud @?= ["Points 8", "Total 321", "Streak 12"]
+      map (\(_, _, str) -> str) hud @?= ["Points 8", "Streak 12"]
       case hud of
-        [(V2 x1 y1, a1, _), (V2 x2 y2, a2, _), (V2 x3 y3, a3, _)] -> do
-          (a1, a2, a3) @?= (AnchorRight, AnchorRight, AnchorCentre)
-          assertBool "top-right" (x1 > 0 && y1 > 0 && x1 == x2 && y2 > 0 && y2 < y1)
+        [(V2 x1 y1, a1, _), (V2 x3 y3, a3, _)] -> do
+          (a1, a3) @?= (AnchorRight, AnchorCentre)
+          assertBool "top-right" (x1 > 0 && y1 > 0)
           assertBool "bottom-centre" (x3 == 0 && y3 < 0)
           assertBool "inside the view" (x1 < halfW && y1 < halfH && y3 > -halfH)
-        _ -> assertFailure "three HUD lines expected"
+        _ -> assertFailure "two HUD lines expected"
 
   , "the HUD text uses the letter default colour (the Esc hint is the muted one)" ~:
       sequence_ [ cs @?= replicate (length str) (hexColour defaultSettings.letterDefaultColour)

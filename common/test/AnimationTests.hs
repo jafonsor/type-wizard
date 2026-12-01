@@ -588,7 +588,7 @@ counterRows = TestLabel "points counter" $ TestList
       (length late.killAnims, late.roundPoints) @?= (1, 4)
       pointsLine cfg0 11.6 late @?= "Points 2"
 
-  , "at Round end the line is the true roundPoints at once, signs still flying; Total and Summary too" ~: do
+  , "at Round end the line is the true roundPoints at once, signs still flying; the Summary too" ~: do
       let cfg = cfg0 { startingLives = 1, gracePeriod = 10, plusFlyDuration = 2, plusHold = 1 }
           st0 = foldl' (flip (step cfg testWords . Key)) (roundAt cfg 9 [cat, enemyAt 1 (0, 2.4) "dog"]) ("cat" :: String)
           ticks = scanl (\s i -> step cfg testWords (Tick (10 + 0.1 * i)) s) st0 [1 .. 60]
@@ -600,17 +600,17 @@ counterRows = TestLabel "points counter" $ TestList
           pointsLine cfg (fromMaybe 0 before.lastTime) before @?= "Points 0"
           activePlusSigns tOver over @?= 2
           length (signs (animNodes cfg tOver over)) @?= 2
-          hudLines cfg tOver over @?= ["Points 2", "Total 2", "Streak 10", "Esc: menu"]
+          hudLines cfg tOver over @?= ["Points 2", "Streak 10", "Esc: menu"]
           pointsLine cfg (tOver + 0.2) over @?= "Points 2"
           fmap (.resPoints) over.roundResult @?= Just 2
         _ -> assertFailure "the Round should run, then end"
 
-  , "only the Points line is deferred: Total, Streak, Streak Meter and Bonus label are immediate" ~: do
-      let st = (killed cfg0 9) { totalPoints = 321 }
+  , "only the Points line is deferred: Streak, Streak Meter and Bonus label are immediate" ~: do
+      let st = killed cfg0 9
           k = anim st
           -- the Group after the Player: the Streak Meter and the "+N" label
           meterAt t s = take 1 (drop 3 (sceneAt cfg0 t s).sceneWorld)
-      hudLines cfg0 k.kaStart st @?= ["Points 0", "Total 321", "Streak 10", "Esc: menu"]
+      hudLines cfg0 k.kaStart st @?= ["Points 0", "Streak 10", "Esc: menu"]
       [ map fst cs | Group _ ns <- meterAt k.kaStart st, Text _ _ _ cs <- ns ] @?= ["+1"]
       -- the same with the signs pending as with none
       mapM_ (\t -> meterAt t st @?= meterAt t st { killAnims = [] }) [k.kaStart, shotArrival k, k.kaStart + 0.5]

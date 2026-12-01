@@ -11,7 +11,6 @@ import Data.Text.Encoding qualified as T
 import Data.ByteString.Lazy qualified as LBS
 import Test.HUnit
 
-import Game.Save qualified as Save
 import Game.Settings
 import AnimationTests (animationTests)
 import BuildTests (buildTests)
@@ -21,6 +20,7 @@ import DefaultsTests (defaultsTests)
 import FeedbackTests (feedbackTests)
 import HitTests (hitTests)
 import LiveSettingsTests (liveSettingsTests)
+import SaveTests (saveTests)
 import SceneTests (sceneTests)
 import ScoringTests (scoringTests)
 import StateTests (stateTests)
@@ -258,30 +258,3 @@ lookupKey k t = case decode (LBS.fromStrict (T.encodeUtf8 t)) of
 
 numberOf :: Text -> Settings -> Double
 numberOf k = (num k).getNum
-
-saveTests :: Test
-saveTests = TestLabel "save" $ TestList
-  [ "round trip" ~:
-      let s = Save.Save {Save.totalPoints = 1234, Save.streak = 17, Save.bonus = 1}
-      in Save.decodeSave (Save.encodeSave s) @?= s
-  , "round trip, empty" ~: Save.decodeSave (Save.encodeSave Save.emptySave) @?= Save.emptySave
-  , "stored with version 1" ~: lookupKey "version" (Save.encodeSave Save.emptySave) @?= Just (Number 1)
-  , "garbage gives the empty save" ~: Save.decodeSave "%%%" @?= Save.emptySave
-  , "a non-object gives the empty save" ~: Save.decodeSave "5" @?= Save.emptySave
-  , "a version mismatch gives the empty save" ~:
-      Save.decodeSave "{\"version\":2,\"totalPoints\":9,\"streak\":9,\"bonus\":9}" @?= Save.emptySave
-  , "no version gives the empty save" ~:
-      Save.decodeSave "{\"totalPoints\":9}" @?= Save.emptySave
-  , "missing fields are 0" ~:
-      Save.decodeSave "{\"version\":1,\"totalPoints\":9}" @?= Save.Save 9 0 0
-  , "wrong-typed fields are 0" ~:
-      Save.decodeSave "{\"version\":1,\"totalPoints\":\"9\",\"streak\":null,\"bonus\":[1]}" @?= Save.emptySave
-  , "negative fields are 0" ~:
-      Save.decodeSave "{\"version\":1,\"totalPoints\":-5,\"streak\":-1,\"bonus\":2}" @?= Save.Save 0 0 2
-  , "fractional fields are 0" ~:
-      Save.decodeSave "{\"version\":1,\"totalPoints\":2.5,\"streak\":3,\"bonus\":0}" @?= Save.Save 0 3 0
-  , "huge fields cap instead of overflowing" ~:
-      (Save.decodeSave "{\"version\":1,\"totalPoints\":1e999,\"streak\":3,\"bonus\":0}").totalPoints @?= 9_000_000_000_000_000
-  , "encoding clamps negatives" ~:
-      Save.decodeSave (Save.encodeSave (Save.Save (-1) (-2) (-3))) @?= Save.emptySave
-  ]

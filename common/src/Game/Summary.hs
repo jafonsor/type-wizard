@@ -11,13 +11,11 @@ import Data.Text qualified as T
 
 import Game.State (RoundResult (..))
 
--- | (key, label, value) in the spec's order: Points (this Round), Total
--- Points (banked), WPM, Accuracy, Kills, Longest Streak, Streak (current,
+-- | (key, label, value) in the spec's order: Points (this Round), WPM, Accuracy, Kills, Longest Streak, Streak (current,
 -- carried out).
 summaryRows :: RoundResult -> [(Text, Text, Text)]
 summaryRows r =
   [ ("points", "Points", num r.resPoints)
-  , ("total", "Total Points", num r.resTotalPoints)
   , ("wpm", "WPM", fixed1 r.resWpm)
   , ("accuracy", "Accuracy", fixed1 r.resAccuracy <> "%")
   , ("kills", "Kills", num r.resKills)

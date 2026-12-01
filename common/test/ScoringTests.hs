@@ -5,7 +5,7 @@ module ScoringTests (scoringTests, scoredRound, killsFrom) where
 
 import Test.HUnit
 
-import Game.Save (Save (Save), emptySave)
+import Game.Save (Save, emptySave)
 import Game.Save qualified as Sv
 import Game.Settings (Settings (..))
 import Game.State
@@ -82,9 +82,10 @@ payoutRows = TestLabel "payout" $ TestList
       b tinyCfg 29 @?= 2
       b tinyCfg { streakGroupSize = 4 } 9 @?= 2
 
-  , "Total Points are not banked by a Kill (the Round-end slice owns that)" ~: do
-      let st = last (killsFrom tinyCfg emptySave { Sv.totalPoints = 40 } 3)
-      st.totalPoints @?= 40
+  , "a Kill saves nothing but the Streak and Bonus: the rest of the save is as it was" ~: do
+      let before = emptySave { Sv.bolts = 40, Sv.won = True }
+          st = last (killsFrom tinyCfg before 3)
+      progressSave st before @?= before { Sv.streak = 3, Sv.bonus = 0 }
   ]
 
 typoRows :: Test
@@ -98,13 +99,13 @@ typoRows = TestLabel "typo" $ TestList
       meterFill st @?= 0
       st.groupCompletedAt @?= Nothing
 
-  , "the persisted progress after a Typo is Streak 0 and Bonus 0 (Total Points kept)" ~: do
+  , "the persisted progress after a Typo is Streak 0 and Bonus 0 (the rest kept)" ~: do
       let st = keys "cx" (scoredRound tinyCfg (carried 27) [enemyAt 0 (6, 0) "cat"])
-      progressSave st (Save 55 27 2) @?= Save 55 0 0
+      progressSave st emptySave { Sv.bolts = 55, Sv.streak = 27, Sv.bonus = 2 } @?= emptySave { Sv.bolts = 55 }
 
   , "the persisted progress after a Kill is the new Streak and its Bonus (group size in force)" ~: do
       let st = last (killsFrom tinyCfg { streakGroupSize = 4 } (carried 7) 1)
-      progressSave st (Save 55 7 1) @?= Save 55 8 2
+      progressSave st emptySave { Sv.bolts = 55, Sv.streak = 7, Sv.bonus = 1 } @?= emptySave { Sv.bolts = 55, Sv.streak = 8, Sv.bonus = 2 }
 
   , "a wrong letter while Locked is not a new Typo: the Typo count and the Streak (already 0) stay" ~: do
       let st1 = keys "cx" (scoredRound tinyCfg (carried 27) [enemyAt 0 (6, 0) "cat"])
@@ -158,8 +159,6 @@ startRows = TestLabel "start" $ TestList
   , "the saved Bonus is not trusted: it is derived from the Streak and the group size in force" ~: do
       streakBonus (scoredRound tinyCfg emptySave { Sv.streak = 27, Sv.bonus = 9 } []) @?= 2
 
-  , "Start carries the Total Points in, for the HUD" ~: totalPoints' (scoredRound tinyCfg emptySave { Sv.totalPoints = 321 } []) @?= 321
-
   , "a second Start (Play again) carries the Streak it is given and resets the Round's counters" ~: do
       let st1 = last (killsFrom tinyCfg (carried 7) 5)
           st2 = step tinyCfg testWords (Start 2 (carried st1.streak)) st1
@@ -171,7 +170,6 @@ startRows = TestLabel "start" $ TestList
       let st2 = last (killsFrom tinyCfg (carried 40) 2)
       (st2.streak, st2.longestStreak) @?= (42, 2)
   ]
-  where totalPoints' st = st.totalPoints
 
 meterRows :: Test
 meterRows = TestLabel "meter" $ TestList

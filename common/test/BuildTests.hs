@@ -8,6 +8,8 @@ import Data.Text qualified as T
 import Test.HUnit
 
 import Game.Build
+import Game.Save (LoadedSave (..), decodeSave, emptySave)
+import Game.Save qualified as Save
 import Game.Settings
 
 -- | A number of Starting Lives that is not the default.
@@ -52,6 +54,9 @@ buildTests = TestLabel "builds" $ TestList
   , "the local build's keys" ~: keys Local @?= ["typewizard.local.settings", "typewizard.local.save"]
   , "the deployed build keeps the published progress key" ~: keys Deployed @?= ["typewizard.save"]
   , "the two builds share no key" ~: [ k | k <- keys Local, k `elem` keys Deployed ] @?= []
+  , "both builds read the save under their own key with the same codec, so a version 1 record is migrated in each" ~:
+      [ (saveKey b, decodeSave "{\"version\":1,\"totalPoints\":100,\"streak\":7,\"bonus\":0}") | b <- builds ]
+        @?= [ (k, Loaded emptySave { Save.streak = 7 }) | k <- ["typewizard.save", "typewizard.local.save"] ]
   , "no build reads the settings earlier builds stored, so they are discarded" ~:
       filter (elem "typewizard.settings" . keys) builds @?= []
   ]
