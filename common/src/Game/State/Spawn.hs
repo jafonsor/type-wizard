@@ -9,6 +9,8 @@
 -- setting takes hold from the next spawn and never releases a burst of overdue
 -- Enemies. Nothing spawns in a breather or after the Stage's length is over.
 -- An Enemy's Word has its Stage's letters (a column of the Stage table).
+-- Extra Enemies (Stages with extra letters) spawn beside this clock: see
+-- 'spawnExtras'.
 --
 -- A spawn that falls due when no Word can be drawn (the start letters rule of
 -- "Game.Words", which reads every Enemy's Word, Visible or not, the closest
@@ -29,6 +31,7 @@ module Game.State.Spawn
 
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (sortOn)
+import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
 import System.Random.SplitMix (nextDouble)
 
@@ -46,7 +49,10 @@ import Game.Words (Words, drawWord, fullBag)
 -- alone and restart the wait from zero; any other spawn keeps the time beyond
 -- its wait.
 spawnDue :: Words -> GameState -> GameState
-spawnDue ws st
+spawnDue ws = spawnExtras ws . spawnPaced ws
+
+spawnPaced :: Words -> GameState -> GameState
+spawnPaced ws st
   | st.phase /= Running = st
   | lengthOver st = st { spawnOwed = False } -- a spawn owed at the end of the Stage is dropped with it
   | not (canSpawn st) = st
@@ -55,7 +61,27 @@ spawnDue ws st
       Nothing -> st { spawnOwed = True }
       Just st'
         | st.spawnOwed || st.spawnWait == 0 -> st' { sinceSpawn = 0, spawnOwed = False }
-        | otherwise -> spawnDue ws st' { sinceSpawn = st.sinceSpawn - st.spawnWait }
+        | otherwise -> spawnPaced ws st' { sinceSpawn = st.sinceSpawn - st.spawnWait }
+
+-- | Spawns the Extra Enemies that have come due (see "Game.State.Stage"): at
+-- their Wave time, in a Wave and not in a breather, each with a Word of the
+-- letters planned for it. They touch neither the spawn clock nor the wait, so
+-- they never delay a paced spawn. One that finds no Word stays in the plan and
+-- is tried again on the next Tick; what is left when the Stage's length is over
+-- is dropped.
+spawnExtras :: Words -> GameState -> GameState
+spawnExtras ws st
+  | st.phase /= Running = st
+  | lengthOver st = st { extraPlan = [] }
+  | not (canSpawn st) = st
+  | otherwise = settled { extraPlan = reverse failed <> notDue }
+  where
+    waveTime = waveTimeAt st.liveSettings st.currentStage st.stageClock
+    (due, notDue) = span ((<= waveTime) . fst) st.extraPlan
+    (settled, failed) = foldl' try (st, []) due
+    try (s, left) item@(_, letters) = case place ws s letters of
+      Nothing -> (s, item : left)
+      Just s' -> (s' { extrasSpawned = IntMap.insertWith (+) st.currentStage 1 s'.extrasSpawned }, left)
 
 -- | How far from the Player an Enemy appears (spec section 1 of the calmer
 -- view, ADR 0001), for a view aspect, the angle of its ray (radians,
@@ -87,14 +113,11 @@ spawnDistance cfg aspect angle letters =
         pastSide = (halfW + w / 2) / abs (cos angle)
         pastTopOrBottom = (halfH + h / 2 - (if up > 0 then dy else negate dy)) / abs up
 
--- | Draws a Word and an angle, adds the Enemy, counts it in its Stage and sets
--- the wait for the next.
--- 'Nothing' when no Word can be drawn.
-spawnOne :: Words -> GameState -> Maybe GameState
-spawnOne ws st = do
+-- | Draws a Word of this many letters and an angle and adds the Enemy, with
+-- the Word bag and the generator moved on; 'Nothing' when no Word can be drawn.
+place :: Words -> GameState -> Int -> Maybe GameState
+place ws st letters = do
   let cfg = st.liveSettings
-      stage = st.currentStage
-      letters = stageLettersAt cfg stage
       carried = map (.enemyWord) (sortOn (closestKey st) st.enemies)
       bag = IntMap.findWithDefault fullBag letters st.bags
   (word, bag', g1) <- drawWord ws letters carried bag (unRng st.rng)
@@ -105,15 +128,26 @@ spawnOne ws st = do
         { enemyId = st.nextEnemyId
         , enemyPos = Vec2 (st.playerPos.vx + r * cos angle) (st.playerPos.vy + r * sin angle)
         , enemyWord = word
-        , enemyStage = stage
+        , enemyStage = st.currentStage
         }
   pure st
     { enemies = st.enemies <> [enemy]
-    , spawnCounts = IntMap.insert stage (spawnedIn st stage + 1) st.spawnCounts
     , nextEnemyId = st.nextEnemyId + 1
-    , spawnWait = waitAfter cfg stage (waveTimeAt cfg stage st.stageClock) (T.length word)
     , bags = IntMap.insert letters bag' st.bags
     , rng = Rng g2
+    }
+
+-- | A paced spawn: 'place' with the Stage's letters, counted in its Stage, and
+-- the wait for the next set.
+spawnOne :: Words -> GameState -> Maybe GameState
+spawnOne ws st = do
+  let cfg = st.liveSettings
+      stage = st.currentStage
+  placed <- place ws st (stageLettersAt cfg stage)
+  let characters = maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse placed.enemies))
+  pure placed
+    { spawnCounts = IntMap.insert stage (spawnedIn st stage + 1) st.spawnCounts
+    , spawnWait = waitAfter cfg stage (waveTimeAt cfg stage st.stageClock) characters
     }
 
 -- | Enemies spawned so far in a Stage.

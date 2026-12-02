@@ -22,6 +22,8 @@ stateSummary st = object
   , "stage" .= st.currentStage
   , "spawned" .= object [ Key.fromString (show t) .= n | (t, n) <- IntMap.toList st.spawnCounts ]
   , "totalSpawned" .= totalSpawned st
+  , "extrasSpawned" .= object [ Key.fromString (show t) .= n | (t, n) <- IntMap.toList st.extrasSpawned ]
+  , "extrasPlanned" .= length st.extraPlan
   , "enemyCount" .= length st.enemies
   , "aspect" .= st.viewAspect
   , "player" .= object ["x" .= st.playerPos.vx, "y" .= st.playerPos.vy]

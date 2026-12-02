@@ -19,6 +19,8 @@
 --   ("Game.Camera", "Game.Cursor"), the Grace Period at a Hit
 --   ("Game.State.Hits"), the Streak Meter's animation at a Kill or Typo
 --   ("Game.Meter");
+-- * read when a Stage starts: the extra letters and the Extra Enemy letters
+--   (the plan of the Extra Enemies, "Game.State.Stage");
 -- * read at 'Start' only: Starting Lives and the Starting Stage.
 --
 -- This module is the whole interface of the rules: it holds the inputs, 'step'
@@ -26,7 +28,8 @@
 -- builder and the tests use. The rest is behind it:
 --
 -- * "Game.State.Core": the state, and the questions about it several rules ask;
--- * "Game.State.Spawn": when and where an Enemy appears, and its Word;
+-- * "Game.State.Spawn": when and where an Enemy appears, and its Word (paced
+--   and Extra Enemies);
 -- * "Game.State.Stage": a Stage's Waves, the pace in force and how a Stage ends;
 -- * "Game.State.Typing": the typing table and which Words are Visible;
 -- * "Game.State.Score": what a Kill and a Typo do, the Streak and the counters;
@@ -118,6 +121,7 @@ module Game.State
   , streakBonus
   , meterFill
   , progressSave
+  , progressChanged
     -- * Hits and Round end
   , graceActive
   , graceRemaining
@@ -136,9 +140,9 @@ import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
 import Game.State.Round (roundEnded, startRound)
-import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressSave, streakBonus, wpm)
+import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, streakBonus, wpm)
 import Game.State.Spawn (spawnDistance, spawnDue, spawnedIn, totalSpawned)
-import Game.State.Stage (advanceStage, inBreather, paceInForce, stageOver, waveTimeAt)
+import Game.State.Stage (advanceStage, inBreather, paceInForce, planExtras, stageOver, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 
@@ -177,7 +181,7 @@ step settings ws input st = followCursor (retarget st new)
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of
-  Start seed carried -> startRound settings seed carried st
+  Start seed carried -> planExtras (startRound settings seed carried st)
   SettingsPanel open -> st { panelOpen = open, paused = st.paused || (open && st.phase == Running) }
   Tick now | st.phase == Running, st.paused -> expire now st { lastTime = Just now }
   Tick now | st.phase == Running -> expire now (tick ws now st)

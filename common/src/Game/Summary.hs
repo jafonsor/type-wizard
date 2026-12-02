@@ -3,12 +3,14 @@
 -- row tagged with its key.
 module Game.Summary
   ( summaryRows
+  , furthestRow
   , fixed1
   ) where
 
 import Data.Text (Text)
 import Data.Text qualified as T
 
+import Game.Save (Save (..))
 import Game.State (RoundResult (..))
 
 -- | (key, label, value) in the spec's order: the Result (won, or the Stage it
@@ -26,6 +28,14 @@ summaryRows r =
   ]
   where
     num = T.pack . show
+
+-- | The Furthest Stage as a row of the Start page and the Round Summary, as
+-- (key, label, value): the Stage number, or "Won" once any Round was won (the
+-- win in place of the number), and nothing before the first Round.
+furthestRow :: Save -> Maybe (Text, Text, Text)
+furthestRow sv
+  | sv.won = Just ("furthest", "Furthest Stage", "Won")
+  | otherwise = (\n -> ("furthest", "Furthest Stage", T.pack (show n))) <$> sv.furthestStage
 
 -- | One decimal, rounded half up (non-negative values: "12.3", "100.0").
 fixed1 :: Double -> Text

@@ -17,7 +17,9 @@ import BuildTests (buildTests)
 import CameraTests (cameraTests)
 import CursorTests (cursorTests)
 import DefaultsTests (defaultsTests)
+import ExtraTests (extraTests)
 import FeedbackTests (feedbackTests)
+import FurthestTests (furthestTests)
 import HitTests (hitTests)
 import LiveSettingsTests (liveSettingsTests)
 import SaveTests (saveTests)
@@ -31,7 +33,7 @@ import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests])
+  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field
@@ -59,9 +61,9 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 18 numbers of the Stage table in four columns, 25 other numbers and 14 colours" ~: do
+  , "there are 18 numbers of the Stage table in five columns, 27 other numbers and 14 colours" ~: do
       let nums = [ f | f <- fields, Num _ <- [f.fieldSpec] ]
-      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (72, 25)
+      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (90, 27)
       length [ () | f <- fields, Colour _ <- [f.fieldSpec] ] @?= 14
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "every field has a description (ADR 0005)" ~:
@@ -73,14 +75,14 @@ settingsTests = TestLabel "settings" $ TestList
           column f = T.dropWhile (`elem` ['0' .. '9']) (T.drop 5 f.fieldKey)
           columns = [ (column f, f.fieldDescription) | f <- fields, f.fieldGroup == Stages ]
       length (uniq (map (.fieldDescription) outside)) @?= length outside
-      map fst (uniq columns) @?= ["Pace", "Length", "Letters", "Speed"]
-      length (uniq (map snd columns)) @?= 4
+      map fst (uniq columns) @?= ["Pace", "Length", "Letters", "Speed", "Extra"]
+      length (uniq (map snd columns)) @?= 5
       -- no description of the table is a description of anything else
       [ f.fieldKey | f <- outside, f.fieldDescription `elem` map snd columns ] @?= []
   , "every cell of the Stage table has its own key and label, row by row" ~: do
       let table = filter ((== Stages) . (.fieldGroup)) fields
-      map (.fieldKey) table @?= [ "stage" <> tshow n <> c | n <- [1 .. 18], c <- ["Pace", "Length", "Letters", "Speed"] ]
-      length (uniq (map (.fieldLabel) table)) @?= 72
+      map (.fieldKey) table @?= [ "stage" <> tshow n <> c | n <- [1 .. 18], c <- ["Pace", "Length", "Letters", "Speed", "Extra"] ]
+      length (uniq (map (.fieldLabel) table)) @?= 90
   , "no description names a stored key" ~:
       [ (f.fieldKey, k) | f <- fields, k <- map (.fieldKey) fields, k `T.isInfixOf` f.fieldDescription ] @?= []
   , "defaults match spec sections 4 and 17" ~: do
@@ -96,6 +98,10 @@ settingsTests = TestLabel "settings" $ TestList
       defaultSettings.stageLengths @?= [35, 40, 45, 50] <> replicate 14 55
       defaultSettings.stageWordLetters @?= [3 .. 12] <> replicate 8 12
       defaultSettings.stageSpeeds @?= [1, 1.025, 1.05, 1.075, 1.1, 1.125, 1.15, 1.175, 1.2, 1.225, 1.25, 1.275, 1.3, 1.325, 1.35, 1.375, 1.4, 1.4]
+  , "the Stage table's extra letters are 0 to Stage 10 and then 4% more each Stage, to 32% (spec section 4)" ~:
+      defaultSettings.stageExtraLetters @?= replicate 10 0 <> [4, 8 .. 32]
+  , "the Extra Enemy letters are 3 to 12 (spec section 17)" ~:
+      (defaultSettings.extraLettersMin, defaultSettings.extraLettersMax) @?= (3, 12)
   , "the spawning settings: breather 4 s, Wave pace from 92% to 108%, Hit distance 1.1" ~:
       (defaultSettings.breather, defaultSettings.wavePaceStart, defaultSettings.wavePaceEnd, defaultSettings.hitDistance)
         @?= (4, 92, 108, 1.1)

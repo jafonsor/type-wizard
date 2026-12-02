@@ -82,10 +82,10 @@ payoutRows = TestLabel "payout" $ TestList
       b tinyCfg 29 @?= 2
       b tinyCfg { streakGroupSize = 4 } 9 @?= 2
 
-  , "a Kill saves nothing but the Streak and Bonus: the rest of the save is as it was" ~: do
+  , "a Kill saves the Streak and Bonus and the Furthest Stage: the rest of the save is as it was" ~: do
       let before = emptySave { Sv.bolts = 40, Sv.won = True }
           st = last (killsFrom tinyCfg before 3)
-      progressSave st before @?= before { Sv.streak = 3, Sv.bonus = 0 }
+      progressSave st before @?= before { Sv.streak = 3, Sv.bonus = 0, Sv.furthestStage = Just 1 }
   ]
 
 typoRows :: Test
@@ -101,11 +101,11 @@ typoRows = TestLabel "typo" $ TestList
 
   , "the persisted progress after a Typo is Streak 0 and Bonus 0 (the rest kept)" ~: do
       let st = keys "cx" (scoredRound tinyCfg (carried 27) [enemyAt 0 (6, 0) "cat"])
-      progressSave st emptySave { Sv.bolts = 55, Sv.streak = 27, Sv.bonus = 2 } @?= emptySave { Sv.bolts = 55 }
+      progressSave st emptySave { Sv.bolts = 55, Sv.streak = 27, Sv.bonus = 2 } @?= emptySave { Sv.bolts = 55, Sv.furthestStage = Just 1 }
 
   , "the persisted progress after a Kill is the new Streak and its Bonus (group size in force)" ~: do
       let st = last (killsFrom tinyCfg { streakGroupSize = 4 } (carried 7) 1)
-      progressSave st emptySave { Sv.bolts = 55, Sv.streak = 7, Sv.bonus = 1 } @?= emptySave { Sv.bolts = 55, Sv.streak = 8, Sv.bonus = 2 }
+      progressSave st emptySave { Sv.bolts = 55, Sv.streak = 7, Sv.bonus = 1 } @?= emptySave { Sv.bolts = 55, Sv.streak = 8, Sv.bonus = 2, Sv.furthestStage = Just 1 }
 
   , "a wrong letter while Locked is not a new Typo: the Typo count and the Streak (already 0) stay" ~: do
       let st1 = keys "cx" (scoredRound tinyCfg (carried 27) [enemyAt 0 (6, 0) "cat"])

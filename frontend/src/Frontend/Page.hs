@@ -28,6 +28,7 @@ import Frontend.Storage (loadSave, loadSettings, storeSave, storeSettings)
 import Frontend.Words (allWords, gameWords)
 import Game.Save (Save (..), SaveSlot (..), editSlot, emptySlot, resetSlot, slotFromLoad)
 import Game.Settings qualified as S
+import Game.Summary (furthestRow)
 
 data Page
   = Start
@@ -80,6 +81,7 @@ pageWidget settings save locked = \case
     el "p" $ text $ "Words: " <> T.pack (show (length allWords))
     stat "streak" "Streak" (.streak)
     stat "bonus" "Bonus" (.bonus)
+    furthestLine
     play <- button "Play"
     toSettings <- settingsButton
     progress <- resetProgress
@@ -100,6 +102,11 @@ pageWidget settings save locked = \case
     pure (pageOnly (Start <$ back)) { settingsEdit = edits }
 #endif
   where
+    -- The Furthest Stage, or the win once any Round was won; nothing before
+    -- the first Round.
+    furthestLine = dyn_ $ ffor (furthestRow <$> save) \case
+      Nothing -> blank
+      Just (key, label, shown) -> elAttr "p" ("data-stat" =: key) (text (label <> ": " <> shown))
     stat key label get =
       elAttr "p" ("data-stat" =: key) do
         text (label <> ": ")

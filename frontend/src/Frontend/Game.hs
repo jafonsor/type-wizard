@@ -74,7 +74,7 @@ import Game.Scene (buildScene)
 import Game.Settings (Settings)
 import Game.State (GameState (..), Phase (..), RoundResult (..), initialState, step)
 import Game.State qualified as S
-import Game.Summary (summaryRows)
+import Game.Summary (furthestRow, summaryRows)
 import Game.Words (Words)
 import Renderer
 
@@ -141,7 +141,7 @@ gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never))
   overDyn <- holdUniqDyn (S.roundResult <$> gameState)
   panels <- dyn $ ffor overDyn \case
     Nothing -> pure never
-    Just r -> summaryPanel r
+    Just r -> summaryPanel save r
   choice <- gate closed <$> switchHold never panels
   pausedDyn <- holdUniqDyn ((\st open -> st.paused && not open) <$> gameState <*> panelShown)
   dyn_ $ ffor pausedDyn \p -> when p $
@@ -149,9 +149,10 @@ gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never))
   let playAgain = leftmost [() <$ ffilter (== PlayAgain) choice, enterPlay]
       backToStart = () <$ ffilter (== BackToStart) choice
 
-  -- A Kill or a Typo just happened: persist the Streak (and its Bonus).
+  -- A Kill, a Typo, a Stage reached or the Round's end just happened: persist
+  -- the Streak (and its Bonus), the Furthest Stage and a win.
   let progress = attachWithMaybe
-        (\old new -> if new.kills > old.kills || new.typos > old.typos then Just (S.progressSave new) else Nothing)
+        (\old new -> if S.progressChanged old new then Just (S.progressSave new) else Nothing)
         (current gameState) (updated gameState)
 
   -- The only writer of the handoff cell.
@@ -195,20 +196,28 @@ keyInput t = case T.unpack t of
   [c] -> S.Key c
   _ -> S.Key ' ' -- ignored by 'step' unless the Round is paused (any key resumes)
 
--- | The Round Summary: a DOM panel with the seven rows in order and the two
--- buttons. Each row is @tr[data-row=key]@ (result, points, wpm, accuracy,
--- kills, longest, streak) with its value in the @td@.
-summaryPanel :: DomBuilder t m => RoundResult -> m (Event t Choice)
-summaryPanel r = elAttr "div" ("class" =: "round-summary" <> "data-summary" =: "round") do
+-- | The Round Summary: a DOM panel with the seven rows in order, the Furthest
+-- Stage (once there is one) and the two buttons. Each row is @tr[data-row=key]@
+-- (result, points, wpm, accuracy, kills, longest, streak, furthest) with its value in the @td@.
+summaryPanel :: (DomBuilder t m, PostBuild t m) => Dynamic t Save -> RoundResult -> m (Event t Choice)
+summaryPanel save r = elAttr "div" ("class" =: "round-summary" <> "data-summary" =: "round") do
   el "h2" (text (if r.resWon then "Round won" else "Round over"))
-  el "table" $ el "tbody" $ for_ (summaryRows r) \(rowKey, label, cell) ->
-    elAttr "tr" ("data-row" =: rowKey) do
-      el "th" (text label)
-      el "td" (text cell)
+  el "table" $ el "tbody" do
+    for_ (summaryRows r) \(rowKey, label, cell) -> summaryRow rowKey label cell
+    -- the Furthest Stage, or the win once any Round was won (saved at the
+    -- Round's end, so it follows a moment after the rows above)
+    dyn_ $ ffor (furthestRow <$> save) \case
+      Nothing -> blank
+      Just (rowKey, label, cell) -> summaryRow rowKey label cell
   elAttr "div" ("class" =: "actions") do
     again <- button "Play again"
     back <- button "Back to start"
     pure (leftmost [PlayAgain <$ again, BackToStart <$ back])
+
+summaryRow :: DomBuilder t m => Text -> Text -> Text -> m ()
+summaryRow rowKey label cell = elAttr "tr" ("data-row" =: rowKey) do
+  el "th" (text label)
+  el "td" (text cell)
 
 -- | The render pull, run by JS's rAF task once per frame: fire the Tick (and
 -- the aspect when it changed), then peek the cell. It never blocks.

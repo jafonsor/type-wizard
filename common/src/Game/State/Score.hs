@@ -24,6 +24,7 @@ module Game.State.Score
   , meterFill
   , meterViewAt
   , progressSave
+  , progressChanged
     -- * Counters
   , accuracy
   , correctChars
@@ -36,7 +37,7 @@ import Data.Maybe (fromMaybe)
 import Game.Enemy (Enemy (..))
 import Game.KillAnim (newKillAnim)
 import Game.Meter (LabelView (..), MeterView (..), meterAfterKill, meterAfterTypo, meterShownAt)
-import Game.Save (Save)
+import Game.Save (Save (..))
 import Game.Save qualified as Save
 import Game.Settings (Settings (..))
 import Game.State.Core
@@ -111,9 +112,26 @@ meterViewAt st = meterShownAt (restView st) st.meterAnim
 
 -- | The saved progress after the state's latest change: the Streak and its
 -- Bonus (derived with the group size in force, so the stored pair is
--- consistent); the rest of the save is left as it was.
+-- consistent), the Furthest Stage (the Stage the Round is in, once a Round has
+-- started, if it is further than the saved one) and whether a Round was won
+-- (once it has been, always); the rest of the save is left as it was.
 progressSave :: GameState -> Save -> Save
-progressSave st sv = sv { Save.streak = st.streak, Save.bonus = streakBonus st }
+progressSave st sv = sv
+  { Save.streak = st.streak
+  , Save.bonus = streakBonus st
+  , Save.furthestStage = case st.phase of
+      Idle -> sv.furthestStage
+      _ -> Just (maybe id max sv.furthestStage (max 1 st.currentStage))
+  , Save.won = sv.won || maybe False (.resWon) st.roundResult
+  }
+
+-- | Did something change that the saved progress holds: a Kill or a Typo (the
+-- Streak), a Stage reached (a Round's start, or the next Stage) or a Round's
+-- end (a win)? The page stores 'progressSave' the moment this is true.
+progressChanged :: GameState -> GameState -> Bool
+progressChanged old new =
+  new.kills > old.kills || new.typos > old.typos
+    || new.currentStage /= old.currentStage || new.phase /= old.phase
 
 -- | Counts a correct, or a wrong, Keystroke.
 correct, wrong :: GameState -> GameState

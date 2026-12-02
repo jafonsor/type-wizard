@@ -140,8 +140,8 @@ killChanges =
 -- | Read at a spawn; each has its own tests below ('spawnRows').
 spawnKeys :: [Text]
 spawnKeys =
-  ["breather", "wavePaceStart", "wavePaceEnd"]
-  <> [ stageKey n c | n <- [1 .. 18], c <- ["Pace", "Length", "Letters"] ]
+  ["breather", "wavePaceStart", "wavePaceEnd", "extraLettersMin", "extraLettersMax"]
+  <> [ stageKey n c | n <- [1 .. 18], c <- ["Pace", "Length", "Letters", "Extra"] ]
 
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.

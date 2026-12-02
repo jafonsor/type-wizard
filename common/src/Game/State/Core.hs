@@ -74,7 +74,12 @@ data GameState = GameState
     -- read; what was made from a value keeps it (@maxLives@, @graceLength@ and
     -- the start-time records).
   , enemies :: [Enemy] -- ^ in spawn order
-  , spawnCounts :: IntMap Int -- ^ Enemies spawned so far, per Stage
+  , spawnCounts :: IntMap Int -- ^ paced Enemies spawned so far, per Stage (Extra Enemies are not counted here)
+  , extraPlan :: [(Double, Int)]
+    -- ^ the Stage's Extra Enemies still to come, soonest first: the Wave time
+    -- each is due at and the letters of its Word; made when the Stage starts
+    -- ("Game.State.Stage")
+  , extrasSpawned :: IntMap Int -- ^ Extra Enemies spawned so far, per Stage
   , nextEnemyId :: Int
   , currentStage :: Int
   , stageClock :: Double
@@ -151,6 +156,8 @@ initialState = GameState
   , liveSettings = defaultSettings
   , enemies = []
   , spawnCounts = IntMap.empty
+  , extraPlan = []
+  , extrasSpawned = IntMap.empty
   , nextEnemyId = 0
   , currentStage = defaultSettings.startingStage
   , stageClock = 0

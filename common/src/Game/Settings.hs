@@ -25,6 +25,7 @@ module Game.Settings
   , stageLengthAt
   , stageLettersAt
   , stageSpeedAt
+  , stageExtraAt
     -- * The field table
   , Group (..)
   , groups
@@ -81,6 +82,10 @@ stagePaceAt, stageLengthAt, stageSpeedAt :: Settings -> Int -> Double
 stagePaceAt s = cellOf s.stagePaces
 stageLengthAt s = cellOf s.stageLengths
 stageSpeedAt s = cellOf s.stageSpeeds
+
+-- | The share of a Stage's paced letters its Extra Enemies bring, in percent.
+stageExtraAt :: Settings -> Int -> Double
+stageExtraAt s = cellOf s.stageExtraLetters
 
 stageLettersAt :: Settings -> Int -> Int
 stageLettersAt s = cellOf s.stageWordLetters

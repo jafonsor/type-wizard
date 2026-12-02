@@ -15,6 +15,15 @@
 -- Stage averages P over its whole length. Every value is read when the spawn it
 -- concerns is made, so a changed setting takes hold from the next spawn.
 --
+-- /Extra Enemies./ From the Stage whose extra letters column is above 0 (Stage 11
+-- at the defaults), 'planExtras' decides at the Stage's start how many Extra
+-- Enemies come on top of the paced ones: Words of a random length from
+-- @extraLettersMin@ to @extraLettersMax@ are drawn until their letters reach
+-- the column's share of the letters the pace brings (@P * T / 12@), and each
+-- gets a random moment in the Wave time. They spawn without touching the paced
+-- spawn clock (see "Game.State.Spawn"). The plan is made once, from the
+-- settings then in force.
+--
 -- /End./ Until Bosses exist (ticket 15), a Stage ends when its length is over
 -- and no Enemy is left: the next one starts, or, after Stage 18, the Round is
 -- won.
@@ -27,9 +36,13 @@ module Game.State.Stage
   , lengthOver
   , stageOver
   , advanceStage
+  , planExtras
   ) where
 
-import Game.Settings (Settings (..), stageCount, stageLengthAt, stagePaceAt)
+import Data.List (sortOn)
+import System.Random.SplitMix (SMGen, nextDouble)
+
+import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stagePaceAt)
 import Game.State.Core
 import Game.State.Round (winRound)
 
@@ -103,10 +116,43 @@ stageOver st = lengthOver st && null st.enemies
 advanceStage :: GameState -> GameState
 advanceStage st
   | st.currentStage >= stageCount = winRound st
-  | otherwise = st
+  | otherwise = planExtras st
       { currentStage = st.currentStage + 1
       , stageClock = 0
       , sinceSpawn = 0
       , spawnWait = 0
       , spawnOwed = False
       }
+
+-- | The most Extra Enemies one Stage plans, so that a setting asking for
+-- millions of letters cannot make the plan itself the problem.
+maxExtras :: Int
+maxExtras = 2000
+
+-- | Plans the Stage's Extra Enemies (see /Extra Enemies/): their letters, drawn
+-- until they reach the Stage's share, and their moments in the Wave time. A
+-- Stage whose share is 0 draws nothing, so the generator is left alone.
+planExtras :: GameState -> GameState
+planExtras st
+  | target <= 0 = st { extraPlan = [] }
+  | otherwise = st { extraPlan = sortOn fst (zip times lengths), rng = Rng g2 }
+  where
+    cfg = st.liveSettings
+    stage = st.currentStage
+    (len, _, wl) = shape cfg stage
+    target = stageExtraAt cfg stage / 100 * stagePaceAt cfg stage * len / 12
+    (a, b) = (cfg.extraLettersMin, cfg.extraLettersMax)
+    (lo, hi) = (max 3 (min a b), max lo (max a b))
+    (lengths, g1) = drawLengths (unRng st.rng) 0 []
+    (times, g2) = drawTimes g1 (length lengths) []
+    drawLengths :: SMGen -> Double -> [Int] -> ([Int], SMGen)
+    drawLengths g total acc
+      | total >= target || length acc >= maxExtras = (reverse acc, g)
+      | otherwise = drawLengths g' (total + fromIntegral l) (l : acc)
+      where
+        (u, g') = nextDouble g
+        l = lo + min (hi - lo) (floor (u * fromIntegral (hi - lo + 1)))
+    drawTimes :: SMGen -> Int -> [Double] -> ([Double], SMGen)
+    drawTimes g 0 acc = (reverse acc, g)
+    drawTimes g n acc = drawTimes g' (n - 1) (3 * wl * u : acc)
+      where (u, g') = nextDouble g

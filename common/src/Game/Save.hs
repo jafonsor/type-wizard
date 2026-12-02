@@ -83,7 +83,7 @@ data Owned = Owned
 --
 -- 'hangar' holds only owned Upgrades (rank 1 or more): an Upgrade not in it
 -- has rank 0 and no switch to speak of. 'furthestStage' is 'Nothing' before
--- the first Round.
+-- the first Round; 'Game.State.progressSave' writes it and 'won'.
 data Save = Save
   { streak :: Int
   , bonus :: Int

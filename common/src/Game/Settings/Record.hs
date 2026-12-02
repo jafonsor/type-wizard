@@ -31,11 +31,14 @@ data Settings = Settings
   , wavePaceStart :: Double -- ^ the pace at the start of a Stage's Wave time, in percent of its average
   , wavePaceEnd :: Double -- ^ and at the end of it
   , hitDistance :: Double -- ^ between centres, for an ordinary Enemy
+  , extraLettersMin :: Int -- ^ the fewest letters of an Extra Enemy's Word
+  , extraLettersMax :: Int -- ^ and the most
     -- Stages: the 18 rows of the Stage table, one list per column, Stage 1 first
   , stagePaces :: [Double] -- ^ words per minute, averaged over the Stage
   , stageLengths :: [Double] -- ^ seconds: three Waves and two breathers
   , stageWordLetters :: [Int] -- ^ the letters of an ordinary Enemy's Word
   , stageSpeeds :: [Double] -- ^ Enemy speed, units per second
+  , stageExtraLetters :: [Double] -- ^ the letters of a Stage's Extra Enemies, in percent of the letters its pace brings
     -- Camera
   , worldHeight :: Double
   , cameraTimeConstant :: Double
@@ -84,7 +87,8 @@ stageCount = 18
 -- (@stage3Pace@), and the record field each fills.
 stageColumns :: [(Text, Text)]
 stageColumns =
-  [ ("Pace", "stagePaces"), ("Length", "stageLengths"), ("Letters", "stageWordLetters"), ("Speed", "stageSpeeds") ]
+  [ ("Pace", "stagePaces"), ("Length", "stageLengths"), ("Letters", "stageWordLetters"), ("Speed", "stageSpeeds")
+  , ("Extra", "stageExtraLetters") ]
 
 -- | A Stage's key for a column: @stageKey 3 "Pace"@ is @stage3Pace@.
 stageKey :: Int -> Text -> Text

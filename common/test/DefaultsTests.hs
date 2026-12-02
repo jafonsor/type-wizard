@@ -242,9 +242,10 @@ defaultsTests = TestLabel "defaults" $ TestList
     [ "every number's range (ticket 10 lists the new ones for the owner)" ~:
         [ (f.fieldKey, fieldBounds n d) | f <- fields, Num n <- [f.fieldSpec] ]
           @?= [ ("startingLives", (1, 1000)), ("gracePeriod", (0, 3600)), ("streakGroupSize", (1, 10000))
-              , ("breather", (0, 60)), ("wavePaceStart", (1, 1000)), ("wavePaceEnd", (1, 1000)), ("hitDistance", (0.1, 2)) ]
+              , ("breather", (0, 60)), ("wavePaceStart", (1, 1000)), ("wavePaceEnd", (1, 1000)), ("hitDistance", (0.1, 2))
+              , ("extraLettersMin", (3, 14)), ("extraLettersMax", (3, 14)) ]
             <> concat [ [ (cell n "Pace", (1, 2000)), (cell n "Length", (1, 3600))
-                        , (cell n "Letters", (3, 14)), (cell n "Speed", (0.01, 100)) ]
+                        , (cell n "Letters", (3, 14)), (cell n "Speed", (0.01, 100)), (cell n "Extra", (0, 1000)) ]
                       | n <- [1 .. 18 :: Int] ]
             <> [ ("worldHeight", (4, 200)), ("cameraTimeConstant", (0, 60)), ("cameraInset", (0, 100))
               , ("playerMargin", (0, 100)), ("cameraFollow", (0, 2))

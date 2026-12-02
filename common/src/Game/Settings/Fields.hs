@@ -107,6 +107,12 @@ fieldTable defaults =
   , real "hitDistance" "Hit distance (units)"
       "How close an ordinary Enemy comes to the Player, centre to centre, before it stops and Hits."
       Spawning (.hitDistance) (\v s -> s {hitDistance = v}) (const 0.1) (const 2)
+  , whole "extraLettersMin" "Extra Enemy letters, fewest"
+      "The fewest letters an Extra Enemy's Word can have; each has a random number of letters from this to the most."
+      Spawning (.extraLettersMin) (\v s -> s {extraLettersMin = v}) (const 3) (const 14)
+  , whole "extraLettersMax" "Extra Enemy letters, most"
+      "The most letters an Extra Enemy's Word can have; set below the fewest, the two swap places."
+      Spawning (.extraLettersMax) (\v s -> s {extraLettersMax = v}) (const 3) (const 14)
 
   ] <> stageFields <>
   [ real "worldHeight" "World height (units)"
@@ -234,6 +240,10 @@ fieldTable defaults =
               "How fast the Stage's Enemies move towards the Player; higher leaves less time to type their Words."
               Stages ((.stageSpeeds) `cell` n) (\v s -> s {stageSpeeds = setAt n v s.stageSpeeds})
               (const 0.01) (const 100)
+          , real (stageKey n "Extra") ("Stage " <> tshow n <> " extra letters (%)")
+              "How many letters of Extra Enemies come on top of the Stage's pace, in percent of the letters its pace brings; 0 brings none."
+              Stages ((.stageExtraLetters) `cell` n) (\v s -> s {stageExtraLetters = setAt n v s.stageExtraLetters})
+              (const 0) (const 1000)
           ]
       ]
     tshow = T.pack . show
