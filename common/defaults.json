@@ -11,7 +11,7 @@
   "spawnRadius": 0,
   "enemySpeed": 1,
 
-  "worldHeight": 26,
+  "worldHeight": 35,
   "cameraTimeConstant": 0.6,
   "cameraInset": 0.1,
   "playerMargin": 3,

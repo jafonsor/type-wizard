@@ -1,5 +1,6 @@
--- | The HUD of the scene: the screen-fixed overlay (in world-height units),
--- which the Camera does not move.
+-- | The HUD of the scene: the screen-fixed overlay, in the units of a
+-- 'hudViewHeight' view whatever the world's height (its game pixel is fixed,
+-- ADR 0008), which the Camera does not move.
 --
 -- Top-right "Points N" (the Points Counter: this Round's Points less the Plus
 -- Signs that have not reached the Player yet, see 'pointsCounter'), bottom-centre "Streak N". Top-left is
@@ -21,14 +22,14 @@ import Game.State (GameState (..), KillAnim (..), Phase (..), signEnd)
 -- bottom-centre Streak, bottom-left Esc hint.
 hudNodes :: Settings -> Frame -> GameState -> [Node]
 hudNodes cfg frame st =
-  livesNodes cfg frame st <>
+  livesNodes frame st <>
   [ line AnchorRight (halfW - m) (halfH - m - h / 2) ("Points " <> show (pointsCounter frame.time st))
   , line AnchorCentre 0 (negate halfH + m + h / 2) ("Streak " <> show st.streak)
   , Text (Transform (V2 (negate halfW + m) (negate halfH + m + hh / 2)) 0 (V2 1 1)) AnchorLeft hh
       [ (ch, hintColour) | ch <- escHint ]
   ]
   where
-    halfH = realToFrac cfg.worldHeight / 2
+    halfH = realToFrac hudViewHeight / 2
     halfW = halfH * frame.viewport.aspect
     m = realToFrac hudMargin
     h = realToFrac hudTextHeight
@@ -58,13 +59,13 @@ hintColour = hexColour "#7d8590"
 -- | The Lives row, top-left: one square per Life the Round started with
 -- (@maxLives@; a hand-made state with more Lives than that shows them all), the
 -- first 'lives' white and the rest dim.
-livesNodes :: Settings -> Frame -> GameState -> [Node]
-livesNodes cfg frame st =
+livesNodes :: Frame -> GameState -> [Node]
+livesNodes frame st =
   [ Square (at (V2 (x0 + fromIntegral i * (sz + gap)) y) sz sz) (if i < st.lives then lifeColour else trackColour)
   | i <- [0 .. total - 1] ]
   where
     total = max st.lives st.maxLives
-    halfH = realToFrac cfg.worldHeight / 2
+    halfH = realToFrac hudViewHeight / 2
     halfW = halfH * frame.viewport.aspect
     sz = realToFrac lifeSize
     gap = realToFrac lifeGap

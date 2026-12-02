@@ -222,11 +222,11 @@ firstSpawnTests = TestLabel "first Enemy" $ TestList
   ]
 
 -- | An Enemy at a point (from the Player) with a Word of n letters, as the
--- centre and half-size of its square (1 by 1) and of its Word's text (0.54 a
--- letter by 0.9, centred 1.25 below). Written out here, apart from
+-- centre and half-size of its square (1 by 1) and of its Word's text (0.5 a
+-- letter by 1, centred 1.3 below). Written out here, apart from
 -- 'Game.Layout', so the rows check the rule's numbers too.
 rectsAt :: Int -> (Double, Double) -> [((Double, Double), (Double, Double))]
-rectsAt n (x, y) = [ ((x, y), (0.5, 0.5)), ((x, y - 1.25), (0.27 * fromIntegral n, 0.45)) ]
+rectsAt n (x, y) = [ ((x, y), (0.5, 0.5)), ((x, y - 1.3), (0.25 * fromIntegral n, 0.5)) ]
 
 -- | How far a rectangle reaches into a window of this half-size around the
 -- Player: positive when they overlap, 0 when they touch, negative when apart.
@@ -266,30 +266,30 @@ spawnPlaceTests = TestLabel "spawn place" $ TestList
         , degrees <- [0, 5 .. 355], n <- [3, 8] ]
 
   , "at the defaults on 16:9, straight up, down and sideways, Words of 3 and 8 letters" ~: do
-      -- the window's half-size: 1.1 * 13 high, 1.1 * 13 * 16 / 9 wide
-      let side = 1.1 * 13 * 16 / 9
+      -- the window's half-size: 1.1 * 17.5 high, 1.1 * 17.5 * 16 / 9 wide
+      let side = 1.1 * 17.5 * 16 / 9
           at = distanceAt defaultSettings (16 / 9)
       sequence_
         [ do
-            -- up, the Word is the last part to leave: its bottom is 1.7 below the centre
-            assertNear "up" 1e-9 (14.3 + 1.7) (at 90 n)
+            -- up, the Word is the last part to leave: its bottom is 1.8 below the centre
+            assertNear "up" 1e-9 (19.25 + 1.8) (at 90 n)
             -- down, the square is: its top is 0.5 above
-            assertNear "down" 1e-9 (14.3 + 0.5) (at 270 n)
+            assertNear "down" 1e-9 (19.25 + 0.5) (at 270 n)
             assertNear "right" 1e-9 (side + text) (at 0 n)
             assertNear "left" 1e-9 (side + text) (at 180 n)
-        | (n, text) <- [(3 :: Int, 0.81 :: Double), (8, 2.16)] ]
+        | (n, text) <- [(3 :: Int, 0.75 :: Double), (8, 2)] ]
 
   , "diagonals: the part that leaves last decides, so the Word's length counts only where its sides do" ~: do
       let s2 = sqrt 2
       -- 16:9: up the top edge is reached first, and the Word's bottom decides
-      assertNear "16:9 up right" 1e-9 (16 * s2) (distanceAt defaultSettings (16 / 9) 45 3)
-      assertNear "16:9 down left" 1e-9 (14.8 * s2) (distanceAt defaultSettings (16 / 9) 225 8)
+      assertNear "16:9 up right" 1e-9 (21.05 * s2) (distanceAt defaultSettings (16 / 9) 45 3)
+      assertNear "16:9 down left" 1e-9 (19.75 * s2) (distanceAt defaultSettings (16 / 9) 225 8)
       -- a square view: up the Word's side decides for 3 letters, its bottom for 8
-      assertNear "1:1 up right, 3" 1e-9 (15.11 * s2) (distanceAt defaultSettings 1 45 3)
-      assertNear "1:1 up left, 8" 1e-9 (16 * s2) (distanceAt defaultSettings 1 135 8)
-      assertNear "1:1 down right, 8" 1e-9 (14.8 * s2) (distanceAt defaultSettings 1 315 8)
+      assertNear "1:1 up right, 3" 1e-9 (20 * s2) (distanceAt defaultSettings 1 45 3)
+      assertNear "1:1 up left, 8" 1e-9 (21.05 * s2) (distanceAt defaultSettings 1 135 8)
+      assertNear "1:1 down right, 8" 1e-9 (19.75 * s2) (distanceAt defaultSettings 1 315 8)
       -- a narrow view: the sides decide
-      assertNear "1:2 up right, 8" 1e-9 ((7.15 + 2.16) * s2) (distanceAt defaultSettings 0.5 45 8)
+      assertNear "1:2 up right, 8" 1e-9 ((9.625 + 2) * s2) (distanceAt defaultSettings 0.5 45 8)
 
   , "spawnRadius is extra distance along the ray" ~:
       sequence_
@@ -300,10 +300,10 @@ spawnPlaceTests = TestLabel "spawn place" $ TestList
 
   , "with cameraFollow 0 the window is the default view; a stronger follow moves the place out" ~: do
       let at f = distanceAt defaultSettings { cameraFollow = f } (16 / 9)
-      assertNear "up" 1e-9 (13 + 1.7) (at 0 90 3)
-      assertNear "down" 1e-9 (13 + 0.5) (at 0 270 3)
-      assertNear "right" 1e-9 (13 * 16 / 9 + 2.16) (at 0 0 8)
-      assertNear "up, follow 0.6" 1e-9 (1.6 * 13 + 1.7) (at 0.6 90 3)
+      assertNear "up" 1e-9 (17.5 + 1.8) (at 0 90 3)
+      assertNear "down" 1e-9 (17.5 + 0.5) (at 0 270 3)
+      assertNear "right" 1e-9 (17.5 * 16 / 9 + 2) (at 0 0 8)
+      assertNear "up, follow 0.6" 1e-9 (1.6 * 17.5 + 1.8) (at 0.6 90 3)
 
   , "in play every Enemy appears at its spawn place, for the reported aspect and its Word's length, around the Player" ~:
       sequence_
@@ -873,49 +873,49 @@ determinismTests = TestLabel "determinism" $ TestList
       map fst spawned @?= map fst recorded
       sequence_ [ assertNear ("angle of " <> T.unpack w) 1e-9 x y | ((w, x), (_, y)) <- zip recorded spawned ]
 
-  , "a seed gives this Round across the Stages (recorded from the build before the Stages took their name)" ~: do
+  , "a seed gives this Round across the Stages (Ticks, Words and Stages recorded before the Stages took their name; places re-recorded for the 35-unit view and the 8 by 16 text)" ~: do
       let (spawned, final) = climb 11
           -- Tick, Word, Stage and place of each spawn
           recordedSpawns =
-            [ (0, "fbb", 1, -25.92222222222222, -14.703732336769585)
-            , (17, "aaa", 1, -9.443937595110445, -14.8)
-            , (31, "cbb", 1, 26.23222222222222, -9.059283556455211)
-            , (41, "dbb", 1, 14.392649825046194, 16.0)
-            , (48, "baa", 1, -26.23222222222222, -7.1587996040552415)
-            , (68, "gaac", 2, -11.263807026278322, 16.0)
-            , (85, "haac", 2, -0.7463313393889834, 16.0)
-            , (98, "abbb", 2, -4.597009577052575, 16.0)
-            , (108, "eaac", 2, 4.600045038321221, -14.8)
-            , (115, "caaa", 2, -26.502222222222223, 11.888438093902776)
-            , (135, "baaac", 3, -0.9142650168389314, -14.8)
-            , (152, "faaaa", 3, -0.06786820992055063, 16.0)
-            , (166, "daaaa", 3, 0.008027447939234685, -14.8)
-            , (176, "gbbbb", 3, -26.772222222222222, 9.83553709148525)
-            , (183, "ebbbb", 3, -9.274818443815404, -14.800000000000002)
-            , (203, "hbbbbb", 4, -15.079584742172361, -14.8)
-            , (220, "aaaaac", 4, -25.92222222222222, -14.770307201071642)
-            , (233, "baaaac", 4, -27.04222222222222, 0.27394209289598326)
-            , (243, "caaaaa", 4, -4.992661584836728, -14.8)
-            , (250, "faaaac", 4, -6.769195451620708, -14.8)
-            , (270, "dbbbbbb", 5, -12.61216665687098, -14.8)
-            , (287, "gaaaaac", 5, 27.31222222222222, 1.2466430290192103)
-            , (301, "eaaaaaa", 5, -4.43109575669778, 16.0)
-            , (311, "caaaaaa", 5, 12.442089551805314, 15.999999999999998)
-            , (318, "faaaaac", 5, -27.31222222222222, 13.006493432363925)
-            , (338, "hbbbbbbb", 6, 27.58222222222222, -3.923372652630261)
-            , (355, "aaaaaaaa", 6, 5.30069877215578, -14.8)
+            [ (0, "fbb", 1, -34.72222222222222, -19.695312281356603)
+            , (17, "aaa", 1, -12.60255185833995, -19.75)
+            , (31, "cbb", 1, 34.97222222222222, -12.07763776269337)
+            , (41, "dbb", 1, 18.935329926076403, 21.05)
+            , (48, "baa", 1, -34.97222222222222, -9.543954319862712)
+            , (68, "gaac", 2, -14.81894611894742, 21.05)
+            , (85, "haac", 2, -0.9818921683836315, 21.05)
+            , (98, "abbb", 2, -6.047940724809795, 21.05)
+            , (108, "eaac", 2, 6.138573615327304, -19.75)
+            , (115, "caaa", 2, -35.22222222222222, 15.800079137041674)
+            , (135, "baaac", 3, -1.2200496001735741, -19.75)
+            , (152, "faaaa", 3, -8.928911367672443e-2, 21.05)
+            , (166, "daaaa", 3, 1.0712303837830069e-2, -19.75)
+            , (176, "gbbbb", 3, -35.47222222222222, 13.031729472739848)
+            , (183, "ebbbb", 3, -12.376869207118528, -19.75)
+            , (203, "hbbbbb", 4, -20.12309450391244, -19.75)
+            , (220, "aaaaac", 4, -34.66169538110514, -19.75)
+            , (233, "baaaac", 4, -35.72222222222222, 0.36187189935926795)
+            , (243, "caaaaa", 4, -6.662504479765228, -19.75)
+            , (250, "faaaac", 4, -9.0332169033452, -19.75)
+            , (270, "dbbbbbb", 5, -16.830425099540665, -19.75)
+            , (287, "gaaaaac", 5, 35.97222222222222, 1.641921323969608)
+            , (301, "eaaaaaa", 5, -5.829660354905517, 21.05)
+            , (311, "caaaaaa", 5, 16.369124066593866, 21.05)
+            , (318, "faaaaac", 5, -35.97222222222222, 17.130516450623738)
+            , (338, "hbbbbbbb", 6, 36.22222222222222, -5.1523504864545)
+            , (355, "aaaaaaaa", 6, 7.073567618248422, -19.75)
             ]
           -- id and place of each Enemy left at the end
           recordedLeft =
-            [ (18, -1.252823996460268, -3.7138097250423425)
-            , (19, -2.193891970125055, -4.796670651617365)
-            , (20, -6.774692158263221, -7.949898433008101)
-            , (21, 20.019814726752063, 0.913787324528109)
-            , (22, -2.856401393493727, 10.31402271702627)
-            , (23, 9.434135282325226, 12.13189825460641)
-            , (24, -23.520244331383527, 11.200696191422692)
-            , (25, 25.404146400471287, -3.6135570385885454)
-            , (26, 5.132107966544587, -14.32928018921723)
+            [ (18, -2.922666891388743, -8.663809725042258)
+            , (19, -4.4579134218495104, -9.746670651617272)
+            , (20, -10.99295060093284, -12.899898433008069)
+            , (21, 28.67981472675211, 1.309065619478507)
+            , (22, -4.254965991701436, 15.364022717026195)
+            , (23, 13.361169797113769, 17.181898254606427)
+            , (24, -32.180244331383484, 15.324719209682513)
+            , (25, 34.044146400471234, -4.842534872412784)
+            , (26, 6.904976812637228, -19.279280189217225)
             ]
           steps = map (\(i, w, s, _, _) -> (i, w, s))
       steps spawned @?= steps recordedSpawns

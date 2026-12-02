@@ -75,8 +75,8 @@ settingsTests = TestLabel "settings" $ TestList
       defaultSettings.maxTickDt @?= 0.1
       defaultSettings.stage1Colour @?= "#5ec8e5"
       defaultSettings.shotEndColour @?= "#ff3b3b"
-  , "the game-improvements defaults: zoomed out, longer Stages, denser spawning" ~: do
-      defaultSettings.worldHeight @?= 26
+  , "the defaults: a 35-unit view (spec section 17), longer Stages, denser spawning" ~: do
+      defaultSettings.worldHeight @?= 35
       defaultSettings.enemiesPerStage @?= 100
       defaultSettings.intervalStart @?= 2
       defaultSettings.intervalEnd @?= 0.7
@@ -177,7 +177,7 @@ settingsTests = TestLabel "settings" $ TestList
   , "reset Camera, Animation, Timing, Colours" ~: do
       let s = edit "worldHeight" 30 $ edit "shotDuration" 0.9 $ edit "maxTickDt" 0.4
                 $ edit "wordPlateOpacity" 0.9 $ setColour (col "dotGridColour") "#123456" defaultSettings
-      (resetGroup Camera s).worldHeight @?= 26
+      (resetGroup Camera s).worldHeight @?= 35
       (resetGroup Camera s).shotDuration @?= 0.9
       (resetGroup Animation s).shotDuration @?= 0.12
       (resetGroup Timing s).maxTickDt @?= 0.1

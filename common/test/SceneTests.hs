@@ -6,7 +6,7 @@ import Renderer
 import Renderer.Internal (glyphAspect)
 import Test.HUnit hiding (Node)
 
-import Game.Layout (glyphAdvance, wordPlatePadX, wordPlatePadY)
+import Game.Layout (fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, wordPlatePadX, wordPlatePadY, wordTextSize)
 import Game.Save (Save, emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
@@ -82,8 +82,8 @@ sceneTests = TestLabel "scene" $ TestList
         _ -> assertFailure "no Player"
 
   , "the Camera is fixed on the Player at the settings' world height" ~: do
-      (sceneOf defaultSettings stateWithTwoStages).sceneCamera @?= Camera (V2 0 0) 26
-      (sceneOf defaultSettings { worldHeight = 30 } stateWithTwoStages).sceneCamera @?= Camera (V2 0 0) 30
+      (sceneOf defaultSettings stateWithTwoStages).sceneCamera @?= Camera (V2 0 0) 35 26
+      (sceneOf defaultSettings { worldHeight = 30 } stateWithTwoStages).sceneCamera @?= Camera (V2 0 0) 30 26
 
   , "there is one Square, one plate and one Text per Enemy" ~: do
       let sc = sceneOf defaultSettings stateWithTwoStages
@@ -120,15 +120,15 @@ sceneTests = TestLabel "scene" $ TestList
   , "a number outside 1 to 6 takes the colour of the nearest Stage" ~:
       map (stageColour defaultSettings) [-3, 0, 7, 100] @?= map (stageColour defaultSettings) [1, 1, 6, 6]
 
-  , "the Word is centred, 1.25 below the Enemy centre, 0.9 high, in the default letter colour" ~: do
+  , "the Word is centred, 1.3 below the Enemy centre, 1 high (16 field pixels), in the default letter colour" ~: do
       let sc = sceneOf defaultSettings stateWithTwoStages
-          expected = [ (T.unpack e.enemyWord, realToFrac e.enemyPos.vx, realToFrac e.enemyPos.vy - 1.25 :: Float) | e <- stateWithTwoStages.enemies ]
+          expected = [ (T.unpack e.enemyWord, realToFrac e.enemyPos.vx, realToFrac e.enemyPos.vy - 1.3 :: Float) | e <- stateWithTwoStages.enemies ]
           got = [ (str, x, y) | tx <- wordTexts sc, Just (V2 x y, _, _, str, _) <- [textOf tx] ]
       sortOn' got @?= sortOn' expected
       sequence_
         [ do
             anchor @?= AnchorCentre
-            h @?= 0.9
+            h @?= 1
             cols @?= replicate (length str) (hexColour defaultSettings.letterDefaultColour)
         | tx <- wordTexts sc, Just (_, anchor, h, str, cols) <- [textOf tx] ]
 
@@ -169,14 +169,14 @@ sceneTests = TestLabel "scene" $ TestList
             Just (tp, _, _, str, _) <- pure (textOf tx)
             c @?= withAlpha 0.5 bgc
             pp @?= tp
-            w @?= realToFrac (0.6 * 0.9 * fromIntegral (length str) + 2 * wordPlatePadX)
-            h @?= realToFrac (0.9 + 2 * wordPlatePadY)
+            w @?= realToFrac (0.5 * fromIntegral (length str) + 2 * wordPlatePadX)
+            h @?= realToFrac (1 + 2 * wordPlatePadY)
         | (plate, tx) <- wordPairs sc ]
       assertBool "the padding is small and positive"
         (all (\p -> p > 0 && p <= 0.3) [wordPlatePadX, wordPlatePadY])
       -- the plate is wider than the glyph run and as tall as the cap height
       case wordPairs sc of
-        (plate, _) : _ | Just (_, V2 w _, _) <- squareAt plate -> assertBool "wider than 4 letters" (w > 0.6 * 0.9 * 2)
+        (plate, _) : _ | Just (_, V2 w _, _) <- squareAt plate -> assertBool "wider than 4 letters" (w > 0.5 * 2)
         _ -> assertFailure "no plate"
 
   , "a plate never covers its own Enemy's square" ~: do
@@ -193,6 +193,30 @@ sceneTests = TestLabel "scene" $ TestList
         , Just (_, _, _, str, _) <- [textOf tx]
         , str == T.unpack e.enemyWord ]
       length (wordPairs sc) @?= 2
+
+  , "a field letter is 0.5 wide and 1 tall: the bitmap font's 8 by 16 field game pixels of 1/16 unit" ~: do
+      realToFrac glyphAdvance @?= glyphAspect
+      (glyphAdvance, fieldPixel) @?= (0.5, 1 / 16)
+      (glyphAdvance / fieldPixel, 1 / fieldPixel) @?= (8, 16)
+
+  , "the size Spawning, Visible Words and the Camera use is the drawn text's: advance times height times letters, by the height" ~:
+      sequence_
+        [ do
+            let (tw, th) = wordTextSize (length str)
+            realToFrac (glyphAspect * h * fromIntegral (length str)) @?= tw
+            realToFrac h @?= th
+        | tx <- wordTexts (sceneOf defaultSettings stateWithTwoStages), Just (_, _, h, str, _) <- [textOf tx] ]
+
+  , "the HUD has the pixel of a 26-unit view whatever the view setting: 416 game pixels tall, text of 16" ~: do
+      let overlayHeight s = (sceneOf s stateWithTwoStages).sceneCamera.cameraOverlayHeight
+      map overlayHeight [defaultSettings, defaultSettings { worldHeight = 20 }, defaultSettings { worldHeight = 80 }] @?= [26, 26, 26]
+      hudViewHeight / fieldPixel @?= 416
+      hudTextHeight / fieldPixel @?= 16
+      (sceneOf defaultSettings { worldHeight = 20 } stateWithTwoStages).sceneOverlay
+        @?= (sceneOf defaultSettings { worldHeight = 80 } stateWithTwoStages).sceneOverlay
+
+  , "the field shows 35 units from top to bottom by default" ~:
+      (sceneOf defaultSettings stateWithTwoStages).sceneCamera.cameraWorldHeight @?= 35
 
   , "the plate's glyph advance is the renderer's" ~:
       realToFrac glyphAdvance @?= glyphAspect
@@ -346,12 +370,12 @@ sceneTests = TestLabel "scene" $ TestList
       livesCounts (scoredRound tinyCfg { startingLives = 1 } emptySave []) @?= (1, 0)
       livesCounts (scoredRound tinyCfg { startingLives = 10 } emptySave []) @?= (10, 0)
 
-  , "the Esc hint: small \"Esc: menu\" text at the bottom-left, left-anchored, in view, smaller than the HUD lines" ~:
+  , "the Esc hint: \"Esc: menu\" text at the bottom-left, left-anchored, in view, as tall as the HUD lines (the font has one size)" ~:
       case [ (p, a, h) | n <- (sceneOf defaultSettings (scoredRound tinyCfg emptySave [])).sceneOverlay, Just (p, a, h, "Esc: menu", _) <- [textOf n] ] of
         [(V2 x y, a, h)] -> do
           a @?= AnchorLeft
           assertBool "bottom-left, inside the view" (x < 0 && x > -halfW && y < 0 && y > -halfH)
-          assertBool "smaller than the HUD" (h < 0.8)
+          h @?= realToFrac hudTextHeight
         other -> assertFailure ("one hint expected: " <> show other)
 
   , "the Lives and the hint draw in the overlay, not the world (no Camera pan moves them)" ~: do
@@ -434,7 +458,7 @@ sortOn' = foldr ins []
 -- Lives display ---------------------------------------------------------------
 
 halfH :: Float
-halfH = realToFrac defaultSettings.worldHeight / 2
+halfH = realToFrac hudViewHeight / 2
 
 halfW :: Float
 halfW = halfH * 16 / 9

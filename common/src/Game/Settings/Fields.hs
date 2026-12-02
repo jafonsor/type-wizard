@@ -113,7 +113,7 @@ fieldTable defaults =
       Spawning (.enemySpeed) (\v s -> s {enemySpeed = v}) (const 0.01) (const 100)
 
   , real "worldHeight" "World height (units)"
-      "How much of the world the screen shows from top to bottom; higher zooms out and spawns Enemies further away."
+      "How many units the field shows from top to bottom (the HUD keeps its size); higher zooms out and makes Words smaller."
       Camera (.worldHeight) (\v s -> s {worldHeight = v}) (const 4) (const 200)
   , real "cameraTimeConstant" "Camera time constant (s)"
       "How long a Camera slide, to a Focused Enemy or back, takes to get about two thirds of the way; higher is slower."

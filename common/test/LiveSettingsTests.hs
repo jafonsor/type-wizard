@@ -213,9 +213,10 @@ paintRows = TestLabel "at once: colours" $ TestList
   ]
 
 -- | A Round with an Enemy far enough right that the Camera's slide towards it
--- depends on each Camera setting, and one above the Player.
+-- depends on each Camera setting, and one above the Player. The view is pinned
+-- to 26 units, so that the Enemy is cut by its edge.
 wide :: Settings
-wide = base { cameraFollow = 0, cameraInset = 0.1, playerMargin = 3, cameraTimeConstant = 0.6 }
+wide = base { worldHeight = 26, cameraFollow = 0, cameraInset = 0.1, playerMargin = 3, cameraTimeConstant = 0.6 }
 
 far :: Enemy
 far = enemyAt 0 (23.5, 0) "cat"
@@ -253,22 +254,24 @@ cameraRows = TestLabel "view and Camera" $ TestList
                  /= (cameraTarget wide again.viewAspect again.playerPos e, wide.cameraTimeConstant))
         | (key, change) <- cameraChanges ]
 
-  , "worldHeight: the view and the HUD follow at the next frame; the Enemies and the slide stay" ~: do
+  , "worldHeight: the view follows at the next frame and the HUD keeps its size; the Enemies and the slide stay" ~: do
       let st = tickAt wide 10.2 (typed wide "c" (roundOf wide [far, dog]))
           tall = wide { worldHeight = 40 }
           next = tickAt tall 10.2 st
       (sceneAt 10.2 st).sceneCamera.cameraWorldHeight @?= 26
       (sceneAt 10.2 next).sceneCamera.cameraWorldHeight @?= 40
+      (sceneAt 10.2 st).sceneCamera.cameraOverlayHeight @?= 26
+      (sceneAt 10.2 next).sceneCamera.cameraOverlayHeight @?= 26
       (sceneAt 10.2 next).sceneCamera.cameraCentre @?= (sceneAt 10.2 st).sceneCamera.cameraCentre
-      assertBool "the HUD moved to the new edges" ((sceneAt 10.2 next).sceneOverlay /= (sceneAt 10.2 st).sceneOverlay)
+      (sceneAt 10.2 next).sceneOverlay @?= (sceneAt 10.2 st).sceneOverlay
       next.enemies @?= st.enemies
       next.camera @?= st.camera
 
   , "worldHeight: which Words are Visible is judged by the new height at once" ~: do
       let below = enemyAt 0 (0, -15) "cat"
-          st = roundOf base [below]
-          tall = base { worldHeight = 40 }
-      (typed base "c" st).focus @?= NoFocus
+          st = roundOf wide [below]
+          tall = wide { worldHeight = 40 }
+      (typed wide "c" st).focus @?= NoFocus
       (typed tall "c" st).focus @?= Focused 0 1
   ]
 

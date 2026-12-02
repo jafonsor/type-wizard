@@ -9,7 +9,8 @@
 -- The Camera centre is the Camera record ('GameState.camera') evaluated at
 -- @Frame.time@ (spec section 9, "Game.Camera"), at the world height of the
 -- settings given (the page gives the state's @liveSettings@, so colours and the
--- view height change at once). The overlay holds the HUD, which the Camera does not move,
+-- view height change at once). The overlay holds the HUD, which the Camera does not move
+-- and which is 'hudViewHeight' high whatever the world's height,
 -- and after it, last (on top), the red Hit overlay (only while its alpha is
 -- above 0).
 module Game.Scene
@@ -21,6 +22,7 @@ module Game.Scene
 
 import Renderer
 
+import Game.Layout (hudViewHeight)
 import Game.Scene.Hud (hudNodes)
 import Game.Scene.Paint
 import Game.Scene.World (worldNodes)
@@ -29,20 +31,20 @@ import Game.State (GameState (..), cameraCentreAt, hitFlashAt)
 
 buildScene :: Settings -> Frame -> GameState -> Scene
 buildScene cfg frame st = Scene
-  { sceneCamera = Camera centre worldH
+  { sceneCamera = Camera centre worldH (realToFrac hudViewHeight)
   , sceneWorld = worldNodes cfg frame centre worldH st
-  , sceneOverlay = hudNodes cfg frame st <> hitFlashNodes cfg frame st
+  , sceneOverlay = hudNodes cfg frame st <> hitFlashNodes frame st
   }
   where
     worldH = realToFrac cfg.worldHeight
     centre = v2 (cameraCentreAt frame.time st.camera)
 
 -- | The red full-screen Hit overlay: a screen-fixed square, red at the
--- evaluated alpha, larger than the view (world height and aspect, plus a
+-- evaluated alpha, larger than the overlay (its height and the aspect, plus a
 -- margin) so it always covers; nothing when the alpha is 0.
-hitFlashNodes :: Settings -> Frame -> GameState -> [Node]
-hitFlashNodes cfg frame st =
+hitFlashNodes :: Frame -> GameState -> [Node]
+hitFlashNodes frame st =
   [ Square (at (V2 0 0) (h * frame.viewport.aspect + 2) (h + 2)) (Colour 1 0 0 (realToFrac a)) | a > 0 ]
   where
-    h = realToFrac cfg.worldHeight
+    h = realToFrac hudViewHeight
     a = hitFlashAt st frame.time

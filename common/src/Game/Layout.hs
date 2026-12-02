@@ -7,6 +7,8 @@ module Game.Layout
   ( playerSize
   , enemySize
   , contactDistance
+  , fieldPixel
+  , hudViewHeight
   , wordOffset
   , wordCapHeight
   , glyphAdvance
@@ -61,21 +63,34 @@ enemySize = 1.0
 contactDistance :: Double
 contactDistance = (playerSize + enemySize) / 2
 
+-- | A field game pixel, in world units: the bitmap font is 8 by 16 of them, so
+-- a letter is 0.5 wide and 1 tall (spec section 15, ADR 0008). It may cover a
+-- fractional number of screen pixels.
+fieldPixel :: Double
+fieldPixel = 1 / 16
+
+-- | The height in units of the HUD's view, whatever the world's: 416 game
+-- pixels from top to bottom, so the HUD's game pixel is the same fraction of
+-- the screen as that of a 26-unit view (ADR 0008).
+hudViewHeight :: Double
+hudViewHeight = 26
+
 -- | A Word is centred this far below its Enemy's centre: far enough that the
 -- top of its text is below the lower ends of the Cursor's brackets
 -- ('wordOffset' less half of 'wordCapHeight' is more than half of
 -- 'cursorBarHeight').
 wordOffset :: Double
-wordOffset = 1.25
+wordOffset = 1.3
 
--- | The Word's text height (cap height) argument.
+-- | The Word's text height argument: one unit, 16 field game pixels, the
+-- bitmap font's height.
 wordCapHeight :: Double
-wordCapHeight = 0.9
+wordCapHeight = 1
 
--- | The renderer's glyph advance: a glyph cell is this wide per unit of text
--- height (README, Renderer).
+-- | The renderer's glyph advance: a letter is this wide per unit of text
+-- height, the bitmap font's 8 pixels over 16 (README, Renderer).
 glyphAdvance :: Double
-glyphAdvance = 0.6
+glyphAdvance = 0.5
 
 -- | Width and height of the text of a Word of this many letters (the letters,
 -- not the backing plate). It is centred 'wordOffset' below its Enemy's centre.
@@ -120,17 +135,19 @@ meterOffset = 1.6
 -- centre (past the bar's right end) at the bar's height; its text height.
 bonusLabelOffset, bonusLabelHeight :: Double
 bonusLabelOffset = 1.4
-bonusLabelHeight = 0.8
+bonusLabelHeight = 1
 
--- | The HUD's distance from the screen edges and its text height, in world
--- height units (the overlay's units).
+-- | The HUD's distance from the screen edges and its text height, in the
+-- overlay's units ('hudViewHeight' from top to bottom). The text height is the
+-- bitmap font's 16 pixels, so that its pixels are the HUD's own.
 hudMargin, hudTextHeight :: Double
 hudMargin = 0.6
-hudTextHeight = 0.8
+hudTextHeight = 1
 
--- | The "Esc: menu" hint's text height (smaller than the HUD lines).
+-- | The "Esc: menu" hint's text height. The font has one size, so it is the
+-- HUD lines' too; the hint stays apart by its muted colour.
 hintTextHeight :: Double
-hintTextHeight = 0.6
+hintTextHeight = 1
 
 -- | A Life square's side (spec section 9) and the gap between two.
 lifeSize, lifeGap :: Double

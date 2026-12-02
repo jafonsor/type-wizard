@@ -36,7 +36,7 @@ white = Colour 1 1 1 1
 red = Colour 1 0 0 1
 
 scene :: [Node] -> [Node] -> Scene
-scene = Scene (Camera (V2 0 0) 20)
+scene = Scene (Camera (V2 0 0) 20 20)
 
 -- | Where an instance puts the unit square's centre.
 centreOf :: Instance -> V2
@@ -106,7 +106,7 @@ flattenTests = TestLabel "flatten" $ TestList
       nearV "first dot" (V2 (-20) (-10)) (centreOf d0)
       near "diameter" 0.16 (let Affine a _ _ _ _ _ = d0.affine in a)
   , "a DotGrid follows the Camera by whole spacings (it scrolls with pans)" ~: do
-      let cam = Camera (V2 3 0) 20
+      let cam = Camera (V2 3 0) 20 20
           is = flatten 1 (Scene cam [DotGrid 2 0.08 white] [])
           xs = [x | i <- is, let V2 x _ = centreOf i]
       assertBool "min x is the first multiple of 2 at or past 3 - 10 - 0.08" (minimum xs == -6)
@@ -117,30 +117,30 @@ flattenTests = TestLabel "flatten" $ TestList
       flatten 1 (scene [DotGrid 0 0.1 white] []) @?= []
       flatten 1 (scene [DotGrid 2 0 white] []) @?= []
   , "a DotGrid draws where it sits in the tree" ~: do
-      let is = flatten 1 (Scene (Camera (V2 0 0) 4) [Square (at 0 0) red, DotGrid 2 0.1 white, Square (at 0 0) red] [])
+      let is = flatten 1 (Scene (Camera (V2 0 0) 4 4) [Square (at 0 0) red, DotGrid 2 0.1 white, Square (at 0 0) red] [])
       map (.kind) is @?= [KSquare] <> replicate 9 KDot <> [KSquare]
   , "an overlay DotGrid ignores the Camera centre" ~: do
-      let is = flatten 1 (Scene (Camera (V2 100 100) 4) [] [DotGrid 2 0.1 white])
+      let is = flatten 1 (Scene (Camera (V2 100 100) 4 4) [] [DotGrid 2 0.1 white])
       map (.space) is @?= replicate 9 Overlay
       nearV "first" (V2 (-2) (-2)) (centreOf (only (take 1 is)))
   , "Text: one instance per character, left anchored from the position" ~: do
       let is = flatten 1 (scene [Text (at 10 5) AnchorLeft 2 [('a', red), ('b', white)]] [])
       length is @?= 2
-      -- cell width 0.6 * 2 = 1.2; centres at 10 + 0.6 and 10 + 1.8
-      nearV "a" (V2 10.6 5) (centreOf (is !! 0))
-      nearV "b" (V2 11.8 5) (centreOf (is !! 1))
+      -- glyph width 0.5 * 2 = 1; centres at 10 + 0.5 and 10 + 1.5
+      nearV "a" (V2 10.5 5) (centreOf (is !! 0))
+      nearV "b" (V2 11.5 5) (centreOf (is !! 1))
       map (.colour) is @?= [red, white]
       near "cell height" 2 (let Affine _ _ _ d _ _ = (is !! 0).affine in d)
-      near "cell width" 1.2 (let Affine a _ _ _ _ _ = (is !! 0).affine in a)
+      near "cell width" 1 (let Affine a _ _ _ _ _ = (is !! 0).affine in a)
   , "Text: centre and right anchors shift the line" ~: do
       let go anchor = [x | i <- flatten 1 (scene [Text (at 0 0) anchor 1 [('a', red), ('b', red)]] []), let V2 x _ = centreOf i]
-      nearL "centre" [-0.3, 0.3] (go AnchorCentre)
-      nearL "right" [-0.9, -0.3] (go AnchorRight)
-      nearL "left" [0.3, 0.9] (go AnchorLeft)
+      nearL "centre" [-0.25, 0.25] (go AnchorCentre)
+      nearL "right" [-0.75, -0.25] (go AnchorRight)
+      nearL "left" [0.25, 0.75] (go AnchorLeft)
   , "Text: a space advances but has no instance" ~: do
       let is = flatten 1 (scene [Text (at 0 0) AnchorLeft 1 [('a', red), (' ', red), ('b', red)]] [])
       length is @?= 2
-      nearV "b is two cells in" (V2 1.5 0) (centreOf (is !! 1))
+      nearV "b is two cells in" (V2 1.25 0) (centreOf (is !! 1))
   , "Text: glyph indices follow printable ASCII, others draw as a question mark" ~: do
       glyphIndex '!' @?= Just 0
       glyphIndex 'A' @?= Just 32
@@ -151,8 +151,8 @@ flattenTests = TestLabel "flatten" $ TestList
   , "Text: transforms of the node and its group apply to the line" ~: do
       let t = Text (Transform (V2 0 0) 0 (V2 2 2)) AnchorLeft 1 [('a', red)]
           i = only (flatten 1 (scene [Group (at 10 0) [t]] []))
-      nearV "centre" (V2 10.6 0) (centreOf i)
-      near "scaled width" 1.2 (let Affine a _ _ _ _ _ = i.affine in a)
+      nearV "centre" (V2 10.5 0) (centreOf i)
+      near "scaled width" 1 (let Affine a _ _ _ _ _ = i.affine in a)
   , "Text in the overlay is flagged as overlay" ~: do
       let is = flatten 1 (scene [] [Text (at 0 0) AnchorLeft 1 [('a', red)]])
       map (.space) is @?= [Overlay]
@@ -168,27 +168,37 @@ apply3 m _ = error ("not a 3x3: " <> show m)
 cameraTests :: Test
 cameraTests = TestLabel "camera" $ TestList
   [ "the Camera centre maps to the middle of the screen" ~:
-      nearV "centre" (V2 0 0) (apply3 (cameraMatrix 1.5 (Camera (V2 7 (-3)) 20)) (V2 7 (-3)))
+      nearV "centre" (V2 0 0) (apply3 (cameraMatrix 1.5 (Camera (V2 7 (-3)) 20 20)) (V2 7 (-3)))
   , "the world height spans the clip height, whatever the aspect" ~: do
-      let m = cameraMatrix 2 (Camera (V2 0 0) 20)
+      let m = cameraMatrix 2 (Camera (V2 0 0) 20 20)
       nearV "top" (V2 0 1) (apply3 m (V2 0 10))
       nearV "bottom" (V2 0 (-1)) (apply3 m (V2 0 (-10)))
   , "the width follows the aspect ratio" ~: do
-      let m = cameraMatrix 2 (Camera (V2 0 0) 20)
+      let m = cameraMatrix 2 (Camera (V2 0 0) 20 20)
       nearV "right" (V2 1 0) (apply3 m (V2 20 0))
       nearV "left" (V2 (-1) 0) (apply3 m (V2 (-20) 0))
-      let sq = cameraMatrix 1 (Camera (V2 0 0) 20)
+      let sq = cameraMatrix 1 (Camera (V2 0 0) 20 20)
       nearV "square view" (V2 1 0) (apply3 sq (V2 10 0))
   , "it is the orthographic matrix, column-major, in the exact layout the shader reads" ~:
-      nearL "matrix" [0.05, 0, 0, 0, 0.1, 0, -0.5, 0.3, 1] (cameraMatrix 2 (Camera (V2 10 (-3)) 20))
+      nearL "matrix" [0.05, 0, 0, 0, 0.1, 0, -0.5, 0.3, 1] (cameraMatrix 2 (Camera (V2 10 (-3)) 20 20))
   , "a pan moves the world the other way" ~:
-      nearV "a point at the old centre" (V2 (-0.1) 0) (apply3 (cameraMatrix 1 (Camera (V2 1 0) 20)) (V2 0 0))
+      nearV "a point at the old centre" (V2 (-0.1) 0) (apply3 (cameraMatrix 1 (Camera (V2 1 0) 20 20)) (V2 0 0))
   , "the overlay ignores the Camera centre and keeps its height" ~: do
-      let cam = Camera (V2 50 50) 20
+      let cam = Camera (V2 50 50) 20 20
       nearV "origin" (V2 0 0) (apply3 (overlayMatrix 2 cam) (V2 0 0))
       nearV "edge" (V2 1 1) (apply3 (overlayMatrix 2 cam) (V2 20 10))
+  , "the overlay has its own height: the world's does not change the HUD's pixel" ~: do
+      let cam = Camera (V2 50 50) 35 26
+      nearV "top" (V2 0 1) (apply3 (overlayMatrix 2 cam) (V2 0 13))
+      nearV "world top" (V2 0 1) (apply3 (cameraMatrix 2 cam) (V2 50 67.5))
+      nearL "overlay does not follow the world" (overlayMatrix 2 cam) (overlayMatrix 2 cam {cameraWorldHeight = 60})
+  , "an overlay DotGrid covers the overlay's height" ~: do
+      let is = flatten 1 (Scene (Camera (V2 0 0) 100 4) [] [DotGrid 2 0.1 white])
+      length is @?= 9
+  , "a glyph is 8 by 16 font pixels: half a unit wide and one tall at a text height of 1" ~: do
+      glyphAspect @?= 0.5
   , "a degenerate height or aspect does not give NaN or infinity" ~:
-      assertBool "finite" (all (\x -> not (isNaN x || isInfinite x)) (cameraMatrix 0 (Camera (V2 0 0) 0)))
+      assertBool "finite" (all (\x -> not (isNaN x || isInfinite x)) (cameraMatrix 0 (Camera (V2 0 0) 0 0)))
   ]
 
 -- Packing ----------------------------------------------------------------
@@ -201,8 +211,8 @@ packTests = TestLabel "pack" $ TestList
       let (n, fs) = packScene 2 (scene [] [])
       n @?= 0
       length fs @?= headerFloats
-      nearL "world" (cameraMatrix 2 (Camera (V2 0 0) 20)) (take 9 fs)
-      nearL "overlay" (overlayMatrix 2 (Camera (V2 0 0) 20)) (drop 9 fs)
+      nearL "world" (cameraMatrix 2 (Camera (V2 0 0) 20 20)) (take 9 fs)
+      nearL "overlay" (overlayMatrix 2 (Camera (V2 0 0) 20 20)) (drop 9 fs)
   , "the instance count and total length follow the node count" ~: do
       let (n, fs) = packScene 1 (scene [Square (at 0 0) red, Triangle (at 1 1) white, Group (at 0 0) [Square (at 2 2) red]] [Square (at 0 0) white])
       n @?= 4
