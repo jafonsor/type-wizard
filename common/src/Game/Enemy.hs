@@ -8,8 +8,7 @@ module Game.Enemy
 
 import Data.Text (Text)
 
-import Game.Layout (contactDistance)
-import Game.Settings (Settings (..))
+import Game.Settings (Settings (..), stageSpeedAt)
 
 data Vec2 = Vec2 { vx :: Double, vy :: Double }
   deriving stock (Eq, Show)
@@ -24,15 +23,16 @@ data Enemy = Enemy
   }
   deriving stock (Eq, Show)
 
--- | Moves an Enemy toward the Player by @enemySpeed * dt@, stopping at
--- 'contactDistance' (an Enemy at or inside it stays put).
-advance :: Settings -> Double -> Vec2 -> Enemy -> Enemy
-advance cfg dt player e
-  | d <= contactDistance = e
+-- | Moves an Enemy toward the Player by the speed of the Stage it is moved in
+-- (a column of the Stage table) times @dt@, stopping at @hitDistance@ (an Enemy
+-- at or inside it stays put).
+advance :: Settings -> Int -> Double -> Vec2 -> Enemy -> Enemy
+advance cfg stage dt player e
+  | d <= cfg.hitDistance = e
   | otherwise = e { enemyPos = Vec2 (player.vx + dx * k) (player.vy + dy * k) }
   where
     dx = e.enemyPos.vx - player.vx
     dy = e.enemyPos.vy - player.vy
     d = sqrt (dx * dx + dy * dy)
-    d' = max contactDistance (d - cfg.enemySpeed * dt)
+    d' = max cfg.hitDistance (d - stageSpeedAt cfg stage * dt)
     k = d' / d

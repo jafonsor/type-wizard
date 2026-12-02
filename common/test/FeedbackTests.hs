@@ -15,13 +15,13 @@ import Game.Scene
 import Game.Settings (Settings (..))
 import Game.State
 import ScoringTests (scoredRound)
-import StateTests (handPlaced, testWords, tinyCfg)
+import StateTests (handPlaced, testWords, quietStages, tinyCfg)
 import TypingTests (enemyAt)
 
 -- Rounds -----------------------------------------------------------------------
 
 hitCfg :: Settings
-hitCfg = tinyCfg { intervalStart = 100, intervalEnd = 100, gracePeriod = 0.5, startingLives = 3, maxTickDt = 60 }
+hitCfg = tinyCfg { stagePaces = quietStages, gracePeriod = 0.5, startingLives = 3, maxTickDt = 60 }
 
 -- | A Round with these Enemies after a first Tick at 100.
 hitRound :: Settings -> [Enemy] -> GameState
@@ -42,7 +42,7 @@ oneHit = (hitRound hitCfg [touch 0]) { enemies = [] }
 -- Meter rounds ---------------------------------------------------------------------
 
 meterCfg :: Settings
-meterCfg = tinyCfg { intervalStart = 100, intervalEnd = 100, startingLives = 100, gracePeriod = 10, maxTickDt = 60, streakGroupSize = 10 }
+meterCfg = tinyCfg { stagePaces = quietStages, startingLives = 100, gracePeriod = 10, maxTickDt = 60, streakGroupSize = 10 }
 
 -- | A Round after a Tick at 10 carrying this Streak and holding these Enemies.
 meterRound :: Int -> [Enemy] -> GameState

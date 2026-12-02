@@ -13,13 +13,13 @@ import Game.Save qualified as Sv
 import Game.Settings (Settings (..))
 import Game.State
 import Game.Summary (fixed1, summaryRows)
-import StateTests (handPlaced, testWords, tinyCfg)
+import StateTests (handPlaced, quietStages, spawnEvery, testWords, tinyCfg)
 import TypingTests (enemyAt)
 
 -- | Quiet rules: no spawn for 100 s (Enemies are hand-placed), Grace 0.5 s
 -- (exact in binary), 3 Lives, a generous Tick clamp.
 cfg :: Settings
-cfg = tinyCfg { intervalStart = 100, intervalEnd = 100, gracePeriod = 0.5, startingLives = 3, maxTickDt = 60 }
+cfg = tinyCfg { stagePaces = quietStages, gracePeriod = 0.5, startingLives = 3, maxTickDt = 60 }
 
 -- | A Running Round holding these Enemies, with a first Tick at 100 (dt 0).
 roundOf :: Settings -> Save -> [Enemy] -> GameState
@@ -187,7 +187,7 @@ overRows = TestLabel "over" $ TestList
       (over lock).streak @?= 0
 
   , "Over: input, movement and spawning stop; counters are frozen" ~: do
-      let c = cfg { startingLives = 1, intervalStart = 0.5, intervalEnd = 0.5 }
+      let c = spawnEvery 0.5 cfg { startingLives = 1 }
           over = typeKeys c "d" (roundOf c emptySave [enemyAt 0 (8, 0) "dog", touch 1])
       over.phase @?= Over
       let later = foldl' (flip (press c)) over ([Tick 101, Tick 105, Tick 150] <> map Key "cdogxyz" <> [Tab, Blur, Click, Focus])
@@ -364,11 +364,15 @@ blurRows = TestLabel "blur" $ TestList
 
 summaryRowsTests :: Test
 summaryRowsTests = TestLabel "summary rows" $ TestList
-  [ "the six rows, in the spec's order, with the formatted values" ~: do
-      let r = RoundResult { resPoints = 12, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2 }
+  [ "the seven rows, in order, with the formatted values" ~: do
+      let r = RoundResult { resPoints = 12, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2, resWon = False, resStage = 4 }
       summaryRows r @?=
-        [ ("points", "Points", "12"), ("wpm", "WPM", "41.3")
+        [ ("result", "Result", "Lost in Stage 4"), ("points", "Points", "12"), ("wpm", "WPM", "41.3")
         , ("accuracy", "Accuracy", "93.3%"), ("kills", "Kills", "9"), ("longest", "Longest Streak", "6"), ("streak", "Streak", "2") ]
+
+  , "a won Round says it was won" ~: do
+      let r = RoundResult { resPoints = 12, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2, resWon = True, resStage = 18 }
+      take 1 (summaryRows r) @?= [("result", "Result", "Won")]
 
   , "fixed1 rounds to one decimal" ~: do
       map fixed1 [0, 100, 0.04, 0.06, 99.96, 12.34] @?= ["0.0", "100.0", "0.0", "0.1", "100.0", "12.3"]

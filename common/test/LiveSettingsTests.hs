@@ -15,12 +15,12 @@ import Test.HUnit hiding (Node)
 import Game.Save (Save (bonus), emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
-import Game.Settings (Field (..), Group (..), Settings (..), defaultSettings, fields, fieldsIn, setColour, setNumber)
+import Game.Settings (Field (..), Group (..), Settings (..), defaultSettings, fields, fieldsIn, setColour, setNumber, stageKey)
 import Game.Settings qualified as S
 import Game.State
 import Game.Words (Words, mkWords)
 import ScoringTests (scoredRound)
-import StateTests (tinyCfg)
+import StateTests (quietStages, spawnEvery, tinyCfg)
 import TypingTests (enemyAt)
 
 -- Rounds -----------------------------------------------------------------------
@@ -31,10 +31,10 @@ allStages :: Words
 allStages = mkWords
   [ T.cons c (T.replicate (n - 2) "a" <> end) | n <- [3 .. 8], c <- ['a' .. 'z'], end <- ["a", "b", "c", "d"] ]
 
--- | No second spawn for 100 s, so the hand-placed Enemies are all there are.
+-- | No second spawn for hours, so the hand-placed Enemies are all there are.
 base :: Settings
 base = tinyCfg
-  { intervalStart = 100, intervalEnd = 100, startingLives = 3, gracePeriod = 10, maxTickDt = 0.5, enemySpeed = 1 }
+  { stagePaces = quietStages, startingLives = 3, gracePeriod = 10, maxTickDt = 0.5 }
 
 -- | A Round with these Enemies after a first Tick at 10.
 roundOf :: Settings -> [Enemy] -> GameState
@@ -96,8 +96,9 @@ type Change = (Text, Settings -> Settings)
 -- | Read on every Tick.
 movementChanges :: [Change]
 movementChanges =
-  [ ("enemySpeed", \s -> s { enemySpeed = 4 })
-  , ("maxTickDt", \s -> s { maxTickDt = 2 }) ]
+  [ (stageKey n "Speed", \s -> s { stageSpeeds = replicate 18 4 }) | n <- [1 .. 18] ]
+  <> [ ("hitDistance", \s -> s { hitDistance = 2 })
+     , ("maxTickDt", \s -> s { maxTickDt = 2 }) ]
 
 -- | Read on every frame: each setting of the Colours group, edited as the page
 -- edits it.
@@ -138,12 +139,14 @@ killChanges =
 
 -- | Read at a spawn; each has its own tests below ('spawnRows').
 spawnKeys :: [Text]
-spawnKeys = ["enemiesPerStage", "lastStage", "intervalStart", "intervalEnd", "spawnRadius"]
+spawnKeys =
+  ["breather", "wavePaceStart", "wavePaceEnd"]
+  <> [ stageKey n c | n <- [1 .. 18], c <- ["Pace", "Length", "Letters"] ]
 
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.
 otherKeys :: [Text]
-otherKeys = ["streakGroupSize", "gracePeriod", "startingLives", "firstStage"]
+otherKeys = ["streakGroupSize", "gracePeriod", "startingLives", "startingStage"]
 
 liveSettingsTests :: Test
 liveSettingsTests = TestLabel "live settings" $ TestList
@@ -152,9 +155,9 @@ liveSettingsTests = TestLabel "live settings" $ TestList
 
 movementRows :: Test
 movementRows = TestLabel "at once: movement and time" $ TestList
-  [ "enemySpeed: the next Tick moves the Enemies at the new speed, from where they are" ~: do
+  [ "a Stage's speed: the next Tick moves the Enemies at the new speed, from where they are" ~: do
       let st = tickAt base 10.5 (roundOf base [cat, dog])
-          fast = base { enemySpeed = 4 }
+          fast = base { stageSpeeds = replicate 18 4 }
           keyed = typed fast "z" st
       assertNear "at speed 1" 5.5 (distanceOf 0 st)
       -- an input that is no Tick moves nothing
@@ -163,6 +166,13 @@ movementRows = TestLabel "at once: movement and time" $ TestList
       assertNear "at speed 4" 3.5 (distanceOf 0 next)
       assertNear "the other too" 6.5 (distanceOf 1 next)
       (map (.enemyId) next.enemies, map (.enemyWord) next.enemies) @?= ([0, 1], ["cat", "dog"])
+
+  , "hitDistance: an Enemy parked at the old distance moves on to the new one" ~: do
+      let st = tickAt base 10.5 (roundOf base [enemyAt 0 (1.1, 0) "cat"])
+          near = base { hitDistance = 0.5 }
+      assertNear "parked at 1.1" 1.1 (distanceOf 0 st)
+      assertNear "moves on" 0.6 (distanceOf 0 (tickAt near 11 st))
+      assertNear "parks at 0.5" 0.5 (distanceOf 0 (tickAt near 11.5 (tickAt near 11 st)))
 
   , "maxTickDt: the next Tick is clamped to the new value; the time already counted stays" ~: do
       let st = tickAt base 11 (roundOf base [cat])
@@ -179,8 +189,8 @@ movementRows = TestLabel "at once: movement and time" $ TestList
 colourful :: GameState
 colourful = typed base "dox" (tickAt base 10.05 killed)
   where
-    es = [ (enemyAt (s - 1) (3 * fromIntegral s, 4) w) { enemyStage = s }
-         | (s, w) <- zip [1 .. 6] ["cat", "dog", "elk", "fox", "gnu", "hen"] ]
+    es = [ (enemyAt (i - 1) (3 * fromIntegral i, 4) w) { enemyStage = s }
+         | (i, s, w) <- zip3 [1 :: Int ..] [1, 4 .. 16] ["cat", "dog", "elk", "fox", "gnu", "hen"] ]
     start = tickAt base 10 (scoredRound base emptySave { Sv.streak = 52 } es)
     killed = typed base "cat" start
 
@@ -423,10 +433,10 @@ nextRoundRows = TestLabel "next Round" $ TestList
       (next.lives, next.maxLives) @?= (1, 1)
       length [ () | Square _ _ <- (sceneAt 0 next).sceneOverlay ] @?= 1
 
-  , "firstStage: the running Round stays in its Stage; the next one starts at the new value" ~: do
-      let c = base { firstStage = 1, lastStage = 6, intervalStart = 1, intervalEnd = 1 }
+  , "startingStage: the running Round stays in its Stage; the next one starts at the new value" ~: do
+      let c = spawnEvery 1 base { startingStage = 1 }
           st = tickAt c 10 (step c allStages (Start 1 emptySave) initialState)
-          changed = c { firstStage = 4 }
+          changed = c { startingStage = 4 }
           later = ticksAt changed (every 10 12) st
           next = step changed allStages (Start 2 emptySave) later
       (st.currentStage, later.currentStage) @?= (1, 1)
@@ -441,64 +451,54 @@ nextRoundRows = TestLabel "next Round" $ TestList
 spawning :: Settings -> GameState
 spawning c = tickAt c 10 (step c allStages (Start 3 emptySave) initialState)
 
--- | Quick rules for the counts: a spawn a second, Stages 1 to 6.
+-- | A spawn a second, in Stage 1.
 counting :: Settings
-counting = base { intervalStart = 1, intervalEnd = 1, enemiesPerStage = 10, lastStage = 6 }
+counting = spawnEvery 1 base
 
 -- | The Stages of the Enemies in spawn order.
 stagesOf :: GameState -> [Int]
 stagesOf = map (.enemyStage) . (.enemies)
 
+-- | A spawn every 2 s.
+steady :: Settings
+steady = spawnEvery 2 base
+
 spawnRows :: Test
 spawnRows = TestLabel "from the next spawn" $ TestList
-  [ "enemiesPerStage lowered below the count: what has spawned stays, the next Enemy opens the next Stage" ~: do
-      let st = ticksAt counting (every 10 14) (spawning counting)
-          fewer = counting { enemiesPerStage = 2 }
-          held = tickAt fewer 14.5 st
-          next = tickAt fewer 15 held
-      (st.currentStage, spawnedIn st 1) @?= (1, 5)
-      (held.currentStage, held.enemies == map (moved held) st.enemies) @?= (1, True)
-      (next.currentStage, spawnedIn next 1, spawnedIn next 2) @?= (2, 5, 1)
-      stagesOf next @?= [1, 1, 1, 1, 1, 2]
-      map (T.length . (.enemyWord)) next.enemies @?= [3, 3, 3, 3, 3, 4]
-      -- the new Stage's own count starts at 0: it takes two, and the third opens Stage 3
-      stagesOf (ticksAt fewer (every 15 17) next) @?= [1, 1, 1, 1, 1, 2, 2, 3]
+  [ "a Stage's pace: the wait for the next spawn was made at the last one, so a change takes hold from the spawn after" ~: do
+      let st = ticksAt steady (every 10 11.5) (spawning steady)
+          slow = spawnEvery 5 base
+          later = ticksAt slow (every 11.5 12.5) st
+      totalSpawned st @?= 1
+      assertNear "the wait made at the first spawn" 2 st.spawnWait
+      -- due at 12 as it was
+      totalSpawned later @?= 2
+      assertNear "the wait made at the second, from the new pace" 5 later.spawnWait
+      map totalSpawned (drop 1 (scanl (flip (tickAt slow)) later [13, 13.5 .. 16.5])) @?= replicate 8 2
+      totalSpawned (tickAt slow 17.5 (ticksAt slow [13, 13.5 .. 17] later)) @?= 3
 
-  , "enemiesPerStage raised: the Stage goes on to the new count" ~: do
-      let c = counting { enemiesPerStage = 3 }
-          st = ticksAt c (every 10 11) (spawning c)
-          more = counting { enemiesPerStage = 5 }
-      stagesOf (ticksAt more (every 11 15) st) @?= [1, 1, 1, 1, 1, 2]
+  , "the Wave shares: read at the spawn that makes the wait" ~: do
+      let st = ticksAt steady (every 10 11.5) (spawning steady)
+          later = ticksAt steady { wavePaceStart = 200, wavePaceEnd = 200 } (every 11.5 12.5) st
+      assertNear "the wait at double the pace" 1 later.spawnWait
 
-  , "enemiesPerStage raised after a Stage has ended does not bring it back" ~: do
-      let c = counting { enemiesPerStage = 2 }
-          st = ticksAt c (every 10 11) (spawning c)
-          more = counting { enemiesPerStage = 50 }
-      st.currentStage @?= 2
-      stagesOf (ticksAt more (every 11 13) st) @?= [1, 1, 2, 2]
+  , "a Stage's Word letters: the next Enemy has Words of the new length" ~: do
+      let st = ticksAt steady (every 10 11.5) (spawning steady)
+          longer = steady { stageWordLetters = 4 : drop 1 steady.stageWordLetters }
+          later = ticksAt longer (every 11.5 12.5) st
+      map (T.length . (.enemyWord)) later.enemies @?= [3, 4]
 
-  , "lastStage lowered below the current Stage: the Round stays in it, and climbs no further" ~: do
-      let c = counting { enemiesPerStage = 1 }
-          st = ticksAt c (every 10 12) (spawning c)
-          low = c { lastStage = 2 }
-          later = ticksAt low (every 12 15) st
-      (st.currentStage, stagesOf st) @?= (4, [1, 2, 3])
-      stagesOf later @?= [1, 2, 3, 4, 4, 4]
-      later.currentStage @?= 4
-      map (spawnedIn later) [1 .. 6] @?= [1, 1, 1, 3, 0, 0]
+  , "a Stage's length: a shorter one that the clock has passed ends the Stage once the field is empty" ~: do
+      let st = ticksAt steady (every 10 13) (spawning steady)
+          short = steady { stageLengths = 2 : drop 1 steady.stageLengths }
+          held = tickAt short 13.5 st
+          emptied = tickAt short 14 held { enemies = [] }
+      (st.currentStage, held.currentStage) @?= (1, 1)
+      assertBool "Enemies of Stage 1 stay while they live" (not (null held.enemies))
+      (emptied.currentStage, stagesOf emptied) @?= (2, [2])
+      assertNear "its clock starts again" 0 emptied.stageClock
 
-  , "lastStage raised: a Stage that is full gives way at the next spawn, not before" ~: do
-      let c = counting { enemiesPerStage = 2, lastStage = 1 }
-          st = ticksAt c (every 10 12) (spawning c)
-          high = c { lastStage = 3 }
-          held = tickAt high 12.5 st
-          next = tickAt high 13 held
-      stagesOf st @?= [1, 1, 1]
-      (held.currentStage, stagesOf held) @?= (1, [1, 1, 1])
-      stagesOf next @?= [1, 1, 1, 2]
-      spawnedIn next 1 @?= 3
-
-  , "spawnRadius, worldHeight and cameraFollow place the next Enemy; those out stay on their way" ~:
+  , "worldHeight and cameraFollow place the next Enemy; those out stay on their way" ~:
       sequence_
         [ do
             let st = spawning counting
@@ -515,93 +515,37 @@ spawnRows = TestLabel "from the next spawn" $ TestList
                 b.enemyWord @?= b'.enemyWord
               other -> assertFailure ("two Enemies each: " <> show other)
         | (key, change) <-
-            [ ("spawnRadius", \s -> s { spawnRadius = 7 })
-            , ("worldHeight", \s -> s { worldHeight = 40 })
+            [ ("worldHeight", \s -> s { worldHeight = 40 })
             , ("cameraFollow", \s -> s { cameraFollow = 0.8 }) ] ]
-
-  , "a longer interval is waited in full from the last spawn" ~: do
-      let c = base { intervalStart = 2, intervalEnd = 2 }
-          st = ticksAt c (every 10 11.5) (spawning c)
-          slow = c { intervalStart = 5, intervalEnd = 5 }
-          later = ticksAt slow (every 11.5 14.5) st
-      (totalSpawned later, later.sinceSpawn) @?= (1, 4.5)
-      totalSpawned (tickAt slow 15 later) @?= 2
   ]
-  where
-    -- an Enemy where the other state has it, to compare all but the movement
-    moved st e = case [ e' | e' <- st.enemies, e'.enemyId == e.enemyId ] of
-      e' : _ -> e { enemyPos = e'.enemyPos }
-      [] -> e
 
 -- | The totals spawned after each of the Ticks.
 totalsOver :: Settings -> [Double] -> GameState -> [Int]
 totalsOver c ts st = map totalSpawned (drop 1 (scanl (flip (tickAt c)) st ts))
 
--- | Ways for a change to make the wait shorter than the time already waited
--- (the Last Stage, which does it by starting a new Stage, has its own test): the
--- rules the Round starts under, and the change. In each the first wait is longer
--- than 4 s before the change and about 1 s after it.
-shortenings :: [(String, Settings, Settings -> Settings)]
-shortenings =
-    -- with 1 Enemy a Stage, every wait is intervalStart
-  [ ("intervalStart", base { intervalStart = 10, intervalEnd = 100, enemiesPerStage = 1, lastStage = 1 }, \s -> s { intervalStart = 1 })
-    -- with 2 a Stage, every wait after the first Enemy is intervalEnd
-  , ("intervalEnd", base { intervalStart = 100, intervalEnd = 10, enemiesPerStage = 2, lastStage = 1 }, \s -> s { intervalEnd = 1 })
-    -- fewer Enemies per Stage bring the end of the ramp nearer
-  , ("enemiesPerStage down", base { intervalStart = 100, intervalEnd = 1, enemiesPerStage = 1000, lastStage = 1 }, \s -> s { enemiesPerStage = 2 })
-    -- more of them take a slowing ramp back towards its start
-  , ("enemiesPerStage up", base { intervalStart = 0.99, intervalEnd = 100, enemiesPerStage = 2 }, \s -> s { enemiesPerStage = 100000 })
-  ]
-
 burstRows :: Test
 burstRows = TestLabel "no burst" $ TestList
-  [ "a shorter wait makes one Enemy due at once and no more; the next follows a full wait after it" ~:
-      sequence_
-        [ do
-            let st = ticksAt c (every 10 14) (spawning c)
-            (name, totalSpawned st) @?= (name, 1)
-            (name, totalsOver (change c) (every 14 16.5) st) @?= (name, [2, 2, 3, 3, 4])
-        | (name, c, change) <- shortenings ]
-
-  , "a higher lastStage restarts a Stage's shorter wait without a burst" ~: do
-      let c = base { intervalStart = 1, intervalEnd = 10, enemiesPerStage = 2, lastStage = 1 }
-          -- two Enemies fill Stage 1, which is the Last: the third waits intervalEnd
-          full = ticksAt c (every 10 20) (spawning c)
-          st = ticksAt c (every 20 24) full
-          high = c { lastStage = 2 }
-      (totalSpawned st, st.sinceSpawn) @?= (2, 4)
-      let next = tickAt high 24.5 st
-      (stagesOf next, next.sinceSpawn) @?= ([1, 1, 2], 0)
-      totalsOver high (every 24 25.5) st @?= [3, 3, 3]
-
-  , "a wait shorter than a Tick still releases one Enemy on the first Tick, then keeps its own pace" ~: do
-      let c = base { intervalStart = 100, intervalEnd = 100, enemiesPerStage = 1000 }
+  [ "a faster pace releases nothing at once: the wait made at the last spawn runs out, and one Enemy then keeps the new pace" ~: do
+      let c = spawnEvery 10 base
           st = ticksAt c (every 10 14) (spawning c)
-          quick = c { intervalStart = 0.25, intervalEnd = 0.25 }
-      totalsOver quick [14.5, 15, 15.5] st @?= [2, 4, 6]
+          quick = spawnEvery 0.25 base
+      totalSpawned st @?= 1
+      totalsOver quick (every 14 19.5) st @?= replicate 11 1
+      totalsOver quick [20, 20.5, 21] (ticksAt quick (every 14 19.5) st) @?= [2, 4, 6]
 
-  , "after a long pause with the panel open, whatever was typed there: nothing spawns while paused, one Enemy after" ~: do
-      let c = base { intervalStart = 10, intervalEnd = 10, enemiesPerStage = 1000 }
+  , "after a long pause with the panel open, whatever was typed there: nothing spawns while paused, and the wait goes on after" ~: do
+      let c = spawnEvery 10 base
           st = ticksAt c (every 10 16) (spawning c)
           open = panel c True st
-          -- as a field is typed in: 0, then 0.1, then 1
-          typing = [ c { intervalStart = x, intervalEnd = x } | x <- [0, 0.1, 1] ]
+          -- as a field is typed in: other paces on the way to the last
+          typing = [ spawnEvery x base | x <- [0.5, 0.1, 1] ]
           (waited, t0) = foldl' (\(s, t) cfg -> (ticksAt cfg (every t (t + 60)) s, t + 60)) (open, 16) typing
-          short = c { intervalStart = 1, intervalEnd = 1 }
+          short = spawnEvery 1 base
           resumed = typed short "q" (panel short False waited)
       (totalSpawned waited, waited.sinceSpawn) @?= (1, 6)
       resumed.paused @?= False
-      totalsOver short (every t0 (t0 + 2.5)) resumed @?= [2, 2, 3, 3, 4]
-
-  , "values only passed through while paused have no effect: a 0 typed on the way to a longer wait" ~: do
-      let c = base { intervalStart = 10, intervalEnd = 10 }
-          st = ticksAt c (every 10 12) (spawning c)
-          zero = c { intervalStart = 0, intervalEnd = 0 }
-          longer = c { intervalStart = 5, intervalEnd = 5 }
-          waited = ticksAt zero (every 12 20) (panel zero True st)
-          resumed = typed longer "q" (panel longer False waited)
-      totalSpawned waited @?= 1
-      totalsOver longer (every 20 23.5) resumed @?= [1, 1, 1, 1, 1, 2, 2]
+      -- four more seconds of the wait made at the first spawn, then the new pace
+      totalsOver short (every t0 (t0 + 6)) resumed @?= [1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 4]
   ]
 
 -- The panel ---------------------------------------------------------------------

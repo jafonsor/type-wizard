@@ -1,31 +1,20 @@
 -- | Spawning: when an Enemy appears, where, and with which Word.
 --
--- /Spawn timing./ The first Enemy of the Round has no wait: it spawns on the
--- first Tick that can (Running, not paused, a Word to draw). The wait before
--- every other Enemy is measured from the previous spawn; before Enemy @k@ of a
--- Stage (counting from 1) it runs linearly from @intervalStart@ at @k = 1@ to
--- @intervalEnd@ at @k = enemiesPerStage@, and later Enemies of the last Stage
--- hold at @intervalEnd@. After @enemiesPerStage@ spawns the Stage advances (up to
--- @lastStage@) and the next Stage's ramp starts again at @intervalStart@, so the
--- first Enemy of a later Stage waits that long. Time that passed before the first
--- spawn does not shorten the second's wait. An Enemy's Word has its Stage's
--- letters ('stageLetters').
---
--- /Changed settings./ Every value is read at the spawn it concerns, so the
--- waits, the counts, the Last Stage and the spawn place follow the settings in
--- force from the next spawn. Nothing spawned or counted is redone: the Round
--- never goes back a Stage (above a lowered Last Stage it stays where it is), and
--- a Stage that a lower count has filled gives way to the next at the next spawn.
--- A wait that has become no longer than the time already waited makes one Enemy
--- due at once, and, as after an owed spawn, the next follows a full wait later:
--- 'waitedAfter' forgets the time beyond the new wait, so there is never a burst
--- of overdue Enemies.
+-- /Spawn timing./ A Stage's first Enemy has no wait: it spawns on the first
+-- Tick that can (Running, not paused, a Word to draw), which for Stage 1 is the
+-- first Tick after @Start@ and for a later Stage the Tick that starts it. After
+-- a spawn of an Enemy of @n@ characters the next paced spawn waits
+-- @12 * n / pace@ seconds of Wave time, the pace being the one in force at the
+-- spawn ("Game.State.Stage"); the wait is kept in @spawnWait@, so a changed
+-- setting takes hold from the next spawn and never releases a burst of overdue
+-- Enemies. Nothing spawns in a breather or after the Stage's length is over.
+-- An Enemy's Word has its Stage's letters (a column of the Stage table).
 --
 -- A spawn that falls due when no Word can be drawn (the start letters rule of
 -- "Game.Words", which reads every Enemy's Word, Visible or not, the closest
--- Enemy's first) is owed: @spawnOwed@ is set, the Stage counters stay, and every
--- Tick tries again. Only that one spawn is owed. It is made on the first Tick a
--- Word can be drawn, and the next one is a full interval after it; the time
+-- Enemy's first) is owed: @spawnOwed@ is set, the Stage's counter stays, and
+-- every Tick tries again. Only that one spawn is owed. It is made on the first
+-- Tick a Word can be drawn, and the next one is a full wait after it; the time
 -- spent waiting is dropped.
 --
 -- /Spawn place./ A spawn draws one random angle and puts the Enemy on that ray
@@ -33,9 +22,6 @@
 -- ('spawnDistance', which reads the view aspect, never the Camera).
 module Game.State.Spawn
   ( spawnDue
-  , waitedAfter
-  , spawnInterval
-  , stageLetters
   , spawnDistance
   , spawnedIn
   , totalSpawned
@@ -48,79 +34,35 @@ import System.Random.SplitMix (nextDouble)
 
 import Game.Enemy (Enemy (..), Vec2 (..))
 import Game.Layout (enemySize, wordOffset, wordTextSize)
-import Game.Settings (Settings (..))
+import Game.Settings (Settings (..), stageLettersAt)
 import Game.State.Core
+import Game.State.Stage (canSpawn, lengthOver, waitAfter, waveTimeAt)
 import Game.Words (Words, drawWord, fullBag)
 
--- | Spawns every Enemy that is due: several in one Tick when the intervals are
+-- | Spawns every Enemy that is due: several in one Tick when the waits are
 -- shorter than the Tick. It stops at the first spawn that cannot be made (no
--- Word available), which is then owed, so even an interval of 0 ends (at two
--- Words per start letter). The Round's
--- first Enemy (no id given out yet) is due at once. It, like an owed spawn, is
--- made alone and restarts the wait from zero; any other spawn keeps the time
--- beyond its wait (see /Spawn timing/).
+-- Word available), which is then owed, so even a wait of 0 ends (at two Words
+-- per start letter). A Stage's first Enemy (no wait) and an owed one are made
+-- alone and restart the wait from zero; any other spawn keeps the time beyond
+-- its wait.
 spawnDue :: Words -> GameState -> GameState
 spawnDue ws st
-  | st.sinceSpawn < wait = st
+  | st.phase /= Running = st
+  | lengthOver st = st { spawnOwed = False } -- a spawn owed at the end of the Stage is dropped with it
+  | not (canSpawn st) = st
+  | st.sinceSpawn < st.spawnWait = st
   | otherwise = case spawnOne ws st of
       Nothing -> st { spawnOwed = True }
       Just st'
-        | first || st.spawnOwed -> st' { sinceSpawn = 0, spawnOwed = False }
-        | otherwise -> spawnDue ws st' { sinceSpawn = st.sinceSpawn - wait }
-  where
-    first = st.nextEnemyId == 0
-    wait = nextWait st
-
--- | The time waited for the next spawn once a Tick has added @dt@ to it. If the
--- wait, as the settings in force give it, was over before this Tick, the answer
--- is the wait itself: the spawn is due and nothing is carried over to the one
--- after. With unchanged settings that happens only to the Round's first spawn
--- and to an owed one, which restart the wait from zero anyway, since any other
--- spawn is made as soon as its wait is over. It does happen after a change that
--- shortened the wait.
-waitedAfter :: Double -> GameState -> Double
-waitedAfter dt st
-  | st.sinceSpawn >= wait = wait
-  | otherwise = st.sinceSpawn + dt
-  where
-    wait = nextWait st
-
--- | The wait before the next spawn.
-nextWait :: GameState -> Double
-nextWait st
-  | st.nextEnemyId == 0 = 0
-  | otherwise = spawnInterval st.liveSettings (spawnedIn st (nextStage st) + 1)
-
--- | The Stage the next spawn belongs to: the current one, or the one after it
--- when the current one has had its Enemies and is not the last. Never an
--- earlier one.
-nextStage :: GameState -> Int
-nextStage st
-  | spawnedIn st stage >= cfg.enemiesPerStage && stage < cfg.lastStage = stage + 1
-  | otherwise = stage
-  where
-    cfg = st.liveSettings
-    stage = st.currentStage
-
--- | The interval rule: the wait before Enemy @k@ (from 1) of a Stage. The
--- Round's first Enemy does not wait for it.
-spawnInterval :: Settings -> Int -> Double
-spawnInterval cfg k
-  | n <= 1 = cfg.intervalStart
-  | otherwise = cfg.intervalStart + (cfg.intervalEnd - cfg.intervalStart) * (fromIntegral (min k n - 1) / fromIntegral (n - 1))
-  where
-    n = cfg.enemiesPerStage
-
--- | The letters of a Stage's Words: two more than its number.
-stageLetters :: Int -> Int
-stageLetters stage = stage + 2
+        | st.spawnOwed || st.spawnWait == 0 -> st' { sinceSpawn = 0, spawnOwed = False }
+        | otherwise -> spawnDue ws st' { sinceSpawn = st.sinceSpawn - st.spawnWait }
 
 -- | How far from the Player an Enemy appears (spec section 1 of the calmer
 -- view, ADR 0001), for a view aspect, the angle of its ray (radians,
 -- counter-clockwise from +x) and the length of its Word: the smallest distance
 -- on the ray at which both its square and its Word's text ('wordTextSize',
--- centred 'wordOffset' below it) are wholly outside the slide window, plus
--- @spawnRadius@. Touching the window's edge counts as outside.
+-- centred 'wordOffset' below it) are wholly outside the slide window.
+-- Touching the window's edge counts as outside.
 --
 -- The slide window is the default view (centred on the Player, @worldHeight@
 -- high) widened on each side by @cameraFollow@ times its half-width and
@@ -132,7 +74,6 @@ stageLetters stage = stage + 2
 spawnDistance :: Settings -> Double -> Double -> Int -> Double
 spawnDistance cfg aspect angle letters =
   max (clearOf 0 (enemySize, enemySize)) (clearOf (negate wordOffset) (wordTextSize letters))
-    + cfg.spawnRadius
   where
     halfH = (1 + cfg.cameraFollow) * cfg.worldHeight / 2
     halfW = halfH * aspect
@@ -146,13 +87,14 @@ spawnDistance cfg aspect angle letters =
         pastSide = (halfW + w / 2) / abs (cos angle)
         pastTopOrBottom = (halfH + h / 2 - (if up > 0 then dy else negate dy)) / abs up
 
--- | Draws a Word and an angle, adds the Enemy and advances the Stage counters.
+-- | Draws a Word and an angle, adds the Enemy, counts it in its Stage and sets
+-- the wait for the next.
 -- 'Nothing' when no Word can be drawn.
 spawnOne :: Words -> GameState -> Maybe GameState
 spawnOne ws st = do
   let cfg = st.liveSettings
-      stage = nextStage st
-      letters = stageLetters stage
+      stage = st.currentStage
+      letters = stageLettersAt cfg stage
       carried = map (.enemyWord) (sortOn (closestKey st) st.enemies)
       bag = IntMap.findWithDefault fullBag letters st.bags
   (word, bag', g1) <- drawWord ws letters carried bag (unRng st.rng)
@@ -165,16 +107,14 @@ spawnOne ws st = do
         , enemyWord = word
         , enemyStage = stage
         }
-      spawned = st
-        { enemies = st.enemies <> [enemy]
-        , spawnCounts = IntMap.insert stage (spawnedIn st stage + 1) st.spawnCounts
-        , nextEnemyId = st.nextEnemyId + 1
-        , currentStage = stage
-        , bags = IntMap.insert letters bag' st.bags
-        , rng = Rng g2
-        }
-  -- The Stage moves on with the spawn that fills it.
-  pure spawned { currentStage = nextStage spawned }
+  pure st
+    { enemies = st.enemies <> [enemy]
+    , spawnCounts = IntMap.insert stage (spawnedIn st stage + 1) st.spawnCounts
+    , nextEnemyId = st.nextEnemyId + 1
+    , spawnWait = waitAfter cfg stage (waveTimeAt cfg stage st.stageClock) (T.length word)
+    , bags = IntMap.insert letters bag' st.bags
+    , rng = Rng g2
+    }
 
 -- | Enemies spawned so far in a Stage.
 spawnedIn :: GameState -> Int -> Int

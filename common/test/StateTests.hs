@@ -1,4 +1,4 @@
-module StateTests (stateTests, testWords, runTicks, tinyCfg, handPlaced) where
+module StateTests (stateTests, testWords, runTicks, tinyCfg, quietStages, spawnEvery, handPlaced) where
 
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (nub, sort, sortOn)
@@ -6,9 +6,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Test.HUnit
 
-import Game.Layout (contactDistance)
 import Game.Save (emptySave)
-import Game.Settings (Settings (..), defaultSettings)
+import Game.Settings (Settings (..), defaultSettings, stageLettersAt)
 import Game.State
 import Game.Words (Words, mkWords)
 
@@ -25,20 +24,36 @@ testWords = mkWords
   <> lettered ['a' .. 'z'] ["aaa", "aab", "aba", "abb"]
   <> lettered ['a' .. 'h'] ["aaaa"] )
 
--- | Quick rules: 10 Enemies per Stage, intervals 2 s down to 1 s, Stages 1 to 2.
--- Lives and Grace are generous (100 Lives, 10 s) so a long scripted Round with
--- parked Enemies does not end before the test is done; the Hit tests set their own.
+-- | Quick rules: Stages that never end by themselves (a length of a day, so
+-- that a Round of a test is one Wave), every Enemy speed 1, and Lives and Grace
+-- generous (100 Lives, 10 s) so a long scripted Round with parked Enemies does
+-- not end before the test is done; the Hit tests set their own. The pace is the
+-- default's: a Stage 1 Enemy every two seconds or so.
 tinyCfg :: Settings
 tinyCfg = defaultSettings
-  { enemiesPerStage = 10, firstStage = 1, lastStage = 2
-  , intervalStart = 2, intervalEnd = 1, enemySpeed = 1
+  { stageLengths = replicate 18 86400, stageSpeeds = replicate 18 1
   , startingLives = 100, gracePeriod = 10 }
 
+-- | The paces of Rounds that spawn their Stage's first Enemy and, to all intents,
+-- no other: a wait of ten hours for a Word of three letters.
+quietStages :: [Double]
+quietStages = replicate 18 0.001
+
+-- | Rules with a steady spawn every x seconds after a Stage's first Enemy, in
+-- every Stage: no breather, the pace the same through the Waves, and each
+-- Stage's pace the one that makes its Words wait x.
+spawnEvery :: Double -> Settings -> Settings
+spawnEvery x cfg = cfg
+  { breather = 0, wavePaceStart = 100, wavePaceEnd = 100
+  , stagePaces = [ 12 * fromIntegral n / x | n <- cfg.stageWordLetters ] }
+
 -- | A Round with these hand-placed Enemies in place of its own. They stand for
--- Enemies already spawned, so the Round's first Enemy (due at once) is not
--- still to come, even with none of them: the next spawn waits its interval.
+-- Enemies already spawned, so the Stage's first Enemy (due at once) is not
+-- still to come, even with none of them: the next spawn waits for the pace.
 handPlaced :: [Enemy] -> GameState -> GameState
-handPlaced es st = st { enemies = es, nextEnemyId = max 1 (length es) }
+handPlaced es st = st
+  { enemies = es, nextEnemyId = max 1 (length es)
+  , spawnWait = 12 * 3 / paceInForce st.liveSettings st.currentStage 0 }
 
 -- | Start with a seed, then Ticks every dt seconds from t = 100 for n steps
 -- (the first Tick has dt 0).
@@ -58,6 +73,10 @@ ticksOf f n = map (Tick . f . fromIntegral) (enumFromTo 0 n)
 spawnTimes :: [GameState] -> [Int]
 spawnTimes sts = [ i | (i, (a, b)) <- zip [0 ..] (zip sts (drop 1 sts)), totalSpawned b > totalSpawned a ]
 
+-- | The Hit distance of the defaults, 0.6 + 0.5: the two squares touch.
+hit :: Double
+hit = defaultSettings.hitDistance
+
 near :: Double -> Double -> Double -> Bool
 near eps a b = abs (a - b) <= eps
 
@@ -67,7 +86,7 @@ assertNear msg eps expected actual =
 
 stateTests :: Test
 stateTests = TestLabel "state" $ TestList
-  [ startTests, tickTests, firstSpawnTests, rampTests, stageTests, spawnPlaceTests, movementTests, wordTests
+  [ startTests, tickTests, firstSpawnTests, stageTests, spawnPlaceTests, movementTests, wordTests
   , startLetterTests, owedTests, determinismTests ]
 
 startTests :: Test
@@ -77,7 +96,7 @@ startTests = TestLabel "start" $ TestList
       step tinyCfg testWords (Tick 5) initialState @?= initialState
 
   , "Start runs the Round: first Stage, empty field, counters 0, Player at the origin" ~: do
-      let st = step tinyCfg { firstStage = 3, lastStage = 3 } testWords (Start 42 emptySave) initialState
+      let st = step tinyCfg { startingStage = 3 } testWords (Start 42 emptySave) initialState
       st.phase @?= Running
       st.currentStage @?= 3
       st.enemies @?= []
@@ -86,8 +105,8 @@ startTests = TestLabel "start" $ TestList
       st.lastTime @?= Nothing
 
   , "the Settings handed to a step are in force from that input on, in a Round already started" ~: do
-      let cfgA = tinyCfg { enemySpeed = 4 }
-          cfgB = tinyCfg { enemySpeed = 0.2, maxTickDt = 0.5 }
+      let cfgA = tinyCfg { stageSpeeds = replicate 18 4 }
+          cfgB = tinyCfg { stageSpeeds = replicate 18 0.2, maxTickDt = 0.5 }
           st0 = step cfgA testWords (Start 1 emptySave) initialState
           st1 = foldl' (flip (step cfgB testWords)) st0 [Tick 0, Tick 0.1]
       st0.liveSettings @?= cfgA
@@ -96,12 +115,13 @@ startTests = TestLabel "start" $ TestList
   , "Start resets a Round in progress and keeps the view aspect" ~: do
       let mid = step tinyCfg testWords (Aspect 2) (runTicks tinyCfg testWords 1 0.05 400)
       assertBool "had Enemies" (not (null mid.enemies))
-      let again = step tinyCfg { firstStage = 2, lastStage = 2 } testWords (Start 2 emptySave) mid
+      let again = step tinyCfg { startingStage = 2 } testWords (Start 2 emptySave) mid
       again.enemies @?= []
       again.spawnCounts @?= IntMap.empty
       again.currentStage @?= 2
       again.nextEnemyId @?= 0
       again.sinceSpawn @?= 0
+      (again.stageClock, again.spawnWait) @?= (0, 0)
       again.spawnOwed @?= False
       again.lastTime @?= Nothing
       again.viewAspect @?= 2
@@ -136,9 +156,9 @@ tickTests = TestLabel "tick" $ TestList
         _ -> assertFailure "one Enemy"
   ]
 
--- | A spawn every second after the first, one Stage.
+-- | A spawn every second after the first, in a Stage that does not end.
 steadyCfg :: Settings
-steadyCfg = tinyCfg { firstStage = 1, lastStage = 1, intervalStart = 1, intervalEnd = 1, maxTickDt = 0.5 }
+steadyCfg = spawnEvery 1 tinyCfg { maxTickDt = 0.5 }
 
 -- | The states after each input.
 after :: Settings -> [Input] -> GameState -> [GameState]
@@ -158,7 +178,7 @@ angleOf st e = atan2 (e.enemyPos.vy - st.playerPos.vy) (e.enemyPos.vx - st.playe
 firstSpawnTests :: Test
 firstSpawnTests = TestLabel "first Enemy" $ TestList
   [ "Start itself spawns nothing; the first Tick spawns the first Enemy, whatever the interval" ~: do
-      let slow = tinyCfg { intervalStart = 10, intervalEnd = 10 }
+      let slow = spawnEvery 10 tinyCfg
           st0 = step slow testWords (Start 1 emptySave) initialState
       st0.enemies @?= []
       let st = step slow testWords (Tick 1000) st0
@@ -184,7 +204,7 @@ firstSpawnTests = TestLabel "first Enemy" $ TestList
   , "a Round started again, from one in progress or from Over, spawns its first Enemy at once, at the carried aspect" ~: do
       let cfg = steadyCfg { startingLives = 1 }
           running = last (after cfg [Aspect 0.5, Tick 100, Tick 100.125] (step cfg testWords (Start 1 emptySave) initialState))
-          over = step cfg testWords (Tick 100.25) running { enemies = [Enemy 0 (Vec2 contactDistance 0) "cat" 1] }
+          over = step cfg testWords (Tick 100.25) running { enemies = [Enemy 0 (Vec2 hit 0) "cat" 1] }
       over.phase @?= Over
       sequence_
         [ do
@@ -216,7 +236,7 @@ firstSpawnTests = TestLabel "first Enemy" $ TestList
       map totalSpawned sts @?= replicate 7 1 <> [2, 2]
 
   , "a first Enemy with no Word to draw is owed from the first Tick" ~: do
-      let cfg = tinyCfg { firstStage = 5, lastStage = 5 }
+      let cfg = tinyCfg { startingStage = 5 }
           st = step cfg testWords (Tick 100) (step cfg testWords (Start 1 emptySave) initialState)
       (st.enemies, st.spawnOwed) @?= ([], True)
   ]
@@ -291,13 +311,6 @@ spawnPlaceTests = TestLabel "spawn place" $ TestList
       -- a narrow view: the sides decide
       assertNear "1:2 up right, 8" 1e-9 ((9.625 + 2) * s2) (distanceAt defaultSettings 0.5 45 8)
 
-  , "spawnRadius is extra distance along the ray" ~:
-      sequence_
-        [ assertNear (show (radius, aspect, degrees, n)) 1e-9
-            (distanceAt defaultSettings aspect degrees n + radius)
-            (distanceAt defaultSettings { spawnRadius = radius } aspect degrees n)
-        | radius <- [0.25, 1, 5], aspect <- [0.46, 16 / 9, 32 / 9], degrees <- [0, 30, 90, 135, 200, 270, 315], n <- [3, 8] ]
-
   , "with cameraFollow 0 the window is the default view; a stronger follow moves the place out" ~: do
       let at f = distanceAt defaultSettings { cameraFollow = f } (16 / 9)
       assertNear "up" 1e-9 (17.5 + 1.8) (at 0 90 3)
@@ -309,7 +322,7 @@ spawnPlaceTests = TestLabel "spawn place" $ TestList
       sequence_
         [ do
             let ws = mkWords (lettered ['a' .. 'z'] [T.replicate (n - 1) "a"])
-                cfg = tinyCfg { firstStage = n - 2, lastStage = n - 2, intervalStart = 0.5, intervalEnd = 0.5, spawnRadius = radius }
+                cfg = spawnEvery 0.5 tinyCfg { startingStage = n - 2 }
                 st0 = (step cfg ws (Start 3 emptySave) (step cfg ws (Aspect aspect) initialState)) { playerPos = Vec2 5 (-3) }
                 sts = scanl (flip (step cfg ws)) st0 (ticksOf (\i -> 0.1 * i) 120)
                 new = [ (b, e) | (a, b) <- zip sts (drop 1 sts), e <- drop (length a.enemies) b.enemies ]
@@ -318,41 +331,18 @@ spawnPlaceTests = TestLabel "spawn place" $ TestList
               [ do
                   let rel = (e.enemyPos.vx - 5, e.enemyPos.vy + 3)
                       d = distanceToPlayer st e
-                      into = intoWindow cfg { spawnRadius = 0 } aspect (angleOf st e) n
                   T.length e.enemyWord @?= n
                   assertNear "distance" 1e-9 (spawnDistance cfg aspect (angleOf st e) n) d
-                  assertNear "the window is touched spawnRadius nearer" 1e-9 0 (into (d - radius))
+                  assertNear "the window is touched" 1e-9 0 (intoWindow cfg aspect (angleOf st e) n d)
                   assertBool "outside" (all ((<= 1e-9) . reachInto (slideWindow cfg aspect)) (rectsAt n rel))
               | (st, e) <- new ]
-        | n <- [3, 8], aspect <- [0.46, 16 / 9, 32 / 9], radius <- [0, 2] ]
-  ]
-
--- | Gaps (in ticks of 0.01 s) between spawns, per Enemy index.
-rampTests :: Test
-rampTests = TestLabel "ramp" $ TestList
-  [ "spawn interval formula: Enemy 1, mid and last of a Stage" ~: do
-      spawnInterval tinyCfg 1 @?= 2
-      assertNear "mid (6 of 10)" 1e-12 (2 - 5 / 9) (spawnInterval tinyCfg 6)
-      spawnInterval tinyCfg 10 @?= 1
-      spawnInterval tinyCfg 11 @?= 1
-      spawnInterval tinyCfg { enemiesPerStage = 10 } 5 @?= 2 - 4 / 9
-
-  , "the Round's spawns follow the ramp (Enemy 1 at once, Enemy 2 its interval later, up to intervalEnd before the last)" ~: do
-      let dt = 0.01
-          sts = trace tinyCfg { firstStage = 1, lastStage = 1 } testWords 3 dt 2000
-          ts = map fromIntegral (spawnTimes sts) :: [Double]
-          gaps = zipWith (-) ts (0 : ts)
-          expected = 0 : [ spawnInterval tinyCfg k | k <- [2 .. 10] ]
-      -- Tick 0 is the zeroth step; a spawn lands on the first tick at or after it is due.
-      assertBool ("at least 10 spawns, got " <> show (length ts)) (length ts >= 10)
-      sequence_ [ assertNear ("gap before Enemy " <> show k) 1.5 (e / dt) g
-                | (k, e, g) <- zip3 [1 :: Int ..] expected gaps ]
+        | n <- [3, 8], aspect <- [0.46, 16 / 9, 32 / 9] ]
   ]
 
 stageTests :: Test
 stageTests = TestLabel "stages" $ TestList
-  [ "a Stage's Words are two letters longer than its number" ~:
-      map stageLetters [1 .. 6] @?= [3 .. 8]
+  [ "in the Stage table the Words of Stages 1 to 6 have 3 to 8 letters, a Stage's own number plus 2" ~:
+      map (stageLettersAt defaultSettings) [1 .. 6] @?= [3 .. 8]
 
   , "in play, the Words of each of Stages 1 to 6 are its number plus 2 letters long" ~: do
       let (spawned, _) = climb 11
@@ -362,7 +352,7 @@ stageTests = TestLabel "stages" $ TestList
       sequence_
         [ do
             let (spawned, final) = climbWith longClimbWords seed
-            [ (w, s) | (_, w, s, _, _) <- spawned, T.length w /= stageLetters s ] @?= []
+            [ (w, s) | (_, w, s, _, _) <- spawned, T.length w /= stageLettersAt climbCfg s ] @?= []
             sort (nub [ T.length w | (_, w, _, _, _) <- spawned ]) @?= [3 .. 8]
             final.currentStage @?= 6
         | seed <- [1 .. 20] ]
@@ -373,71 +363,16 @@ stageTests = TestLabel "stages" $ TestList
   , "a spawn with no free Word of its Stage's length is owed, never given a longer one" ~:
       sequence_
         [ do
-            let own = lettered "ab" [T.replicate (stageLetters s - 1) "a"]
-                ws = mkWords (own <> lettered ['a' .. 'h'] [ T.replicate (n - 1) "b" | n <- [stageLetters s + 1 .. 14] ])
-                st = runTicks tinyCfg { firstStage = s, lastStage = s } ws 3 0.125 320
+            let n = stageLettersAt tinyCfg s
+                own = lettered "ab" [T.replicate (n - 1) "a"]
+                ws = mkWords (own <> lettered ['a' .. 'h'] [ T.replicate (m - 1) "b" | m <- [n + 1 .. 14] ])
+                st = runTicks (spawnEvery 0.5 tinyCfg { startingStage = s }) ws 3 0.125 320
             sort (map (.enemyWord) st.enemies) @?= own
             st.spawnOwed @?= True
         | s <- [1 .. 6] ]
 
-  , "Stage advances after enemiesPerStage spawns, not before" ~: do
-      let sts = trace tinyCfg testWords 5 0.02 3000
-          afterN n = [ st | st <- sts, totalSpawned st == n ]
-      case (afterN 9, afterN 10, afterN 11) of
-        (a : _, b : _, c : _) -> do
-          a.currentStage @?= 1
-          b.currentStage @?= 2
-          spawnedIn b 1 @?= 10
-          c.currentStage @?= 2
-          spawnedIn c 2 @?= 1
-          map (.enemyStage) c.enemies @?= replicate 10 1 <> [2]
-          map (T.length . (.enemyWord)) c.enemies @?= replicate 10 3 <> [4]
-        _ -> assertFailure "not enough spawns"
-
-  , "at the default settings the ramp spans 100 spawns: 2 s at the first, 0.7 s at the 100th, then Stage 2 starts again at 2 s" ~: do
-      let cfg = defaultSettings { startingLives = 100, gracePeriod = 10 }
-          -- No letter starts more than two Words on screen, so 100 Enemies
-          -- never fit: the field is emptied after every Tick (all Killed).
-          cleared st = st { enemies = [] }
-          sts = scanl (\st i -> step cfg testWords i (cleared st)) (step cfg testWords (Start 5 emptySave) initialState)
-            (ticksOf (\i -> 100 + 0.1 * i) 2500)
-          afterN n = [ st | st <- sts, totalSpawned st == n ]
-      assertNear "spawn 1" 1e-12 2 (spawnInterval defaultSettings 1)
-      assertNear "spawn 100" 1e-9 0.7 (spawnInterval defaultSettings 100)
-      assertNear "spawn 101 is the next Stage's first" 1e-12 2 (spawnInterval defaultSettings 1)
-      case (afterN 99, afterN 100, afterN 101) of
-        (a : _, b : _, c : _) -> do
-          a.currentStage @?= 1
-          b.currentStage @?= 2
-          spawnedIn b 1 @?= 100
-          c.currentStage @?= 2
-          spawnedIn c 2 @?= 1
-          map (.enemyStage) c.enemies @?= [2]
-        _ -> assertFailure "not enough spawns"
-
-  , "the ramp restarts at each Stage" ~: do
-      let sts = trace tinyCfg testWords 5 0.01 4000
-          ts = map fromIntegral (spawnTimes sts) :: [Double]
-          gaps = zipWith (-) ts (0 : ts)
-          stage2Gaps = take 10 (drop 10 gaps)
-      assertBool "20 spawns" (length gaps >= 20)
-      sequence_ [ assertNear ("Stage 2 gap " <> show k) 1.5 (spawnInterval tinyCfg k / 0.01) g
-                | (k, g) <- zip [1 ..] stage2Gaps ]
-
-  , "the last Stage is endless and holds at intervalEnd" ~: do
-      let cfg = tinyCfg { firstStage = 1, lastStage = 1 }
-          sts = trace cfg testWords 6 0.01 4000
-          ts = map fromIntegral (spawnTimes sts) :: [Double]
-          gaps = zipWith (-) ts (0 : ts)
-          lateGaps = take 10 (drop 10 gaps)
-      assertBool "20+ spawns" (length gaps >= 20)
-      mapM_ (assertNear "late gap = intervalEnd" 1.5 (1 / 0.01)) lateGaps
-      let final = last sts
-      final.currentStage @?= 1
-      assertBool "more than enemiesPerStage spawned in the last Stage" (spawnedIn final 1 > 10)
-
-  , "firstStage from the Settings is where the Round starts" ~: do
-      let st = runTicks tinyCfg { firstStage = 2, lastStage = 2 } testWords 1 0.05 400
+  , "startingStage from the Settings is where the Round starts" ~: do
+      let st = runTicks tinyCfg { startingStage = 2 } testWords 1 0.05 400
       assertBool "spawned" (not (null st.enemies))
       map (.enemyStage) st.enemies @?= map (const 2) st.enemies
   ]
@@ -445,15 +380,15 @@ stageTests = TestLabel "stages" $ TestList
 movementTests :: Test
 movementTests = TestLabel "movement" $ TestList
   [ "spawn angles vary" ~: do
-      let st = runTicks tinyCfg { firstStage = 1, lastStage = 1 } testWords 1 0.05 1000
+      let st = runTicks tinyCfg { startingStage = 1 } testWords 1 0.05 1000
           angles = [ atan2 e.enemyPos.vy e.enemyPos.vx | e <- st.enemies ]
       assertBool "ten Enemies or more" (length angles >= 10)
       assertBool "not all the same angle" (length (nub (map (\a -> round (a * 100) :: Int) angles)) > 5)
       assertBool "both signs of x and y appear" (any (\e -> e.enemyPos.vx > 0) st.enemies && any (\e -> e.enemyPos.vx < 0) st.enemies
         && any (\e -> e.enemyPos.vy > 0) st.enemies && any (\e -> e.enemyPos.vy < 0) st.enemies)
 
-  , "an Enemy moves toward the Player at enemySpeed units per second, along its ray" ~: do
-      let slow = tinyCfg { intervalStart = 10, intervalEnd = 10 }
+  , "an Enemy moves toward the Player at its Stage's speed in units per second, along its ray" ~: do
+      let slow = spawnEvery 10 tinyCfg
           st0 = handPlaced [Enemy 0 (Vec2 6 8) "cat" 1] (step slow testWords (Start 1 emptySave) initialState)
           st = foldl' (flip (step slow testWords)) st0 (ticksOf (\i -> i * 0.1) 20)
       case st.enemies of
@@ -462,16 +397,16 @@ movementTests = TestLabel "movement" $ TestList
           assertNear "same ray (x/y)" 1e-9 (6 / 8) (e.enemyPos.vx / e.enemyPos.vy)
         _ -> assertFailure "one Enemy"
 
-  , "an Enemy stops at contact distance and parks; the Player does not move" ~: do
-      let cfg = tinyCfg { intervalStart = 10, intervalEnd = 10, enemySpeed = 5 }
+  , "an Enemy stops at the Hit distance and parks; the Player does not move" ~: do
+      let cfg = spawnEvery 10 tinyCfg { stageSpeeds = replicate 18 5 }
           st0 = handPlaced [Enemy 0 (Vec2 6 8) "cat" 1] (step cfg testWords (Start 1 emptySave) initialState)
           ticks n = foldl' (flip (step cfg testWords)) st0 (ticksOf (\i -> i * 0.1) n)
           parked = ticks 40
           later = ticks 80
-      assertNear "contact distance is 0.6 + 0.5" 1e-12 1.1 contactDistance
+      assertNear "the Hit distance is 0.6 + 0.5" 1e-12 1.1 hit
       case (parked.enemies, later.enemies) of
         ([e], [l]) -> do
-          assertNear "contact distance" 1e-9 contactDistance (distanceToPlayer parked e)
+          assertNear "Hit distance" 1e-9 hit (distanceToPlayer parked e)
           assertNear "x unchanged" 1e-9 e.enemyPos.vx l.enemyPos.vx
           assertNear "y unchanged" 1e-9 e.enemyPos.vy l.enemyPos.vy
         _ -> assertFailure "one Enemy"
@@ -479,11 +414,11 @@ movementTests = TestLabel "movement" $ TestList
       later.playerPos @?= Vec2 0 0
 
   , "an Enemy does not overshoot in the Tick that reaches contact" ~: do
-      let cfg = tinyCfg { intervalStart = 10, intervalEnd = 10, enemySpeed = 5, maxTickDt = 0.5 }
+      let cfg = spawnEvery 10 tinyCfg { stageSpeeds = replicate 18 5, maxTickDt = 0.5 }
           st0 = handPlaced [Enemy 0 (Vec2 1.5 0) "cat" 1] (step cfg testWords (Start 1 emptySave) initialState)
           st = foldl' (flip (step cfg testWords)) st0 [Tick 0, Tick 0.5]
       case st.enemies of
-        [e] -> assertNear "x" 1e-9 contactDistance e.enemyPos.vx
+        [e] -> assertNear "x" 1e-9 hit e.enemyPos.vx
         _ -> assertFailure "one Enemy"
   ]
 
@@ -500,7 +435,7 @@ wordTests = TestLabel "words in play" $ TestList
       mapM_ (\e -> T.length e.enemyWord @?= e.enemyStage + 2) st.enemies
 
   , "a bucket smaller than the Enemies needed owes the spawn: never a duplicate, never a crash" ~: do
-      let cfg = tinyCfg { firstStage = 3, lastStage = 3, intervalStart = 0.5, intervalEnd = 0.5 }
+      let cfg = spawnEvery 0.5 tinyCfg { startingStage = 3 }
           sts = trace cfg testWords 3 0.05 2000
           final = last sts
       length final.enemies @?= 8 -- the 8 five-letter Words
@@ -509,7 +444,7 @@ wordTests = TestLabel "words in play" $ TestList
       final.spawnOwed @?= True
 
   , "a Stage with no Words spawns nothing and does not crash" ~: do
-      let cfg = tinyCfg { firstStage = 5, lastStage = 5 }
+      let cfg = tinyCfg { startingStage = 5 }
           final = runTicks cfg testWords 3 0.05 600
       final.enemies @?= []
       final.phase @?= Running
@@ -530,7 +465,7 @@ wordTests = TestLabel "words in play" $ TestList
 
   , "a Word freed from the screen is drawn again once its letter goes back into the bag" ~: do
       -- all 8 Words used; remove one Enemy; the next spawn must be that Word
-      let cfg = tinyCfg { firstStage = 3, lastStage = 3, intervalStart = 0.5, intervalEnd = 0.5 }
+      let cfg = spawnEvery 0.5 tinyCfg { startingStage = 3 }
           full = runTicks cfg testWords 3 0.05 2000
           freed = case full.enemies of
             e : rest -> (e.enemyWord, full { enemies = rest })
@@ -551,9 +486,9 @@ abcWords = mkWords
   ( ["ant", "apt", "arm", "ash", "bat", "bed", "bee", "bud", "cab", "cat", "cow", "cub"]
   <> ["axle", "bear", "cart", "door"] )
 
--- | One Stage, a spawn every second.
+-- | A spawn every second, in a Stage that does not end.
 ruleCfg :: Settings
-ruleCfg = tinyCfg { firstStage = 1, lastStage = 1, intervalStart = 1, intervalEnd = 1 }
+ruleCfg = spawnEvery 1 tinyCfg
 
 -- | An Enemy at a distance to the right of the Player.
 enemyOn :: Int -> Double -> Text -> Enemy
@@ -563,7 +498,7 @@ enemyOn i d w = Enemy i (Vec2 d 0) w (T.length w - 2)
 -- time 100.
 dueWith :: Seed -> [Enemy] -> GameState
 dueWith seed es = (step ruleCfg abcWords (Start seed emptySave) initialState)
-  { enemies = es, nextEnemyId = 100, lastTime = Just 100, sinceSpawn = 1 }
+  { enemies = es, nextEnemyId = 100, lastTime = Just 100, sinceSpawn = 1, spawnWait = 1 }
 
 -- | The start letter of the Word spawned by a Tick ('Nothing': no spawn).
 spawnedLetter :: Double -> GameState -> Maybe Char
@@ -623,7 +558,7 @@ startLetterTests = TestLabel "start letters" $ TestList
 
   , "the distance is the one at the spawn, after the Tick's movement" ~: do
       -- Enemy 2 is parked; Enemy 1 reaches contact in this Tick, so they tie
-      let es = [ enemyOn 0 20 "ant", enemyOn 1 1.15 "bee", enemyOn 2 contactDistance "cat" ]
+      let es = [ enemyOn 0 20 "ant", enemyOn 1 1.15 "bee", enemyOn 2 hit "cat" ]
           due seed = (dueWith seed es) { sinceSpawn = 0.9375 }
       nub [ spawnedLetter 100.0625 (due seed) | seed <- [1 .. 30] ] @?= [Just 'b']
 
@@ -654,7 +589,7 @@ startLetterTests = TestLabel "start letters" $ TestList
         [ do
             let ws = mkWords (lettered "abcdefgh" ["aa", "bb", "cc"])
                 -- standing Enemies: how close each is stays as it spawned
-                cfg = tinyCfg { firstStage = 1, lastStage = 1, enemiesPerStage = 200, intervalStart = 0.5, intervalEnd = 0.5, enemySpeed = 0 }
+                cfg = spawnEvery 0.5 tinyCfg { stageSpeeds = replicate 18 0 }
                 st = runTicks cfg ws seed 0.05 600
                 (once, again) = splitAt 8 (firstLetters st)
                 closestFirst = sortOn (\e -> (distanceKey st e, e.enemyId)) (take 8 st.enemies)
@@ -667,11 +602,11 @@ startLetterTests = TestLabel "start letters" $ TestList
       sequence_
         [ do
             let ws = mkWords (lettered "abcdefgh" ["aa", "bb"])
-                cfg = tinyCfg { firstStage = 1, lastStage = 1, enemiesPerStage = 200, intervalStart = 5, intervalEnd = 5, enemySpeed = 5 }
+                cfg = spawnEvery 5 tinyCfg { stageSpeeds = replicate 18 5 }
                 st = runTicks cfg ws seed 0.1 1000
                 (once, again) = splitAt 8 (firstLetters st)
             length st.enemies @?= 16
-            assertBool "the first eight are parked" (all (\e -> distanceToPlayer st e < contactDistance + 1e-6) (take 8 st.enemies))
+            assertBool "the first eight are parked" (all (\e -> distanceToPlayer st e < hit + 1e-6) (take 8 st.enemies))
             again @?= once
         | seed <- [1 .. 5] ]
 
@@ -701,7 +636,7 @@ startLetterTests = TestLabel "start letters" $ TestList
       -- Ten letters, six on screen after each Kill: four are free, one of them
       -- just freed. A pick that favoured passed-over Words would mostly take it.
       let ws = mkWords (lettered ['a' .. 'j'] [ T.pack [x, y] | x <- "abc", y <- "abc" ])
-          cfg = ruleCfg { enemiesPerStage = 1000 }
+          cfg = ruleCfg
           spawnOne i st = step cfg ws (Tick (100 + fromIntegral i)) st { sinceSpawn = 1 }
           play seed = go (1 :: Int) (step cfg ws (Start seed emptySave) initialState)
           go i st
@@ -740,7 +675,8 @@ unevenList = concat
   , lettered "a" ["aaa"], lettered "d" ["aaa", "bbb"], lettered "f" ["aaa", "bbb"]
   , lettered "g" ["aaa"] ]
 
--- | A Round of two Stages with a Kill every few Ticks, checking every Tick
+-- | A Round of two Stages (30 s each, the field drained between them by the
+-- Kills) with a Kill every few Ticks, checking every Tick
 -- against the rule as the spec words it. Gives the breaches, and how many
 -- spawns took an Available Letter, how many repeated one and how many Ticks
 -- ended with a spawn owed.
@@ -748,9 +684,9 @@ checkRound :: Seed -> ([String], (Int, Int, Int))
 checkRound seed = go (0 :: Int) (step cfg ws (Start seed emptySave) initialState) [] (0, 0, 0)
   where
     ws = mkWords unevenList
-    cfg = tinyCfg { firstStage = 1, lastStage = 2, enemiesPerStage = 40, intervalStart = 0.5, intervalEnd = 0.5, enemySpeed = 3 }
+    cfg = spawnEvery 0.5 tinyCfg { stageLengths = replicate 18 30, stageSpeeds = replicate 18 3 }
     go i st bad tally@(a, r, o)
-      | i > 1500 = (bad, tally)
+      | i > 640 = (bad, tally)
       | otherwise =
           let ticked = step cfg ws (Tick (100 + 0.125 * fromIntegral i)) st
               new = drop (length st.enemies) ticked.enemies
@@ -758,7 +694,7 @@ checkRound seed = go (0 :: Int) (step cfg ws (Start seed emptySave) initialState
               others = take (length st.enemies) ticked.enemies
               used = map (T.head . (.enemyWord)) others
               words' = map (.enemyWord) others
-              stageList = [ w | w <- unevenList, T.length w == st.currentStage + 2 ]
+              stageList = [ w | w <- unevenList, T.length w == ticked.currentStage + 2 ]
               hasWordOffScreen c = any (\w -> T.head w == c && w `notElem` words') stageList
               available = [ c | c <- nub (map T.head stageList), c `notElem` used ]
               repeats = [ T.head e.enemyWord
@@ -784,9 +720,9 @@ checkRound seed = go (0 :: Int) (step cfg ws (Start seed emptySave) initialState
               held = [ b | not (screenHolds killed), b <- breach "three Words of a letter, or equal Words" ]
           in go (i + 1) killed (bad <> bad' <> held) tally'
 
--- | Six Enemies fill the letters a, b and c; Stages of seven.
+-- | Six Enemies fill the letters a, b and c.
 owedCfg :: Settings
-owedCfg = tinyCfg { firstStage = 1, lastStage = 2, enemiesPerStage = 7, intervalStart = 1, intervalEnd = 1, maxTickDt = 0.5 }
+owedCfg = spawnEvery 1 tinyCfg { maxTickDt = 0.5 }
 
 -- | A Round that has had a spawn owed for a long time, and its last Tick time.
 blocked :: (GameState, Double)
@@ -819,13 +755,13 @@ owedTests = TestLabel "owed spawns" $ TestList
       totalSpawned next @?= 7
       next.spawnOwed @?= False
       next.sinceSpawn @?= 0
-      (next.currentStage, spawnedIn next 1) @?= (2, 7)
+      (next.currentStage, spawnedIn next 1) @?= (1, 7)
 
   , "only one spawn is owed: the next comes a full interval after it, not in a burst" ~: do
       let (st, t) = blocked
           freed = foldl' (flip (killClosest owedCfg abcWords)) st ("abc" :: String)
-          -- 24 Ticks: the third spawn ends Stage 1, and a fourth would be due on
-          -- the 25th with Stage 2's letter d free
+          -- 24 Ticks: the third spawn fills the letters, and a fourth would be
+          -- due on the 25th
           sts = freed : tickOn t 24 freed
           totals = map totalSpawned sts
           spawnTicks = [ i | (i, a, b) <- zip3 [1 :: Int ..] totals (drop 1 totals), b > a ]
@@ -850,7 +786,7 @@ determinismTests = TestLabel "determinism" $ TestList
       trace tinyCfg testWords 77 0.05 1500 @?= trace tinyCfg testWords 77 0.05 1500
 
   , "a seed gives a fixed sequence of Words, with Kills freeing letters on the way" ~: do
-      let cfg = ruleCfg { intervalStart = 0.5, intervalEnd = 0.5 }
+      let cfg = spawnEvery 0.5 ruleCfg
           play seed = go (0 :: Int) (step cfg abcWords (Start seed emptySave) initialState)
           go i st
             | i > 800 = []
@@ -873,49 +809,61 @@ determinismTests = TestLabel "determinism" $ TestList
       map fst spawned @?= map fst recorded
       sequence_ [ assertNear ("angle of " <> T.unpack w) 1e-9 x y | ((w, x), (_, y)) <- zip recorded spawned ]
 
-  , "a seed gives this Round across the Stages (Ticks, Words and Stages recorded before the Stages took their name; places re-recorded for the 35-unit view and the 8 by 16 text)" ~: do
+  , "a seed gives this Round across the Stages (recorded for the paced Stages of ticket 10; earlier recordings were of the Tier ramp)" ~: do
       let (spawned, final) = climb 11
           -- Tick, Word, Stage and place of each spawn
           recordedSpawns =
             [ (0, "fbb", 1, -34.72222222222222, -19.695312281356603)
-            , (17, "aaa", 1, -12.60255185833995, -19.75)
-            , (31, "cbb", 1, 34.97222222222222, -12.07763776269337)
-            , (41, "dbb", 1, 18.935329926076403, 21.05)
-            , (48, "baa", 1, -34.97222222222222, -9.543954319862712)
-            , (68, "gaac", 2, -14.81894611894742, 21.05)
-            , (85, "haac", 2, -0.9818921683836315, 21.05)
-            , (98, "abbb", 2, -6.047940724809795, 21.05)
-            , (108, "eaac", 2, 6.138573615327304, -19.75)
-            , (115, "caaa", 2, -35.22222222222222, 15.800079137041674)
-            , (135, "baaac", 3, -1.2200496001735741, -19.75)
-            , (152, "faaaa", 3, -8.928911367672443e-2, 21.05)
-            , (166, "daaaa", 3, 1.0712303837830069e-2, -19.75)
-            , (176, "gbbbb", 3, -35.47222222222222, 13.031729472739848)
-            , (183, "ebbbb", 3, -12.376869207118528, -19.75)
-            , (203, "hbbbbb", 4, -20.12309450391244, -19.75)
-            , (220, "aaaaac", 4, -34.66169538110514, -19.75)
-            , (233, "baaaac", 4, -35.72222222222222, 0.36187189935926795)
-            , (243, "caaaaa", 4, -6.662504479765228, -19.75)
-            , (250, "faaaac", 4, -9.0332169033452, -19.75)
-            , (270, "dbbbbbb", 5, -16.830425099540665, -19.75)
-            , (287, "gaaaaac", 5, 35.97222222222222, 1.641921323969608)
-            , (301, "eaaaaaa", 5, -5.829660354905517, 21.05)
-            , (311, "caaaaaa", 5, 16.369124066593866, 21.05)
-            , (318, "faaaaac", 5, -35.97222222222222, 17.130516450623738)
-            , (338, "hbbbbbbb", 6, 36.22222222222222, -5.1523504864545)
-            , (355, "aaaaaaaa", 6, 7.073567618248422, -19.75)
+            , (4, "aaa", 1, -12.60255185833995, -19.75)
+            , (7, "cbb", 1, 34.97222222222222, -12.07763776269337)
+            , (11, "eac", 1, 18.935329926076403, 21.05)
+            , (19, "bbb", 1, -34.97222222222222, -9.543954319862712)
+            , (22, "gaa", 1, -14.81894611894742, 21.05)
+            , (26, "hac", 1, -34.97222222222222, -5.805803420697499)
+            , (29, "bac", 1, 34.97222222222222, -16.081194560326235)
+            , (37, "aac", 1, -0.9818921683836315, 21.05)
+            , (40, "caa", 1, -6.047940724809795, 21.05)
+            , (43, "gbb", 1, 6.138573615327304, -19.75)
+            , (46, "dac", 1, -34.97222222222222, 15.687933464933332)
+            , (49, "haa", 1, 15.88976534915088, 21.05)
+            , (60, "hbbb", 2, 13.148864039439424, -19.75)
+            , (65, "faac", 2, -35.22222222222222, -14.794420838317766)
+            , (70, "bbbb", 2, -12.376869207118528, -19.75)
+            , (79, "dbbb", 2, -20.12309450391244, -19.75)
+            , (83, "gbbb", 2, -34.66169538110514, -19.75)
+            , (88, "haaa", 2, 35.22222222222222, 11.964294624087916)
+            , (97, "faaa", 2, -18.776284912874516, 21.05)
+            , (101, "fbbb", 2, -22.581086260890597, 21.05)
+            , (105, "ebbb", 2, 35.22222222222222, 3.9573930567539013)
+            , (109, "abbb", 2, 25.347833219424142, -19.750000000000004)
+            , (120, "eaaac", 3, 35.47222222222222, 1.6190992515128877)
+            , (126, "aaaaa", 3, -5.829660354905517, 21.05)
+            , (132, "fbbbb", 3, 35.09787335839626, -18.45)
+            , (142, "gaaaa", 3, 4.297601790314654, -19.75)
+            , (148, "eaaaa", 3, 5.22465269198708, -19.75)
+            , (158, "daaac", 3, -35.47222222222222, 16.892408886059084)
+            , (163, "baaac", 3, -35.47222222222222, -14.202912948702217)
+            , (168, "faaac", 3, 2.499663774770169, 21.05)
+            , (180, "ebbbbb", 4, -19.07014191349584, -19.75)
+            , (187, "haaaac", 4, 5.685501203781329, 21.05)
+            , (199, "bbbbbb", 4, 3.0671431155873483, -19.75)
+            , (206, "baaaac", 4, -8.228702935825362, 21.05)
+            , (217, "faaaaa", 4, 4.174654013737832, 21.05)
+            , (223, "caaaaa", 4, -16.611267599999124, 21.05)
+            , (229, "hbbbbb", 4, 2.6261080509210233, -19.75)
+            , (240, "abbbbbb", 5, -35.97222222222222, 16.643222203595926)
+            , (249, "eaaaaac", 5, -5.279100021458671, -19.75)
+            , (261, "haaaaac", 5, -3.758773166191849, 21.05)
+            , (269, "cbbbbbb", 5, -27.692223884132552, 21.05)
+            , (281, "faaaaaa", 5, -27.48433603939711, -19.75)
+            , (289, "gaaaaac", 5, -35.97222222222222, -15.628288775075188)
+            , (300, "ebbbbbbb", 6, 36.22222222222222, 12.143333777294606)
+            , (310, "caaaaaaa", 6, 4.394702825440024, -19.75)
             ]
           -- id and place of each Enemy left at the end
           recordedLeft =
-            [ (18, -2.922666891388743, -8.663809725042258)
-            , (19, -4.4579134218495104, -9.746670651617272)
-            , (20, -10.99295060093284, -12.899898433008069)
-            , (21, 28.67981472675211, 1.309065619478507)
-            , (22, -4.254965991701436, 15.364022717026195)
-            , (23, 13.361169797113769, 17.181898254606427)
-            , (24, -32.180244331383484, 15.324719209682513)
-            , (25, 34.044146400471234, -4.842534872412784)
-            , (26, 6.904976812637228, -19.279280189217225)
+            [ (44, 34.515573784633226, 11.571187720352048)
+            , (45, 4.248089939386638, -19.09111483425175)
             ]
           steps = map (\(i, w, s, _, _) -> (i, w, s))
       steps spawned @?= steps recordedSpawns
@@ -931,7 +879,7 @@ determinismTests = TestLabel "determinism" $ TestList
             assertNear ("y of Enemy " <> show i) 1e-9 y e.enemyPos.vy
         | ((i, x, y), e) <- zip recordedLeft final.enemies ]
       -- the Stage reached, Kills, Points and Lives
-      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 18, 27, 100)
+      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 44, 124, 100)
 
   , "another seed gives another game" ~: do
       let a = runTicks tinyCfg testWords 1 0.05 1500
@@ -954,14 +902,15 @@ climbList lengths = concat
   [ lettered ['a' .. 'h'] [ T.replicate (n - 1) "a", T.replicate (n - 1) "b", T.snoc (T.replicate (n - 2) "a") 'c' ]
   | n <- lengths ]
 
--- | The default rules with 5 Enemies in each of the six Stages, and Lives and
--- Grace to outlast the Round.
+-- | The default Stage table with Stages of 5 s (two breathers of 0.5 s and 90
+-- words a minute), and Lives and Grace to outlast the Round.
 climbCfg :: Settings
 climbCfg = defaultSettings
-  { enemiesPerStage = 5, firstStage = 1, lastStage = 6, startingLives = 100, gracePeriod = 10 }
+  { stageLengths = replicate 18 5, breather = 0.5, stagePaces = replicate 18 90
+  , startingLives = 100, gracePeriod = 10 }
 
--- | 45 s of a Round that Kills its oldest Enemy every 2.5 s: every spawn (Tick
--- number, Word, Stage and place), and the state at the end.
+-- | 40 s of a Round that Kills every Enemy on screen every 2.5 s: every spawn
+-- (Tick number, Word, Stage and place), and the state at the end.
 climb :: Seed -> ([(Int, Text, Int, Double, Double)], GameState)
 climb = climbWith climbWords
 
@@ -971,13 +920,14 @@ climbWith ws seed = go 0 (step climbCfg ws (Start seed emptySave) initialState)
   where
     go :: Int -> GameState -> ([(Int, Text, Int, Double, Double)], GameState)
     go i st
-      | i > 360 = ([], st)
+      | i > 316 = ([], st)
       | otherwise =
           let ticked = step climbCfg ws (Tick (100 + 0.125 * fromIntegral i)) st
               new = [ (i, e.enemyWord, e.enemyStage, e.enemyPos.vx, e.enemyPos.vy)
                     | e <- drop (length st.enemies) ticked.enemies ]
-              next = case ticked.enemies of
-                e : _ | i `mod` 20 == 19 -> killClosest climbCfg ws (T.head e.enemyWord) ticked
-                _ -> ticked
+              next = if i `mod` 20 == 19 then killAll ticked else ticked
               (later, end) = go (i + 1) next
           in (new <> later, end)
+    killAll st = foldl' (\s _ -> case s.enemies of
+                            e : _ -> killClosest climbCfg ws (T.head e.enemyWord) s
+                            [] -> s) st [1 .. 40 :: Int]

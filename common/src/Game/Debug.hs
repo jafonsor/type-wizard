@@ -47,7 +47,9 @@ stateSummary st = object
   , "graceRemaining" .= graceRemaining st
   , "paused" .= st.paused
   , "panelOpen" .= st.panelOpen
+  , "stageClock" .= st.stageClock
   , "sinceSpawn" .= st.sinceSpawn
+  , "spawnWait" .= st.spawnWait
   , "windowFocused" .= st.windowFocused
   , "roundTime" .= st.roundTime
   , "lastTime" .= st.lastTime
@@ -100,7 +102,8 @@ resultSummary :: RoundResult -> Value
 resultSummary r = object
   [ "points" .= r.resPoints, "wpm" .= r.resWpm
   , "accuracy" .= r.resAccuracy, "kills" .= r.resKills
-  , "longestStreak" .= r.resLongestStreak, "streak" .= r.resStreak ]
+  , "longestStreak" .= r.resLongestStreak, "streak" .= r.resStreak
+  , "won" .= r.resWon, "stage" .= r.resStage ]
 
 -- | The summary as JSON text.
 stateSummaryText :: GameState -> Text

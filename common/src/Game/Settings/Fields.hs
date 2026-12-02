@@ -18,10 +18,10 @@ import Data.Char (isHexDigit)
 import Data.Text (Text)
 import Data.Text qualified as T
 
-import Game.Settings.Record (Settings (..))
+import Game.Settings.Record (Settings (..), stageCount, stageKey)
 
 -- | The reset groups, in page order.
-data Group = Rules | Spawning | Camera | Animation | Timing | Colours
+data Group = Rules | Spawning | Stages | Camera | Animation | Timing | Colours | Testing
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 groups :: [Group]
@@ -31,10 +31,12 @@ groupLabel :: Group -> Text
 groupLabel = \case
   Rules -> "Rules"
   Spawning -> "Spawning"
+  Stages -> "Stages"
   Camera -> "Camera"
   Animation -> "Animation"
   Timing -> "Timing"
   Colours -> "Colours"
+  Testing -> "Testing shortcuts"
 
 data Field = Field
   { fieldKey :: Text -- ^ the JSON key
@@ -44,6 +46,9 @@ data Field = Field
     -- it says what the code does with the value, so it changes with that code
   , fieldGroup :: Group
   , fieldSpec :: Spec
+  , fieldInDefaultsFile :: Bool
+    -- ^ whether the defaults file has it (a testing shortcut is kept out, so
+    -- that the deployed game cannot use it)
   }
 
 data Spec = Num NumSpec | Colour ColourSpec
@@ -86,33 +91,25 @@ fieldTable defaults =
   , real "gracePeriod" "Grace Period (s)"
       "How long the Player is safe after a Hit; an Enemy still touching the Player when this ends Hits again."
       Rules (.gracePeriod) (\v s -> s {gracePeriod = v}) (const 0) (const 3600)
-  , whole "enemiesPerStage" "Enemies per Stage"
-      "How many Enemies each Stage has before the next starts (the Last Stage never ends); the spawn interval changes over them."
-      Rules (.enemiesPerStage) (\v s -> s {enemiesPerStage = v}) (const 1) (const 100000)
-  , whole "firstStage" "First Stage"
-      "The Stage a Round starts at, with Words 2 letters longer than its number; raising it above the Last Stage raises that too."
-      Rules (.firstStage) (\v s -> s {firstStage = v}) (const 1) (const 6)
-  , whole "lastStage" "Last Stage"
-      "The Stage a Round climbs no further than (it never goes back down); it cannot be lower than the First Stage."
-      Rules (.lastStage) (\v s -> s {lastStage = v}) (fromIntegral . (.firstStage)) (const 6)
   , whole "streakGroupSize" "Streak group size"
       "How many Kills without a Typo fill the Streak Meter and add 1 to the Bonus; lower means more Points."
       Rules (.streakGroupSize) (\v s -> s {streakGroupSize = v}) (const 1) (const 10000)
 
-  , real "intervalStart" "Spawn interval at start (s)"
-      "Seconds between Enemies as each Stage begins (a Round's first appears at once); lower is more crowded."
-      Spawning (.intervalStart) (\v s -> s {intervalStart = v}) (const 0) (const 3600)
-  , real "intervalEnd" "Spawn interval at end (s)"
-      "Seconds between Enemies by the end of each Stage, kept from then on in the Last Stage; lower is more crowded."
-      Spawning (.intervalEnd) (\v s -> s {intervalEnd = v}) (const 0) (const 3600)
-  , real "spawnRadius" "Extra spawn distance (units)"
-      "Extra distance added to where Enemies appear off screen; higher means they take longer to show up and arrive."
-      Spawning (.spawnRadius) (\v s -> s {spawnRadius = v}) (const 0) (const 100)
-  , real "enemySpeed" "Enemy speed (units/s)"
-      "How fast Enemies move towards the Player; higher leaves less time to type their Words."
-      Spawning (.enemySpeed) (\v s -> s {enemySpeed = v}) (const 0.01) (const 100)
+  , real "breather" "Breather (s)"
+      "The pause between two Waves, in which nothing spawns; too long for a Stage, it shrinks to leave a second of Waves."
+      Spawning (.breather) (\v s -> s {breather = v}) (const 0) (const 60)
+  , real "wavePaceStart" "Wave pace at the start (%)"
+      "The pace at the start of a Stage's Waves, in percent of the Stage's pace; the pace changes evenly from it to the end one."
+      Spawning (.wavePaceStart) (\v s -> s {wavePaceStart = v}) (const 1) (const 1000)
+  , real "wavePaceEnd" "Wave pace at the end (%)"
+      "The pace at the end of a Stage's Waves, in percent of the Stage's pace; the pace rises evenly to it from the start one."
+      Spawning (.wavePaceEnd) (\v s -> s {wavePaceEnd = v}) (const 1) (const 1000)
+  , real "hitDistance" "Hit distance (units)"
+      "How close an ordinary Enemy comes to the Player, centre to centre, before it stops and Hits."
+      Spawning (.hitDistance) (\v s -> s {hitDistance = v}) (const 0.1) (const 2)
 
-  , real "worldHeight" "World height (units)"
+  ] <> stageFields <>
+  [ real "worldHeight" "World height (units)"
       "How many units the field shows from top to bottom (the HUD keeps its size); higher zooms out and makes Words smaller."
       Camera (.worldHeight) (\v s -> s {worldHeight = v}) (const 4) (const 200)
   , real "cameraTimeConstant" "Camera time constant (s)"
@@ -163,23 +160,23 @@ fieldTable defaults =
       "The most time the Round can advance in one screen update; a longer gap slows play, and higher allows bigger jumps."
       Timing (.maxTickDt) (\v s -> s {maxTickDt = v}) (const 0.001) (const 10)
 
-  , colour "stage1Colour" "Stage 1"
-      "The colour of the squares of Enemies in Stage 1, whose Words have 3 letters."
+  , colour "stage1Colour" "Stages 1 to 3"
+      "The colour of the squares of Enemies in Stages 1 to 3."
       (.stage1Colour) (\v s -> s {stage1Colour = v})
-  , colour "stage2Colour" "Stage 2"
-      "The colour of the squares of Enemies in Stage 2, whose Words have 4 letters."
+  , colour "stage2Colour" "Stages 4 to 6"
+      "The colour of the squares of Enemies in Stages 4 to 6."
       (.stage2Colour) (\v s -> s {stage2Colour = v})
-  , colour "stage3Colour" "Stage 3"
-      "The colour of the squares of Enemies in Stage 3, whose Words have 5 letters."
+  , colour "stage3Colour" "Stages 7 to 9"
+      "The colour of the squares of Enemies in Stages 7 to 9."
       (.stage3Colour) (\v s -> s {stage3Colour = v})
-  , colour "stage4Colour" "Stage 4"
-      "The colour of the squares of Enemies in Stage 4, whose Words have 6 letters."
+  , colour "stage4Colour" "Stages 10 to 12"
+      "The colour of the squares of Enemies in Stages 10 to 12."
       (.stage4Colour) (\v s -> s {stage4Colour = v})
-  , colour "stage5Colour" "Stage 5"
-      "The colour of the squares of Enemies in Stage 5, whose Words have 7 letters."
+  , colour "stage5Colour" "Stages 13 to 15"
+      "The colour of the squares of Enemies in Stages 13 to 15."
       (.stage5Colour) (\v s -> s {stage5Colour = v})
-  , colour "stage6Colour" "Stage 6"
-      "The colour of the squares of Enemies in Stage 6, whose Words have 8 letters."
+  , colour "stage6Colour" "Stages 16 to 18"
+      "The colour of the squares of Enemies in Stages 16 to 18."
       (.stage6Colour) (\v s -> s {stage6Colour = v})
   , colour "playerColour" "Player"
       "The colour of the Player's square."
@@ -208,19 +205,53 @@ fieldTable defaults =
   , colour "shotEndColour" "Shot ramp end"
       "The colour the Shot, Plus Signs, Streak Meter and +N Bonus reach once one Streak has filled the Meter 10 times."
       (.shotEndColour) (\v s -> s {shotEndColour = v})
+
+  , (whole "startingStage" "Starting Stage"
+      "The Stage a Round starts at, to try a late one; it is kept out of the defaults file."
+      Testing (.startingStage) (\v s -> s {startingStage = v}) (const 1) (const (fromIntegral stageCount)))
+      {fieldInDefaultsFile = False}
   ]
   where
+    -- The Stage table, row by row: a column's cells all have its description
+    -- (ADR 0005), and each cell its own place in the column's list.
+    stageFields =
+      [ f
+      | n <- [1 .. stageCount]
+      , f <-
+          [ real (stageKey n "Pace") ("Stage " <> tshow n <> " pace (wpm)")
+              "The words a minute the Stage's Enemies come at, averaged over its length (5 characters a word); higher is more crowded."
+              Stages ((.stagePaces) `cell` n) (\v s -> s {stagePaces = setAt n v s.stagePaces})
+              (const 1) (const 2000)
+          , real (stageKey n "Length") ("Stage " <> tshow n <> " length (s)")
+              "How long the Stage's three Waves and the pauses between them last together; it ends after that, once the field is empty."
+              Stages ((.stageLengths) `cell` n) (\v s -> s {stageLengths = setAt n v s.stageLengths})
+              (const 1) (const 3600)
+          , whole (stageKey n "Letters") ("Stage " <> tshow n <> " Word letters")
+              "How many letters the Words of the Stage's Enemies have."
+              Stages ((.stageWordLetters) `cell` n) (\v s -> s {stageWordLetters = setAt n v s.stageWordLetters})
+              (const 3) (const 14)
+          , real (stageKey n "Speed") ("Stage " <> tshow n <> " Enemy speed (units/s)")
+              "How fast the Stage's Enemies move towards the Player; higher leaves less time to type their Words."
+              Stages ((.stageSpeeds) `cell` n) (\v s -> s {stageSpeeds = setAt n v s.stageSpeeds})
+              (const 0.01) (const 100)
+          ]
+      ]
+    tshow = T.pack . show
+    cell :: (Settings -> [a]) -> Int -> Settings -> a
+    cell get n s = get s !! (n - 1)
+    setAt :: Int -> a -> [a] -> [a]
+    setAt n v xs = take (n - 1) xs <> [v] <> drop n xs
     real :: Text -> Text -> Text -> Group -> (Settings -> Double) -> (Double -> Settings -> Settings)
          -> (Settings -> Double) -> (Settings -> Double) -> Field
     real key label description grp get put lo hi =
-      Field key label description grp (Num (NumSpec False (get defaults) lo hi get put))
+      Field key label description grp (Num (NumSpec False (get defaults) lo hi get put)) True
 
     whole :: Text -> Text -> Text -> Group -> (Settings -> Int) -> (Int -> Settings -> Settings)
           -> (Settings -> Double) -> (Settings -> Double) -> Field
     whole key label description grp get put lo hi =
       Field key label description grp
-        (Num (NumSpec True (fromIntegral (get defaults)) lo hi (fromIntegral . get) (put . round)))
+        (Num (NumSpec True (fromIntegral (get defaults)) lo hi (fromIntegral . get) (put . round))) True
 
     colour :: Text -> Text -> Text -> (Settings -> Text) -> (Text -> Settings -> Settings) -> Field
     colour key label description get put =
-      Field key label description Colours (Colour (ColourSpec (get defaults) get put))
+      Field key label description Colours (Colour (ColourSpec (get defaults) get put)) True

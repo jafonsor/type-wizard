@@ -23,6 +23,7 @@ import LiveSettingsTests (liveSettingsTests)
 import SaveTests (saveTests)
 import SceneTests (sceneTests)
 import ScoringTests (scoringTests)
+import StageTests (stageClockTests)
 import StateTests (stateTests)
 import TypingTests (typingTests)
 import VisibilityTests (visibilityTests)
@@ -30,7 +31,7 @@ import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests])
+  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field
@@ -58,59 +59,85 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 27 numbers and 14 colours (spec section 11, less the Word lookahead)" ~:
-      (length [ () | f <- fields, Num _ <- [f.fieldSpec] ], length [ () | f <- fields, Colour _ <- [f.fieldSpec] ]) @?= (27, 14)
+  , "there are 18 numbers of the Stage table in four columns, 25 other numbers and 14 colours" ~: do
+      let nums = [ f | f <- fields, Num _ <- [f.fieldSpec] ]
+      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (72, 25)
+      length [ () | f <- fields, Colour _ <- [f.fieldSpec] ] @?= 14
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "every field has a description (ADR 0005)" ~:
       [ f.fieldKey | f <- fields, T.null (T.strip f.fieldDescription) ] @?= []
   , "every description is one short sentence" ~:
       [ f.fieldKey | f <- fields, not (oneShortSentence f.fieldDescription) ] @?= []
-  , "no two fields share a description" ~:
-      length (uniq (map (.fieldDescription) fields)) @?= length fields
+  , "no two fields share a description, but the cells of a Stage table column, which have one (ADR 0005)" ~: do
+      let outside = [ f | f <- fields, f.fieldGroup /= Stages ]
+          column f = T.dropWhile (`elem` ['0' .. '9']) (T.drop 5 f.fieldKey)
+          columns = [ (column f, f.fieldDescription) | f <- fields, f.fieldGroup == Stages ]
+      length (uniq (map (.fieldDescription) outside)) @?= length outside
+      map fst (uniq columns) @?= ["Pace", "Length", "Letters", "Speed"]
+      length (uniq (map snd columns)) @?= 4
+      -- no description of the table is a description of anything else
+      [ f.fieldKey | f <- outside, f.fieldDescription `elem` map snd columns ] @?= []
+  , "every cell of the Stage table has its own key and label, row by row" ~: do
+      let table = filter ((== Stages) . (.fieldGroup)) fields
+      map (.fieldKey) table @?= [ "stage" <> tshow n <> c | n <- [1 .. 18], c <- ["Pace", "Length", "Letters", "Speed"] ]
+      length (uniq (map (.fieldLabel) table)) @?= 72
   , "no description names a stored key" ~:
       [ (f.fieldKey, k) | f <- fields, k <- map (.fieldKey) fields, k `T.isInfixOf` f.fieldDescription ] @?= []
-  , "defaults match spec sections 9 and 11" ~: do
+  , "defaults match spec sections 4 and 17" ~: do
       defaultSettings.startingLives @?= 3
       defaultSettings.shotDuration @?= 0.12
       defaultSettings.maxTickDt @?= 0.1
       defaultSettings.stage1Colour @?= "#5ec8e5"
       defaultSettings.shotEndColour @?= "#ff3b3b"
-  , "the defaults: a 35-unit view (spec section 17), longer Stages, denser spawning" ~: do
-      defaultSettings.worldHeight @?= 35
-      defaultSettings.enemiesPerStage @?= 100
-      defaultSettings.intervalStart @?= 2
-      defaultSettings.intervalEnd @?= 0.7
+  , "the defaults: a 35-unit view (spec section 17)" ~: defaultSettings.worldHeight @?= 35
 
-  , "the Stage rules: whole Rules numbers with their labels, defaults 100, 1 and 6" ~: do
-      let keys = ["enemiesPerStage", "firstStage", "lastStage"]
-      map (\k -> (field k).fieldLabel) keys @?= ["Enemies per Stage", "First Stage", "Last Stage"]
-      sequence_ [ ((field k).fieldGroup, (num k).integral) @?= (Rules, True) | k <- keys ]
-      map (`numberOf` defaultSettings) keys @?= [100, 1, 6]
-  , "the First and Last Stage run from 1 to 6, the Last from the First" ~: do
-      fieldBounds (num "firstStage") defaultSettings @?= (1, 6)
-      fieldBounds (num "lastStage") defaultSettings @?= (1, 6)
-      fieldBounds (num "lastStage") (edit "firstStage" 4 defaultSettings) @?= (4, 6)
-      map (\x -> (edit "firstStage" x defaultSettings).firstStage) [0, 9] @?= [1, 6]
-  , "the six Stage colours: Colours fields labelled Stage 1 to Stage 6, with today's colours in order" ~: do
+  , "the Stage table has the values of spec section 4 (pace, length, Word letters, Enemy speed)" ~: do
+      defaultSettings.stagePaces @?= [20, 27, 34, 41, 48, 55, 62, 70, 78, 86, 95, 105, 116, 128, 142, 158, 178, 200]
+      defaultSettings.stageLengths @?= [35, 40, 45, 50] <> replicate 14 55
+      defaultSettings.stageWordLetters @?= [3 .. 12] <> replicate 8 12
+      defaultSettings.stageSpeeds @?= [1, 1.025, 1.05, 1.075, 1.1, 1.125, 1.15, 1.175, 1.2, 1.225, 1.25, 1.275, 1.3, 1.325, 1.35, 1.375, 1.4, 1.4]
+  , "the spawning settings: breather 4 s, Wave pace from 92% to 108%, Hit distance 1.1" ~:
+      (defaultSettings.breather, defaultSettings.wavePaceStart, defaultSettings.wavePaceEnd, defaultSettings.hitDistance)
+        @?= (4, 92, 108, 1.1)
+  , "the Stage table's ranges: pace 1 to 2000, length 1 to 3600, 3 to 14 letters, speed 0.01 to 100" ~: do
+      fieldBounds (num "stage5Pace") defaultSettings @?= (1, 2000)
+      fieldBounds (num "stage5Length") defaultSettings @?= (1, 3600)
+      fieldBounds (num "stage5Letters") defaultSettings @?= (3, 14)
+      fieldBounds (num "stage5Speed") defaultSettings @?= (0.01, 100)
+      sequence_ [ (num (stageKey n "Letters")).integral @?= True | n <- [1 .. 18 :: Int] ]
+  , "editing a cell of the Stage table changes that Stage's value and no other" ~: do
+      let s = edit "stage7Pace" 99 defaultSettings
+      s.stagePaces @?= take 6 defaultSettings.stagePaces <> [99] <> drop 7 defaultSettings.stagePaces
+      (s.stageLengths, s.stageSpeeds) @?= (defaultSettings.stageLengths, defaultSettings.stageSpeeds)
+  , "Starting Stage is a testing shortcut: 1 to 18, default 1, in the Testing shortcuts group, and not in the defaults file" ~: do
+      let f = field "startingStage"
+      (f.fieldGroup, f.fieldInDefaultsFile, fieldBounds (num "startingStage") defaultSettings) @?= (Testing, False, (1, 18))
+      defaultSettings.startingStage @?= 1
+      assertBool "not in the file" (not ("startingStage" `T.isInfixOf` renderDefaultsFile defaultSettings))
+      assertBool "no empty group" (not ("Testing" `T.isInfixOf` renderDefaultsFile defaultSettings))
+      [ g | g <- groups, any (.fieldInDefaultsFile) (fieldsIn g) ] @?= filter (/= Testing) groups
+  , "Starting Stage is stored like any change and read back" ~: do
+      let s = edit "startingStage" 9 defaultSettings
+      encodeSettings s @?= "{\"startingStage\":9}"
+      decodeSettings (encodeSettings s) @?= s
+  , "the six Stage colours: Colours fields, each for three Stages, with today's colours in order" ~: do
       let colours = map stageColourField stages
-      map (.fieldLabel) colours @?= map (\n -> "Stage " <> tshow n) stages
+      map (.fieldLabel) colours @?= [ "Stages " <> tshow a <> " to " <> tshow (a + 2) | a <- [1, 4 .. 16] ]
       map (.fieldGroup) colours @?= replicate 6 Colours
       map (\f -> (col f.fieldKey).colourDefault) colours
         @?= ["#5ec8e5", "#6fd68a", "#d6e06a", "#f2b45a", "#ee7f5c", "#e0577f"]
-  , "each Stage colour's sentence names its Stage and that Stage's letters" ~:
+  , "each Stage colour's sentence names the three Stages it covers" ~:
       map (\n -> (stageColourField n).fieldDescription) stages
-        @?= map (\n -> "The colour of the squares of Enemies in Stage " <> tshow n <> ", whose Words have "
-                         <> tshow (n + 2) <> " letters.") stages
+        @?= [ "The colour of the squares of Enemies in Stages " <> tshow a <> " to " <> tshow (a + 2) <> "." | a <- [1, 4 .. 16] ]
   , "the stored record holds the Stage settings under their Stage names" ~:
       let record = encodeSettings (setColour (col "stage1Colour") "#101010" $ setColour (col "stage6Colour") "#202020"
-                     $ edit "firstStage" 2 $ edit "lastStage" 5 $ edit "enemiesPerStage" 30 defaultSettings)
-      in map (`lookupKey` record) ["enemiesPerStage", "firstStage", "lastStage", "stage1Colour", "stage6Colour"]
-           @?= map Just [Number 30, Number 2, Number 5, String "#101010", String "#202020"]
+                     $ edit "stage2Pace" 30 $ edit "stage18Letters" 14 defaultSettings)
+      in map (`lookupKey` record) ["stage2Pace", "stage18Letters", "stage1Colour", "stage6Colour", "stage3Pace"]
+           @?= [Just (Number 30), Just (Number 14), Just (String "#101010"), Just (String "#202020"), Nothing]
 
   , "the Camera follow default (calmer view, section 2)" ~: defaultSettings.cameraFollow @?= 0.1
-  , "the calmer-view defaults: slower Camera, small inset, no extra spawn distance" ~:
-      (defaultSettings.cameraTimeConstant, defaultSettings.cameraInset, defaultSettings.spawnRadius)
-        @?= (0.6, 0.1, 0)
+  , "the calmer-view defaults: slower Camera, small inset" ~:
+      (defaultSettings.cameraTimeConstant, defaultSettings.cameraInset) @?= (0.6, 0.1)
 
   , "the Cursor settings: defaults (spec section 4)" ~: do
       defaultSettings.cursorSnapTime @?= 0.15
@@ -147,33 +174,31 @@ settingsTests = TestLabel "settings" $ TestList
         @?= ([0, 0.2, 1, 1, 0] :: [Double])
 
   , "an edit above the max clamps to the max" ~: (edit "startingLives" 5000 defaultSettings).startingLives @?= 1000
-  , "an edit below the min clamps to the min" ~: (edit "enemySpeed" 0 defaultSettings).enemySpeed @?= 0.01
-  , "a whole-number field rounds" ~: (edit "enemiesPerStage" 20.6 defaultSettings).enemiesPerStage @?= 21
+  , "an edit below the min clamps to the min" ~: (edit "stage1Speed" 0 defaultSettings).stageSpeeds @?= 0.01 : drop 1 defaultSettings.stageSpeeds
+  , "a whole-number field rounds" ~: (edit "stage1Letters" 4.6 defaultSettings).stageWordLetters @?= 5 : drop 1 defaultSettings.stageWordLetters
   , "clamping is idempotent" ~:
-      let s = clampSettings defaultSettings {startingLives = 5000, intervalEnd = -9, lastStage = 0}
+      let s = clampSettings defaultSettings {startingLives = 5000, breather = 99, stageLengths = replicate 18 0}
       in clampSettings s @?= s
-
-  , "the spawn interval at the end may be longer than at the start: no rule ties them" ~:
-      let s = edit "intervalStart" 0.5 (edit "intervalEnd" 9 defaultSettings)
-      in (s.intervalStart, s.intervalEnd) @?= (0.5, 9)
-  , "lastStage is raised to firstStage when firstStage rises past it" ~:
-      let s = edit "firstStage" 6 (edit "lastStage" 3 defaultSettings)
-      in (s.firstStage, s.lastStage) @?= (6, 6)
-  , "lastStage cannot be set below firstStage" ~:
-      (edit "lastStage" 1 (edit "firstStage" 4 defaultSettings)).lastStage @?= 4
+  , "the Wave pace at the end may be below the start: no rule ties them" ~:
+      let s = edit "wavePaceStart" 120 (edit "wavePaceEnd" 80 defaultSettings)
+      in (s.wavePaceStart, s.wavePaceEnd) @?= (120, 80)
   , "an invalid colour edit falls back to the default" ~:
       (setColour (col "playerColour") "red" defaultSettings).playerColour @?= defaultSettings.playerColour
   , "a colour edit is lower-cased" ~:
       (setColour (col "playerColour") "#ABCDEF" defaultSettings).playerColour @?= "#abcdef"
 
   , "reset Rules touches only Rules" ~:
-      let s = edit "startingLives" 7 (edit "enemySpeed" 4 defaultSettings)
+      let s = edit "startingLives" 7 (edit "hitDistance" 2 defaultSettings)
           r = resetGroup Rules s
-      in (r.startingLives, r.enemySpeed) @?= (defaultSettings.startingLives, 4)
+      in (r.startingLives, r.hitDistance) @?= (defaultSettings.startingLives, 2)
   , "reset Spawning touches only Spawning" ~:
-      let s = edit "startingLives" 7 (edit "enemySpeed" 4 defaultSettings)
+      let s = edit "startingLives" 7 (edit "hitDistance" 2 defaultSettings)
           r = resetGroup Spawning s
-      in (r.startingLives, r.enemySpeed) @?= (7, defaultSettings.enemySpeed)
+      in (r.startingLives, r.hitDistance) @?= (7, defaultSettings.hitDistance)
+  , "reset Stages touches only the Stage table" ~:
+      let s = edit "stage3Pace" 90 (edit "breather" 2 defaultSettings)
+          r = resetGroup Stages s
+      in (r.stagePaces, r.breather) @?= (defaultSettings.stagePaces, 2)
   , "reset Camera, Animation, Timing, Colours" ~: do
       let s = edit "worldHeight" 30 $ edit "shotDuration" 0.9 $ edit "maxTickDt" 0.4
                 $ edit "wordPlateOpacity" 0.9 $ setColour (col "dotGridColour") "#123456" defaultSettings
@@ -194,7 +219,7 @@ settingsTests = TestLabel "settings" $ TestList
 
   , "codec round trip, defaults" ~: decodeSettings (encodeSettings defaultSettings) @?= defaultSettings
   , "codec round trip, edited" ~:
-      let s = edit "intervalStart" 4.25 $ edit "spawnRadius" 2.5 $ edit "plusSpreadRadius" 1.5
+      let s = edit "stage4Pace" 44.25 $ edit "hitDistance" 1.5 $ edit "plusSpreadRadius" 1.5
                 $ edit "plusStagger" 0.31 $ edit "plusStaggerMax" 3.25
                 $ edit "wordPlateOpacity" 0.75 $ setColour (col "stage3Colour") "#102030" defaultSettings
       in decodeSettings (encodeSettings s) @?= s
@@ -217,9 +242,9 @@ settingsTests = TestLabel "settings" $ TestList
       in (s.startingLives, s.gracePeriod, s.playerColour)
            @?= (5, defaultSettings.gracePeriod, defaultSettings.playerColour)
   , "a wrong-typed number falls back to its default" ~:
-      let s = decodeSettings "{\"startingLives\":\"five\",\"gracePeriod\":true,\"enemySpeed\":null}"
-      in (s.startingLives, s.gracePeriod, s.enemySpeed)
-           @?= (defaultSettings.startingLives, defaultSettings.gracePeriod, defaultSettings.enemySpeed)
+      let s = decodeSettings "{\"startingLives\":\"five\",\"gracePeriod\":true,\"stage2Speed\":null}"
+      in (s.startingLives, s.gracePeriod, s.stageSpeeds)
+           @?= (defaultSettings.startingLives, defaultSettings.gracePeriod, defaultSettings.stageSpeeds)
   , "a wrong-typed colour falls back to its default" ~:
       (decodeSettings "{\"playerColour\":12,\"stage1Colour\":\"blue\"}").playerColour @?= defaultSettings.playerColour
   , "an invalid colour string falls back to its default" ~:
@@ -229,8 +254,6 @@ settingsTests = TestLabel "settings" $ TestList
   , "an out-of-range stored value is clamped" ~:
       let s = decodeSettings "{\"startingLives\":5000,\"gracePeriod\":-3,\"worldHeight\":1e999}"
       in (s.startingLives, s.gracePeriod, s.worldHeight) @?= (1000, 0, 200)
-  , "a stored cross-field violation clamps the dependent field" ~:
-      (decodeSettings "{\"firstStage\":5,\"lastStage\":2}").lastStage @?= 5
   , "an upper-case stored colour is normalised" ~:
       (decodeSettings "{\"playerColour\":\"#ABCDEF\"}").playerColour @?= "#abcdef"
   ]

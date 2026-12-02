@@ -49,9 +49,10 @@ v2 p = V2 (realToFrac p.vx) (realToFrac p.vy)
 at :: V2 -> Float -> Float -> Transform
 at p w h = Transform p 0 (V2 w h)
 
--- | The settings colour of a Stage (1 to 6; others clamp to the nearest).
+-- | The settings colour of a Stage: each of the six covers three Stages in
+-- order (1 to 18; others clamp to the nearest).
 stageColour :: Settings -> Int -> Colour
-stageColour cfg s = hexColour $ case max 1 (min 6 s) of
+stageColour cfg s = hexColour $ case (max 1 (min 18 s) - 1) `div` 3 + 1 of
   1 -> cfg.stage1Colour
   2 -> cfg.stage2Colour
   3 -> cfg.stage3Colour

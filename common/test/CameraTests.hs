@@ -24,7 +24,7 @@ import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
 import ScoringTests (scoredRound)
-import StateTests (testWords, tinyCfg)
+import StateTests (quietStages, spawnEvery, testWords, tinyCfg)
 import TypingTests (enemyAt)
 
 -- | No spawns, slow Enemies (1 unit/s), long Ticks allowed, aspect 2 below,
@@ -34,7 +34,7 @@ import TypingTests (enemyAt)
 cfg :: Settings
 cfg = tinyCfg
   { worldHeight = 20, cameraInset = 2, cameraTimeConstant = 0.25, cameraFollow = 0
-  , intervalStart = 1000, intervalEnd = 1000, maxTickDt = 5, enemySpeed = 1 }
+  , stagePaces = quietStages, maxTickDt = 5, stageSpeeds = replicate 18 1 }
 
 -- | 'cfg' with a follow fraction of a quarter.
 cfgF :: Settings
@@ -513,7 +513,7 @@ sceneRows = TestLabel "scene" $ TestList
       enemySquare (scene cfg 100 st) @?= [V2 20.5 0]
 
   , "a spawn does not depend on where the Camera is" ~: do
-      let c = cfg { intervalStart = 0.2, intervalEnd = 0.2, enemySpeed = 0, maxTickDt = 0.1 }
+      let c = spawnEvery 0.2 cfg { stageSpeeds = replicate 18 0, maxTickDt = 0.1 }
           panned = typeKeys c "c" (roundOf c [cutRight])
           plain = roundOf c [cutRight]
           run st = foldl' (flip (tickTo c)) st [10.1, 10.2 .. 14]

@@ -19,9 +19,10 @@ import TypingTests (enemyAt, keys, roundWith)
 frame :: Frame
 frame = Frame (Viewport 1600 900 (16 / 9)) 12.5
 
--- | A Round long enough to have Enemies of Stages 1 and 2.
+-- | A Round with Enemies of Stages 1 and 4, which have the first two colours.
 stateWithTwoStages :: GameState
-stateWithTwoStages = runTicks tinyCfg testWords 5 0.05 700
+stateWithTwoStages = st { enemies = [ e { enemyStage = if even e.enemyId then 1 else 4 } | e <- st.enemies ] }
+  where st = runTicks tinyCfg testWords 5 0.05 700
 
 sceneOf :: Settings -> GameState -> Scene
 sceneOf cfg = buildScene cfg frame
@@ -92,7 +93,7 @@ sceneTests = TestLabel "scene" $ TestList
       length (wordTexts sc) @?= n
       length (wordPairs sc) @?= n
       length sc.sceneWorld @?= 4 + 3 * n
-      assertBool "Enemies of two Stages" (length (filter ((== 2) . (.enemyStage)) stateWithTwoStages.enemies) > 0)
+      assertBool "Enemies of two Stages" (length (filter ((== 4) . (.enemyStage)) stateWithTwoStages.enemies) > 0)
 
   , "an Enemy is a 1.0 square at its position in its Stage's colour" ~:
       sequence_
@@ -111,14 +112,14 @@ sceneTests = TestLabel "scene" $ TestList
       assertBool "Stage 2 colour present" (hexColour "#a0b0c0" `elem` colours)
       assertBool "default colours gone" (hexColour defaultSettings.stage1Colour `notElem` colours)
 
-  , "all six Stage colours map to their settings fields" ~: do
+  , "the six Stage colours each cover three Stages, in order" ~: do
       let cfg = defaultSettings
-      map (stageColour cfg) [1 .. 6] @?= map hexColour
-        [cfg.stage1Colour, cfg.stage2Colour, cfg.stage3Colour, cfg.stage4Colour, cfg.stage5Colour, cfg.stage6Colour]
-      assertBool "they differ" (length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] (map (stageColour cfg) [1 .. 6])) == 6)
+          six = map hexColour [cfg.stage1Colour, cfg.stage2Colour, cfg.stage3Colour, cfg.stage4Colour, cfg.stage5Colour, cfg.stage6Colour]
+      map (stageColour cfg) [1 .. 18] @?= concatMap (replicate 3) six
+      assertBool "they differ" (length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] six) == 6)
 
-  , "a number outside 1 to 6 takes the colour of the nearest Stage" ~:
-      map (stageColour defaultSettings) [-3, 0, 7, 100] @?= map (stageColour defaultSettings) [1, 1, 6, 6]
+  , "a number outside 1 to 18 takes the colour of the nearest Stage" ~:
+      map (stageColour defaultSettings) [-3, 0, 19, 100] @?= map (stageColour defaultSettings) [1, 1, 18, 18]
 
   , "the Word is centred, 1.3 below the Enemy centre, 1 high (16 field pixels), in the default letter colour" ~: do
       let sc = sceneOf defaultSettings stateWithTwoStages

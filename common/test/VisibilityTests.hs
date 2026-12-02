@@ -21,7 +21,7 @@ import Game.Scene
 import Game.Settings (Settings (..))
 import Game.State
 import ScoringTests (scoredRound)
-import StateTests (testWords, tinyCfg)
+import StateTests (testWords, quietStages, tinyCfg)
 import TypingTests (enemyAt)
 
 -- | No spawns after the hand-made Enemies, slow Enemies (1 unit/s), long Ticks
@@ -30,7 +30,7 @@ import TypingTests (enemyAt)
 cfg :: Settings
 cfg = tinyCfg
   { worldHeight = 20, cameraInset = 2, cameraTimeConstant = 0.25, cameraFollow = 0
-  , intervalStart = 1000, intervalEnd = 1000, maxTickDt = 5, enemySpeed = 1 }
+  , stagePaces = quietStages, maxTickDt = 5, stageSpeeds = replicate 18 1 }
 
 -- | A Round holding these Enemies at aspect 2, before its first Tick.
 unticked :: [Enemy] -> GameState
@@ -286,7 +286,7 @@ cameraRows = TestLabel "camera" $ TestList
   , "the screen is the last frame drawn: at every frame of a slide out and back, a letter takes the Focus exactly when that frame's Camera shows the Word" ~: do
       -- the page draws the state it has at Frame.time and then applies the Tick
       -- of that time, before any later key
-      let still = cfg { enemySpeed = 0 }
+      let still = cfg { stageSpeeds = replicate 18 0 }
           input i = step still testWords i
           frames st (t : ts) =
             let drawn = sceneAt t st
@@ -323,7 +323,7 @@ spawnRows = TestLabel "new Enemy" $ TestList
   [ "an Enemy is hidden when it spawns, even where it touches the screen's edge (no follow), and takes the Focus once it has walked in" ~:
       sequence_
         [ do
-            let c = tinyCfg { cameraFollow = follow, enemySpeed = 5, maxTickDt = 0.1 }
+            let c = tinyCfg { cameraFollow = follow, stageSpeeds = replicate 18 5, maxTickDt = 0.1 }
                 st = step c testWords (Tick 100) (step c testWords (Start seed emptySave) (step c testWords (Aspect a) initialState))
             case st.enemies of
               [e] -> do

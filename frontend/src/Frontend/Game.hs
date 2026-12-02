@@ -72,7 +72,7 @@ import Game.Debug (stateSummaryText)
 import Game.Save (Save)
 import Game.Scene (buildScene)
 import Game.Settings (Settings)
-import Game.State (GameState (..), Phase (..), RoundResult, initialState, step)
+import Game.State (GameState (..), Phase (..), RoundResult (..), initialState, step)
 import Game.State qualified as S
 import Game.Summary (summaryRows)
 import Game.Words (Words)
@@ -196,11 +196,11 @@ keyInput t = case T.unpack t of
   _ -> S.Key ' ' -- ignored by 'step' unless the Round is paused (any key resumes)
 
 -- | The Round Summary: a DOM panel with the seven rows in order and the two
--- buttons. Each row is @tr[data-row=key]@ (points, total, wpm, accuracy,
+-- buttons. Each row is @tr[data-row=key]@ (result, points, wpm, accuracy,
 -- kills, longest, streak) with its value in the @td@.
 summaryPanel :: DomBuilder t m => RoundResult -> m (Event t Choice)
 summaryPanel r = elAttr "div" ("class" =: "round-summary" <> "data-summary" =: "round") do
-  el "h2" (text "Round over")
+  el "h2" (text (if r.resWon then "Round won" else "Round over"))
   el "table" $ el "tbody" $ for_ (summaryRows r) \(rowKey, label, cell) ->
     elAttr "tr" ("data-row" =: rowKey) do
       el "th" (text label)

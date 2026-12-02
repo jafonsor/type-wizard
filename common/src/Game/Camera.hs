@@ -18,8 +18,8 @@
 -- Enemy moves straight toward the Player and its Word moves with it, so a Word
 -- that is wholly inside the held view stays inside if it is also inside where
 -- the Enemy parks (the view is a rectangle, hence convex). It is if the view's
--- half-width is at least 'Game.Layout.contactDistance' plus half the Word's
--- width, its half-height at least 'Game.Layout.contactDistance' plus
+-- half-width is at least @hitDistance@ plus half the Word's
+-- width, its half-height at least @hitDistance@ plus
 -- 'wordOffset' plus half the text height, and @playerMargin@ at least both half
 -- the Word's width (2.16 for 8 letters) and 'wordOffset' plus half the text
 -- height (1.7). The default margin of 3 is enough. With a smaller one, a large

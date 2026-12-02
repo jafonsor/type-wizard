@@ -14,11 +14,11 @@ import Game.Scene
 import Game.Settings (Settings (..))
 import Game.State
 import ScoringTests (scoredRound)
-import StateTests (testWords, tinyCfg)
+import StateTests (testWords, quietStages, tinyCfg)
 import TypingTests (enemyAt)
 
 cfg :: Settings
-cfg = tinyCfg { intervalStart = 1000, intervalEnd = 1000, maxTickDt = 5, enemySpeed = 1, startingLives = 1 }
+cfg = tinyCfg { stagePaces = quietStages, maxTickDt = 5, stageSpeeds = replicate 18 1, startingLives = 1 }
 
 -- | The record of a Focus on an Enemy that began at a time, under 'cfg'.
 record :: Int -> Double -> CursorAnim

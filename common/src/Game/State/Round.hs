@@ -1,20 +1,23 @@
 -- | How a Round starts and ends (spec sections 4 and 7).
 --
--- /Start./ A Round begins at the first Stage with an empty field and its
+-- /Start./ A Round begins at the Starting Stage (Stage 1 unless the local
+-- build's testing shortcut says otherwise) with an empty field and its
 -- counters at 0. It carries the saved progress in (its Streak; the saved
--- Bonus is ignored and re-derived). The First Stage and Starting
+-- Bonus is ignored and re-derived). The Starting Stage and Starting
 -- Lives are read here and nowhere else, so a change to them waits for the next
 -- Round. A Round that starts while the settings panel is open starts paused.
 --
 -- /End./ 'endRound' (at 0 Lives, see "Game.State.Hits") makes the Phase
 -- 'Over': Focus and Lock drop, the Enemies are discarded with no Points,
--- and @roundResult@ holds the 'RoundResult'. Over
+-- and @roundResult@ holds the 'RoundResult'. 'winRound' (Stage 18 cleared,
+-- "Game.State.Stage") ends the Round the same way, as won. Over
 -- ignores every input but @Start@ (and @Aspect@), so the counters, @roundTime@
 -- and so WPM and Accuracy are final. 'roundEnded' derives the one-shot result
 -- from a Running to Over transition.
 module Game.State.Round
   ( startRound
   , endRound
+  , winRound
   , roundEnded
   ) where
 
@@ -35,7 +38,7 @@ startRound settings seed carried st = initialState
   { phase = Running
   , streak = max 0 carried.streak
   , liveSettings = settings
-  , currentStage = settings.firstStage
+  , currentStage = settings.startingStage
   , lives = startLives
   , maxLives = startLives
   , paused = st.panelOpen
@@ -52,7 +55,14 @@ startRound settings seed carried st = initialState
 -- Points, and the result is kept. The Round's Points end with the Round: nothing
 -- is banked, and the Streak and Bonus are saved per Kill or Typo.
 endRound :: GameState -> GameState
-endRound st = st
+endRound = finishRound False
+
+-- | Stage 18 is cleared: the Round is Over, as won.
+winRound :: GameState -> GameState
+winRound = finishRound True
+
+finishRound :: Bool -> GameState -> GameState
+finishRound isWin st = st
   { phase = Over
   , focus = NoFocus
   , enemies = []
@@ -65,6 +75,8 @@ endRound st = st
       , resKills = st.kills
       , resLongestStreak = st.longestStreak
       , resStreak = st.streak
+      , resWon = isWin
+      , resStage = st.currentStage
       }
   }
 

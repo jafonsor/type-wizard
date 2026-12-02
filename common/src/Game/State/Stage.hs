@@ -1,0 +1,112 @@
+-- | A Stage's clock: its three Waves and two breathers, the pace in force, and
+-- how a Stage ends (spec section 4, ADR 0006).
+--
+-- /Waves./ A Stage's length T (a column of the Stage table) covers three Waves
+-- of equal length and two breathers of @breather@ seconds between them, so the
+-- Wave time is W = T - 2 breathers. @stageClock@ counts the seconds since the
+-- Stage began, breathers included; 'waveTimeAt' leaves the breathers out. The
+-- spawn clock (@sinceSpawn@) runs only in Wave time, so nothing spawns in a
+-- breather. Breathers that do not fit a Stage's length shrink to leave a second
+-- of Wave time, so no combination of settings has a Stage without Waves.
+--
+-- /Pace./ With u the share of Wave time passed (0 to 1) and P the Stage's pace,
+-- the pace in force is @P * T / W * (start + (end - start) * u)@ words a minute,
+-- the two shares being @wavePaceStart@ and @wavePaceEnd@ (92% and 108%): the
+-- Stage averages P over its whole length. Every value is read when the spawn it
+-- concerns is made, so a changed setting takes hold from the next spawn.
+--
+-- /End./ Until Bosses exist (ticket 15), a Stage ends when its length is over
+-- and no Enemy is left: the next one starts, or, after Stage 18, the Round is
+-- won.
+module Game.State.Stage
+  ( waveTimeAt
+  , inBreather
+  , canSpawn
+  , paceInForce
+  , waitAfter
+  , lengthOver
+  , stageOver
+  , advanceStage
+  ) where
+
+import Game.Settings (Settings (..), stageCount, stageLengthAt, stagePaceAt)
+import Game.State.Core
+import Game.State.Round (winRound)
+
+-- | The Stage's length, its breather, and the length of one Wave.
+shape :: Settings -> Int -> (Double, Double, Double)
+shape cfg stage = (len, b, (len - 2 * b) / 3)
+  where
+    len = max 1 (stageLengthAt cfg stage)
+    b = max 0 (min ((len - 1) / 2) cfg.breather)
+
+-- | Which Wave a clock reading is in (0 to 2) and how far into its Wave and
+-- breather period it is.
+position :: Settings -> Int -> Double -> (Int, Double)
+position cfg stage clock = (k, c - fromIntegral k * (wl + b))
+  where
+    (_, b, wl) = shape cfg stage
+    c = max 0 clock
+    k = min 2 (floor (c / (wl + b)))
+
+-- | The Wave time that has passed at this reading of the Stage's clock.
+waveTimeAt :: Settings -> Int -> Double -> Double
+waveTimeAt cfg stage clock
+  | max 0 clock >= len = 3 * wl
+  | otherwise = fromIntegral k * wl + min wl into
+  where
+    (len, _, wl) = shape cfg stage
+    (k, into) = position cfg stage clock
+
+-- | Is the clock reading in one of the two breathers?
+inBreather :: Settings -> Int -> Double -> Bool
+inBreather cfg stage clock = max 0 clock < len && into > wl
+  where
+    (len, _, wl) = shape cfg stage
+    (_, into) = position cfg stage clock
+
+-- | The pace in force, in words a minute, once this much Wave time has passed.
+paceInForce :: Settings -> Int -> Double -> Double
+paceInForce cfg stage waveTime =
+  stagePaceAt cfg stage * len / (3 * wl) * (lo + (hi - lo) * u) / 100
+  where
+    (len, _, wl) = shape cfg stage
+    u = max 0 (min 1 (waveTime / (3 * wl)))
+    lo = cfg.wavePaceStart
+    hi = cfg.wavePaceEnd
+
+-- | The Wave time the next paced spawn waits after one of this many characters
+-- (every Word of a list counted): @12 * characters / pace@ seconds.
+waitAfter :: Settings -> Int -> Double -> Int -> Double
+waitAfter cfg stage waveTime characters =
+  12 * fromIntegral characters / paceInForce cfg stage waveTime
+
+-- | Can an Enemy spawn now: the Stage's length is not over and the clock is not
+-- in a breather.
+canSpawn :: GameState -> Bool
+canSpawn st = st.stageClock < len && not (inBreather st.liveSettings st.currentStage st.stageClock)
+  where
+    (len, _, _) = shape st.liveSettings st.currentStage
+
+-- | The Stage's length has passed: nothing spawns any more.
+lengthOver :: GameState -> Bool
+lengthOver st = st.stageClock >= len
+  where
+    (len, _, _) = shape st.liveSettings st.currentStage
+
+-- | The Stage is over: its length has passed and no Enemy is left.
+stageOver :: GameState -> Bool
+stageOver st = lengthOver st && null st.enemies
+
+-- | The next Stage starts, with its clock at 0 and its first Enemy due at once;
+-- after Stage 18 the Round is won.
+advanceStage :: GameState -> GameState
+advanceStage st
+  | st.currentStage >= stageCount = winRound st
+  | otherwise = st
+      { currentStage = st.currentStage + 1
+      , stageClock = 0
+      , sinceSpawn = 0
+      , spawnWait = 0
+      , spawnOwed = False
+      }

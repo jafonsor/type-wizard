@@ -8,16 +8,18 @@
 -- (spec section 17 of the fun-mechanics plan), and nothing already made is
 -- rebuilt:
 --
--- * read on every Tick or frame, so at once: the Enemy speed, the longest tick,
---   the view height and the colours;
--- * read at a spawn: the waits, the counts, the Last Stage and the spawn place
---   (see "Game.State.Spawn");
+-- * read on every Tick or frame, so at once: the Enemy speed, the Hit distance,
+--   the Stage's length and breather (they set the clock's Waves), the longest
+--   tick, the view height and the colours;
+-- * read at a spawn: the pace and the wave pace shares (the wait for the next
+--   spawn), the Word letters and the spawn place (see "Game.State.Spawn" and
+--   "Game.State.Stage");
 -- * read when a record is made, which keeps it: the Shot and Plus Signs at a
 --   Kill ("Game.KillAnim"), the Camera slide and the Cursor at a change of Focus
 --   ("Game.Camera", "Game.Cursor"), the Grace Period at a Hit
 --   ("Game.State.Hits"), the Streak Meter's animation at a Kill or Typo
 --   ("Game.Meter");
--- * read at 'Start' only: Starting Lives and the First Stage.
+-- * read at 'Start' only: Starting Lives and the Starting Stage.
 --
 -- This module is the whole interface of the rules: it holds the inputs, 'step'
 -- and the order a step does things in, and passes on what the page, the scene
@@ -25,6 +27,7 @@
 --
 -- * "Game.State.Core": the state, and the questions about it several rules ask;
 -- * "Game.State.Spawn": when and where an Enemy appears, and its Word;
+-- * "Game.State.Stage": a Stage's Waves, the pace in force and how a Stage ends;
 -- * "Game.State.Typing": the typing table and which Words are Visible;
 -- * "Game.State.Score": what a Kill and a Typo do, the Streak and the counters;
 -- * "Game.State.Hits": Hits, Lives, the Grace Period and the Hit feedback;
@@ -46,8 +49,10 @@
 -- the next 'Key', 'Tab' or 'Click' resumes and is swallowed, as above.
 --
 -- /Order inside a Tick./ Existing Enemies move first, then a Hit is judged, then
--- due Enemies spawn (unless the Hit ended the Round), so an Enemy is exactly at
--- its spawn place in the Tick it appears.
+-- a Stage whose length is over and whose field is empty gives way to the next
+-- (or the Round is won), then due Enemies spawn (unless the Round ended), so an
+-- Enemy is exactly at its spawn place in the Tick it appears, and a Stage's
+-- first Enemy appears in the Tick that starts it.
 --
 -- /Expiry./ The animation records are dropped on a Tick, by comparing its raw
 -- timestamp with the record's end, in every Phase: a blur (Ticks still arrive
@@ -69,8 +74,9 @@ module Game.State
   , initialState
   , step
     -- * Pieces the tests and the scene use
-  , spawnInterval
-  , stageLetters
+  , waveTimeAt
+  , inBreather
+  , paceInForce
   , spawnDistance
   , distanceToPlayer
   , distanceKey
@@ -131,7 +137,8 @@ import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
 import Game.State.Round (roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressSave, streakBonus, wpm)
-import Game.State.Spawn (spawnDistance, spawnDue, spawnInterval, spawnedIn, stageLetters, totalSpawned, waitedAfter)
+import Game.State.Spawn (spawnDistance, spawnDue, spawnedIn, totalSpawned)
+import Game.State.Stage (advanceStage, inBreather, paceInForce, stageOver, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 
@@ -191,21 +198,25 @@ stepRules settings ws input st = case input of
 wake :: GameState -> GameState
 wake st = if st.windowFocused && not st.panelOpen then st { paused = False } else st
 
--- | A Tick of a Round in play (see /Order inside a Tick/).
+-- | A Tick of a Round in play (see /Order inside a Tick/). The Stage's clock
+-- advances by the clamped step, and the spawn clock by the Wave time of it.
 tick :: Words -> Double -> GameState -> GameState
 tick ws now st = case resolveHit st' of
-  hit | hit.phase == Running -> spawnDue ws hit
+  hit | hit.phase == Running -> spawnDue ws (if stageOver hit then advanceStage hit else hit)
       | otherwise -> hit
   where
     cfg = st.liveSettings
     dt = case st.lastTime of
       Nothing -> 0
       Just prev -> max 0 (min cfg.maxTickDt (now - prev))
+    clock = st.stageClock + dt
+    waved = waveTimeAt cfg st.currentStage clock - waveTimeAt cfg st.currentStage st.stageClock
     st' = st
       { lastTime = Just now
       , roundTime = st.roundTime + dt
-      , sinceSpawn = waitedAfter dt st
-      , enemies = map (advance cfg dt st.playerPos) st.enemies
+      , stageClock = clock
+      , sinceSpawn = st.sinceSpawn + waved
+      , enemies = map (advance cfg st.currentStage dt st.playerPos) st.enemies
       }
 
 -- | Drops the records that are over at this Tick's timestamp.

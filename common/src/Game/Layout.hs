@@ -1,12 +1,11 @@
 -- | The sizes of the visual spec (section 9) that the rules also depend on,
--- in world units. The rules behind "Game.State" need them for contact (an
--- Enemy parks where it touches the Player) and the scene builder behind
+-- in world units. The rules behind "Game.State" need them for where an Enemy
+-- spawns and the scene builder behind
 -- "Game.Scene" for drawing; both import them from here so the picture and the
 -- rule cannot disagree.
 module Game.Layout
   ( playerSize
   , enemySize
-  , contactDistance
   , fieldPixel
   , hudViewHeight
   , wordOffset
@@ -57,11 +56,6 @@ playerSize = 1.2
 -- | An Enemy is a square of this side.
 enemySize :: Double
 enemySize = 1.0
-
--- | Centre to centre distance at which the two squares touch (half of each
--- side: 0.6 + 0.5).
-contactDistance :: Double
-contactDistance = (playerSize + enemySize) / 2
 
 -- | A field game pixel, in world units: the bitmap font is 8 by 16 of them, so
 -- a letter is 0.5 wide and 1 tall (spec section 15, ADR 0008). It may cover a

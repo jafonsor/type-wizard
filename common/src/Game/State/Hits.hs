@@ -1,7 +1,7 @@
 -- | Hits, Lives, the Grace Period and the Hit feedback.
 --
 -- /Hits./ After the Enemies move in a Tick, an Enemy touching the Player
--- (distance within 'contactDistance', plus rounding slack) with no Grace Period
+-- (distance within @hitDistance@, plus rounding slack) with no Grace Period
 -- active is a Hit: one Life lost, and a Grace Period of @gracePeriod@ seconds
 -- starts. Several touching Enemies are still one Hit per moment. @graceStart@ is
 -- the @roundTime@ at which the Grace began and @graceLength@ the setting as it
@@ -35,15 +35,15 @@ module Game.State.Hits
   ) where
 
 import Game.Enemy (Enemy)
-import Game.Layout (blinkDimAlpha, blinkPeriod, contactDistance, hitFlashAlpha, hitFlashTime)
+import Game.Layout (blinkDimAlpha, blinkPeriod, hitFlashAlpha, hitFlashTime)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Round (endRound)
 
--- | Is an Enemy touching the Player? (Parked Enemies sit at 'contactDistance'
--- up to rounding.)
+-- | Is an Enemy touching the Player? (Parked Enemies sit at @hitDistance@ up
+-- to rounding.)
 touching :: GameState -> Enemy -> Bool
-touching st e = distanceToPlayer st e <= contactDistance + 1e-6
+touching st e = distanceToPlayer st e <= st.liveSettings.hitDistance + 1e-6
 
 -- | The Grace Period is running.
 graceActive :: GameState -> Bool

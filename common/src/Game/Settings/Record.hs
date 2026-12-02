@@ -4,10 +4,19 @@
 -- storage.
 module Game.Settings.Record
   ( Settings (..)
+  , stageCount
+  , stageColumns
+  , stageKey
   ) where
 
-import Data.Aeson (FromJSON (..), Options (..), defaultOptions, genericParseJSON)
+import Control.Monad (forM, when)
+import Data.Aeson (FromJSON (..), Options (..), Value (..), defaultOptions, genericParseJSON, withObject, (.:))
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Aeson.Types (Parser)
+import GHC.Exts (fromList)
 import GHC.Generics (Generic)
 import Language.Haskell.TH.Syntax (Lift)
 
@@ -16,15 +25,17 @@ data Settings = Settings
   { -- Rules
     startingLives :: Int
   , gracePeriod :: Double
-  , enemiesPerStage :: Int
-  , firstStage :: Int -- ^ 1 to 6
-  , lastStage :: Int -- ^ 'firstStage' to 6
   , streakGroupSize :: Int
     -- Spawning
-  , intervalStart :: Double
-  , intervalEnd :: Double
-  , spawnRadius :: Double
-  , enemySpeed :: Double
+  , breather :: Double -- ^ the pause between two Waves, in seconds
+  , wavePaceStart :: Double -- ^ the pace at the start of a Stage's Wave time, in percent of its average
+  , wavePaceEnd :: Double -- ^ and at the end of it
+  , hitDistance :: Double -- ^ between centres, for an ordinary Enemy
+    -- Stages: the 18 rows of the Stage table, one list per column, Stage 1 first
+  , stagePaces :: [Double] -- ^ words per minute, averaged over the Stage
+  , stageLengths :: [Double] -- ^ seconds: three Waves and two breathers
+  , stageWordLetters :: [Int] -- ^ the letters of an ordinary Enemy's Word
+  , stageSpeeds :: [Double] -- ^ Enemy speed, units per second
     -- Camera
   , worldHeight :: Double
   , cameraTimeConstant :: Double
@@ -45,7 +56,7 @@ data Settings = Settings
     -- Timing
   , maxTickDt :: Double
     -- Colours, as @#rrggbb@
-  , stage1Colour :: Text
+  , stage1Colour :: Text -- ^ the colour of Stages 1 to 3
   , stage2Colour :: Text
   , stage3Colour :: Text
   , stage4Colour :: Text
@@ -60,10 +71,39 @@ data Settings = Settings
   , letterLockColour :: Text
   , shotStartColour :: Text
   , shotEndColour :: Text
+    -- Testing shortcuts: kept out of the defaults file (it is always 1 there)
+  , startingStage :: Int
   }
   deriving stock (Eq, Show, Generic, Lift)
 
+-- | The Stages there are.
+stageCount :: Int
+stageCount = 18
+
+-- | The columns of the Stage table, as the last part of a Stage's key
+-- (@stage3Pace@), and the record field each fills.
+stageColumns :: [(Text, Text)]
+stageColumns =
+  [ ("Pace", "stagePaces"), ("Length", "stageLengths"), ("Letters", "stageWordLetters"), ("Speed", "stageSpeeds") ]
+
+-- | A Stage's key for a column: @stageKey 3 "Pace"@ is @stage3Pace@.
+stageKey :: Int -> Text -> Text
+stageKey n column = "stage" <> T.pack (show n) <> column
+
 -- | A complete record only: every field present, none unknown (so a misspelt
--- key cannot leave a default behind unnoticed).
+-- key cannot leave a default behind unnoticed). The Stage table is flat in the
+-- file, one key per cell (@stage3Pace@), and each column is gathered into its
+-- list here. @startingStage@ is a testing shortcut: it is not in the file, and
+-- a Round of the defaults starts at Stage 1.
 instance FromJSON Settings where
-  parseJSON = genericParseJSON defaultOptions {rejectUnknownFields = True}
+  parseJSON = withObject "Settings" \o -> do
+    let shortcuts = "startingStage" : map snd stageColumns
+    when (any (\k -> KeyMap.member (Key.fromText k) o) shortcuts) $
+      fail "startingStage and the Stage lists are not in the defaults file"
+    columns <- forM stageColumns \(column, listKey) -> do
+      cells <- forM [1 .. stageCount] \n -> (o .: Key.fromText (stageKey n column) :: Parser Value)
+      pure (Key.fromText listKey, Array (fromList cells))
+    let cellKeys = [ Key.fromText (stageKey n column) | n <- [1 .. stageCount], (column, _) <- stageColumns ]
+        rest = foldr KeyMap.delete o cellKeys
+        whole = KeyMap.union (KeyMap.fromList (("startingStage", Number 1) : columns)) rest
+    genericParseJSON defaultOptions {rejectUnknownFields = True} (Object whole)

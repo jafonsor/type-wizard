@@ -42,7 +42,7 @@ for s in \
   "Reset all" \
   "setting-description" \
   "How long the Player is safe after a Hit" \
-  "The colour of the squares of Enemies in Stage 1" \
+  "The colour of the squares of Enemies in Stages 1 to 3" \
   "Close settings" \
   "settings-panel" \
   "data-settings-panel" \

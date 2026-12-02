@@ -77,7 +77,14 @@ data GameState = GameState
   , spawnCounts :: IntMap Int -- ^ Enemies spawned so far, per Stage
   , nextEnemyId :: Int
   , currentStage :: Int
-  , sinceSpawn :: Double -- ^ seconds since the last spawn (or since @Start@)
+  , stageClock :: Double
+    -- ^ seconds since the Stage began, breathers included (0 at its start);
+    -- "Game.State.Stage" turns it into Wave time
+  , sinceSpawn :: Double -- ^ seconds of Wave time since the last spawn (or since the Stage began)
+  , spawnWait :: Double
+    -- ^ the Wave time the next paced spawn waits after the last one, made at
+    -- that spawn from the pace then in force; 0 at the start of a Stage, whose
+    -- first Enemy spawns at once
   , spawnOwed :: Bool -- ^ a spawn fell due and no Word could be drawn (see "Game.State.Spawn")
   , bags :: IntMap Bag -- ^ one Word bag per Word length, made on first use
   , rng :: Rng
@@ -132,6 +139,8 @@ data RoundResult = RoundResult
   , resKills :: Int
   , resLongestStreak :: Int
   , resStreak :: Int
+  , resWon :: Bool -- ^ the Round was won (Stage 18 cleared) and not lost
+  , resStage :: Int -- ^ the Stage it ended in: the one it was lost in, or 18 when won
   }
   deriving stock (Eq, Show)
 
@@ -143,8 +152,10 @@ initialState = GameState
   , enemies = []
   , spawnCounts = IntMap.empty
   , nextEnemyId = 0
-  , currentStage = defaultSettings.firstStage
+  , currentStage = defaultSettings.startingStage
+  , stageClock = 0
   , sinceSpawn = 0
+  , spawnWait = 0
   , spawnOwed = False
   , bags = IntMap.empty
   , rng = Rng (mkSMGen 0)
@@ -196,7 +207,7 @@ distanceToPlayer st e = sqrt (dx * dx + dy * dy)
     dy = e.enemyPos.vy - st.playerPos.vy
 
 -- | The distance to the Player as the game compares it, in whole millionths of
--- a unit: parked Enemies sit at 'Game.Layout.contactDistance' up to rounding,
+-- a unit: parked Enemies sit at @hitDistance@ up to rounding,
 -- and that is a tie, not a win for whichever rounded lower. Used by the Focus
 -- choice, the Words' Draw Order and the choice of the start letter a spawn
 -- repeats. An 'Integer', because 'Int' has 32 bits in the wasm build, which

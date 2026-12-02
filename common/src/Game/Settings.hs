@@ -18,6 +18,13 @@
 module Game.Settings
   ( Settings (..)
   , defaultSettings
+    -- * The Stage table
+  , stageCount
+  , stageKey
+  , stagePaceAt
+  , stageLengthAt
+  , stageLettersAt
+  , stageSpeedAt
     -- * The field table
   , Group (..)
   , groups
@@ -62,11 +69,24 @@ import Numeric (showFFloat)
 
 import Game.Settings.DefaultsFile (embedDefaults, parseDefaults)
 import Game.Settings.Fields
-import Game.Settings.Record (Settings (..))
+import Game.Settings.Record (Settings (..), stageCount, stageKey)
 
 -- | The defaults, as @common/defaults.json@ holds them.
 defaultSettings :: Settings
 defaultSettings = $(embedDefaults "defaults.json")
+
+-- | A Stage's cell of each column of the Stage table. A Stage outside 1 to
+-- 'stageCount' reads as the nearest one.
+stagePaceAt, stageLengthAt, stageSpeedAt :: Settings -> Int -> Double
+stagePaceAt s = cellOf s.stagePaces
+stageLengthAt s = cellOf s.stageLengths
+stageSpeedAt s = cellOf s.stageSpeeds
+
+stageLettersAt :: Settings -> Int -> Int
+stageLettersAt s = cellOf s.stageWordLetters
+
+cellOf :: [a] -> Int -> a
+cellOf cells stage = cells !! (max 1 (min stageCount stage) - 1)
 
 -- | Every field, in page order (see 'fieldTable').
 fields :: [Field]
@@ -94,8 +114,8 @@ clampField f s = case f.fieldSpec of
     | otherwise -> c.putColour c.colourDefault s
     where v = c.getColour s
 
--- | Brings every field inside its bounds, including the cross-field rule
--- (@lastStage >= firstStage@; the dependent field moves). Idempotent.
+-- | Brings every field inside its bounds (a bound may read another field, so
+-- one pass settles them in table order; none does today). Idempotent.
 clampSettings :: Settings -> Settings
 clampSettings s0 = foldl' (flip clampField) s0 fields
 
@@ -159,8 +179,7 @@ changeText :: Change -> Text
 changeText c = c.changeName <> ": " <> c.changeDefault <> " → " <> c.changeCurrent
 
 -- | Puts the value with this key back to its default (an unknown key changes
--- nothing). A cross-field rule still holds: a Last Stage whose default is below
--- the First Stage stays at the First.
+-- nothing). A bound that reads another field still holds.
 resetValue :: Text -> Settings -> Settings
 resetValue key s =
   clampSettings (foldl' (flip putDefault) s (filter ((== key) . (.fieldKey)) fields))
@@ -197,12 +216,13 @@ fromObject o = foldl' readField defaultSettings fields
 -- order with a blank line between groups. Pasted over @common/defaults.json@ it
 -- makes the record the new defaults.
 renderDefaultsFile :: Settings -> Text
-renderDefaultsFile s = "{\n" <> T.intercalate ",\n\n" (map block groups) <> "\n}\n"
+renderDefaultsFile s = "{\n" <> T.intercalate ",\n\n" (map block (filter inFile groups)) <> "\n}\n"
   where
-    block g = T.intercalate ",\n" (map line (fieldsIn g))
+    block g = T.intercalate ",\n" (map line (filter (.fieldInDefaultsFile) (fieldsIn g)))
     line f = "  " <> json (String f.fieldKey) <> ": " <> case f.fieldSpec of
       Num _ -> shownValue f s
       Colour _ -> json (String (shownValue f s))
+    inFile g = any (.fieldInDefaultsFile) (fieldsIn g)
     json = decodeUtf8 . LBS.toStrict . encode
 
 -- | A number as the Settings page and the defaults file write it: whole numbers

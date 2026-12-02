@@ -10,7 +10,7 @@ import Test.HUnit
 import Game.Save (emptySave)
 import Game.Settings (Settings (..))
 import Game.State
-import StateTests (handPlaced, runTicks, testWords, tinyCfg)
+import StateTests (handPlaced, runTicks, spawnEvery, testWords, tinyCfg)
 
 -- | An Enemy of the given id at the given position with the given Word.
 enemyAt :: Int -> (Double, Double) -> Text -> Enemy
@@ -68,7 +68,7 @@ idleRows = TestLabel "idle" $ TestList
       focusOf (keys "c" (roundWith [enemyAt 2 (-5, 0) "cub", enemyAt 1 (0, 5) "cow"])) @?= Focused 1 1
 
   , "Enemies parked at contact (equal up to rounding) tie: the earliest spawn wins" ~: do
-      let st = runTicks tinyCfg testWords 5 0.05 1500
+      let st = runTicks (spawnEvery 1 tinyCfg) testWords 5 0.05 1500
           parked = [ e | e <- st.enemies, distanceToPlayer st e < 1.1 + 1e-6 ]
           firsts = [ T.head e.enemyWord | e <- parked ]
           shared = [ c | c <- ['a' .. 'z'], length (filter (== c) firsts) >= 2 ]

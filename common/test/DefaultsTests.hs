@@ -91,6 +91,9 @@ refused name = \case
   Left why -> assertBool why (name `isInfixOf` why)
   Right _ -> assertFailure ("accepted a bad " <> name)
 
+cell :: Int -> Text -> Text
+cell = stageKey
+
 fileLines :: Settings -> [Text]
 fileLines = T.lines . renderDefaultsFile
 
@@ -159,7 +162,10 @@ defaultsTests = TestLabel "defaults" $ TestList
         renderDefaultsFile defaultSettings @?= decodeUtf8 committed
     , "it holds every setting once, in page order" ~:
         [ T.takeWhile (/= '"') (T.drop 3 l) | l <- fileLines defaultSettings, "  \"" `T.isPrefixOf` l ]
-          @?= map (.fieldKey) fields
+          @?= map (.fieldKey) (filter (.fieldInDefaultsFile) fields)
+    , "Starting Stage is not in the file, and a file that has it is refused" ~: do
+        assertBool "in the file" (not (any (("startingStage" `T.isInfixOf`)) (fileLines d)))
+        refused "startingStage" (withLine "gracePeriod" [entry "gracePeriod" "2", entry "startingStage" "4"])
     , "changed values are accepted as a new file, and become its values" ~:
         parseDefaults (encodeUtf8 (renderDefaultsFile retuned)) @?= Right retuned
     , "only the changed lines differ" ~:
@@ -170,7 +176,7 @@ defaultsTests = TestLabel "defaults" $ TestList
     , "whatever the page can hold at the bottom of every range is accepted" ~:
         parseDefaults (encodeUtf8 (renderDefaultsFile (atBounds fst))) @?= Right (atBounds fst)
     , "and at the top of every range" ~:
-        parseDefaults (encodeUtf8 (renderDefaultsFile (atBounds snd))) @?= Right (atBounds snd)
+        parseDefaults (encodeUtf8 (renderDefaultsFile (atBounds snd))) @?= Right (atBounds snd) {startingStage = 1}
     , "a missing key is refused" ~: refused "gracePeriod" (withLine "gracePeriod" [])
     , "an unknown key is refused" ~:
         refused "graceTime" (withLine "gracePeriod" [entry "gracePeriod" "2", entry "graceTime" "2"])
@@ -178,11 +184,11 @@ defaultsTests = TestLabel "defaults" $ TestList
     , "a fraction for a whole number is refused" ~:
         refused "startingLives" (withLine "startingLives" [entry "startingLives" "3.5"])
     , "a number below its range is refused" ~:
-        refused "enemySpeed" (withLine "enemySpeed" [entry "enemySpeed" "0"])
+        refused "stage1Speed" (withLine "stage1Speed" [entry "stage1Speed" "0"])
     , "a number above its range is refused" ~:
         refused "worldHeight" (withLine "worldHeight" [entry "worldHeight" "5000"])
-    , "a Last Stage below the First is refused" ~:
-        refused "lastStage" (parseDefaults (encodeUtf8 (renderDefaultsFile d {firstStage = 4, lastStage = 2})))
+    , "a Stage length of nothing is refused" ~:
+        refused "stage2Length" (withLine "stage2Length" [entry "stage2Length" "0"])
     , "a colour that is not #rrggbb is refused" ~:
         refused "playerColour" (withLine "playerColour" [entry "playerColour" "\"white\""])
     , "an upper-case colour is refused (the page writes lower case)" ~:
@@ -233,25 +239,24 @@ defaultsTests = TestLabel "defaults" $ TestList
     ]
 
   , TestLabel "ranges" $ TestList
-    [ "every number's range, from First Stage 1 (ticket 04 lists them for the owner)" ~:
-        [ (f.fieldKey, fieldBounds n d {firstStage = 1}) | f <- fields, Num n <- [f.fieldSpec] ]
-          @?= [ ("startingLives", (1, 1000)), ("gracePeriod", (0, 3600)), ("enemiesPerStage", (1, 100000))
-              , ("firstStage", (1, 6)), ("lastStage", (1, 6)), ("streakGroupSize", (1, 10000))
-              , ("intervalStart", (0, 3600)), ("intervalEnd", (0, 3600)), ("spawnRadius", (0, 100))
-              , ("enemySpeed", (0.01, 100))
-              , ("worldHeight", (4, 200)), ("cameraTimeConstant", (0, 60)), ("cameraInset", (0, 100))
+    [ "every number's range (ticket 10 lists the new ones for the owner)" ~:
+        [ (f.fieldKey, fieldBounds n d) | f <- fields, Num n <- [f.fieldSpec] ]
+          @?= [ ("startingLives", (1, 1000)), ("gracePeriod", (0, 3600)), ("streakGroupSize", (1, 10000))
+              , ("breather", (0, 60)), ("wavePaceStart", (1, 1000)), ("wavePaceEnd", (1, 1000)), ("hitDistance", (0.1, 2)) ]
+            <> concat [ [ (cell n "Pace", (1, 2000)), (cell n "Length", (1, 3600))
+                        , (cell n "Letters", (3, 14)), (cell n "Speed", (0.01, 100)) ]
+                      | n <- [1 .. 18 :: Int] ]
+            <> [ ("worldHeight", (4, 200)), ("cameraTimeConstant", (0, 60)), ("cameraInset", (0, 100))
               , ("playerMargin", (0, 100)), ("cameraFollow", (0, 2))
               , ("shotDuration", (0, 60)), ("plusFlyDuration", (0, 60)), ("plusHold", (0, 60))
               , ("plusStagger", (0, 60)), ("plusStaggerMax", (0, 60)), ("plusSpreadRadius", (0, 100))
               , ("cursorSnapTime", (0, 60)), ("cursorSnapScale", (0, 100)), ("cursorPulseAmount", (0, 10))
               , ("cursorPulsePeriod", (0.01, 60))
               , ("maxTickDt", (0.001, 10))
-              , ("wordPlateOpacity", (0, 1)) ]
-    , "the Last Stage's range starts at the First" ~:
-        fieldBounds (num "lastStage") (edit "firstStage" 4 defaultSettings) @?= (4, 6)
+              , ("wordPlateOpacity", (0, 1)), ("startingStage", (1, 18)) ]
     , "the Round the next two play has Kills, a Lock on show and Hits (at ordinary values)" ~: do
-        let ordinary = d { startingLives = 3, gracePeriod = 2, intervalStart = 2, intervalEnd = 0.7
-                         , enemySpeed = 1, worldHeight = 26, firstStage = 1 }
+        let ordinary = d { startingLives = 3, gracePeriod = 2, worldHeight = 26
+                         , stagePaces = replicate 18 60, stageSpeeds = replicate 18 2, startingStage = 1 }
             states = map snd (playRound ordinary)
             end = last states
         assertBool "no Kill" (end.kills > 0)
