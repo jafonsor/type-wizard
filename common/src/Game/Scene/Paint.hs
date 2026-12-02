@@ -6,6 +6,8 @@ module Game.Scene.Paint
   , shotColour
   , rampColour
   , trackColour
+  , lifeColour
+  , lifeOutlineColour
   , v2
   , at
   ) where
@@ -21,6 +23,14 @@ import Game.State (Vec2 (..))
 -- | The dim colour of the meter's track (the dot-grid grey, spec section 9).
 trackColour :: Colour
 trackColour = hexColour "#2a3140"
+
+-- | A kept Life: white.
+lifeColour :: Colour
+lifeColour = Colour 1 1 1 1
+
+-- | The outline of a lost Life: a muted grey, clear of the dark field.
+lifeOutlineColour :: Colour
+lifeOutlineColour = hexColour "#7d8590"
 
 -- | The Shot colour for a Streak (spec section 9): the ramp has 11 stops, one
 -- per completed group of the Streak, from the settings' start colour at 0 to

@@ -9,11 +9,12 @@
 -- square follows the Camera.
 --
 -- /Player side./ Right after the Player (before the Enemies) comes one
--- 'Group' at the Player: the Streak Meter (a dim track and a fill, in the
--- 'shotColour' of the Streak, @(Streak mod group) / group@ of the track wide,
--- left-aligned; no fill node at 0) and, from Bonus 1, the "+N" label. These
--- are animated from the state's records at @Frame.time@ (see "Game.Meter"):
--- the fill grows, flashes white and empties, the label pops or fades. The
+-- 'Group' at the Player: the Streak Meter (ten dim squares, @(Streak mod group)
+-- / group@ of them lit in the 'shotColour' of the Streak, from the left; none
+-- at 0), from Bonus 1 the "+N" label beside it, and the Lives under the
+-- Player. These are animated from the state's records at @Frame.time@ (see
+-- "Game.Meter"): the fill grows, flashes white and empties, the label pops or
+-- fades. The
 -- Player's colour carries the Hit blink's alpha.
 module Game.Scene.World
   ( worldNodes
@@ -126,27 +127,54 @@ clamp01 = max 0 . min 1
 lerpV :: V2 -> V2 -> Float -> V2
 lerpV (V2 ax ay) (V2 bx bY) f = V2 (ax + (bx - ax) * f) (ay + (bY - ay) * f)
 
--- | The Streak Meter and the Bonus label, one 'Group' at the Player.
+-- | What the Player carries, one 'Group' at the Player: the Streak Meter (ten
+-- squares above it, as many lit as the share of the group the Streak has
+-- filled), the Bonus label beside it and the Lives (one mark each, under it,
+-- the lost ones outlined).
 --
--- Everything is the 'MeterView' at the frame time ('meterViewAt'): the fill's
--- width, white during a completion's flash, the label's scale (the Text
--- transform's scale, about its left anchor) and alpha (in its colours).
+-- The meter is the 'MeterView' at the frame time ('meterViewAt'): the filled
+-- share, white during a completion's flash, the label's scale (the Text
+-- transform's scale, about its left anchor) and alpha (in its colours). A square
+-- that is partly filled (the fill is growing or emptying) is lit that far from
+-- its left edge.
 meterNodes :: Settings -> Double -> GameState -> Node
-meterNodes cfg t st = Group (at (v2 st.playerPos) 1 1) (track : fill <> label)
+meterNodes cfg t st = Group (at (v2 st.playerPos) 1 1) (tracks <> lit <> label <> livesNodes st)
   where
     view = meterViewAt st t
-    (mw, mh) = (realToFrac (fst meterSize), realToFrac (snd meterSize))
+    sq = realToFrac meterSquareSize :: Float
+    pitch = sq + realToFrac meterSquareGap
+    n = fromIntegral meterSquares :: Float
     y = realToFrac meterOffset
+    xAt i = (fromIntegral i - (n - 1) / 2) * pitch
     c = if view.mvWhite then Colour 1 1 1 1 else rampColour cfg view.mvGroup view.mvStreak
-    w = mw * realToFrac view.mvFill
-    track = Square (at (V2 0 y) mw mh) trackColour
-    fill = [ Square (at (V2 (negate mw / 2 + w / 2) y) w mh) c | w > 0 ]
+    tracks = [ Square (at (V2 (xAt i) y) sq sq) trackColour | i <- [0 .. meterSquares - 1] ]
+    share i = max 0 (min 1 (realToFrac view.mvFill * n - fromIntegral i)) :: Float
+    lit = [ Square (at (V2 (xAt i - sq / 2 + sq * share i / 2) y) (sq * share i) sq) c
+          | i <- [0 .. meterSquares - 1], share i > 0 ]
     label =
       [ Text (Transform (V2 (realToFrac bonusLabelOffset) y) 0 (V2 s s)) AnchorLeft (realToFrac bonusLabelHeight)
           [ (ch, Colour lr lg lb (realToFrac l.lvAlpha)) | ch <- '+' : show l.lvBonus ]
       | Just l <- [view.mvLabel]
       , let s = realToFrac l.lvScale
             Colour lr lg lb _ = rampColour cfg view.mvGroup view.mvStreak ]
+
+-- | The Lives, centred under the Player: a white square for each kept Life and
+-- an outline (four bars a field pixel thick) for each lost one. The row holds
+-- the Lives the Round started with (a hand-made state with more shows them all).
+livesNodes :: GameState -> [Node]
+livesNodes st = concatMap life [0 .. total - 1]
+  where
+    total = max st.lives st.maxLives
+    sz = realToFrac lifeSize :: Float
+    pitch = sz + realToFrac lifeGap
+    th = realToFrac fieldPixel :: Float
+    y = negate (realToFrac lifeOffset)
+    life i
+      | i < st.lives = [Square (at (V2 x y) sz sz) lifeColour]
+      | otherwise =
+          [ Square (at (V2 x (y + sy * (sz - th) / 2)) sz th) lifeOutlineColour | sy <- [-1, 1] ]
+          <> [ Square (at (V2 (x + sx * (sz - th) / 2) y) th (sz - 2 * th)) lifeOutlineColour | sx <- [-1, 1] ]
+      where x = (fromIntegral i - (fromIntegral total - 1) / 2) * pitch
 
 -- | An Enemy square in its Stage's colour.
 enemySquare :: Settings -> Enemy -> Node

@@ -78,6 +78,7 @@ module Game.State
   , step
     -- * Pieces the tests and the scene use
   , waveTimeAt
+  , waveReached
   , inBreather
   , paceInForce
   , spawnDistance
@@ -142,7 +143,7 @@ import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, player
 import Game.State.Round (roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, streakBonus, wpm)
 import Game.State.Spawn (spawnDistance, spawnDue, spawnedIn, totalSpawned)
-import Game.State.Stage (advanceStage, inBreather, paceInForce, planExtras, stageOver, waveTimeAt)
+import Game.State.Stage (advanceStage, inBreather, paceInForce, planExtras, stageOver, waveReached, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 

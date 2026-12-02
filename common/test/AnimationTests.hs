@@ -4,7 +4,7 @@
 -- "cat" at Tick time 10, so a record starts at 10.
 module AnimationTests (animationTests) where
 
-import Data.List (isPrefixOf, nub, sort)
+import Data.List (nub, sort)
 import Data.Maybe (fromMaybe)
 import Renderer
 import Test.HUnit hiding (Node)
@@ -517,7 +517,9 @@ hudLines cfg t st = [ map fst cs | Text _ _ _ cs <- (sceneAt cfg t st).sceneOver
 
 -- | The HUD's "Points N" line (the Points Counter) at a frame time.
 pointsLine :: Settings -> Double -> GameState -> String
-pointsLine cfg t st = concat [ l | l <- hudLines cfg t st, "Points " `isPrefixOf` l ]
+pointsLine cfg t st = case dropWhile (/= "Points") (hudLines cfg t st) of
+  _ : n : _ -> "Points " <> n
+  _ -> ""
 
 pts :: Int -> String
 pts n = "Points " <> show n
@@ -600,7 +602,7 @@ counterRows = TestLabel "points counter" $ TestList
           pointsLine cfg (fromMaybe 0 before.lastTime) before @?= "Points 0"
           activePlusSigns tOver over @?= 2
           length (signs (animNodes cfg tOver over)) @?= 2
-          hudLines cfg tOver over @?= ["Points 2", "Streak 10", "Esc: menu"]
+          hudLines cfg tOver over @?= ["Points", "2", "Stage 1", "Streak 10"]
           pointsLine cfg (tOver + 0.2) over @?= "Points 2"
           fmap (.resPoints) over.roundResult @?= Just 2
         _ -> assertFailure "the Round should run, then end"
@@ -610,7 +612,7 @@ counterRows = TestLabel "points counter" $ TestList
           k = anim st
           -- the Group after the Player: the Streak Meter and the "+N" label
           meterAt t s = take 1 (drop 3 (sceneAt cfg0 t s).sceneWorld)
-      hudLines cfg0 k.kaStart st @?= ["Points 0", "Streak 10", "Esc: menu"]
+      hudLines cfg0 k.kaStart st @?= ["Points", "0", "Stage 1", "Streak 10"]
       [ map fst cs | Group _ ns <- meterAt k.kaStart st, Text _ _ _ cs <- ns ] @?= ["+1"]
       -- the same with the signs pending as with none
       mapM_ (\t -> meterAt t st @?= meterAt t st { killAnims = [] }) [k.kaStart, shotArrival k, k.kaStart + 0.5]

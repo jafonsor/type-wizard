@@ -76,20 +76,29 @@ flash c st t = case [ a | Square _ (Colour 1 0 0 a) <- (sceneAt c t st).sceneOve
   [] -> 0
   _ -> error "two overlays"
 
--- | The meter as drawn: (fill width, fill colour, label scale, label alpha, label text).
+-- | The meter as drawn: (the filled share as the width of a bar twice as wide as
+-- the group's share, fill colour, label scale, label alpha, label text). The
+-- lit squares together are 3 units wide when the meter is full, so the
+-- share, 0 to 1, is their width over 3.
 data Meter = Meter { fillW :: Float, fillCol :: Maybe Colour, labScale :: Maybe Float, labAlpha :: Maybe Float, labText :: Maybe String }
   deriving stock (Eq, Show)
 
 meterAt :: GameState -> Double -> Meter
 meterAt st t = case (sceneAt meterCfg t st).sceneWorld of
   _ : _ : _ : Group _ kids : _ -> Meter
-    { fillW = case [ w | Square (Transform _ _ (V2 w _)) _ <- drop 1 kids ] of { w : _ -> w; [] -> 0 }
-    , fillCol = case [ c | Square _ c <- drop 1 kids ] of { c : _ -> Just c; [] -> Nothing }
+    { fillW = 2 * sum [ w | w <- map fst lit ] / 3
+    , fillCol = case map snd lit of { c : _ -> Just c; [] -> Nothing }
     , labScale = case [ s | Text (Transform _ _ (V2 s _)) _ _ _ <- kids ] of { s : _ -> Just s; [] -> Nothing }
     , labAlpha = case [ a | Text _ _ _ ((_, Colour _ _ _ a) : _) <- kids ] of { a : _ -> Just a; [] -> Nothing }
     , labText = case [ map fst cs | Text _ _ _ cs <- kids ] of { s : _ -> Just s; [] -> Nothing }
     }
   _ -> error "no meter"
+  where
+    -- the lit squares: after the ten dim ones of the row above the Player
+    lit = case (sceneAt meterCfg t st).sceneWorld of
+      _ : _ : _ : Group _ kids : _ ->
+        [ (w, c) | Square (Transform _ _ (V2 w _)) c <- drop 10 [ k | k@(Square (Transform (V2 _ y) _ _) _) <- kids, y == 1.6 ] ]
+      _ -> []
 
 white :: Colour
 white = Colour 1 1 1 1

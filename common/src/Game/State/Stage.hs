@@ -29,6 +29,7 @@
 -- won.
 module Game.State.Stage
   ( waveTimeAt
+  , waveReached
   , inBreather
   , canSpawn
   , paceInForce
@@ -70,6 +71,16 @@ waveTimeAt cfg stage clock
   where
     (len, _, wl) = shape cfg stage
     (k, into) = position cfg stage clock
+
+-- | The Waves reached at this reading of the Stage's clock: 1 to 3, the Wave in
+-- progress (or the one just over, in a breather); 3 once the length is over.
+-- The HUD lights a segment for each.
+waveReached :: Settings -> Int -> Double -> Int
+waveReached cfg stage clock
+  | max 0 clock >= len = 3
+  | otherwise = fst (position cfg stage clock) + 1
+  where
+    (len, _, _) = shape cfg stage
 
 -- | Is the clock reading in one of the two breathers?
 inBreather :: Settings -> Int -> Double -> Bool

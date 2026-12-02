@@ -18,15 +18,23 @@ module Game.Layout
   , dotSpacing
   , dotRadius
   , defaultAspect
-  , meterSize
+  , meterSquares
+  , meterSquareSize
+  , meterSquareGap
+  , meterWidth
   , meterOffset
   , bonusLabelOffset
   , bonusLabelHeight
   , hudMargin
   , hudTextHeight
-  , hintTextHeight
+  , hudBigTextHeight
+  , stageBlockWidth
+  , menuGap
+  , waveSegmentSize
+  , waveSegmentGap
   , lifeSize
   , lifeGap
+  , lifeOffset
   , shotLength
   , shotWidth
   , plusSize
@@ -117,18 +125,26 @@ dotRadius = 0.08
 defaultAspect :: Double
 defaultAspect = 16 / 9
 
--- | The Streak Meter: a bar of this width and height ...
-meterSize :: (Double, Double)
-meterSize = (2, 0.25)
+-- | The Streak Meter: 'meterSquares' squares (whatever the group size), each
+-- 'meterSquareSize' wide and tall with 'meterSquareGap' between two, centred
+-- 'meterOffset' above the Player's centre. The filled share of the group lights
+-- that share of the squares.
+meterSquares :: Int
+meterSquares = 10
 
--- | ... centred this far above the Player's centre.
-meterOffset :: Double
+meterSquareSize, meterSquareGap, meterOffset :: Double
+meterSquareSize = 0.3
+meterSquareGap = 0.1
 meterOffset = 1.6
 
+-- | The Streak Meter's width.
+meterWidth :: Double
+meterWidth = fromIntegral meterSquares * meterSquareSize + fromIntegral (meterSquares - 1) * meterSquareGap
+
 -- | The "+N" label: its left edge sits this far to the right of the Player's
--- centre (past the bar's right end) at the bar's height; its text height.
+-- centre (past the squares' right end) at the squares' height; its text height.
 bonusLabelOffset, bonusLabelHeight :: Double
-bonusLabelOffset = 1.4
+bonusLabelOffset = meterWidth / 2 + 0.4
 bonusLabelHeight = 1
 
 -- | The HUD's distance from the screen edges and its text height, in the
@@ -138,15 +154,32 @@ hudMargin, hudTextHeight :: Double
 hudMargin = 0.6
 hudTextHeight = 1
 
--- | The "Esc: menu" hint's text height. The font has one size, so it is the
--- HUD lines' too; the hint stays apart by its muted colour.
-hintTextHeight :: Double
-hintTextHeight = 1
+-- | The text height of the Points, which are large: two of the font's heights,
+-- each font pixel drawn twice as big.
+hudBigTextHeight :: Double
+hudBigTextHeight = 2
 
--- | A Life square's side (spec section 9) and the gap between two.
-lifeSize, lifeGap :: Double
-lifeSize = 0.4
-lifeGap = 0.2
+-- | The top centre of the HUD: the Stage's line ("Stage 18", 8 letters of the
+-- font) is this wide and centred, the Menu control starts 'menuGap' to its
+-- right, and the Points on the left keep clear of it (the page's CSS places the
+-- control from the same two numbers).
+stageBlockWidth, menuGap :: Double
+stageBlockWidth = 8 * glyphAdvance * hudTextHeight
+menuGap = 0.6
+
+-- | The Stage progress under the Stage's line: one segment per Wave, each of
+-- this width and 0.25 tall, this far apart; together they are as wide as the
+-- Stage's line.
+waveSegmentSize, waveSegmentGap :: Double
+waveSegmentSize = (stageBlockWidth - 2 * waveSegmentGap) / 3
+waveSegmentGap = 0.2
+
+-- | A Life square's side and the gap between two. The Lives row is centred
+-- under the Player, 'lifeOffset' below its centre.
+lifeSize, lifeGap, lifeOffset :: Double
+lifeSize = 0.5
+lifeGap = 0.25
+lifeOffset = 1.3
 
 -- | The Shot is a triangle this long (spec section 9) and this wide.
 shotLength, shotWidth :: Double

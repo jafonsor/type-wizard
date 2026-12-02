@@ -19,6 +19,7 @@ import Game.Settings (Field (..), Group (..), Settings (..), defaultSettings, fi
 import Game.Settings qualified as S
 import Game.State
 import Game.Words (Words, mkWords)
+import SceneTests (lifeMarks)
 import ScoringTests (scoredRound)
 import StateTests (quietStages, spawnEvery, tinyCfg)
 import TypingTests (enemyAt)
@@ -419,7 +420,7 @@ nextRoundRows = TestLabel "next Round" $ TestList
             (after.lives, after.maxLives) @?= (2, 3)
             -- three squares still, two of them white
             sceneAt 10.5 after @?= sceneAt 10.5 before
-            length [ () | Square _ _ <- (sceneAt 11 after).sceneOverlay ] @?= 3
+            lifeMarks (sceneAt 11 after) @?= 3
         | n <- [1, 7] ]
 
   , "startingLives: a Hit in the running Round still takes one Life, and the next Round has the new number" ~: do
@@ -431,7 +432,7 @@ nextRoundRows = TestLabel "next Round" $ TestList
       (again.phase, again.lives, again.maxLives) @?= (Running, 1, 3)
       over.phase @?= Over
       (next.lives, next.maxLives) @?= (1, 1)
-      length [ () | Square _ _ <- (sceneAt 0 next).sceneOverlay ] @?= 1
+      lifeMarks (sceneAt 0 next) @?= 1
 
   , "startingStage: the running Round stays in its Stage; the next one starts at the new value" ~: do
       let c = spawnEvery 1 base { startingStage = 1 }

@@ -2,11 +2,18 @@
 -- 'hudViewHeight' view whatever the world's height (its game pixel is fixed,
 -- ADR 0008), which the Camera does not move.
 --
--- Top-right "Points N" (the Points Counter: this Round's Points less the Plus
--- Signs that have not reached the Player yet, see 'pointsCounter'), bottom-centre "Streak N". Top-left is
--- the Lives row: one 0.4 square per Life the Round started with, white while kept and dim (the
--- meter track's grey) once lost. Bottom-left is the small "Esc: menu" hint.
--- (The DOM Menu control is at the top-centre, so nothing overlaps the Lives.)
+-- Top-left the Points, large ("Points" above the Points Counter: this Round's
+-- Points less the Plus Signs that have not reached the Player yet, see
+-- 'pointsCounter'). Top-centre the Stage's line, "Stage N" in the Stage's
+-- colour, and under it one segment per Wave, lit from the Wave reached
+-- ('waveReached'). Bottom-centre "Streak N". The Lives and the Streak Meter are
+-- drawn with the field ("Game.Scene.World").
+--
+-- The DOM Menu control sits just right of the Stage's line ('menuGap' from its
+-- end; the page's CSS takes the number from "Game.Layout"), so nothing else is
+-- drawn there. The Points keep to the left of the Stage's line: when a large
+-- number would run into it, it is drawn at the HUD's text height instead (a
+-- number of up to 7 digits fits even the narrowest window, 1 to 2).
 module Game.Scene.Hud
   ( hudNodes
   ) where
@@ -16,26 +23,37 @@ import Renderer
 import Game.Layout
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
-import Game.State (GameState (..), KillAnim (..), Phase (..), signEnd)
+import Game.State (GameState (..), KillAnim (..), Phase (..), signEnd, waveReached)
 
--- | The HUD: the Lives row, top-right Points (right-anchored),
--- bottom-centre Streak, bottom-left Esc hint.
+-- | The HUD: Points, the Stage's line and its Waves, the Streak.
 hudNodes :: Settings -> Frame -> GameState -> [Node]
 hudNodes cfg frame st =
-  livesNodes frame st <>
-  [ line AnchorRight (halfW - m) (halfH - m - h / 2) ("Points " <> show (pointsCounter frame.time st))
-  , line AnchorCentre 0 (negate halfH + m + h / 2) ("Streak " <> show st.streak)
-  , Text (Transform (V2 (negate halfW + m) (negate halfH + m + hh / 2)) 0 (V2 1 1)) AnchorLeft hh
-      [ (ch, hintColour) | ch <- escHint ]
+  [ line AnchorLeft left (top - h / 2) h "Points"
+  , line AnchorLeft left (top - h - pointsH / 2) pointsH points
+  , line AnchorCentre 0 (top - h / 2) h ("Stage " <> show st.currentStage) `withColour` stageColour cfg st.currentStage
   ]
+  <> [ Square (at (V2 x (top - h - sg / 2 - 0.1)) (realToFrac waveSegmentSize) sg) (if i < waveReached st.liveSettings st.currentStage st.stageClock then stageCol else trackColour)
+     | i <- [0 .. 2 :: Int]
+     , let x = (fromIntegral i - 1) * realToFrac (waveSegmentSize + waveSegmentGap) ]
+  <> [ line AnchorCentre 0 (negate halfH + m + h / 2) h ("Streak " <> show st.streak) ]
   where
     halfH = realToFrac hudViewHeight / 2
     halfW = halfH * frame.viewport.aspect
     m = realToFrac hudMargin
     h = realToFrac hudTextHeight
-    hh = realToFrac hintTextHeight
-    line anchor x y str =
-      Text (Transform (V2 x y) 0 (V2 1 1)) anchor h [ (ch, hexColour cfg.letterDefaultColour) | ch <- str ]
+    sg = 0.25
+    top = halfH - m
+    left = negate halfW + m
+    stageCol = stageColour cfg st.currentStage
+    points = show (pointsCounter frame.time st)
+    -- the room between the left margin and the Stage's line, less a margin
+    room = halfW - realToFrac (stageBlockWidth / 2) - 2 * m
+    pointsH
+      | fromIntegral (length points) * realToFrac (glyphAdvance * hudBigTextHeight) <= room = realToFrac hudBigTextHeight
+      | otherwise = h
+    line anchor x y ht str = Text (Transform (V2 x y) 0 (V2 1 1)) anchor ht [ (ch, hexColour cfg.letterDefaultColour) | ch <- str ]
+    withColour (Text tr a ht cs) col = Text tr a ht [ (ch, col) | (ch, _) <- cs ]
+    withColour n _ = n
 
 -- | The Points Counter at time @t@ (the frame time), the number on the HUD's
 -- "Points" line: 'roundPoints' less the Plus Signs, over every Kill record,
@@ -47,31 +65,3 @@ pointsCounter :: Double -> GameState -> Int
 pointsCounter t st
   | st.phase == Over = st.roundPoints
   | otherwise = st.roundPoints - length [ () | k <- st.killAnims, p <- k.kaSigns, t < signEnd k p ]
-
--- | The text of the bottom-left hint.
-escHint :: String
-escHint = "Esc: menu"
-
--- | The hint's colour: a muted grey, so it never competes with the HUD.
-hintColour :: Colour
-hintColour = hexColour "#7d8590"
-
--- | The Lives row, top-left: one square per Life the Round started with
--- (@maxLives@; a hand-made state with more Lives than that shows them all), the
--- first 'lives' white and the rest dim.
-livesNodes :: Frame -> GameState -> [Node]
-livesNodes frame st =
-  [ Square (at (V2 (x0 + fromIntegral i * (sz + gap)) y) sz sz) (if i < st.lives then lifeColour else trackColour)
-  | i <- [0 .. total - 1] ]
-  where
-    total = max st.lives st.maxLives
-    halfH = realToFrac hudViewHeight / 2
-    halfW = halfH * frame.viewport.aspect
-    sz = realToFrac lifeSize
-    gap = realToFrac lifeGap
-    x0 = negate halfW + realToFrac hudMargin + sz / 2
-    y = halfH - realToFrac hudMargin - sz / 2
-
--- | A kept Life: white.
-lifeColour :: Colour
-lifeColour = Colour 1 1 1 1
