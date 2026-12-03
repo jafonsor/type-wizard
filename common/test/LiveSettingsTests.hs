@@ -157,6 +157,11 @@ miniKeys =
 outpostKeys :: [Text]
 outpostKeys = ["lifePerRank", "outpostLifeRanks", "gracePerRank", "outpostGraceRanks", "slowerPerRank", "outpostSlowerRanks", "pointsPerRank", "outpostPointsRanks", "upgradeRankPrice", "upgradeRankStep", "restorePrice", "restoreStep"]
 
+-- | The Bolt Enemies' settings ("BoltTests"): the number is read when a Stage starts,
+-- and the saved Bolts are never read by the Round.
+boltKeys :: [Text]
+boltKeys = ["boltEnemies", "savedBolts"]
+
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.
 otherKeys :: [Text]
@@ -642,6 +647,6 @@ coverageRows :: Test
 coverageRows = TestLabel "coverage" $ TestList
   [ "every setting is in the list of one of the rules above" ~:
       sort (nub (map fst (movementChanges <> paintChanges <> cameraChanges <> cursorChanges <> killChanges)
-                   <> spawnKeys <> outpostKeys <> otherKeys))
+                   <> spawnKeys <> outpostKeys <> boltKeys <> otherKeys))
         @?= sort (map (.fieldKey) fields)
   ]

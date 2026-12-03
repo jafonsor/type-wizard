@@ -46,6 +46,7 @@ module Game.Settings
   , resetGroup
   , resetAll
   , validColour
+  , savedBoltsSet
     -- * Differences from the defaults
   , Change (..)
   , changes
@@ -248,3 +249,12 @@ renderNum x
   | x == fromIntegral r = T.pack (show r)
   | otherwise = T.pack (showFFloat Nothing x "")
   where r = round x :: Integer
+
+-- | The \"Saved Bolts\" testing shortcut: the Bolts the saved progress is to be
+-- set to when an edit takes the settings from the first record to the second:
+-- the new value if it is more than 0 and not the old one, otherwise nothing (0
+-- leaves the saved Bolts alone, so a reset of the settings never wipes them).
+savedBoltsSet :: Settings -> Settings -> Maybe Int
+savedBoltsSet old new
+  | new.savedBolts > 0 && new.savedBolts /= old.savedBolts = Just new.savedBolts
+  | otherwise = Nothing

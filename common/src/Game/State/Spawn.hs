@@ -12,7 +12,9 @@
 -- ("Game.State.Stage.nextSpawn"), after which nothing spawns.
 -- An Enemy's Word has its Stage's letters (a column of the Stage table).
 -- Extra Enemies (Stages with extra letters) spawn beside this clock: see
--- 'spawnExtras'.
+-- 'spawnExtras'. A Bolt Enemy is an ordinary paced Enemy that is marked: the
+-- first ordinary spawn made once a moment of the Stage's @boltPlan@ has passed
+-- ("Game.State.Stage.boltDue"); a Mini-boss, a Boss or an Extra Enemy never is.
 --
 -- A spawn that falls due when no Word can be drawn (the start letters rule of
 -- "Game.Words", which reads every Enemy's Word, Visible or not, the closest
@@ -42,7 +44,7 @@ import Game.Enemy (Enemy (..), Mini (..), Vec2 (..))
 import Game.Layout (bossHullHeight, bossHullWidth, bossWordOffset, enemySize, miniHullHeight, miniHullWidth, miniShownWords, miniWordOffset, wordOffset, wordTextSize)
 import Game.Settings (Settings (..), stageBossWordsAt, stageLettersAt, stagePaceAt, stageSpeedAt)
 import Game.State.Core
-import Game.State.Stage (NextSpawn (..), lengthOver, nextSpawn, waitAfter, waveTimeAt)
+import Game.State.Stage (NextSpawn (..), boltDue, lengthOver, nextSpawn, waitAfter, waveTimeAt)
 import Game.Words (Words, drawWord, fullBag)
 
 -- | Spawns every Enemy that is due: several in one Tick when the waits are
@@ -83,7 +85,7 @@ spawnExtras ws st
     waveTime = waveTimeAt st.liveSettings st.currentStage st.stageClock
     (due, notDue) = span ((<= waveTime) . fst) st.extraPlan
     (settled, failed) = foldl' try (st, []) due
-    try (s, left) item@(_, letters) = case place ws s letters of
+    try (s, left) item@(_, letters) = case place ws s False letters of
       Nothing -> (s, item : left)
       Just s' -> (s' { extrasSpawned = IntMap.insertWith (+) st.currentStage 1 s'.extrasSpawned }, left)
 
@@ -122,10 +124,11 @@ spawnClearance cfg aspect angle body offset letters =
         pastSide = (halfW + w / 2) / abs (cos angle)
         pastTopOrBottom = (halfH + h / 2 - (if up > 0 then dy else negate dy)) / abs up
 
--- | Draws a Word of this many letters and an angle and adds the Enemy, with
--- the Word bag and the generator moved on; 'Nothing' when no Word can be drawn.
-place :: Words -> GameState -> Int -> Maybe GameState
-place ws st letters = do
+-- | Draws a Word of this many letters and an angle and adds the Enemy (a Bolt
+-- Enemy when asked), with the Word bag and the generator moved on; 'Nothing'
+-- when no Word can be drawn.
+place :: Words -> GameState -> Bool -> Int -> Maybe GameState
+place ws st bolt letters = do
   let cfg = st.liveSettings
       carried = carriedWords st
       bag = IntMap.findWithDefault fullBag letters st.bags
@@ -139,6 +142,7 @@ place ws st letters = do
         , enemyWord = word
         , enemyStage = st.currentStage
         , enemyMini = Nothing
+        , enemyBolt = bolt
         }
   pure st
     { enemies = st.enemies <> [enemy]
@@ -157,8 +161,9 @@ spawnOne ws kind st = do
     NextMini -> placeBig ws False st
     NextBoss -> placeBig ws True st
     _ -> do
-      p <- place ws st (stageLettersAt cfg stage)
-      pure (p, maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse p.enemies)))
+      let bolt = boltDue st
+      p <- place ws st bolt (stageLettersAt cfg stage)
+      pure (if bolt then p { boltPlan = drop 1 p.boltPlan } else p, maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse p.enemies)))
   pure placed
     { spawnCounts = IntMap.insert stage (spawnedIn st stage + 1) st.spawnCounts
     , spawnWait = waitAfter cfg stage (waveTimeAt cfg stage st.stageClock) characters
@@ -205,6 +210,7 @@ placeBig ws boss st = do
         , enemyPos = Vec2 (st.playerPos.vx + r * cos angle) (st.playerPos.vy + r * sin angle)
         , enemyWord = top
         , enemyStage = stage
+        , enemyBolt = False
         , enemyMini = Just Mini
             { mbLater = drop 1 drawn, mbToShow = toShow, mbDone = 0, mbTotal = length lengths
             , mbSpeed = speed, mbSlide = Nothing, mbBoss = boss }

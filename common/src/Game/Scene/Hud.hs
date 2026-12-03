@@ -23,7 +23,7 @@ module Game.Scene.Hud
 import Renderer
 
 import Game.Layout
-import Game.Scene.Hull (hexagonMark)
+import Game.Scene.Hull (hexNut, hexagonMark)
 import Game.Scene.Menu (breakNodes, menuControlNodes)
 import Game.Scene.Paint
 import Game.Settings (Settings (..), stageMinisAt)
@@ -43,6 +43,8 @@ hudNodes cfg frame st =
      | i <- [0 .. minis - 1] ]
   <> [ hexagonMark (V2 hexX (top - h - sg / 2 - 0.1)) hexSize (if st.bossSpawned then stageCol else trackColour) ]
   <> [ line AnchorCentre 0 (negate halfH + m + h / 2) h ("Streak " <> show st.streak) ]
+  <> [ hexNut (V2 (left + nutW / 2) boltY) nutW boltColour
+     , line AnchorLeft (left + nutW + 0.4) boltY h (show (boltsCounter frame.time st)) ]
   <> menuControlNodes cfg
   <> (if st.stageStatus == InBreak && st.phase == Running then breakNodes cfg frame st else [])
   <> [ Text (Transform (V2 0 (negate halfH + m + h / 2 + realToFrac capitalsLineGap)) 0 (V2 1 1)) AnchorCentre h [ (ch, red) | ch <- msg ]
@@ -56,6 +58,9 @@ hudNodes cfg frame st =
     top = halfH - m
     left = negate halfW + m
     red = Colour 1 0.2 0.2 1
+    -- the Bolt count, under the Points Counter: the hex nut and the number
+    nutW = realToFrac nutSize :: Float
+    boltY = top - h - pointsH - 0.35 - h / 2
     stageCol = stageColour cfg st.currentStage
     -- a mark for each Mini-boss of the Stage, under the Wave segments at the place
     -- of its moment in the Wave time, lit once it has spawned
@@ -90,4 +95,18 @@ hudNodes cfg frame st =
 pointsCounter :: Double -> GameState -> Int
 pointsCounter t st
   | st.phase == Over = st.roundPoints - st.pointsSpent
-  | otherwise = st.roundPoints - st.pointsSpent - length [ () | k <- st.killAnims, p <- k.kaSigns, t < signEnd k p ]
+  | otherwise = st.roundPoints - st.pointsSpent - flying False t st
+
+-- | The Bolt count at time @t@: the saved Bolts the Round started with and the
+-- Bolts earned, less the hex nuts that have not reached the Player yet (a nut is
+-- pending from its Kill until 'signEnd', as a Plus Sign is). In 'Over' it is
+-- the whole at once.
+boltsCounter :: Double -> GameState -> Int
+boltsCounter t st
+  | st.phase == Over = st.boltsAtStart + st.roundBolts
+  | otherwise = st.boltsAtStart + st.roundBolts - flying True t st
+
+-- | The signs (Plus Signs, or hex nuts when asked) that are still on their way
+-- at time @t@.
+flying :: Bool -> Double -> GameState -> Int
+flying bolts t st = length [ () | k <- st.killAnims, k.kaBolt == bolts, p <- k.kaSigns, t < signEnd k p ]

@@ -176,7 +176,7 @@ defaultsTests = TestLabel "defaults" $ TestList
     , "whatever the page can hold at the bottom of every range is accepted" ~:
         parseDefaults (encodeUtf8 (renderDefaultsFile (atBounds fst))) @?= Right (atBounds fst)
     , "and at the top of every range" ~:
-        parseDefaults (encodeUtf8 (renderDefaultsFile (atBounds snd))) @?= Right (atBounds snd) {startingStage = 1}
+        parseDefaults (encodeUtf8 (renderDefaultsFile (atBounds snd))) @?= Right (atBounds snd) {startingStage = 1, savedBolts = 0}
     , "a missing key is refused" ~: refused "gracePeriod" (withLine "gracePeriod" [])
     , "an unknown key is refused" ~:
         refused "graceTime" (withLine "gracePeriod" [entry "gracePeriod" "2", entry "graceTime" "2"])
@@ -243,7 +243,7 @@ defaultsTests = TestLabel "defaults" $ TestList
         [ (f.fieldKey, fieldBounds n d) | f <- fields, Num n <- [f.fieldSpec] ]
           @?= [ ("startingLives", (1, 1000)), ("gracePeriod", (0, 3600)), ("streakGroupSize", (1, 10000))
               , ("breather", (0, 60)), ("wavePaceStart", (1, 1000)), ("wavePaceEnd", (1, 1000)), ("hitDistance", (0.1, 2)), ("miniHitDistance", (0.1, 10)), ("bossHitDistance", (0.1, 10))
-              , ("extraLettersMin", (3, 14)), ("extraLettersMax", (3, 14)) ]
+              , ("extraLettersMin", (3, 14)), ("extraLettersMax", (3, 14)), ("boltEnemies", (0, 100)) ]
             <> concat [ [ (cell n "Pace", (1, 2000)), (cell n "Length", (1, 3600))
                         , (cell n "Letters", (3, 14)), (cell n "Minis", (0, 100)), (cell n "Boss", (1, 50)), (cell n "Speed", (0.01, 100)), (cell n "Extra", (0, 1000)) ]
                       | n <- [1 .. 18 :: Int] ]
@@ -260,7 +260,7 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("cursorSnapTime", (0, 60)), ("cursorSnapScale", (0, 100)), ("cursorPulseAmount", (0, 10))
               , ("cursorPulsePeriod", (0.01, 60))
               , ("maxTickDt", (0.001, 10))
-              , ("wordPlateOpacity", (0, 1)), ("startingStage", (1, 18)) ]
+              , ("wordPlateOpacity", (0, 1)), ("startingStage", (1, 18)), ("savedBolts", (0, 1000000000)) ]
     , "the Round the next two play has Kills, a Lock on show and Hits (at ordinary values)" ~: do
         let ordinary = d { startingLives = 3, gracePeriod = 2, worldHeight = 26
                          , stagePaces = replicate 18 60, stageSpeeds = replicate 18 2, startingStage = 1 }

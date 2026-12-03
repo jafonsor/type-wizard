@@ -42,7 +42,7 @@ lostPage = step tinyCfg testWords (Tick 100) run { currentStage = 4, lives = 1, 
   where run = step tinyCfg testWords (Tick 50) (step tinyCfg testWords (Start 7 emptySave) initialState)
 
 bigResult :: RoundResult
-bigResult = RoundResult { resPoints = 12345678, resWpm = 123.4, resAccuracy = 100, resKills = 99999, resLongestStreak = 99999, resStreak = 99999, resWon = False, resStage = 18, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 }
+bigResult = RoundResult { resPoints = 12345678, resBolts = 0, resWpm = 123.4, resAccuracy = 100, resKills = 99999, resLongestStreak = 99999, resStreak = 99999, resWon = False, resStage = 18, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 }
 
 -- | The start page: Idle, told the Save and whether the build has Settings, at
 -- the aspect 16 to 9, with a Tick so the ship has a clock.
@@ -522,7 +522,7 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
   , "the Summary lists how the Round ended, the Furthest Stage and the statistics in order" ~: do
       let ov = (sceneAt (16 / 9) lostPage { savedProgress = emptySave { furthestStage = Just 4 } }).sceneOverlay
       strings ov @?=
-        [ "Lost in Stage 4", "Furthest Stage: 4", "Points: 12", "Words per minute: 0.0", "Accuracy: 100.0%"
+        [ "Lost in Stage 4", "Furthest Stage: 4", "Points: 12", "Bolts: 0", "Words per minute: 0.0", "Accuracy: 100.0%"
         , "Kills: 9", "Longest Streak: 0", "Streak: 5", "again", "start", "Type again to play another Round, or start" ]
       fmap endedText lostPage.roundResult @?= Just "Lost in Stage 4"
 
@@ -539,7 +539,7 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
   , "a won Round's Summary says so, and the Furthest Stage as Won" ~: do
       let ov = (sceneAt (16 / 9) summaryPage { savedProgress = emptySave { furthestStage = Just 18, won = True } }).sceneOverlay
       take 2 (strings ov) @?= ["Round won", "Furthest Stage: Won"]
-      (strings ov !! 0, strings ov !! 8) @?= ("Round won", "again")
+      (strings ov !! 0, strings ov !! 9) @?= ("Round won", "again")
 
   , "again asks the page for a new Round, start leaves; typing or pressing" ~: do
       let again = typeWord "again" summaryPage

@@ -35,6 +35,7 @@ data Settings = Settings
   , bossHitDistance :: Double -- ^ and for a Boss
   , extraLettersMin :: Int -- ^ the fewest letters of an Extra Enemy's Word
   , extraLettersMax :: Int -- ^ and the most
+  , boltEnemies :: Int -- ^ the Bolt Enemies in each Stage, each in place of an ordinary spawn
     -- Stages: the 18 rows of the Stage table, one list per column, Stage 1 first
   , stagePaces :: [Double] -- ^ words per minute, averaged over the Stage
   , stageLengths :: [Double] -- ^ seconds: three Waves and two breathers
@@ -99,6 +100,7 @@ data Settings = Settings
   , shotEndColour :: Text
     -- Testing shortcuts: kept out of the defaults file (it is always 1 there)
   , startingStage :: Int
+  , savedBolts :: Int -- ^ the Bolts the saved progress is set to when this changes to more than 0
   }
   deriving stock (Eq, Show, Generic, Lift)
 
@@ -120,17 +122,17 @@ stageKey n column = "stage" <> T.pack (show n) <> column
 -- | A complete record only: every field present, none unknown (so a misspelt
 -- key cannot leave a default behind unnoticed). The Stage table is flat in the
 -- file, one key per cell (@stage3Pace@), and each column is gathered into its
--- list here. @startingStage@ is a testing shortcut: it is not in the file, and
--- a Round of the defaults starts at Stage 1.
+-- list here. @startingStage@ and @savedBolts@ are testing shortcuts: they are not in the file, and
+-- a Round of the defaults starts at Stage 1 with the saved Bolts left alone.
 instance FromJSON Settings where
   parseJSON = withObject "Settings" \o -> do
-    let shortcuts = "startingStage" : map snd stageColumns
+    let shortcuts = "startingStage" : "savedBolts" : map snd stageColumns
     when (any (\k -> KeyMap.member (Key.fromText k) o) shortcuts) $
-      fail "startingStage and the Stage lists are not in the defaults file"
+      fail "startingStage, savedBolts and the Stage lists are not in the defaults file"
     columns <- forM stageColumns \(column, listKey) -> do
       cells <- forM [1 .. stageCount] \n -> (o .: Key.fromText (stageKey n column) :: Parser Value)
       pure (Key.fromText listKey, Array (fromList cells))
     let cellKeys = [ Key.fromText (stageKey n column) | n <- [1 .. stageCount], (column, _) <- stageColumns ]
         rest = foldr KeyMap.delete o cellKeys
-        whole = KeyMap.union (KeyMap.fromList (("startingStage", Number 1) : columns)) rest
+        whole = KeyMap.union (KeyMap.fromList (("startingStage", Number 1) : ("savedBolts", Number 0) : columns)) rest
     genericParseJSON defaultOptions {rejectUnknownFields = True} (Object whole)

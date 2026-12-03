@@ -62,17 +62,21 @@ onListWord next old st = (payWord False old st)
 
 -- | What a completed Word does, whether it removes its Enemy or not: the Focus
 -- drops, the Streak goes up by one and /then/ the Word awards @(1 + floor (new
--- Streak / group size)) x (1 + 0.2 x ranks of More Points)@ Points. The Round
--- pays the whole part of the award plus what it carried and carries the rest
--- ('pointsRemainder', exact), so there is one Plus Sign per whole Point. The
+-- Streak / group size)) x (1 + 0.2 x ranks of More Points)@ Points, or, from a
+-- Bolt Enemy ('enemyBolt'), that many Bolts instead, a Typo having left its mark
+-- as it was. The Round pays the whole part of the award plus what it carried and
+-- carries the rest ('pointsRemainder', or 'boltsRemainder' for Bolts, exact), so
+-- there is one Plus Sign per whole Point (one hex nut per whole Bolt). The
 -- Shot and the Plus Signs and the meter animations start. @removed@ says
 -- whether the Enemy goes.
 payWord :: Bool -> Enemy -> GameState -> GameState
 payWord removed e st = st
   { focus = NoFocus
   , streak = streak'
-  , roundPoints = st.roundPoints + points
-  , pointsRemainder = remainder
+  , roundPoints = st.roundPoints + (if e.enemyBolt then 0 else paid)
+  , pointsRemainder = if e.enemyBolt then st.pointsRemainder else remainder
+  , roundBolts = st.roundBolts + (if e.enemyBolt then paid else 0)
+  , boltsRemainder = if e.enemyBolt then remainder else st.boltsRemainder
   , runKills = run
   , longestStreak = max st.longestStreak run
   , groupCompletedAt = if streak' `mod` size == 0 then Just st.roundTime else st.groupCompletedAt
@@ -85,11 +89,12 @@ payWord removed e st = st
     size = groupSize st
     streak' = st.streak + 1
     award = fromIntegral (1 + streak' `div` size) * pointsFactor st.liveSettings st.pointsRanks
-    owed = st.pointsRemainder + award
-    points = floor owed :: Int
-    remainder = owed - fromIntegral points
+    -- a Bolt Enemy's award goes to Bolts, with the Round's other remainder
+    owed = (if e.enemyBolt then st.boltsRemainder else st.pointsRemainder) + award
+    paid = floor owed :: Int
+    remainder = owed - fromIntegral paid
     run = st.runKills + 1
-    (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e removed streak' points (unRng st.animRng)
+    (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e removed streak' paid (unRng st.animRng)
 
 -- | A Typo at letter k of Enemy i: the Word locks, expecting the same letter,
 -- and the Streak (so the Bonus and the meter) clears at once. @longestStreak@
@@ -139,7 +144,9 @@ meterViewAt st = meterShownAt (restView st) st.meterAnim
 -- Bonus (derived with the group size in force, so the stored pair is
 -- consistent), the Furthest Stage (the Stage the Round is in, once a Round has
 -- started, if it is further than the saved one) and whether a Round was won
--- (once it has been, always); the rest of the save is left as it was.
+-- (once it has been, always) and the Bolts: those the Round started with and
+-- those it has earned, unless the saved ones are more (they only go up here); the
+-- rest of the save is left as it was.
 progressSave :: GameState -> Save -> Save
 progressSave st sv = sv
   { Save.streak = st.streak
@@ -148,14 +155,15 @@ progressSave st sv = sv
       Idle -> sv.furthestStage
       _ -> Just (maybe id max sv.furthestStage (max 1 st.currentStage))
   , Save.won = sv.won || maybe False (.resWon) st.roundResult
+  , Save.bolts = max sv.bolts (st.boltsAtStart + st.roundBolts)
   }
 
 -- | Did something change that the saved progress holds: a Kill or a Typo (the
--- Streak), a Stage reached (a Round's start, or the next Stage) or a Round's
+-- Streak, or Bolts), a Stage reached (a Round's start, or the next Stage) or a Round's
 -- end (a win)? Leaving for the start page (the state is Idle again) changes none of it. The page stores 'progressSave' the moment this is true.
 progressChanged :: GameState -> GameState -> Bool
 progressChanged old new =
-  new.phase /= Idle && (new.kills > old.kills || new.typos > old.typos
+  new.phase /= Idle && (new.kills > old.kills || new.typos > old.typos || new.roundBolts > old.roundBolts
     || new.currentStage /= old.currentStage || new.phase /= old.phase)
 
 -- | Counts a correct, or a wrong, Keystroke.

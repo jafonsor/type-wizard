@@ -32,7 +32,7 @@ import Data.Text qualified as T
 import Renderer
 
 import Game.Layout
-import Game.Scene.Hull (hullNodes)
+import Game.Scene.Hull (hexNut, hullNodes)
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State
@@ -152,7 +152,7 @@ killNodes cfg t k = dying <> pieces <> shot <> concatMap sign k.kaSigns
     V2 tx ty = to
     (dx, dy) = (tx - fx, ty - fy)
     dying = case k.kaDying of
-      DyingDart -> [ dartAt (stageColour cfg k.kaStage) to (directionOf (realToFrac (atan2 (fy - ty) (fx - tx)))) | t < arrival ]
+      DyingDart -> [ withNut k.kaBolt to (dartAt (stageColour cfg k.kaStage) to (directionOf (realToFrac (atan2 (fy - ty) (fx - tx))))) | t < arrival ]
       DyingHull shape n -> [ Group (Transform to 0 (V2 1 1)) (hullNodes shape (stageColour cfg k.kaStage) n (n - 1) (Just (1 / fromIntegral n)) (pulseAt t)) | t < arrival ]
       Staying -> []
     pu = clamp01 ((t - arrival) / piecesTime)
@@ -171,6 +171,7 @@ killNodes cfg t k = dying <> pieces <> shot <> concatMap sign k.kaSigns
             size = realToFrac spriteSize ]
     sign p
       | t < arrival || t >= signEnd k p = []
+      | k.kaBolt = [hexNut pos (1.6 * sz) (Colour br bg bb (realToFrac (1 - u)))]
       | otherwise = [Group (Transform pos 0 (V2 sz sz)) [bar 1 th, bar th 1]]
       where
         fly = clamp01 ((t - signFlyStart k p) / k.kaFly)
@@ -182,6 +183,7 @@ killNodes cfg t k = dying <> pieces <> shot <> concatMap sign k.kaSigns
         sz = realToFrac (plusSize * (1 - (1 - plusShrinkScale) * u))
         th = realToFrac plusBarThickness
         Colour r g b _ = shotCol
+        Colour br bg bb _ = boltColour
         bar w h = Square (Transform (V2 0 0) 0 (V2 w h)) (Colour r g b (realToFrac (1 - u)))
 
 easeOut :: Double -> Double
@@ -250,7 +252,13 @@ enemyBody :: Settings -> Double -> Vec2 -> Enemy -> Node
 enemyBody cfg t _ e | Just m <- e.enemyMini =
   Group (Transform (v2 e.enemyPos) 0 (V2 1 1))
     (hullNodes (hullShape e) (stageColour cfg e.enemyStage) m.mbTotal m.mbDone (Just (fromIntegral (m.mbTotal - m.mbDone) / fromIntegral (max 1 m.mbTotal))) (pulseAt t))
-enemyBody cfg _ player e = dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx)))
+enemyBody cfg _ player e = withNut e.enemyBolt (v2 e.enemyPos) (dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx))))
+
+-- | A dart with a hex nut above it when it is a Bolt Enemy's (spec section 15).
+withNut :: Bool -> V2 -> Node -> Node
+withNut False _ dart = dart
+withNut True (V2 x y) dart = Group (Transform (V2 0 0) 0 (V2 1 1))
+  [ dart, hexNut (V2 x (y + realToFrac (enemySize / 2 + nutSize / 2 + 0.1))) (realToFrac nutSize) boltColour ]
 
 -- | How bright a Boss's core is at time @t@ (0 to 1): it fades in and out,
 -- 'bossPulsePeriod' seconds for the round.

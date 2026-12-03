@@ -122,6 +122,9 @@ fieldTable defaults =
   , whole "extraLettersMax" "Extra Enemy letters, most"
       "The most letters an Extra Enemy's Word can have; set below the fewest, the two swap places."
       Spawning (.extraLettersMax) (\v s -> s {extraLettersMax = v}) (const 3) (const 14)
+  , whole "boltEnemies" "Bolt Enemies per Stage"
+      "How many Enemies of each Stage award Bolts instead of Points, each in place of an ordinary spawn at a random moment."
+      Spawning (.boltEnemies) (\v s -> s {boltEnemies = v}) (const 0) (const 100)
 
   ] <> stageFields <>
   [ whole "miniBossWords" "Mini-boss Words"
@@ -277,6 +280,10 @@ fieldTable defaults =
   , (whole "startingStage" "Starting Stage"
       "The Stage a Round starts at, to try a late one; it is kept out of the defaults file."
       Testing (.startingStage) (\v s -> s {startingStage = v}) (const 1) (const (fromIntegral stageCount)))
+      {fieldInDefaultsFile = False}
+  , (whole "savedBolts" "Saved Bolts"
+      "Sets the saved Bolts to this number when you change it to more than 0; 0 leaves them alone."
+      Testing (.savedBolts) (\v s -> s {savedBolts = v}) (const 0) (const 1000000000))
       {fieldInDefaultsFile = False}
   ]
   where

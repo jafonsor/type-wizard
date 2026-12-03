@@ -46,11 +46,12 @@ data KillAnim = KillAnim
   , kaDying :: Dying -- ^ what is drawn at the Enemy's place until the Shot arrives, and then breaks into pieces
   , kaStreak :: Int -- ^ the Streak /after/ the Kill: the Shot colour and the Plus Signs' colour
   , kaGroup :: Int -- ^ the Streak group size at the Kill, which places that Streak on the colour ramp
-  , kaPoints :: Int -- ^ the Points paid (1 + Bonus), which may exceed the signs drawn
+  , kaPoints :: Int -- ^ the whole Points paid (or Bolts, when 'kaBolt'), as many as there are signs
+  , kaBolt :: Bool -- ^ the award is Bolts: the signs are hex nuts and are not Points for the Points Counter
   , kaShotDur :: Double
   , kaHold :: Double
   , kaFly :: Double -- ^ the three durations, as the settings had them at the Kill
-  , kaSigns :: [PlusSign] -- ^ one per Point
+  , kaSigns :: [PlusSign] -- ^ one per whole Point, or hex nut per whole Bolt
   }
   deriving stock (Eq, Show)
 
@@ -87,6 +88,7 @@ newKillAnim cfg t player e removed streakAfter points g = (anim, g')
       , kaStreak = streakAfter
       , kaGroup = max 1 cfg.streakGroupSize
       , kaPoints = points
+      , kaBolt = e.enemyBolt
       , kaShotDur = cfg.shotDuration
       , kaHold = cfg.plusHold
       , kaFly = cfg.plusFlyDuration

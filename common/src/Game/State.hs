@@ -142,6 +142,7 @@ module Game.State
   , signEnd
   , activeShots
   , activePlusSigns
+  , activeNuts
     -- * Camera
   , CameraAnim (..)
   , cameraTarget
@@ -193,7 +194,7 @@ import Game.State.Menus (controlPress, hudShown, menuDrop, menuItems, menuKind, 
 import Game.State.Round (leaveToStart, roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, streakBonus, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
-import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planExtras, stageCleared, waveReached, waveTimeAt)
+import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planBolts, planExtras, stageCleared, waveReached, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 
@@ -244,7 +245,7 @@ step settings ws input st = followCursor (turnShip st (retarget st new))
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of
-  Start seed carried -> planExtras (startRound settings seed carried st)
+  Start seed carried -> planBolts (planExtras (startRound settings seed carried st))
   SettingsPanel open -> st { panelOpen = open, paused = st.paused || (open && st.phase == Running) }
   Tick now | st.phase == Running, st.paused -> expire now st { lastTime = Just now }
   Tick now | st.phase == Running -> expire now (tick ws now st)

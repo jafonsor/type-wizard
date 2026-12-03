@@ -907,7 +907,7 @@ determinismTests = TestLabel "determinism" $ TestList
             assertNear ("y of Enemy " <> show i) 1e-9 y e.enemyPos.vy
         | ((i, x, y), e) <- zip recordedLeft final.enemies ]
       -- the Stage reached, Kills, Points and Lives
-      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 50, 155, 100)
+      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 50, 90, 100)
 
   , "another seed gives another game" ~: do
       let a = runTicks tinyCfg testWords 1 0.05 1500

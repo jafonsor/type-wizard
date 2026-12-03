@@ -39,6 +39,7 @@ startRound :: Settings -> Seed -> Save -> GameState -> GameState
 startRound settings seed carried st = initialState
   { phase = Running
   , streak = max 0 carried.streak
+  , boltsAtStart = max 0 carried.bolts
   , liveSettings = settings
   , currentStage = settings.startingStage
   , lives = startLives
@@ -97,6 +98,7 @@ finishRound isWin st = st
   , overScreen = if isWin then WinWait (fromMaybe 0 st.lastTime) else SummaryScreen
   , roundResult = Just RoundResult
       { resPoints = st.roundPoints
+      , resBolts = st.roundBolts
       , resWpm = wpm st
       , resAccuracy = accuracy st
       , resKills = st.kills

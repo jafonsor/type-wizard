@@ -30,6 +30,7 @@ module Game.Save
   , countCeiling
   , ownedRank
   , upgradeOn
+  , withBolts
   , clampSave
   , encodeSave
   , LoadedSave (..)
@@ -252,6 +253,11 @@ slotFromLoad = \case
 -- | An edit of the progress; it never makes a locked slot writable.
 editSlot :: (Save -> Save) -> SaveSlot -> SaveSlot
 editSlot f sl = sl { slotSave = f sl.slotSave }
+
+-- | The save with its Bolts set to this many (held to 'countCeiling'): the
+-- local build's "Saved Bolts" testing shortcut.
+withBolts :: Int -> Save -> Save
+withBolts n sv = sv { bolts = min countCeiling (max 0 n) }
 
 -- | "Reset progress": everything cleared, and the slot writable again, so a
 -- newer build's record is overwritten by the empty one (the player asked for

@@ -27,7 +27,7 @@ import Frontend.Settings (settingsPage, settingsPanel)
 #endif
 import Frontend.Storage (loadSave, loadSettings, storeSave, storeSettings)
 import Frontend.Words (gameWords)
-import Game.Save (Save (..), SaveSlot (..), editSlot, emptySlot, resetSlot, slotFromLoad)
+import Game.Save (Save (..), SaveSlot (..), editSlot, emptySlot, resetSlot, slotFromLoad, withBolts)
 import Game.Settings qualified as S
 
 data Page
@@ -87,12 +87,12 @@ pageWidget settings save locked = \case
     -- are saved per Kill or Typo, and stored by the persistence above.
     pure (pageOnly (settingsPage' out))
       { settingsEdit = edits
-      , saveEdit = leftmost [editSlot <$> goSave out, resetSlot <$ goReset out] }
+      , saveEdit = leftmost [editSlot <$> goSave out, resetSlot <$ goReset out, boltsSet settings edits] }
 #if defined(LOCAL_SETTINGS)
   Settings -> section "settings" "Settings" do
     back <- button "Back"
     edits <- settingsPage settings
-    pure (pageOnly (Game <$ back)) { settingsEdit = edits }
+    pure (pageOnly (Game <$ back)) { settingsEdit = edits, saveEdit = boltsSet settings edits }
 #endif
   where
     -- the word @settings@ of the start page goes to the Settings page, which
@@ -102,6 +102,17 @@ pageWidget settings save locked = \case
 #else
     settingsPage' _ = never
 #endif
+
+-- | The "Saved Bolts" testing shortcut (local build): an edit of the settings
+-- that changes it to more than 0 sets the saved Bolts to it. Only edits made on
+-- the Settings page or its panel count, so settings read from storage never
+-- overwrite the saved progress, and a reset to 0 leaves it alone.
+boltsSet
+  :: Reflex t
+  => Dynamic t S.Settings -> Event t (S.Settings -> S.Settings) -> Event t (SaveSlot -> SaveSlot)
+boltsSet settings = attachWithMaybe
+  (\old edit -> editSlot . withBolts <$> S.savedBoltsSet old (edit old))
+  (current settings)
 
 -- | Does the start page offer the word @settings@: the local build only.
 hasSettingsPage :: Bool

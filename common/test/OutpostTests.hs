@@ -526,4 +526,4 @@ settingRows = TestLabel "settings" $ TestList
 
 -- | Never read: 'assertFailure' has already stopped the test.
 undefinedResult :: RoundResult
-undefinedResult = RoundResult 0 0 0 0 0 0 False 0 0 0 0 0
+undefinedResult = RoundResult 0 0 0 0 0 0 0 False 0 0 0 0 0

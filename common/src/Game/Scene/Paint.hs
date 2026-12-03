@@ -9,6 +9,7 @@ module Game.Scene.Paint
   , engineColour
   , lifeColour
   , lifeOutlineColour
+  , boltColour
   , v2
   , at
   ) where
@@ -36,6 +37,11 @@ lifeColour = Colour 1 1 1 1
 -- | The outline of a lost Life: a muted grey, clear of the dark field.
 lifeOutlineColour :: Colour
 lifeOutlineColour = hexColour "#7d8590"
+
+-- | Bolts: gold, the hex nut of a Bolt Enemy, of the HUD's Bolt count and of the
+-- nuts that fly to the Player (fixed, not a setting).
+boltColour :: Colour
+boltColour = Colour 1 0.82 0.25 1
 
 -- | The Shot colour for a Streak (spec section 9): the ramp has 11 stops, one
 -- per completed group of the Streak, from the settings' start colour at 0 to

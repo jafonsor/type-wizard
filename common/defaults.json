@@ -11,6 +11,7 @@
   "bossHitDistance": 2.4,
   "extraLettersMin": 3,
   "extraLettersMax": 12,
+  "boltEnemies": 4,
 
   "stage1Pace": 20,
   "stage1Length": 35,

@@ -26,6 +26,7 @@ module Game.State.Core
   , cameraNow
   , activeShots
   , activePlusSigns
+  , activeNuts
   ) where
 
 import Data.IntMap.Strict (IntMap)
@@ -118,6 +119,10 @@ data GameState = GameState
     -- each is due at and the letters of its Word; made when the Stage starts
     -- ("Game.State.Stage")
   , extrasSpawned :: IntMap Int -- ^ Extra Enemies spawned so far, per Stage
+  , boltPlan :: [Double]
+    -- ^ the moments in the Stage's Wave time at which its Bolt Enemies still to
+    -- come are due, soonest first; made when the Stage starts
+    -- ("Game.State.Stage.planBolts")
   , nextEnemyId :: Int
   , currentStage :: Int
   , stageClock :: Double
@@ -156,6 +161,9 @@ data GameState = GameState
   , slowRanks :: Int -- ^ ranks of slower Enemy movement bought at the Trader Outpost this Round
   , pointsRanks :: Int -- ^ ranks of More Points bought at the Trader Outpost this Round
   , pointsRemainder :: Rational -- ^ the part of a Point not yet paid, carried within the Round: always at least 0 and less than 1 (exact, so five awards of 1.2 pay 6)
+  , roundBolts :: Int -- ^ Bolts earned this Round (a Bolt Enemy's awards, in whole Bolts)
+  , boltsRemainder :: Rational -- ^ the same for the part of a Bolt not yet paid
+  , boltsAtStart :: Int -- ^ the saved Bolts the Round started with (the HUD's Bolt count is this and 'roundBolts' less the hex nuts still flying)
   , lives :: Int -- ^ Lives left
   , maxLives :: Int -- ^ the Lives the Round started with (@startingLives@ as it was at @Start@) and those bought at the Trader Outpost
   , graceStart :: Maybe Double -- ^ 'roundTime' at which the running Grace Period began
@@ -209,6 +217,7 @@ data GameState = GameState
 -- of @RoundEnded@).
 data RoundResult = RoundResult
   { resPoints :: Int -- ^ every Point earned, the ones spent at the Trader Outpost included
+  , resBolts :: Int -- ^ every Bolt earned
   , resWpm :: Double
   , resAccuracy :: Double
   , resKills :: Int
@@ -236,6 +245,7 @@ initialState = GameState
   , stageStatus = Fighting
   , extraPlan = []
   , extrasSpawned = IntMap.empty
+  , boltPlan = []
   , nextEnemyId = 0
   , currentStage = defaultSettings.startingStage
   , stageClock = 0
@@ -266,6 +276,9 @@ initialState = GameState
   , slowRanks = 0
   , pointsRanks = 0
   , pointsRemainder = 0
+  , roundBolts = 0
+  , boltsRemainder = 0
+  , boltsAtStart = 0
   , lives = defaultSettings.startingLives
   , maxLives = defaultSettings.startingLives
   , graceStart = Nothing
@@ -333,7 +346,11 @@ activeShots t st = length [ () | k <- st.killAnims, t < shotArrival k ]
 
 -- | Plus Signs on show at a time (arrived, not yet at the Player).
 activePlusSigns :: Double -> GameState -> Int
-activePlusSigns t st = length [ () | k <- st.killAnims, p <- k.kaSigns, t >= shotArrival k, t < signEnd k p ]
+activePlusSigns t st = length [ () | k <- st.killAnims, not k.kaBolt, p <- k.kaSigns, t >= shotArrival k, t < signEnd k p ]
+
+-- | Hex nuts on show at a time (the signs of a Bolt Enemy's Kill).
+activeNuts :: Double -> GameState -> Int
+activeNuts t st = length [ () | k <- st.killAnims, k.kaBolt, p <- k.kaSigns, t >= shotArrival k, t < signEnd k p ]
 
 -- | Every Word on show on any Enemy (a Mini-boss's shown Words each count),
 -- the closest Enemy's first: what the start letter rules read ("Game.Words").

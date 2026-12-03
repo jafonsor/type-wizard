@@ -441,9 +441,9 @@ sceneTests = TestLabel "scene" $ TestList
       let st = (scoredRound tinyCfg emptySave { Sv.bolts = 321, Sv.streak = 12 } []) { roundPoints = 8 }
           sc = sceneOf defaultSettings st
           hud = [ (p, a, h, str) | n <- sc.sceneOverlay, Just (p, a, h, str, _) <- [textOf n] ]
-      map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Streak 12", "Menu"]
+      map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Streak 12", "321", "Menu"]
       case hud of
-        [(V2 x1 y1, a1, h1, _), (V2 x2 y2, a2, h2, _), (V2 x3 y3, a3, _, _), (V2 x4 y4, a4, _, _), _] -> do
+        [(V2 x1 y1, a1, h1, _), (V2 x2 y2, a2, h2, _), (V2 x3 y3, a3, _, _), (V2 x4 y4, a4, _, _), (V2 x5 y5, a5, h5, _), _] -> do
           (a1, a2, a3, a4) @?= (AnchorLeft, AnchorLeft, AnchorCentre, AnchorCentre)
           (x1, x2) @?= (-halfW + 0.6, -halfW + 0.6)
           assertBool "top-left, the label above the number" (y1 > y2 && y2 > 0 && y1 < halfH)
@@ -452,7 +452,9 @@ sceneTests = TestLabel "scene" $ TestList
           (x3, x4) @?= (0, 0)
           assertBool "the Stage line is at the top, level with the label" (y3 == y1)
           assertBool "bottom-centre" (y4 < 0 && y4 > -halfH)
-        _ -> assertFailure "four HUD lines expected"
+          -- the saved Bolts of the Round's start, under the Points, left-aligned with them
+          (a5, h5, x5 > x2, y5 < y2 && y5 > 0) @?= (AnchorLeft, 1, True, True)
+        _ -> assertFailure "five HUD lines expected"
 
   , "the Points are large only while they fit: 7 digits are drawn at the HUD's height in the narrowest window" ~: do
       let pointsHeight asp n =

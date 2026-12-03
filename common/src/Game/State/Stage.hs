@@ -24,6 +24,17 @@
 -- spawn clock (see "Game.State.Spawn"). The plan is made once, from the
 -- settings then in force.
 --
+-- /Bolt Enemies./ 'planBolts' decides at the Stage's start the moments in the
+-- Wave time (random, soonest first, @boltEnemies@ of them) at which the Stage's
+-- Bolt Enemies come due: the first /ordinary/ paced spawn made after each moment
+-- is a Bolt Enemy ('boltDue', "Game.State.Spawn"), so it takes the place of an
+-- ordinary spawn, and a Mini-boss that is due first goes first and leaves the
+-- moment for the next ordinary one. The moments stop a few spawn gaps short of
+-- the end of the Waves, so each finds an ordinary spawn after it. The plan reads
+-- the settings in force at the Stage's start and, so a seed's Words and angles are
+-- the same with or without it, draws from a split-off copy of the generator and
+-- leaves the Round's own alone.
+--
 -- /Mini-bosses./ A Stage's Mini-bosses (a column of the table) are spread evenly
 -- through the Wave time: the i-th of n is due at @i / (n + 1)@ of it
 -- ('miniMoment'), and the first paced spawn made after that moment is the
@@ -56,12 +67,14 @@ module Game.State.Stage
   , miniDue
   , advanceStage
   , planExtras
+  , planBolts
+  , boltDue
   ) where
 
-import Data.List (sortOn)
-import System.Random.SplitMix (SMGen, nextDouble)
+import Data.List (sort, sortOn)
+import System.Random.SplitMix (SMGen, nextDouble, splitSMGen)
 
-import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stageMinisAt, stagePaceAt)
+import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stageLettersAt, stageMinisAt, stagePaceAt)
 import Game.State.Core
 import Game.State.Round (winRound)
 
@@ -192,7 +205,7 @@ miniDue st = st.minisSpawned < stageMinisAt cfg stage
 -- | The next Stage starts (the word @next@ in a Break), with its clock at 0 and its first
 -- Enemy due at once. There is none after Stage 18, which ends in a win.
 advanceStage :: GameState -> GameState
-advanceStage st = planExtras st
+advanceStage st = planBolts $ planExtras st
   { currentStage = min stageCount (st.currentStage + 1)
   , stageClock = 0
   , sinceSpawn = 0
@@ -236,3 +249,25 @@ planExtras st
     drawTimes g 0 acc = (reverse acc, g)
     drawTimes g n acc = drawTimes g' (n - 1) (3 * wl * u : acc)
       where (u, g') = nextDouble g
+
+-- | Plans the Stage's Bolt Enemies (see /Bolt Enemies/): @boltEnemies@ moments,
+-- uniform in the Wave time less three spawn gaps (the gap at the end of the
+-- Waves, for the Stage's Word letters), soonest first. The Round's generator is
+-- not moved.
+planBolts :: GameState -> GameState
+planBolts st = st { boltPlan = sort (take n (draws (snd (splitSMGen (unRng st.rng))))) }
+  where
+    cfg = st.liveSettings
+    stage = st.currentStage
+    (_, _, wl) = shape cfg stage
+    n = max 0 (min 1000 cfg.boltEnemies)
+    gap = 12 * fromIntegral (stageLettersAt cfg stage) / paceInForce cfg stage (3 * wl)
+    limit = max 0 (3 * wl - 3 * gap)
+    draws g = let (u, g') = nextDouble g in limit * u : draws g'
+
+-- | Is the paced spawn about to be made a Bolt Enemy: a moment of the plan has
+-- passed in the Stage's Wave time? (Asked only of an ordinary spawn.)
+boltDue :: GameState -> Bool
+boltDue st = case st.boltPlan of
+  t : _ -> waveTimeAt st.liveSettings st.currentStage st.stageClock >= t
+  [] -> False

@@ -16,6 +16,7 @@
 module Game.Scene.Hull
   ( hullNodes
   , hexagonMark
+  , hexNut
   ) where
 
 import Renderer
@@ -86,6 +87,20 @@ hexagonMark place size c = Group (Transform place 0 (V2 1 1))
   [ Square (Transform (V2 0 (fromIntegral k * h)) 0 (V2 (size * w) h)) c
   | (k, w) <- zip [2, 1, 0, -1, -2 :: Int] [0.5, 0.75, 1, 0.75, 0.5] ]
   where h = size * 0.17
+
+-- | A hex nut, @size@ wide, centred on a place, in one colour: a hexagon of the
+-- same make as 'hexagonMark' with a hole through its middle. It marks a Bolt
+-- Enemy, and is the Bolt on the HUD and the hex nut that flies to the Player.
+hexNut :: V2 -> Float -> Colour -> Node
+hexNut place size c = Group (Transform place 0 (V2 1 1)) (concatMap row (zip [2, 1, 0, -1, -2 :: Int] [0.5, 0.75, 1, 0.75, 0.5]))
+  where
+    h = size * 0.17
+    hole = size * 0.3
+    row (k, w)
+      | abs k == 2 = [ Square (Transform (V2 0 y) 0 (V2 (size * w) h)) c ]
+      | otherwise =
+          [ Square (Transform (V2 (sx * (size * w + hole) / 4) y) 0 (V2 ((size * w - hole) / 2) h)) c | sx <- [-1, 1] ]
+      where y = fromIntegral k * h
 
 -- | Runs of equal plates among consecutive cells, as @(start, end, plate)@.
 merged :: [(Int, Int)] -> [(Int, Int, Int)]

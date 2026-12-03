@@ -16,11 +16,12 @@ import Game.Save (Save (..))
 import Game.State (RoundResult (..))
 
 -- | The statistics, as (key, label, value) in the spec's order: Points (this
--- Round's, all earned), words per minute, Accuracy, Kills, Longest Streak and
+-- Round's, all earned), Bolts earned, words per minute, Accuracy, Kills, Longest Streak and
 -- Streak (current, carried out).
 summaryRows :: RoundResult -> [(Text, Text, Text)]
 summaryRows r =
   [ ("points", "Points", num r.resPoints)
+  , ("bolts", "Bolts", num r.resBolts)
   , ("wpm", "Words per minute", fixed1 r.resWpm)
   , ("accuracy", "Accuracy", fixed1 r.resAccuracy <> "%")
   , ("kills", "Kills", num r.resKills)

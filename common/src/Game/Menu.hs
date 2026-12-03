@@ -296,7 +296,7 @@ winningDartSize = 1.1
 -- | The Round Summary's rows (centre y): how the Round ended (large) and the
 -- Furthest Stage under the 18 Stages ('startLineY'; the local build's Settings
 -- button sits under the Stages' line, right of the middle, so these keep
--- clear of it), the first of the six
+-- clear of it), the first of the seven
 -- statistics (the rest follow 'summaryStatStep' apart, downwards), the heading
 -- of the Upgrades bought (their lines follow in two columns, 'summaryBoughtX'
 -- either side of the middle, one step apart) and the hint line.
@@ -304,7 +304,7 @@ summaryEndedY, summaryFurthestY, summaryStatY, summaryStatStep, summaryUpgradesY
 summaryEndedY = 7.6
 summaryFurthestY = 6
 summaryStatY = -2.8
-summaryStatStep = 1.05
-summaryUpgradesY = -9.2
+summaryStatStep = 0.95
+summaryUpgradesY = -9.45
 summaryBoughtX = 5.5
 summaryHintY = -12.6

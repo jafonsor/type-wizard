@@ -70,6 +70,7 @@ module Game.Layout
   , shotLength
   , shotWidth
   , plusSize
+  , nutSize
   , plusBarThickness
   , plusShrinkTime
   , plusShrinkScale
@@ -318,6 +319,12 @@ lifeOffset = 1.3
 shotLength, shotWidth :: Double
 shotLength = 0.5
 shotWidth = 0.3
+
+-- | A hex nut (a Bolt Enemy's mark, the HUD's Bolt count, a Bolt on its way to
+-- the Player) is this wide, in world units; the one flying is a Bolt's Plus Sign
+-- and scales with it.
+nutSize :: Double
+nutSize = 0.9
 
 -- | A Plus Sign is this big (both bars' length) and each bar is this thick,
 -- as a fraction of that size.

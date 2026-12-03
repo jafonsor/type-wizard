@@ -53,6 +53,10 @@ stateSummary st = object
   , "slowRanks" .= st.slowRanks
   , "pointsRanks" .= st.pointsRanks
   , "pointsRemainder" .= (fromRational st.pointsRemainder :: Double)
+  , "roundBolts" .= st.roundBolts
+  , "boltsRemainder" .= (fromRational st.boltsRemainder :: Double)
+  , "boltsAtStart" .= st.boltsAtStart
+  , "boltPlan" .= st.boltPlan
   , "graceActive" .= graceActive st
   , "graceRemaining" .= graceRemaining st
   , "paused" .= st.paused
@@ -66,10 +70,11 @@ stateSummary st = object
   , "killAnims" .= length st.killAnims
   , "shots" .= maybe 0 (\t -> activeShots t st) st.lastTime
   , "plusSigns" .= maybe 0 (\t -> activePlusSigns t st) st.lastTime
+  , "nuts" .= maybe 0 (\t -> activeNuts t st) st.lastTime
   , "anims" .=
       [ object
           [ "start" .= k.kaStart, "from" .= vec k.kaFrom, "to" .= vec k.kaTo, "streak" .= k.kaStreak
-          , "points" .= k.kaPoints, "signs" .= length k.kaSigns, "end" .= killAnimEnd k ]
+          , "points" .= k.kaPoints, "bolt" .= k.kaBolt, "signs" .= length k.kaSigns, "end" .= killAnimEnd k ]
       | k <- st.killAnims ]
   , "hitAt" .= st.hitAt
   , "menu" .= object
@@ -94,7 +99,7 @@ stateSummary st = object
   , "enemies" .=
       [ object
           [ "id" .= e.enemyId, "word" .= e.enemyWord, "stage" .= e.enemyStage
-          , "x" .= e.enemyPos.vx, "y" .= e.enemyPos.vy, "distance" .= distanceToPlayer st e
+          , "bolt" .= e.enemyBolt, "x" .= e.enemyPos.vx, "y" .= e.enemyPos.vy, "distance" .= distanceToPlayer st e
           , "mini" .= fmap (\m -> object
               [ "words" .= shownWords e, "hidden" .= hiddenWords e, "done" .= m.mbDone, "total" .= m.mbTotal
               , "boss" .= m.mbBoss, "speed" .= m.mbSpeed, "sliding" .= maybe False (const True) m.mbSlide ]) e.enemyMini ]
@@ -124,7 +129,7 @@ vec p = object ["x" .= p.vx, "y" .= p.vy]
 
 resultSummary :: RoundResult -> Value
 resultSummary r = object
-  [ "points" .= r.resPoints, "wpm" .= r.resWpm
+  [ "points" .= r.resPoints, "bolts" .= r.resBolts, "wpm" .= r.resWpm
   , "accuracy" .= r.resAccuracy, "kills" .= r.resKills
   , "longestStreak" .= r.resLongestStreak, "streak" .= r.resStreak
   , "won" .= r.resWon, "stage" .= r.resStage ]
