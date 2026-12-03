@@ -28,3 +28,13 @@ Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 - **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
 - **Claim**: set `Status: claimed` and save before any work.
 - **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+
+## When a skill says "resolve" or "close" a ticket
+
+Used by `/implement-spec`. This tracker closes work in the ticket file, not through pull requests, so no draft PR is opened.
+
+- Tick each acceptance criterion (`- [ ]` to `- [x]`).
+- Set the `**Status:**` line to `done` (see `triage-labels.md`).
+- Append the closing commit (hash and subject) under the `## Comments` heading.
+
+Implementation tickets carry a `**Blocked by:**` line (ticket numbers, or none). A ticket is on the frontier when every ticket it lists is `done`.

@@ -88,19 +88,15 @@ Each prints `Cases: N  Tried: N  Errors: 0  Failures: 0`. New test files need `g
 
 ## Gates
 
-AGENTS.md names no gates; the ones used for each ticket are:
+The gates used for each ticket (AGENTS.md says how to run them) are:
 
 1. `git add -N <new files>`, then `nix build .#haskell-nix --cores 4 -L` (wasm and native) and `nix build .#local --cores 4 -L -o result-local`, and `tools/check-builds.sh result result-local`, which fails unless the deployed build is free of the Settings page, its panel and the panel's button, and the local one has them. Search `nix log` for warnings from our modules with `\.hs:[0-9]+:[0-9]+.*warning` (the lines carry terminal link escapes, so `warning: [GHC` matches nothing): the cabal files carry `-Wall` and `-Werror` flags for the important warnings, and the policy is none.
 2. `nix build .#checks.<system>.common-test --cores 4` and `.renderer-test`.
 3. Browser behaviour is driven in headless Chrome against the built page (see "Renderer" below).
 
-An up-to-date build runs no compiler, and `--rebuild` on `.#haskell-nix` or on a check recompiles none of our modules. To force a warning check, build first, list our package derivations, and rebuild each one you need, searching the `-L` output (a "may not be deterministic" error after the compile is harmless):
+`tools/gates.sh <name>` runs the nix gates above and the warning check in one go (output under `$GATES_OUT/<name>`, default `$TMPDIR/type-wizard-gates`; it ends by writing `DONE` there). Do not force a rebuild to see warnings. Nix compiles a derivation whenever its inputs change, flags included, and keeps the compile log, so a derivation that is up to date was already compiled with `-Wall` and `-Werror`, and `nix log <derivation>` shows what that compile printed. The script lists our package derivations (the name right after the store hash starts with `common`, `frontend`, `renderer` or `backend`; the Obelisk libraries are not ours) and searches each `nix log`. Only a derivation with no log (a binary cache supplied it, or the log was collected) is rebuilt with `nix build '<derivation>^*' --rebuild --cores 4 -L` (a "may not be deterministic" error after the compile is harmless). A new file nix cannot see makes a build pass without it, so the script stops if source files are untracked (`git add -N` them).
 
-```
-nix-store -qR $(nix path-info --derivation .#haskell-nix .#local .#checks.<system>.common-test .#checks.<system>.renderer-test) \
-  | grep -E -- '-(common|frontend|renderer|backend)-(lib|exe|test)-[^/]*\.drv$'
-nix build '<derivation>^*' --rebuild --cores 4 -L
-```
+While iterating, do not run the full gates after each edit: run `tools/check.sh` (add `--test` for the pure tests), a native `-O0` build of `common`, `renderer` and `frontend` that takes a few seconds, and run the gates once when the change is done. `check.sh` needs `static/generate` (Obelisk's static Setup hook runs it) and covers the native side only, so the wasm-only code (the FFI, `frontend/wasm`) is checked by the gates. It runs in the cached direnv dev shell; build that cache with `.direnv/bin/nix-direnv-reload` (after `direnv allow`), and again after changing `flake.nix`, `project.nix`, `shell.nix`, `inputs.nix` or `deps/`. Warnings from an earlier run are kept in `dist-newstyle/fast/warnings.txt` and reported until the file that has them is edited.
 
 ## Renderer
 

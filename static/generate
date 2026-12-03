@@ -1,0 +1,5 @@
+#!/bin/sh
+# Obelisk's static Setup hook (deps/obelisk/lib/setup) runs this with the data
+# directory as $1 on every native cabal build. It copies the raw assets there;
+# the hook then hashes them. The nix builds do not run it.
+mkdir -p "$1" && cp -R static/src/. "$1"
