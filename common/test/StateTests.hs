@@ -31,7 +31,7 @@ testWords = mkWords
 -- default's: a Stage 1 Enemy every two seconds or so.
 tinyCfg :: Settings
 tinyCfg = defaultSettings
-  { stageLengths = replicate 18 86400, stageSpeeds = replicate 18 1
+  { stageLengths = replicate 18 86400, stageSpeeds = replicate 18 1, stageMinis = replicate 18 0
   , startingLives = 100, gracePeriod = 10 }
 
 -- | The paces of Rounds that spawn their Stage's first Enemy and, to all intents,
@@ -149,7 +149,7 @@ tickTests = TestLabel "tick" $ TestList
       st.sinceSpawn @?= 0
 
   , "a clamped Tick moves Enemies by speed times maxTickDt only" ~: do
-      let st0 = handPlaced [Enemy 0 (Vec2 20 0) "cat" 1] (step tinyCfg testWords (Start 1 emptySave) initialState)
+      let st0 = handPlaced [plainEnemy 0 (Vec2 20 0) "cat" 1] (step tinyCfg testWords (Start 1 emptySave) initialState)
           st = foldl' (flip (step tinyCfg testWords)) st0 [Tick 0, Tick 1000]
       case st.enemies of
         [e] -> assertNear "x" 1e-9 (20 - 0.1) e.enemyPos.vx
@@ -204,7 +204,7 @@ firstSpawnTests = TestLabel "first Enemy" $ TestList
   , "a Round started again, from one in progress or from Over, spawns its first Enemy at once, at the carried aspect" ~: do
       let cfg = steadyCfg { startingLives = 1 }
           running = last (after cfg [Aspect 0.5, Tick 100, Tick 100.125] (step cfg testWords (Start 1 emptySave) initialState))
-          over = step cfg testWords (Tick 100.25) running { enemies = [Enemy 0 (Vec2 hit 0) "cat" 1] }
+          over = step cfg testWords (Tick 100.25) running { enemies = [plainEnemy 0 (Vec2 hit 0) "cat" 1] }
       over.phase @?= Over
       sequence_
         [ do
@@ -389,7 +389,7 @@ movementTests = TestLabel "movement" $ TestList
 
   , "an Enemy moves toward the Player at its Stage's speed in units per second, along its ray" ~: do
       let slow = spawnEvery 10 tinyCfg
-          st0 = handPlaced [Enemy 0 (Vec2 6 8) "cat" 1] (step slow testWords (Start 1 emptySave) initialState)
+          st0 = handPlaced [plainEnemy 0 (Vec2 6 8) "cat" 1] (step slow testWords (Start 1 emptySave) initialState)
           st = foldl' (flip (step slow testWords)) st0 (ticksOf (\i -> i * 0.1) 20)
       case st.enemies of
         [e] -> do
@@ -399,7 +399,7 @@ movementTests = TestLabel "movement" $ TestList
 
   , "an Enemy stops at the Hit distance and parks; the Player does not move" ~: do
       let cfg = spawnEvery 10 tinyCfg { stageSpeeds = replicate 18 5 }
-          st0 = handPlaced [Enemy 0 (Vec2 6 8) "cat" 1] (step cfg testWords (Start 1 emptySave) initialState)
+          st0 = handPlaced [plainEnemy 0 (Vec2 6 8) "cat" 1] (step cfg testWords (Start 1 emptySave) initialState)
           ticks n = foldl' (flip (step cfg testWords)) st0 (ticksOf (\i -> i * 0.1) n)
           parked = ticks 40
           later = ticks 80
@@ -415,7 +415,7 @@ movementTests = TestLabel "movement" $ TestList
 
   , "an Enemy does not overshoot in the Tick that reaches contact" ~: do
       let cfg = spawnEvery 10 tinyCfg { stageSpeeds = replicate 18 5, maxTickDt = 0.5 }
-          st0 = handPlaced [Enemy 0 (Vec2 1.5 0) "cat" 1] (step cfg testWords (Start 1 emptySave) initialState)
+          st0 = handPlaced [plainEnemy 0 (Vec2 1.5 0) "cat" 1] (step cfg testWords (Start 1 emptySave) initialState)
           st = foldl' (flip (step cfg testWords)) st0 [Tick 0, Tick 0.5]
       case st.enemies of
         [e] -> assertNear "x" 1e-9 hit e.enemyPos.vx
@@ -492,7 +492,7 @@ ruleCfg = spawnEvery 1 tinyCfg
 
 -- | An Enemy at a distance to the right of the Player.
 enemyOn :: Int -> Double -> Text -> Enemy
-enemyOn i d w = Enemy i (Vec2 d 0) w (T.length w - 2)
+enemyOn i d w = plainEnemy i (Vec2 d 0) w (T.length w - 2)
 
 -- | A Round with these Enemies on screen and a spawn falling due at the Tick
 -- time 100.
@@ -547,7 +547,7 @@ startLetterTests = TestLabel "start letters" $ TestList
       lettersOver [ enemyOn 2 12 "cat", enemyOn 1 5 "bee", enemyOn 0 20 "ant" ] @?= [Just 'b']
 
   , "a tie in the distance goes to the earlier spawn" ~: do
-      let tie i w j v = [ enemyOn 0 20 "ant", Enemy i (Vec2 5 0) w 1, Enemy j (Vec2 0 (-5)) v 1 ]
+      let tie i w j v = [ enemyOn 0 20 "ant", plainEnemy i (Vec2 5 0) w 1, plainEnemy j (Vec2 0 (-5)) v 1 ]
       lettersOver (tie 1 "bee" 2 "cat") @?= [Just 'b']
       lettersOver (tie 1 "cat" 2 "bee") @?= [Just 'c']
       -- and the list's order does not decide
@@ -571,7 +571,7 @@ startLetterTests = TestLabel "start letters" $ TestList
       assertBool "hidden" (not (any (wordVisible (dueWith 1 hidden)) hidden))
       lettersOver hidden @?= [Just 'c']
       -- the closest Enemy of all is hidden, below the screen
-      let below = Enemy 2 (Vec2 0 (-30)) "cat" 1
+      let below = plainEnemy 2 (Vec2 0 (-30)) "cat" 1
           full = [ enemyOn 0 40 "ant", enemyOn 1 45 "bee", below ]
       assertBool "hidden below" (not (wordVisible (dueWith 1 full) below))
       lettersOver full @?= [Just 'c']
@@ -907,7 +907,7 @@ climbList lengths = concat
 climbCfg :: Settings
 climbCfg = defaultSettings
   { stageLengths = replicate 18 5, breather = 0.5, stagePaces = replicate 18 90
-  , startingLives = 100, gracePeriod = 10 }
+  , stageMinis = replicate 18 0, startingLives = 100, gracePeriod = 10 }
 
 -- | 40 s of a Round that Kills every Enemy on screen every 2.5 s: every spawn
 -- (Tick number, Word, Stage and place), and the state at the end.

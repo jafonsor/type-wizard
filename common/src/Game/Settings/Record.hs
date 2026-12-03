@@ -31,14 +31,22 @@ data Settings = Settings
   , wavePaceStart :: Double -- ^ the pace at the start of a Stage's Wave time, in percent of its average
   , wavePaceEnd :: Double -- ^ and at the end of it
   , hitDistance :: Double -- ^ between centres, for an ordinary Enemy
+  , miniHitDistance :: Double -- ^ the same for a Mini-boss
   , extraLettersMin :: Int -- ^ the fewest letters of an Extra Enemy's Word
   , extraLettersMax :: Int -- ^ and the most
     -- Stages: the 18 rows of the Stage table, one list per column, Stage 1 first
   , stagePaces :: [Double] -- ^ words per minute, averaged over the Stage
   , stageLengths :: [Double] -- ^ seconds: three Waves and two breathers
   , stageWordLetters :: [Int] -- ^ the letters of an ordinary Enemy's Word
+  , stageMinis :: [Int] -- ^ the Mini-bosses among the Stage's Waves
   , stageSpeeds :: [Double] -- ^ Enemy speed, units per second
   , stageExtraLetters :: [Double] -- ^ the letters of a Stage's Extra Enemies, in percent of the letters its pace brings
+    -- Mini-bosses
+  , miniBossWords :: Int -- ^ the Words of a Mini-boss
+  , miniLongerChance :: Double -- ^ the chance, in percent, that a Mini-boss's Word is longer than the Stage's letters
+  , miniLongerMax :: Int -- ^ the most letters it is longer by
+  , miniApproach :: Double -- ^ the time a Mini-boss takes to reach the Player, as a multiple of the time typing its characters at the Stage's pace takes
+  , miniPushback :: Double -- ^ how far a Hit slides a Mini-boss, in percent of the way from where it is to the edge of the default view
     -- Camera
   , worldHeight :: Double
   , cameraTimeConstant :: Double
@@ -87,7 +95,7 @@ stageCount = 18
 -- (@stage3Pace@), and the record field each fills.
 stageColumns :: [(Text, Text)]
 stageColumns =
-  [ ("Pace", "stagePaces"), ("Length", "stageLengths"), ("Letters", "stageWordLetters"), ("Speed", "stageSpeeds")
+  [ ("Pace", "stagePaces"), ("Length", "stageLengths"), ("Letters", "stageWordLetters"), ("Minis", "stageMinis"), ("Speed", "stageSpeeds")
   , ("Extra", "stageExtraLetters") ]
 
 -- | A Stage's key for a column: @stageKey 3 "Pace"@ is @stage3Pace@.

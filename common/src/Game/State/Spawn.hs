@@ -25,21 +25,21 @@
 module Game.State.Spawn
   ( spawnDue
   , spawnDistance
+  , spawnClearance
   , spawnedIn
   , totalSpawned
   ) where
 
 import Data.IntMap.Strict qualified as IntMap
-import Data.List (sortOn)
 import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
-import System.Random.SplitMix (nextDouble)
+import System.Random.SplitMix (SMGen, nextDouble)
 
-import Game.Enemy (Enemy (..), Vec2 (..))
-import Game.Layout (enemySize, wordOffset, wordTextSize)
-import Game.Settings (Settings (..), stageLettersAt)
+import Game.Enemy (Enemy (..), Mini (..), Vec2 (..))
+import Game.Layout (enemySize, miniHullHeight, miniHullWidth, miniShownWords, miniWordOffset, wordOffset, wordTextSize)
+import Game.Settings (Settings (..), stageLettersAt, stagePaceAt, stageSpeedAt)
 import Game.State.Core
-import Game.State.Stage (canSpawn, lengthOver, waitAfter, waveTimeAt)
+import Game.State.Stage (canSpawn, lengthOver, miniDue, waitAfter, waveTimeAt)
 import Game.Words (Words, drawWord, fullBag)
 
 -- | Spawns every Enemy that is due: several in one Tick when the waits are
@@ -98,8 +98,13 @@ spawnExtras ws st
 -- the window reaches further above and below the Player than 'wordOffset' (a
 -- @worldHeight@ of at least 4, the setting's minimum, gives 2).
 spawnDistance :: Settings -> Double -> Double -> Int -> Double
-spawnDistance cfg aspect angle letters =
-  max (clearOf 0 (enemySize, enemySize)) (clearOf (negate wordOffset) (wordTextSize letters))
+spawnDistance cfg aspect angle = spawnClearance cfg aspect angle (enemySize, enemySize) wordOffset
+
+-- | The same for a body of any size (an ordinary Enemy's square, a Mini-boss's
+-- hull) and the distance of its top Word below its centre.
+spawnClearance :: Settings -> Double -> Double -> (Double, Double) -> Double -> Int -> Double
+spawnClearance cfg aspect angle body offset letters =
+  max (clearOf 0 body) (clearOf (negate offset) (wordTextSize letters))
   where
     halfH = (1 + cfg.cameraFollow) * cfg.worldHeight / 2
     halfW = halfH * aspect
@@ -118,7 +123,7 @@ spawnDistance cfg aspect angle letters =
 place :: Words -> GameState -> Int -> Maybe GameState
 place ws st letters = do
   let cfg = st.liveSettings
-      carried = map (.enemyWord) (sortOn (closestKey st) st.enemies)
+      carried = carriedWords st
       bag = IntMap.findWithDefault fullBag letters st.bags
   (word, bag', g1) <- drawWord ws letters carried bag (unRng st.rng)
   let (u, g2) = nextDouble g1
@@ -129,6 +134,7 @@ place ws st letters = do
         , enemyPos = Vec2 (st.playerPos.vx + r * cos angle) (st.playerPos.vy + r * sin angle)
         , enemyWord = word
         , enemyStage = st.currentStage
+        , enemyMini = Nothing
         }
   pure st
     { enemies = st.enemies <> [enemy]
@@ -143,8 +149,12 @@ spawnOne :: Words -> GameState -> Maybe GameState
 spawnOne ws st = do
   let cfg = st.liveSettings
       stage = st.currentStage
-  placed <- place ws st (stageLettersAt cfg stage)
-  let characters = maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse placed.enemies))
+  (placed, characters) <-
+    if miniDue st
+      then placeMini ws st
+      else do
+        p <- place ws st (stageLettersAt cfg stage)
+        pure (p, maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse p.enemies)))
   pure placed
     { spawnCounts = IntMap.insert stage (spawnedIn st stage + 1) st.spawnCounts
     , spawnWait = waitAfter cfg stage (waveTimeAt cfg stage st.stageClock) characters
@@ -156,3 +166,59 @@ spawnedIn st stage = IntMap.findWithDefault 0 stage st.spawnCounts
 
 totalSpawned :: GameState -> Int
 totalSpawned = sum . IntMap.elems . (.spawnCounts)
+
+-- | A Mini-boss in place of the paced spawn: the letters of each of its Words
+-- are fixed now (a Word is the Stage's letters, or with the chance of
+-- @miniLongerChance@ longer by 1 to @miniLongerMax@, evenly, up to 14), the
+-- first 'miniShownWords' are drawn (each counts for the start letters of the
+-- Words after it) and the rest wait until they show. It approaches at the speed
+-- that makes the way take @miniApproach@ times as long as typing all its
+-- characters at the Stage's pace, and at most the Stage's speed. Returns the
+-- state and the characters of all its Words, which the next wait is made of.
+placeMini :: Words -> GameState -> Maybe (GameState, Int)
+placeMini ws st = do
+  let cfg = st.liveSettings
+      stage = st.currentStage
+      (lengths, g1) = drawLengths cfg (stageLettersAt cfg stage) (max 1 cfg.miniBossWords) (unRng st.rng)
+      (shownLengths, toShow) = splitAt miniShownWords lengths
+  (drawn, st1) <- drawAll st { rng = Rng g1 } (carriedWords st) shownLengths
+  top <- listToMaybe drawn
+  let (u, g2) = nextDouble (unRng st1.rng)
+      angle = 2 * pi * u
+      r = spawnClearance cfg st.viewAspect angle (miniHullWidth, miniHullHeight) miniWordOffset (T.length top)
+      characters = sum lengths
+      seconds = cfg.miniApproach * 12 * fromIntegral characters / stagePaceAt cfg stage
+      approach = (r - cfg.miniHitDistance) / seconds
+      speed = if seconds > 0 then min (stageSpeedAt cfg stage) approach else stageSpeedAt cfg stage
+      enemy = Enemy
+        { enemyId = st1.nextEnemyId
+        , enemyPos = Vec2 (st.playerPos.vx + r * cos angle) (st.playerPos.vy + r * sin angle)
+        , enemyWord = top
+        , enemyStage = stage
+        , enemyMini = Just Mini
+            { mbLater = drop 1 drawn, mbToShow = toShow, mbDone = 0, mbTotal = length lengths
+            , mbSpeed = speed, mbSlide = Nothing }
+        }
+  pure ( st1 { enemies = st1.enemies <> [enemy], nextEnemyId = st1.nextEnemyId + 1, rng = Rng g2
+             , minisSpawned = st.minisSpawned + 1 }
+       , characters )
+  where
+    drawAll s _ [] = Just ([], s)
+    drawAll s carried (n : ns) = do
+      (w, s') <- drawListWord ws n carried s
+      (more, s'') <- drawAll s' (carried <> [w]) ns
+      pure (w : more, s'')
+
+-- | The letters of each of a Mini-boss's n Words, and the generator after them.
+drawLengths :: Settings -> Int -> Int -> SMGen -> ([Int], SMGen)
+drawLengths cfg base n g0 = go n g0
+  where
+    longer = [base + 1 .. min 14 (base + max 0 cfg.miniLongerMax)]
+    go 0 g = ([], g)
+    go k g = (len : more, g'')
+      where
+        (a, g1) = nextDouble g
+        (b, g2) = nextDouble g1
+        len | a * 100 < cfg.miniLongerChance, not (null longer) = longer !! min (length longer - 1) (floor (b * fromIntegral (length longer)))
+            | otherwise = base
+        (more, g'') = go (k - 1 :: Int) g2

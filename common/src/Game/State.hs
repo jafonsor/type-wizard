@@ -67,6 +67,16 @@ module Game.State
   ( Phase (..)
   , Vec2 (..)
   , Enemy (..)
+  , Mini (..)
+  , Slide (..)
+  , plainEnemy
+  , isMini
+  , shownWords
+  , hiddenWords
+  , isSliding
+  , edgeDistance
+  , enemyWordOffset
+  , enemyBodySize
   , GameState (..)
   , Rng (..)
   , Focus (..)
@@ -82,6 +92,8 @@ module Game.State
   , inBreather
   , paceInForce
   , spawnDistance
+  , spawnClearance
+  , miniMoment
   , distanceToPlayer
   , distanceKey
   , spawnedIn
@@ -93,6 +105,7 @@ module Game.State
   , wordVisible
     -- * Kill animations
   , KillAnim (..)
+  , Dying (..)
   , PlusSign (..)
   , killAnimEnd
   , shotArrival
@@ -136,9 +149,9 @@ import Data.Maybe (fromMaybe)
 
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
-import Game.Enemy (Enemy (..), Vec2 (..), advance)
+import Game.Enemy (Enemy (..), Mini (..), Slide (..), Vec2 (..), advance, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, isMini, plainEnemy, shownWords, isSliding)
 import Game.Heading (HeadingAnim (..), headingAt, turnToward)
-import Game.KillAnim (KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
+import Game.KillAnim (Dying (..), KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
 import Game.Meter (LabelView (..), MeterAnim (..), MeterKind (..), MeterView (..), meterAnimEnd)
 import Game.Save (Save)
 import Game.Settings (Settings (..))
@@ -146,8 +159,8 @@ import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
 import Game.State.Round (roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, streakBonus, wpm)
-import Game.State.Spawn (spawnDistance, spawnDue, spawnedIn, totalSpawned)
-import Game.State.Stage (advanceStage, inBreather, paceInForce, planExtras, stageOver, waveReached, waveTimeAt)
+import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
+import Game.State.Stage (advanceStage, inBreather, miniMoment, paceInForce, planExtras, stageOver, waveReached, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 
@@ -194,7 +207,7 @@ stepRules settings ws input st = case input of
   Key _ | st.phase == Running, st.paused -> wake st
   Tab | st.phase == Running, st.paused -> wake st
   Click | st.phase == Running, st.paused -> wake st
-  Key c | st.phase == Running, c >= 'a' && c <= 'z' -> keystroke c st
+  Key c | st.phase == Running, c >= 'a' && c <= 'z' -> keystroke ws c st
   Tab | st.phase == Running -> st { focus = NoFocus }
   Blur | st.phase == Running -> st { paused = True, windowFocused = False }
   Focus -> st { windowFocused = True }
@@ -225,7 +238,7 @@ tick ws now st = case resolveHit st' of
       , roundTime = st.roundTime + dt
       , stageClock = clock
       , sinceSpawn = st.sinceSpawn + waved
-      , enemies = map (advance cfg st.currentStage dt st.playerPos) st.enemies
+      , enemies = map (advance cfg st.currentStage (st.roundTime + dt) dt st.playerPos) st.enemies
       }
 
 -- | Drops the records that are over at this Tick's timestamp.

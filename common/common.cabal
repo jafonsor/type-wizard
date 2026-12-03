@@ -204,6 +204,7 @@ library
                       Game.KillAnim
                       Game.Meter
                       Game.Scene.Hud
+                      Game.Scene.Hull
                       Game.Scene.Paint
                       Game.Scene.World
                       Game.Settings.DefaultsFile
@@ -250,6 +251,7 @@ test-suite common-test
                       FurthestTests
                       HitTests
                       LiveSettingsTests
+                      MiniBossTests
                       SaveTests
                       SceneTests
                       StageTests

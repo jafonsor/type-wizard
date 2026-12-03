@@ -20,6 +20,7 @@
 -- "Game.State".
 module Game.KillAnim
   ( KillAnim (..)
+  , Dying (..)
   , PlusSign (..)
   , newKillAnim
   , killAnimEnd
@@ -30,7 +31,7 @@ module Game.KillAnim
 
 import System.Random.SplitMix (SMGen, nextDouble)
 
-import Game.Enemy (Enemy (..), Vec2 (..))
+import Game.Enemy (Enemy (..), Mini (..), Vec2 (..))
 import Game.Layout (piecesTime)
 import Game.Settings (Settings (..))
 
@@ -41,7 +42,8 @@ data KillAnim = KillAnim
   { kaStart :: Double -- ^ the Tick clock (@Frame.time@ base) at the Kill
   , kaFrom :: Vec2 -- ^ the Player's centre
   , kaTo :: Vec2 -- ^ the Enemy's position at the Kill
-  , kaStage :: Int -- ^ the Enemy's Stage (colour of the dying square drawn until the Shot arrives)
+  , kaStage :: Int -- ^ the Enemy's Stage (colour of the dying Enemy drawn until the Shot arrives)
+  , kaDying :: Dying -- ^ what is drawn at the Enemy's place until the Shot arrives, and then breaks into pieces
   , kaStreak :: Int -- ^ the Streak /after/ the Kill: the Shot colour and the Plus Signs' colour
   , kaGroup :: Int -- ^ the Streak group size at the Kill, which places that Streak on the colour ramp
   , kaPoints :: Int -- ^ the Points paid (1 + Bonus), which may exceed the signs drawn
@@ -50,6 +52,12 @@ data KillAnim = KillAnim
   , kaFly :: Double -- ^ the three durations, as the settings had them at the Kill
   , kaSigns :: [PlusSign] -- ^ one per Point
   }
+  deriving stock (Eq, Show)
+
+-- | What a Kill's Shot takes away: an ordinary Enemy's dart, a Mini-boss's hull
+-- (of this many plates, all dimmed), or nothing when the Enemy stays (a
+-- Mini-boss's Word that is not its last: the Shot and the Plus Signs still come).
+data Dying = DyingDart | DyingHull Int | Staying
   deriving stock (Eq, Show)
 
 -- | One Plus Sign: where it starts around the Enemy (random) and how long it
@@ -63,8 +71,8 @@ data PlusSign = PlusSign
 -- | The record of a Kill at time @t@: the Shot from the Player's position to
 -- the Enemy's, in the Streak's colour (the Streak after the Kill), and a Plus
 -- Sign for each Point paid, with their places drawn from the generator.
-newKillAnim :: Settings -> Double -> Vec2 -> Enemy -> Int -> Int -> SMGen -> (KillAnim, SMGen)
-newKillAnim cfg t player e streakAfter points g = (anim, g')
+newKillAnim :: Settings -> Double -> Vec2 -> Enemy -> Bool -> Int -> Int -> SMGen -> (KillAnim, SMGen)
+newKillAnim cfg t player e removed streakAfter points g = (anim, g')
   where
     (signs, g') = drawSigns cfg.plusSpreadRadius (signGap cfg points) points g
     anim = KillAnim
@@ -72,6 +80,10 @@ newKillAnim cfg t player e streakAfter points g = (anim, g')
       , kaFrom = player
       , kaTo = e.enemyPos
       , kaStage = e.enemyStage
+      , kaDying = case e.enemyMini of
+          _ | not removed -> Staying
+          Just m -> DyingHull m.mbTotal
+          Nothing -> DyingDart
       , kaStreak = streakAfter
       , kaGroup = max 1 cfg.streakGroupSize
       , kaPoints = points

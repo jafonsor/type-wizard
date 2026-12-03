@@ -16,6 +16,7 @@
 -- steps, so a blur never counts as typing time.
 module Game.State.Score
   ( onKill
+  , onListWord
   , onTypo
   , correct
   , wrong
@@ -42,13 +43,29 @@ import Game.Save qualified as Save
 import Game.Settings (Settings (..))
 import Game.State.Core
 
--- | The Kill: the Enemy goes, the Focus drops, the Streak goes up by one and
--- /then/ the Kill pays @1 + floor (new Streak / group size)@ Points.
+-- | The Kill: the Enemy goes, the Kill count goes up and its Word is paid for
+-- ('payWord').
 onKill :: Enemy -> GameState -> GameState
-onKill e st = st
+onKill e st = (payWord True e st)
   { enemies = filter ((/= e.enemyId) . (.enemyId)) st.enemies
-  , focus = NoFocus
   , kills = st.kills + 1
+  }
+
+-- | A Word of a Mini-boss's list that is not its last: it is paid for like a
+-- Kill's ('payWord'), the Kill count stays and the Mini-boss stays, replaced
+-- by the given Enemy (the same, with its next Word on top). The state is the
+-- one after the draw of the Word that now shows.
+onListWord :: Enemy -> Enemy -> GameState -> GameState
+onListWord next old st = (payWord False old st)
+  { enemies = [ if e.enemyId == old.enemyId then next else e | e <- st.enemies ] }
+
+-- | What a completed Word does, whether it removes its Enemy or not: the Focus
+-- drops, the Streak goes up by one and /then/ the Word pays @1 + floor (new
+-- Streak / group size)@ Points, and the Shot and the Plus Signs and the meter
+-- animations start. @removed@ says whether the Enemy goes.
+payWord :: Bool -> Enemy -> GameState -> GameState
+payWord removed e st = st
+  { focus = NoFocus
   , streak = streak'
   , roundPoints = st.roundPoints + points
   , runKills = run
@@ -64,7 +81,7 @@ onKill e st = st
     streak' = st.streak + 1
     points = 1 + streak' `div` size
     run = st.runKills + 1
-    (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e streak' points (unRng st.animRng)
+    (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e removed streak' points (unRng st.animRng)
 
 -- | A Typo at letter k of Enemy i: the Word locks, expecting the same letter,
 -- and the Streak (so the Bonus and the meter) clears at once. @longestStreak@

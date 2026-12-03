@@ -34,7 +34,7 @@ module Game.State.Hits
   , liveHit
   ) where
 
-import Game.Enemy (Enemy)
+import Game.Enemy (Enemy (..), Mini (..), Slide (..), Vec2 (..), edgeDistance, enemyHitDistance, isSliding)
 import Game.Layout (blinkDimAlpha, blinkPeriod, hitFlashAlpha, hitFlashTime)
 import Game.Settings (Settings (..))
 import Game.State.Core
@@ -43,7 +43,7 @@ import Game.State.Round (endRound)
 -- | Is an Enemy touching the Player? (Parked Enemies sit at @hitDistance@ up
 -- to rounding.)
 touching :: GameState -> Enemy -> Bool
-touching st e = distanceToPlayer st e <= st.liveSettings.hitDistance + 1e-6
+touching st e = not (isSliding e) && distanceToPlayer st e <= enemyHitDistance st.liveSettings e + 1e-6
 
 -- | The Grace Period is running.
 graceActive :: GameState -> Bool
@@ -77,7 +77,22 @@ hitIfTouching startAt st
       , graceStart = Just startAt
       , graceLength = st.liveSettings.gracePeriod
       , hitAt = st.lastTime
+      , enemies = map (pushBack st) st.enemies
       }
+
+-- | A Hit pushes every Mini-boss that is touching back: it slides, over
+-- 'pushTime', from where it is to @miniPushback@ percent of the way to the edge
+-- of the default view, along the line from the Player. Its Words stay as they
+-- are and it approaches again afterwards ("Game.Enemy.advance").
+pushBack :: GameState -> Enemy -> Enemy
+pushBack st e = case e.enemyMini of
+  Just m | touching st e -> e { enemyMini = Just m { mbSlide = Just (Slide st.roundTime d (d + share * max 0 (edge - d))) } }
+  _ -> e
+  where
+    cfg = st.liveSettings
+    d = distanceToPlayer st e
+    share = cfg.miniPushback / 100
+    edge = edgeDistance cfg.worldHeight st.viewAspect (Vec2 (e.enemyPos.vx - st.playerPos.vx) (e.enemyPos.vy - st.playerPos.vy))
 
 -- | The Player's opacity at time t: 'blinkDimAlpha' on the odd 'blinkPeriod's
 -- after the latest Hit while the Grace Period lasts, else 1.

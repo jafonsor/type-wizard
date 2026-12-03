@@ -24,6 +24,12 @@
 -- spawn clock (see "Game.State.Spawn"). The plan is made once, from the
 -- settings then in force.
 --
+-- /Mini-bosses./ A Stage's Mini-bosses (a column of the table) are spread evenly
+-- through the Wave time: the i-th of n is due at @i / (n + 1)@ of it
+-- ('miniMoment'), and the first paced spawn made after that moment is the
+-- Mini-boss instead of an ordinary Enemy ("Game.State.Spawn"). A late one takes
+-- the next paced spawn, and so on. The wait after it counts all its characters.
+--
 -- /End./ Until Bosses exist (ticket 15), a Stage ends when its length is over
 -- and no Enemy is left: the next one starts, or, after Stage 18, the Round is
 -- won.
@@ -36,6 +42,8 @@ module Game.State.Stage
   , waitAfter
   , lengthOver
   , stageOver
+  , miniMoment
+  , miniDue
   , advanceStage
   , planExtras
   ) where
@@ -43,7 +51,7 @@ module Game.State.Stage
 import Data.List (sortOn)
 import System.Random.SplitMix (SMGen, nextDouble)
 
-import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stagePaceAt)
+import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stageMinisAt, stagePaceAt)
 import Game.State.Core
 import Game.State.Round (winRound)
 
@@ -122,6 +130,23 @@ lengthOver st = st.stageClock >= len
 stageOver :: GameState -> Bool
 stageOver st = lengthOver st && null st.enemies
 
+-- | The Wave time the i-th Mini-boss (from 0) of a Stage comes due at: the i-th
+-- of n spread evenly, at @(i + 1) / (n + 1)@ of the Wave time (spec section 4).
+miniMoment :: Settings -> Int -> Int -> Double
+miniMoment cfg stage i = fromIntegral (i + 1) / fromIntegral (stageMinisAt cfg stage + 1) * 3 * wl
+  where (_, _, wl) = shape cfg stage
+
+-- | Is a Mini-boss due: one of the Stage's is still to come and its moment in
+-- the Wave time has passed? The next paced spawn is then that Mini-boss. Any
+-- not spawned by the end of the Wave time are lost with it (the Boss, which
+-- they should come before, is ticket 15's).
+miniDue :: GameState -> Bool
+miniDue st = st.minisSpawned < stageMinisAt cfg stage
+  && waveTimeAt cfg stage st.stageClock >= miniMoment cfg stage st.minisSpawned
+  where
+    cfg = st.liveSettings
+    stage = st.currentStage
+
 -- | The next Stage starts, with its clock at 0 and its first Enemy due at once;
 -- after Stage 18 the Round is won.
 advanceStage :: GameState -> GameState
@@ -133,6 +158,7 @@ advanceStage st
       , sinceSpawn = 0
       , spawnWait = 0
       , spawnOwed = False
+      , minisSpawned = 0
       }
 
 -- | The most Extra Enemies one Stage plans, so that a setting asking for

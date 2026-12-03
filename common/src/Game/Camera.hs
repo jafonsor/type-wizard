@@ -42,8 +42,8 @@ module Game.Camera
 
 import Data.Text qualified as T
 
-import Game.Enemy (Enemy (..), Vec2 (..))
-import Game.Layout (wordOffset, wordTextSize)
+import Game.Enemy (Enemy (..), Vec2 (..), enemyWordOffset)
+import Game.Layout (wordTextSize)
 import Game.Settings (Settings (..))
 
 -- | The Camera's easing record: from 'caFrom' at 'caStart' (the Tick clock)
@@ -100,7 +100,7 @@ cameraTarget cfg aspect player e = Vec2 (player.vx + x) (player.vy + y)
     dy = e.enemyPos.vy - player.vy
     (textWidth, textHeight) = wordTextSize (T.length e.enemyWord)
     x = axis hw dx dx (textWidth / 2)
-    y = axis hh dy (dy - wordOffset) (textHeight / 2)
+    y = axis hh dy (dy - enemyWordOffset e) (textHeight / 2)
     -- One axis: the view's half-size, the Enemy's offset, and the offset of the
     -- text's centre with the text's half-size.
     axis half enemyOffset textOffset textHalf = max (negate lim) (min lim shift)

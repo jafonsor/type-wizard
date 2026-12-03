@@ -143,6 +143,14 @@ spawnKeys :: [Text]
 spawnKeys =
   ["breather", "wavePaceStart", "wavePaceEnd", "extraLettersMin", "extraLettersMax"]
   <> [ stageKey n c | n <- [1 .. 18], c <- ["Pace", "Length", "Letters", "Extra"] ]
+  <> miniKeys
+
+-- | The Mini-boss settings, whose rules (when each takes hold) are tested in
+-- "MiniBossTests".
+miniKeys :: [Text]
+miniKeys =
+  ["miniHitDistance", "miniBossWords", "miniLongerChance", "miniLongerMax", "miniApproach", "miniPushback"]
+  <> [ stageKey n "Minis" | n <- [1 .. 18] ]
 
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.

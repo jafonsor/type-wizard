@@ -21,7 +21,7 @@ import Data.Text qualified as T
 import Game.Settings.Record (Settings (..), stageCount, stageKey)
 
 -- | The reset groups, in page order.
-data Group = Rules | Spawning | Stages | Camera | Animation | Timing | Colours | Testing
+data Group = Rules | Spawning | Stages | MiniBosses | Camera | Animation | Timing | Colours | Testing
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 groups :: [Group]
@@ -32,6 +32,7 @@ groupLabel = \case
   Rules -> "Rules"
   Spawning -> "Spawning"
   Stages -> "Stages"
+  MiniBosses -> "Mini-bosses"
   Camera -> "Camera"
   Animation -> "Animation"
   Timing -> "Timing"
@@ -107,6 +108,9 @@ fieldTable defaults =
   , real "hitDistance" "Hit distance (units)"
       "How close an ordinary Enemy comes to the Player, centre to centre, before it stops and Hits."
       Spawning (.hitDistance) (\v s -> s {hitDistance = v}) (const 0.1) (const 2)
+  , real "miniHitDistance" "Mini-boss Hit distance (units)"
+      "How close a Mini-boss comes to the Player, centre to centre, before it Hits and is pushed back."
+      Spawning (.miniHitDistance) (\v s -> s {miniHitDistance = v}) (const 0.1) (const 10)
   , whole "extraLettersMin" "Extra Enemy letters, fewest"
       "The fewest letters an Extra Enemy's Word can have; each has a random number of letters from this to the most."
       Spawning (.extraLettersMin) (\v s -> s {extraLettersMin = v}) (const 3) (const 14)
@@ -115,7 +119,23 @@ fieldTable defaults =
       Spawning (.extraLettersMax) (\v s -> s {extraLettersMax = v}) (const 3) (const 14)
 
   ] <> stageFields <>
-  [ real "worldHeight" "World height (units)"
+  [ whole "miniBossWords" "Mini-boss Words"
+      "How many Words a Mini-boss carries, typed in order; each one typed pays like a Kill."
+      MiniBosses (.miniBossWords) (\v s -> s {miniBossWords = v}) (const 1) (const 20)
+  , real "miniLongerChance" "Longer Word chance (%)"
+      "The chance that a Word of a Mini-boss has more letters than the Stage's Words do; 0 keeps every one at the Stage's letters."
+      MiniBosses (.miniLongerChance) (\v s -> s {miniLongerChance = v}) (const 0) (const 100)
+  , whole "miniLongerMax" "Longer Word, extra letters"
+      "The most letters a longer Mini-boss Word can have above the Stage's (14 at most); each longer one is 1 to this many more."
+      MiniBosses (.miniLongerMax) (\v s -> s {miniLongerMax = v}) (const 0) (const 11)
+  , real "miniApproach" "Mini-boss approach time"
+      "How long a Mini-boss takes to reach the Player, as a multiple of the time typing all its letters at the Stage's pace."
+      MiniBosses (.miniApproach) (\v s -> s {miniApproach = v}) (const 0.1) (const 100)
+  , real "miniPushback" "Mini-boss pushback (%)"
+      "How far a Hit slides a Mini-boss back, in percent of the way from where it is to the edge of the default view."
+      MiniBosses (.miniPushback) (\v s -> s {miniPushback = v}) (const 0) (const 100)
+
+  , real "worldHeight" "World height (units)"
       "How many units the field shows from top to bottom (the HUD keeps its size); higher zooms out and makes Words smaller."
       Camera (.worldHeight) (\v s -> s {worldHeight = v}) (const 4) (const 200)
   , real "cameraTimeConstant" "Camera time constant (s)"
@@ -236,6 +256,10 @@ fieldTable defaults =
               "How many letters the Words of the Stage's Enemies have."
               Stages ((.stageWordLetters) `cell` n) (\v s -> s {stageWordLetters = setAt n v s.stageWordLetters})
               (const 3) (const 14)
+          , whole (stageKey n "Minis") ("Stage " <> tshow n <> " Mini-bosses")
+              "How many Mini-bosses come among the Stage's Waves, each in place of an ordinary Enemy and spread evenly through them."
+              Stages ((.stageMinis) `cell` n) (\v s -> s {stageMinis = setAt n v s.stageMinis})
+              (const 0) (const 100)
           , real (stageKey n "Speed") ("Stage " <> tshow n <> " Enemy speed (units/s)")
               "How fast the Stage's Enemies move towards the Player; higher leaves less time to type their Words."
               Stages ((.stageSpeeds) `cell` n) (\v s -> s {stageSpeeds = setAt n v s.stageSpeeds})

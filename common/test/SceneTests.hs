@@ -681,9 +681,10 @@ livesRow st = [ (p, c) | (p, _, c) <- livesWhite' st ]
 livesCounts :: GameState -> (Int, Int)
 livesCounts st = (length (livesWhite' st), length (livesOutlines st) `div` 4)
 
--- | The overlay's Stage progress segments: (centre, size, colour).
+-- | The overlay's Stage progress segments: (centre, size, colour); the 0.3
+-- diamonds under them, the Mini-boss marks, are left out.
 progressSegments :: Settings -> GameState -> [(V2, V2, Colour)]
-progressSegments cfg st = [ (p, sz, c) | n <- (sceneOf cfg st).sceneOverlay, Just (p, sz, c) <- [squareAt n] ]
+progressSegments cfg st = [ (p, sz, c) | n <- (sceneOf cfg st).sceneOverlay, Just (p, sz@(V2 _ h), c) <- [squareAt n], h == 0.25 ]
 
 -- | The rectangle (x0, x1, y0, y1) an overlay node covers, for the HUD's Text and Square nodes.
 hudRect :: Node -> Maybe (Float, Float, Float, Float)

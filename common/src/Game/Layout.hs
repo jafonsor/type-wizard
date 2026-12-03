@@ -9,6 +9,17 @@ module Game.Layout
   , fieldPixel
   , hudViewHeight
   , wordOffset
+  , miniHullWidth
+  , miniHullHeight
+  , miniWordOffset
+  , miniWordLine
+  , miniLowerAlpha
+  , miniShownWords
+  , miniSquareSize
+  , miniSquareGap
+  , miniCursorBarHeight
+  , miniCursorRestHalfGap
+  , pushTime
   , wordCapHeight
   , glyphAdvance
   , wordTextSize
@@ -93,6 +104,37 @@ hudViewHeight = 26
 -- 'cursorBarHeight').
 wordOffset :: Double
 wordOffset = 1.3
+
+-- | A Mini-boss's hull is a diamond this wide and tall (spec section 6). Its
+-- Words stack under it: the top one centred 'miniWordOffset' below its centre
+-- (0.72 below the hull's lower edge), the others 'miniWordLine' lower each, and
+-- up to 'miniShownWords' show, the two under the top at 'miniLowerAlpha'. A
+-- small square of 'miniSquareSize' for each hidden Word sits under the last
+-- shown one, 'miniSquareGap' apart.
+miniHullWidth, miniHullHeight, miniWordOffset, miniWordLine, miniLowerAlpha :: Double
+miniHullWidth = 2.3
+miniHullHeight = 1.6
+miniWordOffset = miniHullHeight / 2 + 0.72
+miniWordLine = 1.1
+miniLowerAlpha = 0.45
+
+miniShownWords :: Int
+miniShownWords = 3
+
+miniSquareSize, miniSquareGap :: Double
+miniSquareSize = 0.25
+miniSquareGap = 0.15
+
+-- | The Cursor around a Mini-boss grows with its hull: its brackets are the
+-- hull's height and 0.4 tall (so that their lower ends stay above the top Word,
+-- as with the ordinary Cursor) and rest 0.25 outside its sides.
+miniCursorBarHeight, miniCursorRestHalfGap :: Double
+miniCursorBarHeight = miniHullHeight + 0.4
+miniCursorRestHalfGap = miniHullWidth / 2 + 0.25
+
+-- | How long a Hit's slide of a Mini-boss takes (spec section 15; fixed).
+pushTime :: Double
+pushTime = 0.3
 
 -- | The Word's text height argument: one unit, 16 field game pixels, the
 -- bitmap font's height.

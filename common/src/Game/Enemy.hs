@@ -1,13 +1,30 @@
 -- | An Enemy: what is true of one on its own, and how it moves. Pure, and
 -- below the state ("Game.State.Core" holds the list of them).
+--
+-- A Mini-boss is an Enemy with a list of Words (spec section 6): 'enemyWord' is
+-- its top Word, the only one that can take Focus, and the 'Mini' record holds
+-- the Words shown under it, those not yet shown, how many are done, the speed
+-- it approaches at and the slide a Hit set going.
 module Game.Enemy
   ( Vec2 (..)
   , Enemy (..)
+  , Mini (..)
+  , Slide (..)
+  , plainEnemy
+  , isMini
+  , shownWords
+  , hiddenWords
+  , enemyHitDistance
+  , enemyWordOffset
+  , enemyBodySize
+  , isSliding
   , advance
+  , edgeDistance
   ) where
 
 import Data.Text (Text)
 
+import Game.Layout (enemySize, miniHullHeight, miniHullWidth, miniWordOffset, pushTime, wordOffset)
 import Game.Settings (Settings (..), stageSpeedAt)
 
 data Vec2 = Vec2 { vx :: Double, vy :: Double }
@@ -18,21 +35,95 @@ data Vec2 = Vec2 { vx :: Double, vy :: Double }
 data Enemy = Enemy
   { enemyId :: Int
   , enemyPos :: Vec2
-  , enemyWord :: Text
+  , enemyWord :: Text -- ^ its Word; a Mini-boss's top one
   , enemyStage :: Int -- ^ the Stage it spawned in
+  , enemyMini :: Maybe Mini -- ^ the rest of a Mini-boss; 'Nothing' for an ordinary Enemy
   }
   deriving stock (Eq, Show)
 
+-- | What a Mini-boss has beyond its top Word.
+data Mini = Mini
+  { mbLater :: [Text] -- ^ the Words shown under the top one, in order (at most two)
+  , mbToShow :: [Int] -- ^ the letters of the Words not shown yet, in order; each is chosen when it first shows
+  , mbDone :: Int -- ^ the Words completed
+  , mbTotal :: Int -- ^ the Words it had at the start
+  , mbSpeed :: Double -- ^ the speed it approaches at, units per second, fixed at its spawn
+  , mbSlide :: Maybe Slide -- ^ the slide a Hit set going
+  }
+  deriving stock (Eq, Show)
+
+-- | A slide away from the Player along the line from it: the 'Game.State'
+-- round time it began at, and the distances it goes from and to.
+data Slide = Slide
+  { slStart :: Double
+  , slFrom :: Double
+  , slTo :: Double
+  }
+  deriving stock (Eq, Show)
+
+-- | An ordinary Enemy.
+plainEnemy :: Int -> Vec2 -> Text -> Int -> Enemy
+plainEnemy i p w stage = Enemy i p w stage Nothing
+
+isMini :: Enemy -> Bool
+isMini = maybe False (const True) . (.enemyMini)
+
+-- | The Words on show, top first (all that count for the start letters).
+shownWords :: Enemy -> [Text]
+shownWords e = e.enemyWord : maybe [] (.mbLater) e.enemyMini
+
+-- | How many Words of a list are still hidden.
+hiddenWords :: Enemy -> Int
+hiddenWords e = maybe 0 (length . (.mbToShow)) e.enemyMini
+
+-- | How close an Enemy comes before it is touching (a Hit).
+enemyHitDistance :: Settings -> Enemy -> Double
+enemyHitDistance cfg e = if isMini e then cfg.miniHitDistance else cfg.hitDistance
+
+-- | How far below its centre the top Word is centred.
+enemyWordOffset :: Enemy -> Double
+enemyWordOffset e = if isMini e then miniWordOffset else wordOffset
+
+-- | The width and height of the body (the square, or the diamond hull).
+enemyBodySize :: Enemy -> (Double, Double)
+enemyBodySize e = if isMini e then (miniHullWidth, miniHullHeight) else (enemySize, enemySize)
+
+-- | Is the Enemy in the middle of a slide?
+isSliding :: Enemy -> Bool
+isSliding e = maybe False (\m -> maybe False (const True) m.mbSlide) e.enemyMini
+
 -- | Moves an Enemy toward the Player by the speed of the Stage it is moved in
--- (a column of the Stage table) times @dt@, stopping at @hitDistance@ (an Enemy
--- at or inside it stays put).
-advance :: Settings -> Int -> Double -> Vec2 -> Enemy -> Enemy
-advance cfg stage dt player e
-  | d <= cfg.hitDistance = e
-  | otherwise = e { enemyPos = Vec2 (player.vx + dx * k) (player.vy + dy * k) }
+-- (a column of the Stage table; a Mini-boss has its own) times @dt@, stopping
+-- at its Hit distance (an Enemy at or inside it stays put). A Mini-boss in a
+-- slide does that instead, for 'pushTime' from where the slide began, the
+-- @now@ being the Round time at the end of the step.
+advance :: Settings -> Int -> Double -> Double -> Vec2 -> Enemy -> Enemy
+advance cfg stage now dt player e = case e.enemyMini of
+  Just m | Just sl <- m.mbSlide -> slide m sl
+  Just m -> approach m.mbSpeed
+  Nothing -> approach (stageSpeedAt cfg stage)
   where
     dx = e.enemyPos.vx - player.vx
     dy = e.enemyPos.vy - player.vy
     d = sqrt (dx * dx + dy * dy)
-    d' = max cfg.hitDistance (d - stageSpeedAt cfg stage * dt)
-    k = d' / d
+    at' dist = if d <= 0 then e.enemyPos else Vec2 (player.vx + dx * dist / d) (player.vy + dy * dist / d)
+    hitD = enemyHitDistance cfg e
+    approach speed
+      | d <= hitD = e
+      | otherwise = e { enemyPos = at' (max hitD (d - speed * dt)) }
+    slide m sl
+      | p >= 1 = e { enemyPos = at' sl.slTo, enemyMini = Just m { mbSlide = Nothing } }
+      | otherwise = e { enemyPos = at' (sl.slFrom + (sl.slTo - sl.slFrom) * (1 - (1 - p) * (1 - p))) }
+      where p = max 0 (min 1 ((now - sl.slStart) / pushTime))
+
+-- | How far from the Player the edge of the default view lies along a
+-- direction (the view centred on the Player, this high, this aspect): where a
+-- ray from the Player leaves it.
+edgeDistance :: Double -> Double -> Vec2 -> Double
+edgeDistance height aspect (Vec2 dx dy)
+  | d <= 0 = 0
+  | otherwise = minimum ([ hw * d / abs dx | dx /= 0 ] <> [ hh * d / abs dy | dy /= 0 ])
+  where
+    d = sqrt (dx * dx + dy * dy)
+    hh = height / 2
+    hw = hh * aspect

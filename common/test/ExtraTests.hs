@@ -19,7 +19,7 @@ import StateTests (testWords)
 -- letters, which the test list has. Enemies are too slow to arrive.
 cfg :: Settings
 cfg = defaultSettings
-  { startingLives = 100, gracePeriod = 10, startingStage = 11
+  { startingLives = 100, gracePeriod = 10, startingStage = 11, stageMinis = replicate 18 0
   , stageLengths = replicate 18 40, stagePaces = replicate 18 60
   , stageWordLetters = replicate 18 3, stageSpeeds = replicate 18 0.01
   , stageExtraLetters = replicate 18 50

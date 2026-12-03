@@ -32,11 +32,12 @@ import Data.Text qualified as T
 import Renderer
 
 import Game.Layout
+import Game.Scene.Hull (hullNodes)
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State
   ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), PlusSign (..), Vec2 (..)
-  , cursorScaleAt, distanceKey, focusedEnemy, headingAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
+  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, hiddenWords, isMini, shownWords, focusedEnemy, headingAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 -- | The world's nodes at the frame time, back to front, under a Camera with
 -- this centre and world height.
@@ -46,7 +47,7 @@ worldNodes cfg frame centre worldH st =
   , starNodes cfg centre worldH frame.viewport.aspect
   , playerNodes cfg frame.time st
   , meterNodes cfg frame.time st
-  ] <> map (enemyDart cfg st.playerPos) st.enemies
+  ] <> map (enemyBody cfg st.playerPos) st.enemies
     <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
     <> concatMap (killNodes cfg frame.time) st.killAnims
@@ -116,10 +117,11 @@ cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
         V2 ex ey = v2 e.enemyPos
         f = realToFrac :: Double -> Float
         th = f cursorThickness
-        bx = ex + side * f (cursorRestHalfGap * gapScale)
-        bar = Square (at (V2 bx ey) th (f cursorBarHeight)) col
+        (barH, restGap) = if isMini e then (miniCursorBarHeight, miniCursorRestHalfGap) else (cursorBarHeight, cursorRestHalfGap)
+        bx = ex + side * f (restGap * gapScale)
+        bar = Square (at (V2 bx ey) th (f barH)) col
         -- the arm starts at the bar's outer edge and runs towards the Enemy
-        arm up = Square (at (V2 (bx + side * (th / 2 - f cursorArmLength / 2)) (ey + up * (f cursorBarHeight / 2 - th / 2))) (f cursorArmLength) th) col
+        arm up = Square (at (V2 (bx + side * (th / 2 - f cursorArmLength / 2)) (ey + up * (f barH / 2 - th / 2))) (f cursorArmLength) th) col
 
 -- | The animations of one Kill at time @t@ (the frame time; the builder's
 -- clock is the records' clock, see "Game.KillAnim"), in draw order: the dying
@@ -146,12 +148,15 @@ killNodes cfg t k = dying <> pieces <> shot <> concatMap sign k.kaSigns
     V2 fx fy = from
     V2 tx ty = to
     (dx, dy) = (tx - fx, ty - fy)
-    dying = [ dartAt (stageColour cfg k.kaStage) to (directionOf (realToFrac (atan2 (fy - ty) (fx - tx)))) | t < arrival ]
+    dying = case k.kaDying of
+      DyingDart -> [ dartAt (stageColour cfg k.kaStage) to (directionOf (realToFrac (atan2 (fy - ty) (fx - tx)))) | t < arrival ]
+      DyingHull n -> [ Group (Transform to 0 (V2 1 1)) (hullNodes (stageColour cfg k.kaStage) n (n - 1) (Just (1 / fromIntegral n))) | t < arrival ]
+      Staying -> []
     pu = clamp01 ((t - arrival) / piecesTime)
     Colour sr sg sb _ = stageColour cfg k.kaStage
     pieces =
       [ Square (at (V2 (tx + d * cos a) (ty + d * sin a)) ps ps) (Colour sr sg sb (0.8 * realToFrac (1 - pu)))
-      | t >= arrival, t < arrival + piecesTime
+      | k.kaDying /= Staying, t >= arrival, t < arrival + piecesTime
       , i <- [0 .. pieceCount - 1]
       , let a = fromIntegral i * 2 * pi / fromIntegral pieceCount + tx
             d = realToFrac (pieceStart + pieceTravel * pu)
@@ -234,9 +239,14 @@ livesNodes st = concatMap life [0 .. total - 1]
           <> [ Square (at (V2 (x + sx * (sz - th) / 2) y) th (sz - 2 * th)) lifeOutlineColour | sx <- [-1, 1] ]
       where x = (fromIntegral i - (fromIntegral total - 1) / 2) * pitch
 
--- | An Enemy: a dart in its Stage's colour, pointing at the Player.
-enemyDart :: Settings -> Vec2 -> Enemy -> Node
-enemyDart cfg player e = dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx)))
+-- | An Enemy's body: a dart in its Stage's colour, pointing at the Player, or a
+-- Mini-boss's hull (see "Game.Scene.Hull"), whose plates for the Words done are
+-- dimmed and whose core shrinks with the Words left.
+enemyBody :: Settings -> Vec2 -> Enemy -> Node
+enemyBody cfg _ e | Just m <- e.enemyMini =
+  Group (Transform (v2 e.enemyPos) 0 (V2 1 1))
+    (hullNodes (stageColour cfg e.enemyStage) m.mbTotal m.mbDone (Just (fromIntegral (m.mbTotal - m.mbDone) / fromIntegral (max 1 m.mbTotal))))
+enemyBody cfg player e = dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx)))
 
 dartAt :: Colour -> V2 -> Int -> Node
 dartAt c p d = Sprite (at p size size) Dart d c
@@ -249,27 +259,43 @@ dartAt c p d = Sprite (at p size size) Dart d c
 wordsFarthestFirst :: GameState -> [Enemy]
 wordsFarthestFirst st = sortBy (comparing (Down . distanceKey st) <> comparing (.enemyId)) st.enemies
 
--- | A Word: a backing plate in the background colour at the settings'
--- 'wordPlateOpacity' (sized to the text plus 'wordPlatePadX' and
--- 'wordPlatePadY'), then the Word, fully opaque, centred 'wordOffset' below the
--- Enemy's centre. Letters are default-coloured, except on the Focused Enemy:
--- its first k are typed-coloured and, when Locked, letter k (the expected
--- one) is Lock-coloured.
+-- | An Enemy's Words: each a backing plate in the background colour at the
+-- settings' 'wordPlateOpacity' (sized to the text plus 'wordPlatePadX' and
+-- 'wordPlatePadY'), then the Word, fully opaque, centred 'enemyWordOffset'
+-- below the Enemy's centre. Letters are default-coloured, except on the
+-- Focused Enemy: its first k are typed-coloured and, when Locked, letter k (the
+-- expected one) is Lock-coloured.
+--
+-- A Mini-boss shows up to 'miniShownWords' Words, the top one as that, the
+-- others under it 'miniWordLine' apart at 'miniLowerAlpha' of the opacity and
+-- never typed-coloured, and under the last a small square in the Stage's colour
+-- for each Word still hidden.
 wordNodes :: Settings -> Focus -> Enemy -> [Node]
-wordNodes cfg foc e =
-  [ Square (at (V2 x wy) (realToFrac pw) (realToFrac ph)) (Colour r g b (realToFrac cfg.wordPlateOpacity))
-  , Text (Transform (V2 x wy) 0 (V2 1 1)) AnchorCentre (realToFrac wordCapHeight)
-      [ (c, letterColour i) | (i, c) <- zip [0 ..] (T.unpack e.enemyWord) ]
-  ]
+wordNodes cfg foc e = concat (zipWith one [0 :: Int ..] (shownWords e)) <> hidden
   where
     V2 x y = v2 e.enemyPos
-    wy = y - realToFrac wordOffset
-    (pw, ph) = wordPlateSize (T.length e.enemyWord)
     Colour r g b _ = hexColour cfg.backgroundColour
-    letterColour :: Int -> Colour
-    letterColour i = hexColour $ case foc of
-      Focused i' k | i' == e.enemyId, i < k -> cfg.letterTypedColour
-      Locked i' k
-        | i' == e.enemyId, i < k -> cfg.letterTypedColour
-        | i' == e.enemyId, i == k -> cfg.letterLockColour
-      _ -> cfg.letterDefaultColour
+    lineY i = y - realToFrac (enemyWordOffset e + fromIntegral i * miniWordLine)
+    one i w =
+      [ Square (at (V2 x (lineY i)) (realToFrac pw) (realToFrac ph)) (Colour r g b (realToFrac cfg.wordPlateOpacity * fade))
+      , Text (Transform (V2 x (lineY i)) 0 (V2 1 1)) AnchorCentre (realToFrac wordCapHeight)
+          [ (c, dim (letterColour i' )) | (i', c) <- zip [0 ..] (T.unpack w) ]
+      ]
+      where
+        (pw, ph) = wordPlateSize (T.length w)
+        fade = if i == 0 then 1 else realToFrac miniLowerAlpha
+        dim (Colour cr cg cb ca) = Colour cr cg cb (ca * fade)
+        letterColour j
+          | i > 0 = hexColour cfg.letterDefaultColour
+          | otherwise = hexColour $ case foc of
+              Focused i' k | i' == e.enemyId, j < k -> cfg.letterTypedColour
+              Locked i' k
+                | i' == e.enemyId, j < k -> cfg.letterTypedColour
+                | i' == e.enemyId, j == k -> cfg.letterLockColour
+              _ -> cfg.letterDefaultColour
+    sq = realToFrac miniSquareSize :: Float
+    pitch = sq + realToFrac miniSquareGap
+    n = hiddenWords e
+    squaresY = lineY (length (shownWords e) - 1) - realToFrac (wordCapHeight / 2) - realToFrac miniSquareGap - sq / 2
+    Colour sr sg sb _ = stageColour cfg e.enemyStage
+    hidden = [ Square (at (V2 (x + (fromIntegral i - (fromIntegral n - 1) / 2) * pitch) squaresY) sq sq) (Colour sr sg sb 1) | isMini e, i <- [0 .. n - 1] ]

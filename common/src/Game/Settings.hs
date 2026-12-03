@@ -26,6 +26,7 @@ module Game.Settings
   , stageLettersAt
   , stageSpeedAt
   , stageExtraAt
+  , stageMinisAt
     -- * The field table
   , Group (..)
   , groups
@@ -86,6 +87,10 @@ stageSpeedAt s = cellOf s.stageSpeeds
 -- | The share of a Stage's paced letters its Extra Enemies bring, in percent.
 stageExtraAt :: Settings -> Int -> Double
 stageExtraAt s = cellOf s.stageExtraLetters
+
+-- | The Mini-bosses among a Stage's Waves.
+stageMinisAt :: Settings -> Int -> Int
+stageMinisAt s = cellOf s.stageMinis
 
 stageLettersAt :: Settings -> Int -> Int
 stageLettersAt s = cellOf s.stageWordLetters

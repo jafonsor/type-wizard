@@ -16,7 +16,7 @@ import StateTests (testWords)
 
 -- | The defaults, with Lives and Grace to outlast a Stage.
 cfg :: Settings
-cfg = defaultSettings { startingLives = 100, gracePeriod = 10 }
+cfg = defaultSettings { startingLives = 100, gracePeriod = 10, stageMinis = replicate 18 0 }
 
 near :: String -> Double -> Double -> Assertion
 near msg want got = assertBool (msg <> ": want " <> show want <> ", got " <> show got) (abs (want - got) < 1e-6)
@@ -165,7 +165,7 @@ winRows = TestLabel "winning" $ TestList
   , "a Round lost says in which Stage" ~: do
       let c = cfg { startingLives = 1, stageWordLetters = replicate 18 3, startingStage = 4 }
           st = step c testWords (Tick 100) (start c)
-          over = step c testWords (Tick 100.1) st { enemies = [Enemy 0 (Vec2 1 0) "cat" 4] }
+          over = step c testWords (Tick 100.1) st { enemies = [plainEnemy 0 (Vec2 1 0) "cat" 4] }
       over.phase @?= Over
       fmap (\r -> (r.resWon, r.resStage)) over.roundResult @?= Just (False, 4)
       (take 1 . summaryRows <$> over.roundResult) @?= Just [("result", "Result", "Lost in Stage 4")]

@@ -6,7 +6,8 @@
 -- Points less the Plus Signs that have not reached the Player yet, see
 -- 'pointsCounter'). Top-centre the Stage's line, "Stage N" in the Stage's
 -- colour, and under it one segment per Wave, lit from the Wave reached
--- ('waveReached'). Bottom-centre "Streak N". The Lives and the Streak Meter are
+-- ('waveReached'), and under them a diamond mark for each Mini-boss of the Stage
+-- at its place along the Waves, lit once it has spawned. Bottom-centre "Streak N". The Lives and the Streak Meter are
 -- drawn with the field ("Game.Scene.World").
 --
 -- The DOM Menu control sits just right of the Stage's line ('menuGap' from its
@@ -22,7 +23,7 @@ import Renderer
 
 import Game.Layout
 import Game.Scene.Paint
-import Game.Settings (Settings (..))
+import Game.Settings (Settings (..), stageMinisAt)
 import Game.State (GameState (..), KillAnim (..), Phase (..), signEnd, waveReached)
 
 -- | The HUD: Points, the Stage's line and its Waves, the Streak.
@@ -35,6 +36,8 @@ hudNodes cfg frame st =
   <> [ Square (at (V2 x (top - h - sg / 2 - 0.1)) (realToFrac waveSegmentSize) sg) (if i < waveReached st.liveSettings st.currentStage st.stageClock then stageCol else trackColour)
      | i <- [0 .. 2 :: Int]
      , let x = (fromIntegral i - 1) * realToFrac (waveSegmentSize + waveSegmentGap) ]
+  <> [ Square (Transform (V2 (miniX i) (top - h - sg - 0.1 - markSize * 0.75)) (pi / 4) (V2 markSize markSize)) (if i < st.minisSpawned then stageCol else trackColour)
+     | i <- [0 .. minis - 1] ]
   <> [ line AnchorCentre 0 (negate halfH + m + h / 2) h ("Streak " <> show st.streak) ]
   where
     halfH = realToFrac hudViewHeight / 2
@@ -45,6 +48,16 @@ hudNodes cfg frame st =
     top = halfH - m
     left = negate halfW + m
     stageCol = stageColour cfg st.currentStage
+    -- a mark for each Mini-boss of the Stage, under the Wave segments at the place
+    -- of its moment in the Wave time, lit once it has spawned
+    minis = stageMinisAt st.liveSettings st.currentStage
+    markSize = 0.3 :: Float
+    segW = realToFrac waveSegmentSize :: Float
+    miniX i = (fromIntegral k - 1) * (segW + realToFrac waveSegmentGap) + (frac - 0.5) * segW
+      where
+        along = 3 * fromIntegral (i + 1) / fromIntegral (minis + 1) :: Float
+        k = min 2 (floor along) :: Int
+        frac = along - fromIntegral k
     points = show (pointsCounter frame.time st)
     -- the room between the left margin and the Stage's line, less a margin
     room = halfW - realToFrac (stageBlockWidth / 2) - 2 * m

@@ -14,7 +14,7 @@ import StateTests (handPlaced, runTicks, spawnEvery, testWords, tinyCfg)
 
 -- | An Enemy of the given id at the given position with the given Word.
 enemyAt :: Int -> (Double, Double) -> Text -> Enemy
-enemyAt i (x, y) w = Enemy { enemyId = i, enemyPos = Vec2 x y, enemyWord = w, enemyStage = 1 }
+enemyAt i (x, y) w = plainEnemy i (Vec2 x y) w 1
 
 -- | A Running Round (fixed seed) holding exactly these Enemies.
 roundWith :: [Enemy] -> GameState

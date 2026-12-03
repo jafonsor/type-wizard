@@ -81,7 +81,7 @@ furthestTests = TestLabel "furthest stage" $ TestList
   , "a Round lost saves its Stage and no win" ~: do
       let c = cfg { startingLives = 1, startingStage = 4 }
           st = step c testWords (Tick 100) (step c testWords (Start 1 emptySave) initialState)
-          over = step c testWords (Tick 100.1) st { enemies = [Enemy 0 (Vec2 1 0) "cat" 4] }
+          over = step c testWords (Tick 100.1) st { enemies = [plainEnemy 0 (Vec2 1 0) "cat" 4] }
       over.phase @?= Over
       progressChanged st over @?= True
       let sv = progressSave over emptySave
@@ -90,7 +90,7 @@ furthestTests = TestLabel "furthest stage" $ TestList
   , "a win stays saved through later Rounds that are lost" ~: do
       let c = cfg { startingLives = 1, startingStage = 4 }
           st = step c testWords (Tick 100) (step c testWords (Start 1 emptySave) initialState)
-          over = step c testWords (Tick 100.1) st { enemies = [Enemy 0 (Vec2 1 0) "cat" 4] }
+          over = step c testWords (Tick 100.1) st { enemies = [plainEnemy 0 (Vec2 1 0) "cat" 4] }
           sv = progressSave over emptySave { won = True, furthestStage = Just 18 }
       (sv.furthestStage, sv.won) @?= (Just 18, True)
 

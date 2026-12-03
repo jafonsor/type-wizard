@@ -17,6 +17,8 @@ module Game.State.Core
   , distanceToPlayer
   , distanceKey
   , closestKey
+  , carriedWords
+  , drawListWord
     -- * The Camera and the Kill animations now
   , cameraNow
   , activeShots
@@ -25,19 +27,21 @@ module Game.State.Core
 
 import Data.IntMap.Strict (IntMap)
 import Data.IntMap.Strict qualified as IntMap
+import Data.List (sortOn)
 import Data.Maybe (fromMaybe)
+import Data.Text (Text)
 import Data.Word (Word64)
 import System.Random.SplitMix (SMGen, mkSMGen, unseedSMGen)
 
 import Game.Camera (CameraAnim, cameraCentreAt, restingCamera)
 import Game.Cursor (CursorAnim)
-import Game.Enemy (Enemy (..), Vec2 (..))
+import Game.Enemy (Enemy (..), Vec2 (..), shownWords)
 import Game.Heading (HeadingAnim, restingHeading)
 import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
 import Game.Layout (defaultAspect)
 import Game.Meter (MeterAnim)
 import Game.Settings (Settings (..), defaultSettings)
-import Game.Words (Bag)
+import Game.Words (Bag, Words, drawWord, fullBag)
 
 type Seed = Word64
 
@@ -76,6 +80,7 @@ data GameState = GameState
     -- the start-time records).
   , enemies :: [Enemy] -- ^ in spawn order
   , spawnCounts :: IntMap Int -- ^ paced Enemies spawned so far, per Stage (Extra Enemies are not counted here)
+  , minisSpawned :: Int -- ^ Mini-bosses spawned so far in the current Stage
   , extraPlan :: [(Double, Int)]
     -- ^ the Stage's Extra Enemies still to come, soonest first: the Wave time
     -- each is due at and the letters of its Word; made when the Stage starts
@@ -159,6 +164,7 @@ initialState = GameState
   , liveSettings = defaultSettings
   , enemies = []
   , spawnCounts = IntMap.empty
+  , minisSpawned = 0
   , extraPlan = []
   , extrasSpawned = IntMap.empty
   , nextEnemyId = 0
@@ -244,3 +250,27 @@ activeShots t st = length [ () | k <- st.killAnims, t < shotArrival k ]
 -- | Plus Signs on show at a time (arrived, not yet at the Player).
 activePlusSigns :: Double -> GameState -> Int
 activePlusSigns t st = length [ () | k <- st.killAnims, p <- k.kaSigns, t >= shotArrival k, t < signEnd k p ]
+
+-- | Every Word on show on any Enemy (a Mini-boss's shown Words each count),
+-- the closest Enemy's first: what the start letter rules read ("Game.Words").
+carriedWords :: GameState -> [Text]
+carriedWords st = concatMap shownWords (sortOn (closestKey st) st.enemies)
+
+-- | Draws a Word of a list of this many letters, given the Words carried (the
+-- ones on show, closest first, and those of the list drawn so far). The start
+-- letter rules hold; when no Word of that length fits them the limit is ignored
+-- for this Word (spec section 5), so a Word is refused only when no Word of the
+-- length is left that is not already on show. The bag and the generator move on.
+drawListWord :: Words -> Int -> [Text] -> GameState -> Maybe (Text, GameState)
+drawListWord ws len carried st = case drawWord ws len carried bag (unRng st.rng) of
+  Just found -> Just (taken found)
+  Nothing -> taken <$> relaxed [] (64 :: Int)
+  where
+    bag = IntMap.findWithDefault fullBag len st.bags
+    taken (w, bag', g) = (w, st { bags = IntMap.insert len bag' st.bags, rng = Rng g })
+    -- Only the Words refused so far count, so no letter is full for the rest.
+    relaxed rejected tries
+      | tries <= 0 = Nothing
+      | otherwise = case drawWord ws len rejected bag (unRng st.rng) of
+          Just (w, _, _) | w `elem` carried -> relaxed (w : rejected) (tries - 1)
+          found -> found

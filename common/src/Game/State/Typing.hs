@@ -28,23 +28,23 @@ import Data.List (minimumBy)
 import Data.Ord (comparing)
 import Data.Text qualified as T
 
-import Game.Enemy (Enemy (..), Vec2 (..))
-import Game.Layout (wordOffset, wordTextSize)
+import Game.Enemy (Enemy (..), Mini (..), Vec2 (..), enemyWordOffset)
+import Game.Layout (wordTextSize)
 import Game.Settings (Settings (..))
 import Game.State.Core
-import Game.State.Score (correct, onKill, onTypo, wrong)
-import Game.Words (startLetter)
+import Game.State.Score (correct, onKill, onListWord, onTypo, wrong)
+import Game.Words (Words, startLetter)
 
 -- | One a-z Keystroke, by the table of spec section 4.
-keystroke :: Char -> GameState -> GameState
-keystroke c st = case st.focus of
+keystroke :: Words -> Char -> GameState -> GameState
+keystroke ws c st = case st.focus of
   NoFocus -> case closestMatching c st of
     Nothing -> st -- matches no Word: not a Keystroke, not a Typo
-    Just e -> advanceWord e 1 (correct st)
+    Just e -> advanceWord ws e 1 (correct st)
   Focused i k -> withEnemy i \e ->
-    if expected e k == c then advanceWord e (k + 1) (correct st) else onTypo i k (wrong st)
+    if expected e k == c then advanceWord ws e (k + 1) (correct st) else onTypo i k (wrong st)
   Locked i k -> withEnemy i \e ->
-    if expected e k == c then advanceWord e (k + 1) (correct st) else wrong st
+    if expected e k == c then advanceWord ws e (k + 1) (correct st) else wrong st
   where
     -- A Focus on an Enemy that is gone cannot happen (only a Kill removes an
     -- Enemy, and it drops the Focus); if it ever did, drop it.
@@ -73,7 +73,7 @@ closestMatching c st = case filter matches st.enemies of
 wordVisible :: GameState -> Enemy -> Bool
 wordVisible st e =
   overlaps (e.enemyPos.vx - centre.vx) (halfW + textWidth / 2)
-    && overlaps (e.enemyPos.vy - wordOffset - centre.vy) (halfH + textHeight / 2)
+    && overlaps (e.enemyPos.vy - enemyWordOffset e - centre.vy) (halfH + textHeight / 2)
   where
     centre = cameraNow st
     halfH = st.liveSettings.worldHeight / 2
@@ -83,9 +83,30 @@ wordVisible st e =
     -- what that is short of their half-sizes added.
     overlaps apart reach = reach - abs apart > 1e-9
 
--- | k letters of the Enemy's Word are typed: at the Word's length it is a
--- Kill, otherwise it is Focused.
-advanceWord :: Enemy -> Int -> GameState -> GameState
-advanceWord e k st
-  | k >= T.length e.enemyWord = onKill e st
-  | otherwise = st { focus = Focused e.enemyId k }
+-- | k letters of the Enemy's Word are typed: at the Word's length that Word is
+-- done, otherwise it is Focused. The last Word of an Enemy is a Kill; any
+-- other Word of a Mini-boss's list brings up the next ('nextWord') and the
+-- Mini-boss stays.
+advanceWord :: Words -> Enemy -> Int -> GameState -> GameState
+advanceWord ws e k st
+  | k < T.length e.enemyWord = st { focus = Focused e.enemyId k }
+  | otherwise = case e.enemyMini of
+      Just m | not (null m.mbLater) -> let (next, st') = nextWord ws e m st in onListWord next e st'
+      _ -> onKill e st
+
+-- | The Mini-boss with its top Word done: the next Word is on top, and the
+-- Word that now shows in the third place, if one is left, is drawn (each Word
+-- is chosen when it first shows, and counts for the start letters of the Words
+-- drawn after it). When none of that length can be drawn it is left out.
+nextWord :: Words -> Enemy -> Mini -> GameState -> (Enemy, GameState)
+nextWord ws e m st = (promoted, st')
+  where
+    carried = filter (/= e.enemyWord) (carriedWords st)
+    (later, total, toShow, st') = case m.mbToShow of
+      [] -> (m.mbLater, m.mbTotal, [], st)
+      n : rest -> case drawListWord ws n carried st of
+        Just (w, s1) -> (m.mbLater <> [w], m.mbTotal, rest, s1)
+        Nothing -> (m.mbLater, m.mbTotal - 1, rest, st)
+    promoted = case later of
+      top : more -> e { enemyWord = top, enemyMini = Just m { mbLater = more, mbToShow = toShow, mbDone = m.mbDone + 1, mbTotal = total } }
+      [] -> e
