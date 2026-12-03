@@ -20,6 +20,8 @@ module Game.Layout
   , miniCursorBarHeight
   , miniCursorRestHalfGap
   , pushTime
+  , capitalsHintTime
+  , capitalsLineGap
   , wordCapHeight
   , glyphAdvance
   , wordTextSize
@@ -135,6 +137,14 @@ miniCursorRestHalfGap = miniHullWidth / 2 + 0.25
 -- | How long a Hit's slide of a Mini-boss takes (spec section 15; fixed).
 pushTime :: Double
 pushTime = 0.3
+
+-- | How long the "HOLD SHIFT FOR CAPITALS" line shows after a press (fixed,
+-- spec section 17), and how far above the Streak line (its centre to the
+-- Streak line's) the capitals line sits: the place above the Charge, which a
+-- later ticket brings, will take it.
+capitalsHintTime, capitalsLineGap :: Double
+capitalsHintTime = 2
+capitalsLineGap = 1.4
 
 -- | The Word's text height argument: one unit, 16 field game pixels, the
 -- bitmap font's height.

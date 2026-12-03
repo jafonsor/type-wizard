@@ -46,6 +46,7 @@ startRound settings seed carried st = initialState
   , rng = Rng (mkSMGen seed)
   , animRng = Rng (mkSMGen (seed `xor` 0x9e3779b97f4a7c15))
   , viewAspect = st.viewAspect
+  , capsLock = st.capsLock
   , camera = restingCamera settings.cameraTimeConstant (Vec2 0 0)
   }
   where

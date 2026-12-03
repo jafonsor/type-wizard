@@ -3,7 +3,9 @@
 -- "Game.State.Score".
 --
 -- /Typing./ "Game.State" hands input on only while the Phase is Running. Only
--- a-z letters are Keystrokes (a @Key@ with anything else is ignored). The Focus
+-- letters, a-z and A-Z, are Keystrokes (a @Key@ with anything else is
+-- ignored), and case counts: a Focused Word takes exactly its letter, and with
+-- nothing Focused a letter matches only a Word that starts with the same case. The Focus
 -- is one of 'NoFocus' (the table's Idle), 'Focused' or 'Locked', each carrying
 -- the Enemy's id and the typed count k; a Tab or a Kill drops it (so the Word
 -- is back at k = 0 and every Word shows default letters).
@@ -24,7 +26,9 @@ module Game.State.Typing
   , wordVisible
   ) where
 
+import Data.Char (isAsciiLower, toUpper)
 import Data.List (minimumBy)
+import Data.Maybe (fromMaybe)
 import Data.Ord (comparing)
 import Data.Text qualified as T
 
@@ -33,14 +37,14 @@ import Game.Layout (wordTextSize)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Score (correct, onKill, onListWord, onTypo, wrong)
-import Game.Words (Words, startLetter)
+import Game.Words (Words)
 
 -- | One a-z Keystroke, by the table of spec section 4.
 keystroke :: Words -> Char -> GameState -> GameState
 keystroke ws c st = case st.focus of
   NoFocus -> case closestMatching c st of
-    Nothing -> st -- matches no Word: not a Keystroke, not a Typo
-    Just e -> advanceWord ws e 1 (correct st)
+    Nothing -> hintCapitals c st -- matches no Word: not a Keystroke, not a Typo
+    Just e -> advanceWord ws e 1 (correct st) { capsHintAt = Nothing }
   Focused i k -> withEnemy i \e ->
     if expected e k == c then advanceWord ws e (k + 1) (correct st) else onTypo i k (wrong st)
   Locked i k -> withEnemy i \e ->
@@ -53,14 +57,29 @@ keystroke ws c st = case st.focus of
 expected :: Enemy -> Int -> Char
 expected e k = T.index e.enemyWord k
 
+-- | A press that matched no Visible Word. If it is a lowercase letter and its
+-- capital starts a Visible Word, the capitals line shows from now on (another
+-- such press restarts it); it is neither a Typo nor a Keystroke. A press that
+-- would not have matched with the other case either shows nothing.
+hintCapitals :: Char -> GameState -> GameState
+hintCapitals c st
+  | isAsciiLower c, any (starts (toUpper c)) st.enemies = st { capsHintAt = Just (fromMaybe 0 st.lastTime) }
+  | otherwise = st
+  where starts u e = firstChar e == Just u && wordVisible st e
+
+-- | The first character of the Enemy's Word, as it is (case counts).
+firstChar :: Enemy -> Maybe Char
+firstChar e = fst <$> T.uncons e.enemyWord
+
 -- | The closest Enemy (by 'closestKey') among those whose Word starts with the
--- letter and is Visible: the one the letter gives the Focus.
+-- character, case counting, and is Visible: the one the character gives the
+-- Focus.
 closestMatching :: Char -> GameState -> Maybe Enemy
 closestMatching c st = case filter matches st.enemies of
   [] -> Nothing
   es -> Just (minimumBy (comparing (closestKey st)) es)
   where
-    matches e = startLetter e.enemyWord == Just c && wordVisible st e
+    matches e = firstChar e == Just c && wordVisible st e
 
 -- | Is the Enemy's Word Visible (ADR 0003): does its text ('wordTextSize',
 -- centred 'wordOffset' below the Enemy) overlap, by more than an edge, the

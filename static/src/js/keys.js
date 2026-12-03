@@ -2,7 +2,10 @@
 //
 // `TypeWizardKeys.attach(canvas, callback)` listens to `keydown` on `window`
 // for as long as `canvas` is attached to the document, and calls
-// `callback("a".."z")` or `callback("Tab")` once per Keystroke. It is the only
+// `callback("a".."z")`, `callback("A".."Z")` or `callback("Tab")` once per
+// Keystroke, and `callback("CapsOn")` or `callback("CapsOff")` when the Caps
+// Lock state (`getModifierState("CapsLock")` at a keydown) differs from the
+// one last reported (the first keydown reports it). It is the only
 // key listener of the game, so the Start and Settings pages' keys (including
 // Tab navigation) are untouched: the listener removes itself on the first
 // event or frame at which the canvas has left the document, and, being
@@ -17,10 +20,12 @@
 //     that follow. Still reported as "Other". With a modifier they are left
 //     to the browser. (Chrome has no such shortcut; checked there only for
 //     the event being cancelled.)
-//   - a to z (`event.key`, either case): reported lowercase. Not reported
-//     with ctrl, meta or alt held (shortcuts such as Ctrl+C are not
-//     Keystrokes and keep working); Shift is fine (Caps Lock and Shift give
-//     capitals).
+//   - a to z (`event.key`, either case): reported as typed, a capital as a
+//     capital (the game matches the case). Not reported with ctrl, meta or alt
+//     held (shortcuts such as Ctrl+C are not Keystrokes and keep working);
+//     Shift is fine (Caps Lock and Shift give capitals). Shift alone, a dead
+//     key ("Dead") and every other key are reported as "Other", which the game
+//     ignores (it is no Keystroke and no Typo).
 //   - Enter: reported as "Enter" (Play again in the Round Summary), unless a
 //     button or link has the focus (then the browser's own activation runs and
 //     "Other" is reported instead, so Enter on "Back to start" is not also
@@ -64,6 +69,7 @@
     var seen = false;
     var waited = 0;
     var done = false;
+    var caps = null; // the Caps Lock state last reported (null: none yet)
 
     function detach() {
       if (done) return;
@@ -89,6 +95,10 @@
       if (!canvas.isConnected) return;
       if (panelOpen()) return;
       if (onPanelButton(e.target) && (e.key === "Enter" || e.key === " ")) return;
+      if (typeof e.getModifierState === "function") {
+        var on = e.getModifierState("CapsLock");
+        if (on !== caps) { caps = on; stats.events++; callback(on ? "CapsOn" : "CapsOff"); }
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Tab") {
         e.preventDefault();
@@ -101,7 +111,7 @@
       if (e.repeat) return;
       if (typeof e.key === "string" && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
         stats.sent++;
-        callback(e.key.toLowerCase());
+        callback(e.key);
         return;
       }
       stats.events++;

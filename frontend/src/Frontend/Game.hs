@@ -17,8 +17,8 @@
 -- * entering the page fires @Start seed save@ with a clock-derived seed and
 --   the app's current 'Save' (the carried-in Streak);
 -- * the key shim (@static/src/js/keys.js@) listens to @keydown@ on @window@
---   while this canvas is attached and fires one @Key c@ or @Tab@ per
---   Keystroke through @newTriggerEvent@ (Tab's default is prevented in JS);
+--   while this canvas is attached and fires one @Key c@ (as typed, case
+--   included), @CapsLock@ or @Tab@ per Keystroke through @newTriggerEvent@ (Tab's default is prevented in JS);
 -- * the inputs are merged into one event and folded with 'step' under the
 --   app's current 'Settings', so a change applies to the Round in play (see
 --   "Game.State"); the Scene is built with the settings the state holds;
@@ -184,15 +184,18 @@ gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never))
     Just err -> elAttr "p" ("class" =: "game-error" <> "data-error" =: "renderer") (text err)
   pure GameOut { goSave = progress, goLeave = leftmost [backToStart, escapeE] }
 
--- | What the key shim sends: @"Tab"@, one lowercase letter, @"Blur"@,
+-- | What the key shim sends: @"Tab"@, one letter as typed (a-z or A-Z),
+-- @"CapsOn"@ or @"CapsOff"@ (when the Caps Lock state changes), @"Blur"@,
 -- @"Focus"@, @"Click"@, or @"Enter"@, @"Escape"@, @"Other"@ (a key that is no
--- Keystroke).
+-- Keystroke, Shift alone and dead keys among them).
 keyInput :: Text -> S.Input
 keyInput t = case T.unpack t of
   "Tab" -> S.Tab
   "Blur" -> S.Blur
   "Focus" -> S.Focus
   "Click" -> S.Click
+  "CapsOn" -> S.CapsLock True
+  "CapsOff" -> S.CapsLock False
   [c] -> S.Key c
   _ -> S.Key ' ' -- ignored by 'step' unless the Round is paused (any key resumes)
 

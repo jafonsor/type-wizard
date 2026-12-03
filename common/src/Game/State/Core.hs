@@ -19,6 +19,7 @@ module Game.State.Core
   , closestKey
   , carriedWords
   , drawListWord
+  , capitalise
     -- * The Camera and the Kill animations now
   , cameraNow
   , activeShots
@@ -27,9 +28,11 @@ module Game.State.Core
 
 import Data.IntMap.Strict (IntMap)
 import Data.IntMap.Strict qualified as IntMap
+import Data.Char (toUpper)
 import Data.List (sortOn)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Word (Word64)
 import System.Random.SplitMix (SMGen, mkSMGen, unseedSMGen)
 
@@ -131,6 +134,14 @@ data GameState = GameState
     -- ^ which way the Player's ship faces (see "Game.Heading"); it turns to a newly Focused Enemy and keeps its heading when Focus ends
   , cursor :: Maybe CursorAnim
     -- ^ the Cursor's start-time record while an Enemy has Focus (see "Game.Cursor")
+  , capsLock :: Bool
+    -- ^ Caps Lock is on, as the key shim last reported it (False until it
+    -- reports; it carries over a @Start@)
+  , capsHintAt :: Maybe Double
+    -- ^ the Tick clock of the latest lowercase press that matched no Visible
+    -- Word while its capital would have started one: the "HOLD SHIFT FOR
+    -- CAPITALS" line shows for 'capitalsHintTime' from it (see
+    -- "Game.State.Typing")
   , hitAt :: Maybe Double
     -- ^ the Tick clock at the latest Hit (start-time record of the Hit feedback:
     -- the Player's blink and the red flash are evaluated from it)
@@ -202,6 +213,8 @@ initialState = GameState
   , camera = restingCamera defaultSettings.cameraTimeConstant (Vec2 0 0)
   , heading = restingHeading
   , cursor = Nothing
+  , capsLock = False
+  , capsHintAt = Nothing
   , hitAt = Nothing
   , meterAnim = Nothing
   , animRng = Rng (mkSMGen 0)
@@ -256,6 +269,12 @@ activePlusSigns t st = length [ () | k <- st.killAnims, p <- k.kaSigns, t >= sho
 carriedWords :: GameState -> [Text]
 carriedWords st = concatMap shownWords (sortOn (closestKey st) st.enemies)
 
+-- | A Word with its first letter a capital.
+capitalise :: Text -> Text
+capitalise w = case T.uncons w of
+  Just (c, rest) -> T.cons (toUpper c) rest
+  Nothing -> w
+
 -- | Draws a Word of a list of this many letters, given the Words carried (the
 -- ones on show, closest first, and those of the list drawn so far). The start
 -- letter rules hold; when no Word of that length fits them the limit is ignored
@@ -267,10 +286,12 @@ drawListWord ws len carried st = case drawWord ws len carried bag (unRng st.rng)
   Nothing -> taken <$> relaxed [] (64 :: Int)
   where
     bag = IntMap.findWithDefault fullBag len st.bags
-    taken (w, bag', g) = (w, st { bags = IntMap.insert len bag' st.bags, rng = Rng g })
+    -- Every Word of a list starts with a capital (spec section 5); the bag
+    -- keeps the Word as the list has it.
+    taken (w, bag', g) = (capitalise w, st { bags = IntMap.insert len bag' st.bags, rng = Rng g })
     -- Only the Words refused so far count, so no letter is full for the rest.
     relaxed rejected tries
       | tries <= 0 = Nothing
       | otherwise = case drawWord ws len rejected bag (unRng st.rng) of
-          Just (w, _, _) | w `elem` carried -> relaxed (w : rejected) (tries - 1)
+          Just (w, _, _) | T.toLower w `elem` map T.toLower carried -> relaxed (w : rejected) (tries - 1)
           found -> found

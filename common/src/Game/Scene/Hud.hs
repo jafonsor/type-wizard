@@ -7,7 +7,7 @@
 -- 'pointsCounter'). Top-centre the Stage's line, "Stage N" in the Stage's
 -- colour, and under it one segment per Wave, lit from the Wave reached
 -- ('waveReached'), and under them a diamond mark for each Mini-boss of the Stage
--- at its place along the Waves, lit once it has spawned. Bottom-centre "Streak N". The Lives and the Streak Meter are
+-- at its place along the Waves, lit once it has spawned. Bottom-centre "Streak N", and above it, in red, the capitals line ("CAPS LOCK IS ON" or "HOLD SHIFT FOR CAPITALS", 'capsLineAt'; the Charge, when it comes, goes under it). The Lives and the Streak Meter are
 -- drawn with the field ("Game.Scene.World").
 --
 -- The DOM Menu control sits just right of the Stage's line ('menuGap' from its
@@ -24,7 +24,7 @@ import Renderer
 import Game.Layout
 import Game.Scene.Paint
 import Game.Settings (Settings (..), stageMinisAt)
-import Game.State (GameState (..), KillAnim (..), Phase (..), signEnd, waveReached)
+import Game.State (GameState (..), KillAnim (..), Phase (..), capsLineAt, signEnd, waveReached)
 
 -- | The HUD: Points, the Stage's line and its Waves, the Streak.
 hudNodes :: Settings -> Frame -> GameState -> [Node]
@@ -39,6 +39,8 @@ hudNodes cfg frame st =
   <> [ Square (Transform (V2 (miniX i) (top - h - sg - 0.1 - markSize * 0.75)) (pi / 4) (V2 markSize markSize)) (if i < st.minisSpawned then stageCol else trackColour)
      | i <- [0 .. minis - 1] ]
   <> [ line AnchorCentre 0 (negate halfH + m + h / 2) h ("Streak " <> show st.streak) ]
+  <> [ Text (Transform (V2 0 (negate halfH + m + h / 2 + realToFrac capitalsLineGap)) 0 (V2 1 1)) AnchorCentre h [ (ch, red) | ch <- msg ]
+     | Just msg <- [capsLineAt st frame.time] ]
   where
     halfH = realToFrac hudViewHeight / 2
     halfW = halfH * frame.viewport.aspect
@@ -47,6 +49,7 @@ hudNodes cfg frame st =
     sg = 0.25
     top = halfH - m
     left = negate halfW + m
+    red = Colour 1 0.2 0.2 1
     stageCol = stageColour cfg st.currentStage
     -- a mark for each Mini-boss of the Stage, under the Wave segments at the place
     -- of its moment in the Wave time, lit once it has spawned

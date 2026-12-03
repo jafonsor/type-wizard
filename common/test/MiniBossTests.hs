@@ -2,8 +2,9 @@
 -- Stage's Waves, their lists of Words, how they approach, are Hit and pushed
 -- back, what a completed Word pays, how they are drawn, and when each of their
 -- settings takes hold.
-module MiniBossTests (miniBossTests) where
+module MiniBossTests (miniBossTests, firstMini, miniCfg, miniOf, roundOf) where
 
+import Data.Char (toLower)
 import Data.List (nub, sort)
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Text (Text)
@@ -27,6 +28,9 @@ miniWords = mkWords
 -- | Stage 1 of 40 s (Waves of 32 / 3 s) with two Mini-bosses, and every Enemy
 -- too slow to arrive. The Tick clamp is lifted so that a Tick of half a second
 -- is a Tick of half a second.
+miniCfg :: Settings
+miniCfg = cfg
+
 cfg :: Settings
 cfg = defaultSettings
   { startingLives = 100, gracePeriod = 10, maxTickDt = 60
@@ -211,15 +215,15 @@ wordRows = TestLabel "words" $ TestList
       lengthsAt cfg { miniLongerChance = 100, miniLongerMax = 0 } @?= [3]
       sort (lengthsAt cfg { miniLongerChance = 100, miniLongerMax = 2 }) @?= [4, 5]
 
-  , "it has the setting's number of Words, up to 3 on show and the rest hidden, each starting lowercase" ~: do
+  , "it has the setting's number of Words, up to 3 on show and the rest hidden, each starting with a capital" ~: do
       let e n = miniOf (firstMini cfg { miniBossWords = n, miniLongerChance = 0 } 4)
       [ (length (shownWords (e n)), hiddenWords (e n), maybe 0 (.mbTotal) (e n).enemyMini) | n <- [1, 2, 3, 5, 8] ]
         @?= pin [(1, 0, 1), (2, 0, 2), (3, 0, 3), (3, 2, 5), (3, 5, 8 :: Int)]
-      assertBool "lowercase" (all (T.all (\c -> c >= 'a' && c <= 'z')) (shownWords (e 5)))
+      assertBool "a capital, then lowercase" (all (\w -> T.head w >= 'A' && T.head w <= 'Z' && T.all (\c -> c >= 'a' && c <= 'z') (T.tail w)) (shownWords (e 5)))
 
   , "the Words on show count for the start letters: no letter starts more than two Words on show in a whole Round" ~:
       mapM_ (\s -> do
-            let perLetter = [ length (filter (== c) (mapMaybe (fmap fst . T.uncons) (concatMap shownWords s.enemies))) | c <- ['a' .. 'z'] ]
+            let perLetter = [ length (filter (== c) (mapMaybe (fmap (toLower . fst) . T.uncons) (concatMap shownWords s.enemies))) | c <- ['a' .. 'z'] ]
             assertBool "at most two" (maximum perLetter <= 2)
         ) (roundOf cfg { stageMinis = [4] <> replicate 17 0, miniBossWords = 3 } 9 0.5 80)
 
@@ -227,17 +231,21 @@ wordRows = TestLabel "words" $ TestList
       -- only "a" Words have 4 letters, and the Mini-boss has three of them
       let only = mkWords ([ T.pack (l : "aa") | l <- ['a' .. 'z'] ] <> [ "aaab", "aaba", "aabb", "abaa", "abab", "abba" ])
           c = cfg { miniLongerChance = 100, miniLongerMax = 1, miniBossWords = 3 }
-          st = case [ s | s <- scanl (\s' i -> step c only (Tick (100 + 0.5 * fromIntegral i)) s') (step c only (Start 1 emptySave) initialState) [0 .. 200 :: Int], s.minisSpawned >= 1 ] of
-            s : _ -> s
+          shownAt seed = case [ s | s <- scanl (\s' i -> step c only (Tick (100 + 0.5 * fromIntegral i)) s') (step c only (Start seed emptySave) initialState) [0 .. 200 :: Int], s.minisSpawned >= 1 ] of
+            s : _ -> shownWords (miniOf s)
             [] -> error "no Mini-boss spawned"
-          ws = shownWords (miniOf st)
-      length ws @?= 3
-      map T.length ws @?= [4, 4, 4]
-      nub (map T.head ws) @?= "a"
+      mapM_ (\seed -> do
+          let ws = shownAt seed
+          length ws @?= 3
+          map T.length ws @?= [4, 4, 4]
+          nub (map (toLower . T.head) ws) @?= "a"
+          -- no Word twice, a capital and its lowercase being the same Word
+          length (nub (map T.toLower ws)) @?= 3
+        ) [1 .. 12]
 
   , "with Words to choose from, the three on show start with three letters" ~: do
       let ws = shownWords (miniOf (firstMini cfg { miniLongerChance = 100, miniLongerMax = 1, miniBossWords = 3 } 2))
-      length (nub (map T.head ws)) @?= 3
+      length (nub (map (toLower . T.head) ws)) @?= 3
 
   , "only the top Word takes Focus: a letter that starts only a lower Word does nothing" ~: do
       let st = quiet cfg [miniAt 0 (10, 10) ["aaa", "bbb", "ccc"] []]

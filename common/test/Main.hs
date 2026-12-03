@@ -15,6 +15,7 @@ import Game.Settings
 import AnimationTests (animationTests)
 import BuildTests (buildTests)
 import CameraTests (cameraTests)
+import CapitalsTests (capitalsTests)
 import CursorTests (cursorTests)
 import DefaultsTests (defaultsTests)
 import ExtraTests (extraTests)
@@ -34,7 +35,7 @@ import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests, miniBossTests])
+  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests, miniBossTests, capitalsTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field

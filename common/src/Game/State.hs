@@ -87,6 +87,7 @@ module Game.State
   , initialState
   , step
     -- * Pieces the tests and the scene use
+  , capsLineAt
   , waveTimeAt
   , waveReached
   , inBreather
@@ -145,12 +146,14 @@ module Game.State
   , roundEnded
   ) where
 
+import Data.Char (isAsciiLower, isAsciiUpper)
 import Data.Maybe (fromMaybe)
 
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
 import Game.Enemy (Enemy (..), Mini (..), Slide (..), Vec2 (..), advance, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, isMini, plainEnemy, shownWords, isSliding)
 import Game.Heading (HeadingAnim (..), headingAt, turnToward)
+import Game.Layout (capitalsHintTime)
 import Game.KillAnim (Dying (..), KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
 import Game.Meter (LabelView (..), MeterAnim (..), MeterKind (..), MeterView (..), meterAnimEnd)
 import Game.Save (Save)
@@ -165,7 +168,7 @@ import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 
 data Input
-  = Key Char -- ^ a lowercase a-z Keystroke (the JS shim filters; anything else is ignored)
+  = Key Char -- ^ a letter as typed, a-z or A-Z (the JS shim filters; anything else is ignored)
   | Tab -- ^ clears Focus and Lock
   | Tick Double -- ^ the frame time in seconds (the rAF clock)
   | Start Seed Save
@@ -181,6 +184,7 @@ data Input
   | Blur -- ^ the window lost focus: freeze the Round
   | Focus -- ^ the window has focus again (it does not resume by itself)
   | Click -- ^ a pointer press; resumes a paused Round that has its focus back
+  | CapsLock Bool -- ^ the key shim's report of the Caps Lock state, whenever it changes
   | SettingsPanel Bool -- ^ the settings panel was opened ('True') or closed
   deriving stock (Eq, Show)
 
@@ -207,7 +211,8 @@ stepRules settings ws input st = case input of
   Key _ | st.phase == Running, st.paused -> wake st
   Tab | st.phase == Running, st.paused -> wake st
   Click | st.phase == Running, st.paused -> wake st
-  Key c | st.phase == Running, c >= 'a' && c <= 'z' -> keystroke ws c st
+  CapsLock on -> st { capsLock = on }
+  Key c | st.phase == Running, isAsciiLower c || isAsciiUpper c -> keystroke ws c st
   Tab | st.phase == Running -> st { focus = NoFocus }
   Blur | st.phase == Running -> st { paused = True, windowFocused = False }
   Focus -> st { windowFocused = True }
@@ -246,10 +251,24 @@ expire :: Double -> GameState -> GameState
 expire now st = st
   { killAnims = filter ((> now) . killAnimEnd) st.killAnims
   , hitAt = liveHit now st
+  , capsHintAt = case st.capsHintAt of
+      Just h | now < h + capitalsHintTime -> Just h
+      _ -> Nothing
   , meterAnim = case st.meterAnim of
       Just a | now < meterAnimEnd a -> Just a
       _ -> Nothing
   }
+
+-- | The red line to show at a time, if any: "CAPS LOCK IS ON" while Caps Lock
+-- is on, else "HOLD SHIFT FOR CAPITALS" for 'capitalsHintTime' after a press
+-- that needed Shift and while nothing is Focused (spec section 5). Only while
+-- the Round is in play.
+capsLineAt :: GameState -> Double -> Maybe String
+capsLineAt st t
+  | st.phase /= Running = Nothing
+  | st.capsLock = Just "CAPS LOCK IS ON"
+  | Just h <- st.capsHintAt, t >= h, t < h + capitalsHintTime, st.focus == NoFocus = Just "HOLD SHIFT FOR CAPITALS"
+  | otherwise = Nothing
 
 -- | After an input: when the Focused Enemy (its id, not the typed count)
 -- differs from the one before, point the Camera at the new target, starting

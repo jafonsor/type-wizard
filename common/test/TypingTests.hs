@@ -205,12 +205,11 @@ phaseRows = TestLabel "phase" $ TestList
       press (Key 'a') over @?= over
       press Tab over @?= over
 
-  , "only a-z letters are Keystrokes" ~: do
+  , "only letters are Keystrokes (case counts, see CapitalsTests)" ~: do
       press (Key 'C') catDog @?= catDog
       press (Key '1') catDog @?= catDog
       press (Key ' ') catDog @?= catDog
       let focused = keys "c" catDog
-      press (Key 'A') focused @?= focused
       press (Key '-') focused @?= focused
 
   , "Start resets Focus and the counters" ~: do

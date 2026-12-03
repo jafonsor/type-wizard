@@ -64,6 +64,8 @@ stateSummary st = object
           , "points" .= k.kaPoints, "signs" .= length k.kaSigns, "end" .= killAnimEnd k ]
       | k <- st.killAnims ]
   , "hitAt" .= st.hitAt
+  , "capsLock" .= st.capsLock
+  , "capsHintAt" .= st.capsHintAt
   , "feedback" .= feedbackSummary st
   , "camera" .= object
       [ "start" .= st.camera.caStart, "from" .= vec st.camera.caFrom

@@ -18,6 +18,9 @@
 --    draw fails with 'Nothing' and the caller owes the spawn. Two equal Words
 --    are never carried.
 --
+-- A capital and its lowercase are one start letter, and the same Word: the
+-- carried Words are read in lowercase.
+--
 -- Nothing but the carried Words records which letters are in use, so a Word
 -- whose Enemy is gone releases its letter by itself.
 --
@@ -46,6 +49,7 @@ module Game.Words
   , recentCap
   ) where
 
+import Data.Char (toLower)
 import Data.Containers.ListUtils (nubOrd)
 import Data.Foldable (find)
 import Data.IntMap.Strict (IntMap)
@@ -88,9 +92,11 @@ mkBucket :: [Text] -> Bucket
 mkBucket ws = Bucket ws (Map.map Set.fromList byLetter)
   where byLetter = Map.fromListWith (<>) [ (c, [w]) | w <- reverse ws, Just c <- [startLetter w] ]
 
--- | The first letter of a Word ('Nothing' for an empty one).
+-- | The start letter of a Word ('Nothing' for an empty one): its first
+-- letter, lowercased, because a capital and its lowercase are one start
+-- letter (spec section 5). A Mini-boss's Words start with a capital.
 startLetter :: Text -> Maybe Char
-startLetter = fmap fst . T.uncons
+startLetter = fmap (toLower . fst) . T.uncons
 
 lookupBucket :: Words -> Int -> Bucket
 lookupBucket (Words m) n = IntMap.findWithDefault (mkBucket []) n m
@@ -146,7 +152,9 @@ drawWord ws len carried bag g = do
   where
     pool = lookupBucket ws len
     listedWith c = Map.findWithDefault Set.empty c pool.bucketByLetter
-    shown = Set.fromList carried
+    -- two Words differing only in case are the same Word (a list's Words
+    -- carry a capital)
+    shown = Set.fromList (map T.toLower carried)
     shownLetters = [ c | w <- carried, Just c <- [startLetter w] ]
     uses = Map.fromListWith (+) [ (c, 1 :: Int) | c <- shownLetters ]
     available = Map.keysSet pool.bucketByLetter `Set.difference` Map.keysSet uses
