@@ -15,7 +15,7 @@ import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
 import TestSupport (typeNext)
-import Game.Summary (summaryRows)
+import Game.Summary (endedText)
 import Game.Words (Words, mkWords)
 import StateTests (handPlaced, typeOut)
 
@@ -319,7 +319,7 @@ winRows = TestLabel "winning" $ TestList
       st.enemies @?= []
       fmap (\r -> (r.resWon, r.resStage, r.resPoints, r.resKills)) st.roundResult @?= Just (True, 18, 2, 1)
       st.roundPoints @?= 2
-      (take 1 . summaryRows <$> st.roundResult) @?= Just [("result", "Result", "Won")]
+      (endedText <$> st.roundResult) @?= Just "Round won"
       st.stageStatus @?= Fighting
       (progressSave st emptySave).won @?= True
 

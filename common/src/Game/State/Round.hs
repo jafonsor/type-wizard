@@ -23,6 +23,7 @@ module Game.State.Round
   ) where
 
 import Data.Bits (xor)
+import Data.Maybe (fromMaybe)
 import System.Random.SplitMix (mkSMGen)
 
 import Game.Camera (restingCamera)
@@ -56,7 +57,7 @@ startRound settings seed carried st = initialState
   where
     startLives = max 1 settings.startingLives
 
--- | Leaves for the start page (Escape, the Menu control, "Back to start"): the
+-- | Leaves for the start page (Escape, the Menu control, the word @start@): the
 -- Round is dropped as it stands, with nothing saved or banked (the Streak and
 -- Bonus were saved at each Kill or Typo). What belongs to the window and the
 -- page carries over, as at 'startRound'; the Streak too, so nothing reads a
@@ -93,6 +94,7 @@ finishRound isWin st = st
   , enemies = []
   , graceStart = Nothing
   , paused = False
+  , overScreen = if isWin then WinWait (fromMaybe 0 st.lastTime) else SummaryScreen
   , roundResult = Just RoundResult
       { resPoints = st.roundPoints
       , resWpm = wpm st

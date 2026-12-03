@@ -618,7 +618,7 @@ panelRows = TestLabel "settings panel" $ TestList
           open = panel c True over
       over.phase @?= Over
       open @?= over { panelOpen = True }
-      sequence_ [ step c allStages i open @?= open | i <- [Key 'a', Tab, Click] ]
+      sequence_ [ step c allStages i open @?= open | i <- [Key 'x', Tab, Click] ]
       panel c False open @?= over
 
   , "a Round that starts while it is open starts paused and spawns nothing until it is closed and resumed" ~: do

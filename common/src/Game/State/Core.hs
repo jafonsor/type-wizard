@@ -9,6 +9,7 @@ module Game.State.Core
   , Focus (..)
   , focusInfo
   , StageStatus (..)
+  , OverScreen (..)
   , GameState (..)
   , RoundResult (..)
   , initialState
@@ -81,6 +82,17 @@ data StageStatus
   | InBreak
   deriving stock (Eq, Show)
 
+-- | What an ended Round shows (phase 'Over', spec section 16): after a win, the
+-- field as it was for 'Game.Layout.breakDelay' seconds from the time held (the
+-- 'lastTime' of the winning Kill), then the winning screen; after a loss, the
+-- Round Summary at once. The word @summary@ of the winning screen opens the
+-- Round Summary.
+data OverScreen
+  = WinWait Double
+  | WinningScreen
+  | SummaryScreen
+  deriving stock (Eq, Show)
+
 -- | The Enemy id and the typed count k, when there is a Focus.
 focusInfo :: Focus -> Maybe (Int, Int)
 focusInfo = \case
@@ -99,6 +111,7 @@ data GameState = GameState
   , spawnCounts :: IntMap Int -- ^ paced Enemies spawned so far, per Stage (Extra Enemies are not counted here)
   , minisSpawned :: Int -- ^ Mini-bosses spawned so far in the current Stage
   , bossSpawned :: Bool -- ^ the current Stage's Boss has spawned: nothing spawns after it
+  , overScreen :: OverScreen -- ^ what the ended Round shows ('Over' only)
   , stageStatus :: StageStatus -- ^ in play, the empty second before a Break, or the Break
   , extraPlan :: [(Double, Int)]
     -- ^ the Stage's Extra Enemies still to come, soonest first: the Wave time
@@ -208,6 +221,7 @@ initialState = GameState
   , spawnCounts = IntMap.empty
   , minisSpawned = 0
   , bossSpawned = False
+  , overScreen = SummaryScreen
   , stageStatus = Fighting
   , extraPlan = []
   , extrasSpawned = IntMap.empty

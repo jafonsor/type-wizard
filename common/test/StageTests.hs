@@ -12,7 +12,7 @@ import Game.Save (emptySave)
 import Game.Settings (Settings (..), defaultSettings, stageCount, stageLengthAt, stagePaceAt)
 import Game.State
 import TestSupport (typeNext)
-import Game.Summary (summaryRows)
+import Game.Summary (endedText)
 import StateTests (clearAndContinue, testWords)
 
 -- | The defaults, with Lives and Grace to outlast a Stage.
@@ -163,7 +163,7 @@ winRows = TestLabel "winning" $ TestList
           final = last sts
       final.phase @?= Over
       fmap (\r -> (r.resWon, r.resStage)) final.roundResult @?= Just (True, 18)
-      (take 1 . summaryRows <$> final.roundResult) @?= Just [("result", "Result", "Won")]
+      (endedText <$> final.roundResult) @?= Just "Round won"
       -- not before its length is over
       assertBool "still running at 8 s" ((sts !! 70).phase == Running)
 
@@ -181,7 +181,7 @@ winRows = TestLabel "winning" $ TestList
           over = step c testWords (Tick 100.1) st { enemies = [plainEnemy 0 (Vec2 1 0) "cat" 4] }
       over.phase @?= Over
       fmap (\r -> (r.resWon, r.resStage)) over.roundResult @?= Just (False, 4)
-      (take 1 . summaryRows <$> over.roundResult) @?= Just [("result", "Result", "Lost in Stage 4")]
+      (endedText <$> over.roundResult) @?= Just "Lost in Stage 4"
 
   , "Stage 18 is the last: a Round of the defaults has 18 Stages" ~: stageCount @?= 18
   ]

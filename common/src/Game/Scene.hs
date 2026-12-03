@@ -25,21 +25,26 @@ import Renderer
 
 import Game.Layout (hudViewHeight)
 import Game.Scene.Hud (hudNodes)
-import Game.Scene.Menu (goldColour, startNodes)
+import Game.Scene.Menu (goldColour, pausedNodes, startNodes, summaryNodes, winningNodes)
 import Game.Scene.Paint
 import Game.Scene.World (worldNodes)
 import Game.Settings (Settings (..))
-import Game.State (GameState (..), Phase (..), cameraCentreAt, hitFlashAt)
+import Game.State (GameState (..), OverScreen (..), Phase (..), cameraCentreAt, hitFlashAt)
 
 buildScene :: Settings -> Frame -> GameState -> Scene
 buildScene cfg frame st = Scene
   { sceneCamera = Camera centre worldH (realToFrac hudViewHeight)
   , sceneWorld = worldNodes cfg frame centre worldH st
-  , sceneOverlay = (if st.phase == Idle then startNodes cfg frame st else hudNodes cfg frame st) <> hitFlashNodes frame st
+  , sceneOverlay = overlay <> hitFlashNodes frame st
   }
   where
     worldH = realToFrac cfg.worldHeight
     centre = v2 (cameraCentreAt frame.time st.camera)
+    overlay = case (st.phase, st.overScreen) of
+      (Idle, _) -> startNodes cfg frame st
+      (Over, WinningScreen) -> winningNodes cfg frame st
+      (Over, SummaryScreen) -> summaryNodes cfg frame st
+      _ -> hudNodes cfg frame st <> [ n | st.paused, not st.panelOpen, n <- pausedNodes frame ]
 
 -- | The red full-screen Hit overlay: a screen-fixed square, red at the
 -- evaluated alpha, larger than the overlay (its height and the aspect, plus a

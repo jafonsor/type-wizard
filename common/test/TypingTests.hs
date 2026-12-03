@@ -200,9 +200,9 @@ phaseRows = TestLabel "phase" $ TestList
       step tinyCfg testWords (Key 'c') st @?= st
       step tinyCfg testWords Tab st @?= st
 
-  , "keys and Tab are ignored when the Round is Over" ~: do
+  , "keys that start no word of the Summary, and Tab, are ignored when the Round is Over" ~: do
       let over = (keys "c" catDog) { phase = Over }
-      press (Key 'a') over @?= over
+      press (Key 'x') over @?= over
       press Tab over @?= over
 
   , "only letters are Keystrokes (case counts, see CapitalsTests)" ~: do

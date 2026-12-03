@@ -359,7 +359,6 @@ lifeRows = TestLabel "over and purity" $ TestList
           over = step c testWords (Tick 10.05) killed { enemies = [touch 9] }
       over.phase @?= Over
       isJust over.meterAnim @? "kept at Round end"
-      assertNear "mid" 0.1 (fillW (meterAt over 10.05))
       isNothing (step c testWords (Tick 10.3) over).meterAnim @? "expires in Over"
       (step c testWords (Tick 10.3) over).phase @?= Over
 

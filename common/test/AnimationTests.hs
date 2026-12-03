@@ -55,9 +55,10 @@ firstOver states = case [ s | s <- states, s.phase == Over ] of
 sceneAt :: Settings -> Double -> GameState -> Scene
 sceneAt cfg t = buildScene cfg (Frame (Viewport 1600 900 (16 / 9)) t)
 
--- | The world nodes after the Player, the meter and the Enemies: the animation nodes.
+-- | The world nodes after the Player, the meter (not drawn behind the winning
+-- screen and the Summary) and the Enemies: the animation nodes.
 animNodes :: Settings -> Double -> GameState -> [Node]
-animNodes cfg t st = drop (4 + 3 * length st.enemies) (sceneAt cfg t st).sceneWorld
+animNodes cfg t st = drop ((if hudShown st then 4 else 3) + 3 * length st.enemies) (sceneAt cfg t st).sceneWorld
 
 near :: Float -> Float -> Bool
 near a b = abs (a - b) < 1e-4
@@ -540,19 +541,26 @@ roundEndRows = TestLabel "round end" $ TestList
       assertBool "signs on show when the Round ends" (length (signs (animNodes cfg tOver over)) == 2)
       -- later Ticks change nothing but the records
       let later = step cfg testWords (Tick (tOver + 0.5)) over
-      later { killAnims = [], hitAt = Nothing } @?= over { killAnims = [], hitAt = Nothing }
+      later { killAnims = [], hitAt = Nothing, lastTime = Nothing } @?= over { killAnims = [], hitAt = Nothing, lastTime = Nothing }
       length later.killAnims @?= 1
       let done = step cfg testWords (Tick (killAnimEnd k)) over
       done.killAnims @?= []
-      done { killAnims = over.killAnims, hitAt = over.hitAt } @?= over
+      done { killAnims = over.killAnims, hitAt = over.hitAt, lastTime = over.lastTime } @?= over
       signs (animNodes cfg (killAnimEnd k) over) @?= []
 
-  , "a record keeps finishing in Over after the Summary shows: lastTime is not advanced by Over Ticks" ~: do
+  , "a record keeps finishing in Over after the Summary shows: an Over Tick moves lastTime on (the ship turns on the Summary) and expires" ~: do
       let cfg = cfg0 { startingLives = 1, gracePeriod = 10, plusFlyDuration = 2 }
           st0 = foldl' (flip (step cfg testWords . Key)) (roundAt cfg 0 [cat, enemyAt 1 (0, 2.4) "dog"]) ("cat" :: String)
           over = firstOver (scanl (\s i -> step cfg testWords (Tick (10 + 0.1 * i)) s) st0 [1 .. 60])
-      (step cfg testWords (Tick 500) over).lastTime @?= over.lastTime
+      let later = step cfg testWords (Tick 500) over
+      later.lastTime @?= Just 500
+      later.killAnims @?= []
   ]
+
+-- | A node and what it holds, Groups opened.
+flat :: Node -> [Node]
+flat n@(Group _ ns) = n : concatMap flat ns
+flat n = [n]
 
 -- | The overlay's text lines at a frame time.
 hudLines :: Settings -> Double -> GameState -> [String]
@@ -645,8 +653,9 @@ counterRows = TestLabel "points counter" $ TestList
           pointsLine cfg (fromMaybe 0 before.lastTime) before @?= "Points 0"
           activePlusSigns tOver over @?= 2
           length (signs (animNodes cfg tOver over)) @?= 2
-          hudLines cfg tOver over @?= ["Points", "2", "Stage 1", "Streak 10", "Menu"]
-          pointsLine cfg (tOver + 0.2) over @?= "Points 2"
+          -- the Summary says the true Points at once, in place of the HUD
+          assertBool "Points on the Summary" ("Points: 2" `elem` [ map fst cs | Text _ _ _ cs <- concatMap flat (sceneAt cfg tOver over).sceneOverlay ])
+          hudLines cfg tOver over @?= []
           fmap (.resPoints) over.roundResult @?= Just 2
         _ -> assertFailure "the Round should run, then end"
 

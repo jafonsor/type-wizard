@@ -16,6 +16,7 @@ module Game.State.Menus
   , menuDrop
   , menuPress
   , controlPress
+  , hudShown
   ) where
 
 import Data.Char (isAsciiLower, isAsciiUpper)
@@ -24,6 +25,7 @@ import Data.Maybe (fromMaybe)
 import Game.Heading (turnToward)
 import Game.Menu
 import Game.State.Core
+import Game.State.Round (leaveToStart)
 import Game.State.Stage (advanceStage)
 
 -- | The menu on show, if any.
@@ -31,6 +33,10 @@ menuKind :: GameState -> Maybe MenuKind
 menuKind st = case st.phase of
   Idle -> Just StartMenu
   Running | st.stageStatus == InBreak -> Just BreakMenu
+  Over -> case st.overScreen of
+    WinWait _ -> Nothing
+    WinningScreen -> Just WinningMenu
+    SummaryScreen -> Just SummaryMenu
   _ -> Nothing
 
 -- | A letter typed: moves the word being typed, turns the ship to a word
@@ -64,6 +70,8 @@ turnTo i st = st { heading = turnToward (fromMaybe 0 st.lastTime) (itemAngle i) 
 finish :: GameState -> MenuAction -> GameState
 finish st = \case
   Next -> advanceStage st { menuTyping = Nothing }
+  ShowSummary -> st { menuTyping = Nothing, overScreen = SummaryScreen }
+  ToStart -> leaveToStart st
   a -> st { menuTyping = Nothing, menuRequest = Just a, menuSeq = st.menuSeq + 1 }
 
 -- | A press at these fractions of the window (from its left and its top) on
@@ -89,3 +97,12 @@ menuPress fr st = case menuKind st of
 -- not scaled.)
 controlPress :: (Double, Double) -> GameState -> Bool
 controlPress fr st = inRect menuControlRect (toHudUnits st.viewAspect fr)
+
+-- | Is the HUD (and so its Menu control) on show: in a Round, and behind the
+-- second a won Round's field stands before the winning screen. In a Break the
+-- menu is drawn over it.
+hudShown :: GameState -> Bool
+hudShown st = case st.phase of
+  Running -> True
+  Over | WinWait _ <- st.overScreen -> True
+  _ -> False

@@ -36,8 +36,8 @@ import Game.Scene.Hull (hullNodes)
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State
-  ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), Phase (..), MeterView (..), PlusSign (..), Vec2 (..)
-  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
+  ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), PlusSign (..), Vec2 (..)
+  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 -- | The world's nodes at the frame time, back to front, under a Camera with
 -- this centre and world height.
@@ -46,7 +46,7 @@ worldNodes cfg frame centre worldH st =
   [ Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (hexColour cfg.backgroundColour)
   , starNodes cfg centre worldH frame.viewport.aspect
   , playerNodes cfg frame.time st
-  ] <> [ meterNodes cfg frame.time st | st.phase /= Idle ]
+  ] <> [ meterNodes cfg frame.time st | hudShown st ]
     <> map (enemyBody cfg frame.time st.playerPos) st.enemies
     <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st

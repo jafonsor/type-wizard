@@ -69,7 +69,7 @@
 -- 'Key' there types a word of the menu, never a Keystroke, 'Tab' drops a
 -- half-typed word, 'Enter' does nothing and a 'Press' on a word does what
 -- typing it does. 'Escape' does nothing on the start page and leaves for it
--- from a Round (the Break included) or its Summary; 'Leave' does the same; a
+-- from a Round (the Break included), the winning screen or the Summary; a
 -- 'Press' on the Menu control of the HUD leaves too. A finished word of the
 -- start page is a request for the page (@menuRequest@, counted by @menuSeq@):
 -- start a Round, open the Settings page, reset the progress.
@@ -102,6 +102,7 @@ module Game.State
   , Focus (..)
   , focusInfo
   , StageStatus (..)
+  , OverScreen (..)
   , Input (..)
   , RoundResult (..)
   , Seed
@@ -109,6 +110,8 @@ module Game.State
   , step
     -- * Pieces the tests and the scene use
   , capsLineAt
+  , hudShown
+  , menuKind
   , leaveToStart
   , waveTimeAt
   , waveReached
@@ -182,7 +185,7 @@ import Game.Save (Save)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
-import Game.State.Menus (controlPress, menuDrop, menuKey, menuPress)
+import Game.State.Menus (controlPress, hudShown, menuDrop, menuKind, menuKey, menuPress)
 import Game.State.Round (leaveToStart, roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, streakBonus, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
@@ -213,7 +216,6 @@ data Input
     -- ^ a pointer press at these fractions of the window, from its left and
     -- from its top: it resumes a paused Round like 'Click', else it is a click
     -- on the menu on show or on the Menu control
-  | Leave -- ^ "Back to start": leave for the start page
   | Saved Save -- ^ the saved progress changed (the page sends it at the start and at each change): the start page shows it
   | SettingsWord Bool -- ^ the start page offers the word @settings@ (the page sends it once)
   | Blur -- ^ the window lost focus: freeze the Round
@@ -243,7 +245,7 @@ stepRules settings ws input st = case input of
   Tick now | st.phase == Running, st.paused -> expire now st { lastTime = Just now }
   Tick now | st.phase == Running -> expire now (tick ws now st)
   Tick now | st.phase == Idle -> expire now st { lastTime = Just now } -- the start page: time for the ship's turns
-  Tick now | st.phase == Over -> expire now st -- finish the animations behind the Summary, nothing else
+  Tick now | st.phase == Over -> expire now (overTick now st) -- finish the animations behind the screens, time the winning screen
   Key _ | st.phase == Running, st.paused -> wake st
   Enter | st.phase == Running, st.paused -> wake st
   Tab | st.phase == Running, st.paused -> wake st
@@ -254,12 +256,11 @@ stepRules settings ws input st = case input of
   CapsLock on -> st { capsLock = on }
   Escape | st.panelOpen || st.phase == Idle -> st
   Escape -> leaveToStart st
-  Leave | st.phase /= Idle -> leaveToStart st
   Press fx fy | st.phase == Idle -> menuPress (fx, fy) st
-  Press fx fy | controlPress (fx, fy) st -> leaveToStart st
-  Press fx fy | st.phase == Running -> menuPress (fx, fy) st
-  Key c | st.phase == Idle -> menuKey c st
-  Tab | st.phase == Idle -> menuDrop st
+  Press fx fy | hudShown st, controlPress (fx, fy) st -> leaveToStart st
+  Press fx fy | st.phase /= Idle -> menuPress (fx, fy) st
+  Key c | st.phase == Idle || st.phase == Over -> menuKey c st
+  Tab | st.phase == Idle || st.phase == Over -> menuDrop st
   Key c | st.phase == Running, st.stageStatus == InBreak -> menuKey c st
   Tab | st.phase == Running, st.stageStatus == InBreak -> menuDrop st
   Key c | st.phase == Running, st.stageStatus == Fighting, isAsciiLower c || isAsciiUpper c -> keystroke ws c st
@@ -268,6 +269,15 @@ stepRules settings ws input st = case input of
   Focus -> st { windowFocused = True }
   Aspect a | a > 0 && not (isInfinite a) -> st { viewAspect = a }
   _ -> st
+
+-- | A Tick of an ended Round: the time moves on (the ship turns on the menus),
+-- and a won Round's field has stood for 'breakDelay' seconds, the winning
+-- screen opens.
+overTick :: Double -> GameState -> GameState
+overTick now st = case st.overScreen of
+  WinWait since | now >= since + breakDelay -> st' { overScreen = WinningScreen }
+  _ -> st'
+  where st' = st { lastTime = Just now }
 
 -- | A 'Key', 'Tab' or 'Click' while paused: resumes if the window has its focus
 -- back and the settings panel is closed; either way the input is swallowed

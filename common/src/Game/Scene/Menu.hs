@@ -11,6 +11,9 @@
 module Game.Scene.Menu
   ( startNodes
   , breakNodes
+  , winningNodes
+  , summaryNodes
+  , pausedNodes
   , menuControlNodes
   , goldColour
   ) where
@@ -18,13 +21,13 @@ module Game.Scene.Menu
 import Data.Text qualified as T
 import Renderer
 
-import Game.Layout (hudTextHeight)
+import Game.Layout (hudTextHeight, hudViewHeight)
 import Game.Menu
 import Game.Save (Save (..))
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
-import Game.State (GameState (..), capsLineAt)
-import Game.Summary (furthestRow)
+import Game.State (GameState (..), RoundResult (..), capsLineAt)
+import Game.Summary (endedText, furthestRow, stagesPassed, summaryRows)
 
 -- | The colour of the Furthest Stage once a Round was won.
 goldColour :: Colour
@@ -72,6 +75,56 @@ breakNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
       [ textLine AnchorCentre 0 breakMessageY itemTextHeight (stageColour cfg st.currentStage) ("Stage " <> show st.currentStage <> " cleared")
       , textLine AnchorCentre 0 breakHintY hudTextHeight muted (T.unpack (hintLine BreakMenu False st.currentStage)) ]
       <> concatMap (itemNodes cfg st) breakItems
+
+-- | The winning screen: "Round won" over the ship, which 18 darts, one in each
+-- Stage's colour, ring pointing at it, and the word @summary@ under it.
+winningNodes :: Settings -> Frame -> GameState -> [Node]
+winningNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
+  where
+    s = realToFrac (menuScale WinningMenu (realToFrac frame.viewport.aspect))
+    nodes =
+      [ textLine AnchorCentre 0 winningTitleY itemTextHeight goldColour "Round won" ]
+      <> [ Sprite (at (V2 (f (r * cos a)) (f (r * sin a))) (f winningDartSize) (f winningDartSize)) Dart
+             (directionOf (a + pi)) (stageColour cfg n)
+         | n <- [1 .. 18 :: Int]
+         , let a = pi / 2 + 2 * pi * fromIntegral (n - 1) / 18
+               r = winningRingRadius ]
+      <> concatMap (itemNodes cfg st) winningItems
+      <> [ textLine AnchorCentre 0 startHintY hudTextHeight muted (T.unpack (hintLine WinningMenu False 0)) ]
+
+-- | The Round Summary: the 18 Stages in a line (those passed in their colours),
+-- how the Round ended, the Furthest Stage, the statistics under the ship and
+-- the words @again@ and @start@ either side of it.
+summaryNodes :: Settings -> Frame -> GameState -> [Node]
+summaryNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
+  where
+    s = realToFrac (menuScale SummaryMenu (realToFrac frame.viewport.aspect))
+    sv = st.savedProgress
+    cellW = startCellSize + startCellGap
+    nodes = case st.roundResult of
+      Nothing -> []
+      Just r ->
+        [ Square (at (V2 (f ((fromIntegral n - 9.5) * cellW)) (f startLineY)) (f startCellSize) (f startCellSize))
+            (if n <= stagesPassed r then stageColour cfg n else trackColour)
+        | n <- [1 .. 18 :: Int] ]
+        <> [ textLine AnchorCentre 0 summaryEndedY itemTextHeight (if r.resWon then goldColour else red) (T.unpack (endedText r)) ]
+        <> [ textLine AnchorCentre 0 summaryFurthestY hudTextHeight (if sv.won then goldColour else plain) (T.unpack (label <> ": " <> shown))
+           | Just (_, label, shown) <- [furthestRow sv] ]
+        <> [ textLine AnchorCentre 0 (summaryStatY - 1.3 * fromIntegral i) hudTextHeight plain (T.unpack (label <> ": " <> shown))
+           | (i, (_, label, shown)) <- zip [0 :: Int ..] (summaryRows r) ]
+        <> concatMap (itemNodes cfg st) summaryItems
+        <> [ textLine AnchorCentre 0 summaryHintY hudTextHeight muted (T.unpack (hintLine SummaryMenu False 0)) ]
+    plain = hexColour cfg.letterDefaultColour
+
+-- | The paused notice: the field dimmed and the line saying how to go on.
+pausedNodes :: Frame -> [Node]
+pausedNodes frame =
+  [ Square (at (V2 0 0) (h * frame.viewport.aspect + 2) (h + 2)) (Colour 0.055 0.067 0.09 0.75)
+  , Group (Transform (V2 0 0) 0 (V2 k k)) [ textLine AnchorCentre 0 0 1.4 (Colour 0.9 0.9 0.9 1) "Paused, click or press any key to resume" ] ]
+  where
+    h = f hudViewHeight
+    -- the line shrinks to fit a narrow window
+    k = min 1 (frame.viewport.aspect * h * 0.9 / 28)
 
 -- | One word of a menu, centred where it stands, its letters coloured by the
 -- typing.

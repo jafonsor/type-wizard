@@ -12,7 +12,7 @@ import Game.Save (CometKind (..), Owned (..), Save (..), Upgrade (..), emptySave
 import Game.Save qualified as Sv
 import Game.Settings (Settings (..))
 import Game.State
-import Game.Summary (fixed1, summaryRows)
+import Game.Summary (endedText, fixed1, stagesPassed, summaryRows)
 import StateTests (handPlaced, quietStages, spawnEvery, testWords, tinyCfg)
 import TypingTests (enemyAt)
 
@@ -192,7 +192,7 @@ overRows = TestLabel "over" $ TestList
       over.phase @?= Over
       let later = foldl' (flip (press c)) over ([Tick 101, Tick 105, Tick 150] <> map Key "cdogxyz" <> [Tab, Blur, Click, Focus])
       -- Blur, Focus and Aspect are not Round input either way
-      (later { windowFocused = over.windowFocused, hitAt = over.hitAt }) @?= over -- the Hit flash record expires on Ticks
+      (later { windowFocused = over.windowFocused, hitAt = over.hitAt, lastTime = over.lastTime }) @?= over -- the Hit flash record expires on Ticks; the time moves on
       later.enemies @?= []
       totalSpawned later @?= totalSpawned over
       (later.correctKeys, later.wrongKeys, later.roundTime) @?= (over.correctKeys, over.wrongKeys, over.roundTime)
@@ -364,15 +364,17 @@ blurRows = TestLabel "blur" $ TestList
 
 summaryRowsTests :: Test
 summaryRowsTests = TestLabel "summary rows" $ TestList
-  [ "the seven rows, in order, with the formatted values" ~: do
+  [ "the six statistics, in order, with the formatted values" ~: do
       let r = RoundResult { resPoints = 12, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2, resWon = False, resStage = 4 }
       summaryRows r @?=
-        [ ("result", "Result", "Lost in Stage 4"), ("points", "Points", "12"), ("wpm", "WPM", "41.3")
+        [ ("points", "Points", "12"), ("wpm", "Words per minute", "41.3")
         , ("accuracy", "Accuracy", "93.3%"), ("kills", "Kills", "9"), ("longest", "Longest Streak", "6"), ("streak", "Streak", "2") ]
 
   , "a won Round says it was won" ~: do
       let r = RoundResult { resPoints = 12, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2, resWon = True, resStage = 18 }
-      take 1 (summaryRows r) @?= [("result", "Result", "Won")]
+      (endedText r, stagesPassed r) @?= ("Round won", 18)
+      (endedText r { resWon = False, resStage = 4 }, stagesPassed r { resWon = False, resStage = 4 }) @?= ("Lost in Stage 4", 3)
+      stagesPassed r { resWon = False, resStage = 1 } @?= 0
 
   , "fixed1 rounds to one decimal" ~: do
       map fixed1 [0, 100, 0.04, 0.06, 99.96, 12.34] @?= ["0.0", "100.0", "0.0", "0.1", "100.0", "12.3"]

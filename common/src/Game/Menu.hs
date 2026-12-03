@@ -23,6 +23,8 @@ module Game.Menu
   , MenuTyping (..)
   , startItems
   , breakItems
+  , winningItems
+  , summaryItems
   , itemsOf
   , itemTextHeight
   , itemRect
@@ -49,6 +51,13 @@ module Game.Menu
   , startCapsY
   , breakMessageY
   , breakHintY
+  , winningTitleY
+  , winningRingRadius
+  , winningDartSize
+  , summaryEndedY
+  , summaryFurthestY
+  , summaryStatY
+  , summaryHintY
     -- * Clicks
   , clickedItem
   ) where
@@ -58,14 +67,17 @@ import Data.Text qualified as T
 
 import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlWidth, menuGap, stageBlockWidth)
 
--- | The menus on the canvas so far: the start page and the Break.
-data MenuKind = StartMenu | BreakMenu
+-- | The menus on the canvas so far: the start page, the Break, the winning
+-- screen and the Round Summary.
+data MenuKind = StartMenu | BreakMenu | WinningMenu | SummaryMenu
   deriving stock (Eq, Show)
 
 -- | What a completed word (or a click on it, or on the "Reset progress"
--- control) asks for. 'Next' starts the next Stage and the rest are for the page
--- (start a Round, open the Settings page, clear the saved progress).
-data MenuAction = Play | OpenSettings | Next | ResetProgress
+-- control) asks for. 'Next' starts the next Stage, 'ShowSummary' opens the
+-- Round Summary and 'ToStart' leaves for the start page; the rest are for the
+-- page (start a Round, play again, open the Settings page, clear the saved
+-- progress).
+data MenuAction = Play | PlayAgain | OpenSettings | Next | ShowSummary | ToStart | ResetProgress
   deriving stock (Eq, Show)
 
 -- | A word of a menu and where it stands, in the menu's own units.
@@ -101,9 +113,19 @@ startItems withSettings
 breakItems :: [MenuItem]
 breakItems = [MenuItem "next" Next 0 (-5)]
 
+-- | The winning screen's word: @summary@.
+winningItems :: [MenuItem]
+winningItems = [MenuItem "summary" ShowSummary 0 (-6.5)]
+
+-- | The Round Summary's words: @again@ and @start@, either side of the ship.
+summaryItems :: [MenuItem]
+summaryItems = [MenuItem "again" PlayAgain (-6) 0, MenuItem "start" ToStart 6 0]
+
 itemsOf :: MenuKind -> Bool -> [MenuItem]
 itemsOf StartMenu withSettings = startItems withSettings
 itemsOf BreakMenu _ = breakItems
+itemsOf WinningMenu _ = winningItems
+itemsOf SummaryMenu _ = summaryItems
 
 -- | The line that says what to type.
 hintLine :: MenuKind -> Bool -> Int -> Text
@@ -111,6 +133,8 @@ hintLine StartMenu withSettings _
   | withSettings = "Type play to start, or settings"
   | otherwise = "Type play to start"
 hintLine BreakMenu _ stage = "Type next to start Stage " <> T.pack (show (stage + 1))
+hintLine WinningMenu _ _ = "Type summary to see how the Round went"
+hintLine SummaryMenu _ _ = "Type again to play another Round, or start"
 
 -- | A letter typed in a menu, given its words and the typing so far: the new
 -- typing and the action when the word is complete. With nothing typed, a
@@ -159,6 +183,8 @@ clickedItem items p = case [ i | i <- items, inRect (itemRect i) p ] of
 menuWidth :: MenuKind -> Double
 menuWidth StartMenu = 18
 menuWidth BreakMenu = 17
+menuWidth WinningMenu = 20
+menuWidth SummaryMenu = 22
 
 -- | The scale a menu is drawn at in a window of this aspect (width over
 -- height): 1, or less when the window is too narrow for the menu's width.
@@ -206,3 +232,21 @@ startCapsY = -10.8
 breakMessageY, breakHintY :: Double
 breakMessageY = 5
 breakHintY = 3
+
+-- | The winning screen: its title (above the ship), the radius of the ring of
+-- 18 darts round the ship and the darts' size, in menu units.
+winningTitleY, winningRingRadius, winningDartSize :: Double
+winningTitleY = 7
+winningRingRadius = 3.6
+winningDartSize = 1.1
+
+-- | The Round Summary's rows (centre y): how the Round ended (large) and the
+-- Furthest Stage under the 18 Stages ('startLineY'; the local build's Settings
+-- button sits under the Stages' line, right of the middle, so these keep
+-- clear of it), the first of the six
+-- statistics (the rest follow 1.3 units apart, downwards) and the hint line.
+summaryEndedY, summaryFurthestY, summaryStatY, summaryHintY :: Double
+summaryEndedY = 7.6
+summaryFurthestY = 6
+summaryStatY = -3.5
+summaryHintY = -12
