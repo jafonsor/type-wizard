@@ -74,7 +74,24 @@ The local build is the cabal flag `local-settings` of `frontend` (`default.nix` 
 
 Use `--cores 4`: all cores can run the machine out of memory.
 
-In the dev shell, `ob-run` (or `cabal build`) works for quick native iteration; the wasm build is the one that counts.
+### Dev loop (Obelisk commands, not `nix build`)
+
+Iterate with the dev shell's Obelisk commands; `nix build` is for the gates only. Run them through `direnv exec . <command>` (the cached shell, see "Gates"). Measured on this machine:
+
+| Need | Command | Time |
+|---|---|---|
+| Type errors and warnings on save | `ob-watch` (ghcid over `cabal repl lib:backend lib:common lib:frontend`, `-O0`, native, no server) | 23 s to first result, then about 1 s per save |
+| The page, rebuilt on save | `ob-run` (`cabal run backend` at `-O0`, wasm frontend cross-built, serves http://localhost:8000/) | 33 s cold start, then about 25 s from a save to the new page |
+| A change on screen through nix | `nix build .#haskell-nix --cores 4 -L` | 144 s for a CSS-only change (most of it nix evaluation), more when Haskell changed |
+
+- Start `ob-watch` and `ob-run` once per session, in the background, with their output in files, and leave them running; they work side by side. A second `ob-run` fails on port 8000.
+- `ob-run` restarts only when a `.hs`, `.cabal` or `.project` file under `backend`, `common` or `frontend` changes. A CSS, JSON (`common/defaults.json`) or other non-Haskell edit changes nothing until you `touch frontend/src/Frontend.hs`. The wait is for the log line `Listening on http://0.0.0.0:8000`, or for the served file to show the change (`curl -s http://localhost:8000/ghcjs/frontend.wasm | grep -a -c <text>`), polled in a capped loop.
+- `ob-run` serves the deployed variant (the cabal flag `local-settings` is off, and `ob-run`'s arguments after `--` go to the backend, not to cabal). The local build, with the Settings page, comes only from `nix build .#local`.
+- `ob-run` builds at `-O0` and skips `wasm-opt`, so it is for looking at behaviour, not for timings (`?bench`) or size.
+- `ob-watch` and `ob-run` do not replace `tools/check.sh --test` (the pure tests, about 49 s) or the gates (optimised wasm, both builds, warnings from `nix log`).
+- cabal rewrites `static/generated/src/Obelisk/Generated/Static.hs` in every one of these; `git checkout --` it before committing.
+- To see the running game, drive the served page with `.scratch/fun-mechanics-build/issues/07-screenshots/shoot.mjs` (headless Chrome over CDP, presses Play, waits for Enemies, screenshots; `node shoot.mjs http://localhost:8000 <outdir> <prefix>`).
+- A colour or other value that `buildScene` draws is pinned by the pure tests (`common/test/SceneTests.hs`); the browser only shows that the wiring reaches the canvas.
 
 ## Tests
 
@@ -97,7 +114,7 @@ The gates used for each ticket (AGENTS.md says how to run them) are:
 
 `tools/gates.sh <name>` runs the nix gates above and the warning check in one go (output under `$GATES_OUT/<name>`, default `$TMPDIR/type-wizard-gates`; it ends by writing `DONE` there). Do not force a rebuild to see warnings. Nix compiles a derivation whenever its inputs change, flags included, and keeps the compile log, so a derivation that is up to date was already compiled with `-Wall` and `-Werror`, and `nix log <derivation>` shows what that compile printed. The script lists our package derivations (the name right after the store hash starts with `common`, `frontend`, `renderer` or `backend`; the Obelisk libraries are not ours) and searches each `nix log`. Only a derivation with no log (a binary cache supplied it, or the log was collected) is rebuilt with `nix build '<derivation>^*' --rebuild --cores 4 -L` (a "may not be deterministic" error after the compile is harmless). A new file nix cannot see makes a build pass without it, so the script stops if source files are untracked (`git add -N` them).
 
-While iterating, do not run the full gates after each edit: run `tools/check.sh` (add `--test` for the pure tests), a native `-O0` build of `common`, `renderer` and `frontend` that takes a few seconds, and run the gates once when the change is done. `check.sh` needs `static/generate` (Obelisk's static Setup hook runs it) and covers the native side only, so the wasm-only code (the FFI, `frontend/wasm`) is checked by the gates. It runs in the cached direnv dev shell; build that cache with `.direnv/bin/nix-direnv-reload` (after `direnv allow`), and again after changing `flake.nix`, `project.nix`, `shell.nix`, `inputs.nix` or `deps/`. Warnings from an earlier run are kept in `dist-newstyle/fast/warnings.txt` and reported until the file that has them is edited.
+While iterating, do not run the full gates after each edit (see "Dev loop" for `ob-watch` and `ob-run`): run `tools/check.sh` (add `--test` for the pure tests), a native `-O0` build of `common`, `renderer` and `frontend` that takes a few seconds, and run the gates once when the change is done. `check.sh` needs `static/generate` (Obelisk's static Setup hook runs it) and covers the native side only, so the wasm-only code (the FFI, `frontend/wasm`) is checked by the gates. It runs in the cached direnv dev shell; build that cache with `.direnv/bin/nix-direnv-reload` (after `direnv allow`), and again after changing `flake.nix`, `project.nix`, `shell.nix`, `inputs.nix` or `deps/`. Warnings from an earlier run are kept in `dist-newstyle/fast/warnings.txt` and reported until the file that has them is edited.
 
 ## Renderer
 
@@ -120,7 +137,7 @@ How a frame works:
 
 ### Browser checklist (the JS executor has no automated test)
 
-Serve the built page (see "Deploy") and open the Game page (Play). Check:
+Serve the page (`ob-run`, see "Dev loop", for a check that does not depend on optimisation; the built page, see "Deploy", otherwise) and open the Game page (Play). Check:
 
 1. A dark window with a white ship (blue engine) in the middle and still stars; from the first Enemy on (see "Game network") coloured darts with Words arrive; the Menu button is clickable. (The ticket 15 demo text is gone.)
 2. Resize the window: the ship stays centred and 2.25 units across its image (the default 35-unit world height is the window height; it was 26 before the fun-mechanics spec), the stars keep their places in the world, nothing stretches, and text keeps its 8 by 16 pixel look at the new scale with evenly blended pixel edges.
