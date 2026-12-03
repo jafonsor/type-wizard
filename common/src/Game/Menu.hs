@@ -28,6 +28,13 @@ module Game.Menu
   , itemsOf
   , itemTextHeight
   , itemRect
+  , cardItem
+  , cardRect
+  , cardWidth
+  , cardHeight
+  , cardWordDy
+  , breakLivesY
+  , breakPointsY
   , hintLine
     -- * Typing
   , typeKey
@@ -57,6 +64,7 @@ module Game.Menu
   , summaryEndedY
   , summaryFurthestY
   , summaryStatY
+  , summaryUpgradesY
   , summaryHintY
     -- * Clicks
   , clickedItem
@@ -65,6 +73,7 @@ module Game.Menu
 import Data.Text (Text)
 import Data.Text qualified as T
 
+import Game.Outpost (Item (..))
 import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlWidth, menuGap, stageBlockWidth)
 
 -- | The menus on the canvas so far: the start page, the Break, the winning
@@ -73,11 +82,11 @@ data MenuKind = StartMenu | BreakMenu | WinningMenu | SummaryMenu
   deriving stock (Eq, Show)
 
 -- | What a completed word (or a click on it, or on the "Reset progress"
--- control) asks for. 'Next' starts the next Stage, 'ShowSummary' opens the
--- Round Summary and 'ToStart' leaves for the start page; the rest are for the
--- page (start a Round, play again, open the Settings page, clear the saved
--- progress).
-data MenuAction = Play | PlayAgain | OpenSettings | Next | ShowSummary | ToStart | ResetProgress
+-- control) asks for. 'Next' starts the next Stage, 'Buy' buys an item of the
+-- Trader Outpost, 'ShowSummary' opens the Round Summary and 'ToStart' leaves
+-- for the start page; the rest are for the page (start a Round, play again,
+-- open the Settings page, clear the saved progress).
+data MenuAction = Play | PlayAgain | OpenSettings | Next | Buy Item | ShowSummary | ToStart | ResetProgress
   deriving stock (Eq, Show)
 
 -- | A word of a menu and where it stands, in the menu's own units.
@@ -109,9 +118,17 @@ startItems withSettings
   | withSettings = [MenuItem "play" Play (-5) (-4.5), MenuItem "settings" OpenSettings 5 (-4.5)]
   | otherwise = [MenuItem "play" Play 0 (-4.5)]
 
--- | The Break's words: @next@.
+-- | The Break's words (the Trader Outpost, spec section 9): a card for @hull@
+-- left of the ship and one for @repair@ right of it, the word at the top of
+-- its card, and @next@ under the ship. All are listed whether or not they can
+-- be bought: "Game.State.Menus" leaves out what cannot be for the typing.
 breakItems :: [MenuItem]
-breakItems = [MenuItem "next" Next 0 (-5)]
+breakItems = map cardItem [minBound .. maxBound] <> [MenuItem "next" Next 0 (-7.5)]
+
+-- | The word of an item of the Trader Outpost, at the top of its card.
+cardItem :: Item -> MenuItem
+cardItem Hull = MenuItem "hull" (Buy Hull) (-cardX) cardWordY
+cardItem Repair = MenuItem "repair" (Buy Repair) cardX cardWordY
 
 -- | The winning screen's word: @summary@.
 winningItems :: [MenuItem]
@@ -132,7 +149,7 @@ hintLine :: MenuKind -> Bool -> Int -> Text
 hintLine StartMenu withSettings _
   | withSettings = "Type play to start, or settings"
   | otherwise = "Type play to start"
-hintLine BreakMenu _ stage = "Type next to start Stage " <> T.pack (show (stage + 1))
+hintLine BreakMenu _ stage = "Type hull or repair to buy, or next for Stage " <> T.pack (show (stage + 1))
 hintLine WinningMenu _ _ = "Type summary to see how the Round went"
 hintLine SummaryMenu _ _ = "Type again to play another Round, or start"
 
@@ -168,8 +185,30 @@ data Rect = Rect { rectX :: Double, rectY :: Double, rectW :: Double, rectH :: D
 inRect :: Rect -> (Double, Double) -> Bool
 inRect r (x, y) = abs (x - r.rectX) <= r.rectW / 2 && abs (y - r.rectY) <= r.rectH / 2
 
--- | Where a word can be clicked: its text and a margin.
+-- | A card of the Trader Outpost: its size, how far its centre is from the
+-- ship (left for @hull@, right for @repair@) and how far above that centre its
+-- word stands.
+cardWidth, cardHeight, cardX, cardWordY, cardWordDy :: Double
+cardWidth = 9
+cardHeight = 9
+cardX = 8.5
+cardWordDy = 3.3
+cardWordY = cardWordDy
+
+-- | The place of an item's card (the ship is at the middle).
+cardRect :: Item -> Rect
+cardRect Hull = Rect (-cardX) 0 cardWidth cardHeight
+cardRect Repair = Rect cardX 0 cardWidth cardHeight
+
+-- | The Lives line and the Points line under the ship, in the Break.
+breakLivesY, breakPointsY :: Double
+breakLivesY = -3
+breakPointsY = -4.5
+
+-- | Where a word can be clicked: its text and a margin; an item of the Trader
+-- Outpost, all its card.
 itemRect :: MenuItem -> Rect
+itemRect i | Buy it <- i.itemAction = cardRect it
 itemRect i = Rect i.itemX i.itemY (fromIntegral (T.length i.itemWord) * glyphAdvance * itemTextHeight + 1) (itemTextHeight + 0.6)
 
 -- | The item under a point of the menu's units, if any.
@@ -182,7 +221,7 @@ clickedItem items p = case [ i | i <- items, inRect (itemRect i) p ] of
 -- wide, in units, before the menu is drawn at full size.
 menuWidth :: MenuKind -> Double
 menuWidth StartMenu = 18
-menuWidth BreakMenu = 17
+menuWidth BreakMenu = 26
 menuWidth WinningMenu = 20
 menuWidth SummaryMenu = 22
 
@@ -230,8 +269,8 @@ startCapsY = -10.8
 
 -- | The Break's message and its hint line.
 breakMessageY, breakHintY :: Double
-breakMessageY = 5
-breakHintY = 3
+breakMessageY = 8
+breakHintY = 6
 
 -- | The winning screen: its title (above the ship), the radius of the ring of
 -- 18 darts round the ship and the darts' size, in menu units.
@@ -244,9 +283,11 @@ winningDartSize = 1.1
 -- Furthest Stage under the 18 Stages ('startLineY'; the local build's Settings
 -- button sits under the Stages' line, right of the middle, so these keep
 -- clear of it), the first of the six
--- statistics (the rest follow 1.3 units apart, downwards) and the hint line.
-summaryEndedY, summaryFurthestY, summaryStatY, summaryHintY :: Double
+-- statistics (the rest follow 1.3 units apart, downwards), the Upgrades bought
+-- and the hint line.
+summaryEndedY, summaryFurthestY, summaryStatY, summaryUpgradesY, summaryHintY :: Double
 summaryEndedY = 7.6
 summaryFurthestY = 6
 summaryStatY = -3.5
-summaryHintY = -12
+summaryUpgradesY = -11.2
+summaryHintY = -12.3

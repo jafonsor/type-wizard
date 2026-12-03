@@ -145,6 +145,14 @@
   "miniApproach": 1.3,
   "miniPushback": 50,
 
+  "lifePerRank": 1,
+  "outpostLifeRanks": 3,
+
+  "upgradeRankPrice": 20,
+  "upgradeRankStep": 10,
+  "restorePrice": 20,
+  "restoreStep": 10,
+
   "worldHeight": 35,
   "cameraTimeConstant": 0.6,
   "cameraInset": 0.1,

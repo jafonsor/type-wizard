@@ -149,8 +149,11 @@ data GameState = GameState
     -- reads it; the state itself only records it.
   , roundTime :: Double -- ^ seconds of Round time (sum of the clamped Tick steps)
   , firstKeyAt :: Maybe Double -- ^ 'roundTime' at the first Keystroke
+  , pointsSpent :: Int -- ^ Points spent at the Trader Outpost this Round (the HUD counts 'roundPoints' less these; the Round Summary counts all earned)
+  , lifeRanks :: Int -- ^ ranks of Maximum Life bought at the Trader Outpost this Round
+  , restores :: Int -- ^ restores of a Life bought at the Trader Outpost this Round
   , lives :: Int -- ^ Lives left
-  , maxLives :: Int -- ^ the Lives the Round started with: @startingLives@ as it was at @Start@
+  , maxLives :: Int -- ^ the Lives the Round started with (@startingLives@ as it was at @Start@) and those bought at the Trader Outpost
   , graceStart :: Maybe Double -- ^ 'roundTime' at which the running Grace Period began
   , graceLength :: Double -- ^ how long that Grace Period lasts: @gracePeriod@ as it was at the Hit
   , paused :: Bool -- ^ the window lost focus or the settings panel was opened; the Round logic is frozen
@@ -201,7 +204,7 @@ data GameState = GameState
 -- | What a finished Round reports (the Round Summary's rows and the payload
 -- of @RoundEnded@).
 data RoundResult = RoundResult
-  { resPoints :: Int
+  { resPoints :: Int -- ^ every Point earned, the ones spent at the Trader Outpost included
   , resWpm :: Double
   , resAccuracy :: Double
   , resKills :: Int
@@ -209,6 +212,7 @@ data RoundResult = RoundResult
   , resStreak :: Int
   , resWon :: Bool -- ^ the Round was won (Stage 18 cleared) and not lost
   , resStage :: Int -- ^ the Stage it ended in: the one it was lost in, or 18 when won
+  , resLifeRanks :: Int -- ^ the ranks of Maximum Life bought at the Trader Outpost
   }
   deriving stock (Eq, Show)
 
@@ -248,6 +252,9 @@ initialState = GameState
   , groupCompletedAt = Nothing
   , roundTime = 0
   , firstKeyAt = Nothing
+  , pointsSpent = 0
+  , lifeRanks = 0
+  , restores = 0
   , lives = defaultSettings.startingLives
   , maxLives = defaultSettings.startingLives
   , graceStart = Nothing

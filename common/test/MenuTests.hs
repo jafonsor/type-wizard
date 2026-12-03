@@ -42,7 +42,7 @@ lostPage = step tinyCfg testWords (Tick 100) run { currentStage = 4, lives = 1, 
   where run = step tinyCfg testWords (Tick 50) (step tinyCfg testWords (Start 7 emptySave) initialState)
 
 bigResult :: RoundResult
-bigResult = RoundResult { resPoints = 12345678, resWpm = 123.4, resAccuracy = 100, resKills = 99999, resLongestStreak = 99999, resStreak = 99999, resWon = False, resStage = 18 }
+bigResult = RoundResult { resPoints = 12345678, resWpm = 123.4, resAccuracy = 100, resKills = 99999, resLongestStreak = 99999, resStreak = 99999, resWon = False, resStage = 18, resLifeRanks = 0 }
 
 -- | The start page: Idle, told the Save and whether the build has Settings, at
 -- the aspect 16 to 9, with a Tick so the ship has a clock.
@@ -255,7 +255,7 @@ clicks = TestLabel "clicks" $ TestList
       pressAt StartMenu sp (itemX sett, itemY sett) @?= typeWord "settings" sp
 
   , "a press on next in the Break does what typing next does" ~: do
-      let n = firstOf breakItems
+      let n = firstOf [ i | i <- breakItems, i.itemAction == Next ]
       pressAt BreakMenu breakPage (itemX n, itemY n) @?= typeWord "next" breakPage
 
   , "a press where no word is does nothing" ~: do
@@ -402,7 +402,7 @@ scene = TestLabel "scene" $ TestList
 
   , "the Break shows the Stage cleared, the word next and its hint line, and nothing about Enter" ~: do
       let ss = strings (sceneAt (16 / 9) breakPage).sceneOverlay
-      mapM_ (\w -> assertBool w (w `elem` ss)) ["Stage 3 cleared", "next", "Type next to start Stage 4"]
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["Stage 3 cleared", "next", "Type hull or repair to buy, or next for Stage 4"]
       assertBool "no Enter" (not (any (\s -> "Enter" `isInfix` s) ss))
 
   , "the Menu control is drawn on the canvas in a Round: a framed Menu, right of the Stage line, where its press lands" ~: do

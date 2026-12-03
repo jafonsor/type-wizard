@@ -153,6 +153,10 @@ miniKeys =
   ["miniHitDistance", "bossHitDistance", "miniBossWords", "miniLongerChance", "miniLongerMax", "miniApproach", "miniPushback"]
   <> [ stageKey n c | n <- [1 .. 18], c <- ["Minis", "Boss"] ]
 
+-- | The Trader Outpost's settings, read at the purchase ("OutpostTests").
+outpostKeys :: [Text]
+outpostKeys = ["lifePerRank", "outpostLifeRanks", "upgradeRankPrice", "upgradeRankStep", "restorePrice", "restoreStep"]
+
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.
 otherKeys :: [Text]
@@ -638,6 +642,6 @@ coverageRows :: Test
 coverageRows = TestLabel "coverage" $ TestList
   [ "every setting is in the list of one of the rules above" ~:
       sort (nub (map fst (movementChanges <> paintChanges <> cameraChanges <> cursorChanges <> killChanges)
-                   <> spawnKeys <> otherKeys))
+                   <> spawnKeys <> outpostKeys <> otherKeys))
         @?= sort (map (.fieldKey) fields)
   ]

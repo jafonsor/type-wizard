@@ -21,7 +21,7 @@ import Data.Text qualified as T
 import Game.Settings.Record (Settings (..), stageCount, stageKey)
 
 -- | The reset groups, in page order.
-data Group = Rules | Spawning | Stages | MiniBosses | Camera | Animation | Timing | Colours | Testing
+data Group = Rules | Spawning | Stages | MiniBosses | Upgrades | Prices | Camera | Animation | Timing | Colours | Testing
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 groups :: [Group]
@@ -33,6 +33,8 @@ groupLabel = \case
   Spawning -> "Spawning"
   Stages -> "Stages"
   MiniBosses -> "Mini-bosses and Bosses"
+  Upgrades -> "Upgrades"
+  Prices -> "Prices"
   Camera -> "Camera"
   Animation -> "Animation"
   Timing -> "Timing"
@@ -137,6 +139,25 @@ fieldTable defaults =
   , real "miniPushback" "Mini-boss pushback (%)"
       "How far a Hit slides a Mini-boss or Boss back, in percent of the way from where it is to the edge of the default view."
       MiniBosses (.miniPushback) (\v s -> s {miniPushback = v}) (const 0) (const 100)
+
+  , whole "lifePerRank" "Maximum Life per rank"
+      "How many Lives one rank of Maximum Life bought at the Trader Outpost adds; the new Lives arrive empty."
+      Upgrades (.lifePerRank) (\v s -> s {lifePerRank = v}) (const 1) (const 100)
+  , whole "outpostLifeRanks" "Maximum Life ranks at the Trader Outpost"
+      "How many ranks of Maximum Life a Round can buy at the Trader Outpost; they last the Round."
+      Upgrades (.outpostLifeRanks) (\v s -> s {outpostLifeRanks = v}) (const 0) (const 99)
+  , whole "upgradeRankPrice" "Upgrade rank price (Points)"
+      "What the first rank of an Upgrade costs at the Trader Outpost, in the Round's Points."
+      Prices (.upgradeRankPrice) (\v s -> s {upgradeRankPrice = v}) (const 0) (const 1000000)
+  , whole "upgradeRankStep" "Upgrade rank price step (Points)"
+      "What each rank of an Upgrade already bought this Round adds to the price of its next rank."
+      Prices (.upgradeRankStep) (\v s -> s {upgradeRankStep = v}) (const 0) (const 1000000)
+  , whole "restorePrice" "Restore price (Points)"
+      "What the first restore of a Life costs at the Trader Outpost, in the Round's Points."
+      Prices (.restorePrice) (\v s -> s {restorePrice = v}) (const 0) (const 1000000)
+  , whole "restoreStep" "Restore price step (Points)"
+      "What each restore already bought this Round adds to the price of the next one."
+      Prices (.restoreStep) (\v s -> s {restoreStep = v}) (const 0) (const 1000000)
 
   , real "worldHeight" "World height (units)"
       "How many units the field shows from top to bottom (the HUD keeps its size); higher zooms out and makes Words smaller."

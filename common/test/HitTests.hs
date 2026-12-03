@@ -365,16 +365,16 @@ blurRows = TestLabel "blur" $ TestList
 summaryRowsTests :: Test
 summaryRowsTests = TestLabel "summary rows" $ TestList
   [ "the six statistics, in order, with the formatted values" ~: do
-      let r = RoundResult { resPoints = 12, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2, resWon = False, resStage = 4 }
+      let r = RoundResult { resPoints = 12, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2, resWon = False, resStage = 4, resLifeRanks = 0 }
       summaryRows r @?=
         [ ("points", "Points", "12"), ("wpm", "Words per minute", "41.3")
         , ("accuracy", "Accuracy", "93.3%"), ("kills", "Kills", "9"), ("longest", "Longest Streak", "6"), ("streak", "Streak", "2") ]
 
   , "a won Round says it was won" ~: do
-      let r = RoundResult { resPoints = 12, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2, resWon = True, resStage = 18 }
+      let r = RoundResult { resPoints = 12, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2, resWon = True, resStage = 18, resLifeRanks = 0 }
       (endedText r, stagesPassed r) @?= ("Round won", 18)
-      (endedText r { resWon = False, resStage = 4 }, stagesPassed r { resWon = False, resStage = 4 }) @?= ("Lost in Stage 4", 3)
-      stagesPassed r { resWon = False, resStage = 1 } @?= 0
+      (endedText r { resWon = False, resStage = 4, resLifeRanks = 0 }, stagesPassed r { resWon = False, resStage = 4, resLifeRanks = 0 }) @?= ("Lost in Stage 4", 3)
+      stagesPassed r { resWon = False, resStage = 1, resLifeRanks = 0 } @?= 0
 
   , "fixed1 rounds to one decimal" ~: do
       map fixed1 [0, 100, 0.04, 0.06, 99.96, 12.34] @?= ["0.0", "100.0", "0.0", "0.1", "100.0", "12.3"]

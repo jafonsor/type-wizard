@@ -23,11 +23,12 @@ import Renderer
 
 import Game.Layout (hudTextHeight, hudViewHeight)
 import Game.Menu
+import Game.Outpost (Item (..), ranksOf, price, verdict, WhyNot (..))
 import Game.Save (Save (..))
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
-import Game.State (GameState (..), RoundResult (..), capsLineAt)
-import Game.Summary (endedText, furthestRow, stagesPassed, summaryRows)
+import Game.State (GameState (..), RoundResult (..), capsLineAt, stockOf)
+import Game.Summary (endedText, furthestRow, stagesPassed, summaryRows, upgradesLine)
 
 -- | The colour of the Furthest Stage once a Round was won.
 goldColour :: Colour
@@ -65,16 +66,77 @@ startNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
       <> [ textLine AnchorCentre 0 startHintY hudTextHeight muted (T.unpack (hintLine StartMenu st.settingsWord 0)) ]
     plain = hexColour cfg.letterDefaultColour
 
--- | The Break: the Stage cleared, the word @next@ and the line saying what to
--- type.
+-- | The Break, the Trader Outpost: the Stage cleared, a card for each item
+-- round the ship (its word, icon, name, effect, ranks bought and the price, or
+-- why it cannot be bought), the Lives and the Points under the ship, the word
+-- @next@ and the line saying what to type. The ship, the Lives marks and the
+-- rest of the HUD are drawn under it.
 breakNodes :: Settings -> Frame -> GameState -> [Node]
 breakNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
   where
     s = realToFrac (menuScale BreakMenu (realToFrac frame.viewport.aspect))
+    plain = hexColour cfg.letterDefaultColour
     nodes =
       [ textLine AnchorCentre 0 breakMessageY itemTextHeight (stageColour cfg st.currentStage) ("Stage " <> show st.currentStage <> " cleared")
       , textLine AnchorCentre 0 breakHintY hudTextHeight muted (T.unpack (hintLine BreakMenu False st.currentStage)) ]
-      <> concatMap (itemNodes cfg st) breakItems
+      <> concatMap (cardNodes cfg st) [minBound .. maxBound]
+      <> [ textLine AnchorCentre 0 breakLivesY hudTextHeight plain ("Lives " <> show st.lives <> " of " <> show st.maxLives)
+         , textLine AnchorCentre 0 breakPointsY hudTextHeight plain ("Points " <> show (st.roundPoints - st.pointsSpent)) ]
+      <> concatMap (itemNodes cfg st) [ i | i <- breakItems, i.itemAction == Next ]
+
+-- | One card of the Trader Outpost. A card that cannot be bought is dimmed and
+-- says why where the price stands.
+cardNodes :: Settings -> GameState -> Item -> [Node]
+cardNodes cfg st item =
+  framed r (if buyable then plain else dim)
+  <> [ Text (Transform (V2 (f word.itemX) (f word.itemY)) 0 (V2 1 1)) AnchorCentre (f itemTextHeight) wordColours ]
+  <> icon
+  <> [ line (-0.2) (if buyable then plain else dim) name
+     , line (-1.4) (if buyable then plain else dim) effect
+     , line (-2.6) dim ranks
+     , line (-3.8) (if buyable then goldColour else red) priceText ]
+  where
+    r = cardRect item
+    cx = r.rectX
+    cfgNow = st.liveSettings
+    stock = stockOf st
+    verdictNow = verdict cfgNow stock item
+    buyable = verdictNow == Nothing
+    word = cardItem item
+    plain = hexColour cfg.letterDefaultColour
+    dim = hexColour "#7d8590"
+    line dy col str = textLine AnchorCentre cx dy hudTextHeight col str
+    typed = case st.menuTyping of
+      Just t | t.mtWord == word.itemWord -> Just t
+      _ -> Nothing
+    wordColours =
+      [ (c, colourOf k) | (k, c) <- zip [0 :: Int ..] (T.unpack word.itemWord) ]
+    colourOf k = case typed of
+      Just t
+        | k < t.mtTyped -> hexColour cfg.letterTypedColour
+        | k == t.mtTyped, t.mtLocked -> hexColour cfg.letterLockColour
+      _ -> if buyable then plain else dim
+    priceText = case verdictNow of
+      Nothing -> show (price cfgNow stock item) ++ " Points"
+      Just NotEnoughPoints -> "Too few Points"
+      Just FullyRanked -> "All ranks bought"
+      Just NoEmptyLife -> "No empty Life"
+    (name, effect) = case item of
+      Hull -> ("Maximum Life", "+" ++ show cfgNow.lifePerRank ++ " Life, empty")
+      Repair -> ("Repair", "Fills one Life")
+    ranks = case item of
+      Hull -> "Bought " ++ show (ranksOf stock Hull) ++ " of " ++ show cfgNow.outpostLifeRanks
+      Repair -> "Bought " ++ show (ranksOf stock Repair)
+    iconY = 1.1
+    sq = 0.9 :: Double
+    filledAt x = Square (at (V2 (f x) (f iconY)) (f sq) (f sq)) (if buyable then lifeColour else dim)
+    outlineAt x = [ Square (at (V2 (f x) (f (iconY + sy * (sq - th) / 2))) (f sq) (f th)) (if buyable then lifeColour else dim) | sy <- [-1, 1] ]
+                  <> [ Square (at (V2 (f (x + sx * (sq - th) / 2)) (f iconY)) (f th) (f (sq - 2 * th))) (if buyable then lifeColour else dim) | sx <- [-1, 1] ]
+    th = 1 / 16 * 2 :: Double
+    icon = case item of
+      Hull -> [filledAt (cx - 1.4), filledAt cx] <> outlineAt (cx + 1.4)
+              <> [ textLine AnchorCentre (cx + 1.4) iconY hudTextHeight (if buyable then plain else dim) "+" ]
+      Repair -> outlineAt (cx - 1.1) <> [ textLine AnchorCentre cx iconY hudTextHeight (if buyable then plain else dim) ">", filledAt (cx + 1.1) ]
 
 -- | The winning screen: "Round won" over the ship, which 18 darts, one in each
 -- Stage's colour, ring pointing at it, and the word @summary@ under it.
@@ -112,6 +174,7 @@ summaryNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
            | Just (_, label, shown) <- [furthestRow sv] ]
         <> [ textLine AnchorCentre 0 (summaryStatY - 1.3 * fromIntegral i) hudTextHeight plain (T.unpack (label <> ": " <> shown))
            | (i, (_, label, shown)) <- zip [0 :: Int ..] (summaryRows r) ]
+        <> [ textLine AnchorCentre 0 summaryUpgradesY hudTextHeight plain (T.unpack line) | Just line <- [upgradesLine r] ]
         <> concatMap (itemNodes cfg st) summaryItems
         <> [ textLine AnchorCentre 0 summaryHintY hudTextHeight muted (T.unpack (hintLine SummaryMenu False 0)) ]
     plain = hexColour cfg.letterDefaultColour

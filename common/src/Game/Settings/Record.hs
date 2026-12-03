@@ -49,6 +49,13 @@ data Settings = Settings
   , miniLongerMax :: Int -- ^ the most letters it is longer by
   , miniApproach :: Double -- ^ the time a Mini-boss takes to reach the Player, as a multiple of the time typing its characters at the Stage's pace takes
   , miniPushback :: Double -- ^ how far a Hit slides a Mini-boss, in percent of the way from where it is to the edge of the default view
+    -- Upgrades and Prices (the Trader Outpost)
+  , lifePerRank :: Int -- ^ the Lives one rank of Maximum Life adds
+  , outpostLifeRanks :: Int -- ^ the most ranks of Maximum Life a Round buys at the Trader Outpost
+  , upgradeRankPrice :: Int -- ^ the Points of the first rank of an Upgrade
+  , upgradeRankStep :: Int -- ^ what each rank of that Upgrade already bought adds to its price
+  , restorePrice :: Int -- ^ the Points of the first restore of a Life
+  , restoreStep :: Int -- ^ what each restore already bought adds to its price
     -- Camera
   , worldHeight :: Double
   , cameraTimeConstant :: Double

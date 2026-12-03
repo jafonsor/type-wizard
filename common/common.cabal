@@ -189,6 +189,7 @@ library
                       Game.Debug
                       Game.Layout
                       Game.Menu
+                      Game.Outpost
                       Game.Save
                       Game.Scene
                       Game.Settings
@@ -258,6 +259,7 @@ test-suite common-test
                       LiveSettingsTests
                       MenuTests
                       MiniBossTests
+                      OutpostTests
                       SaveTests
                       SceneTests
                       StageTests

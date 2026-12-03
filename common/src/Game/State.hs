@@ -60,7 +60,8 @@
 -- /Breaks./ With the Boss and every other Enemy gone the field is empty for
 -- 'breakDelay' (@stageStatus@ is @Cleared@), keys ignored; then the Break opens
 -- (@InBreak@: Focus and the Grace Period end), a menu on which typing the word
--- @next@ (or a press on it) starts the next Stage ("Game.State.Menus"). In both the Round's
+-- @next@ (or a press on it) starts the next Stage, and the Trader Outpost's
+-- words buy ("Game.State.Menus", "Game.Outpost"). In both the Round's
 -- and the Stage's clocks stand still, so words per minute leaves them out; the
 -- animation records still run, and a pause holds the second as it holds the
 -- rest. Killing the Stage 18 Boss wins the Round at once instead.
@@ -112,6 +113,8 @@ module Game.State
   , capsLineAt
   , hudShown
   , menuKind
+  , menuItems
+  , stockOf
   , leaveToStart
   , waveTimeAt
   , waveReached
@@ -185,7 +188,7 @@ import Game.Save (Save)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
-import Game.State.Menus (controlPress, hudShown, menuDrop, menuKind, menuKey, menuPress)
+import Game.State.Menus (controlPress, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
 import Game.State.Round (leaveToStart, roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, streakBonus, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)

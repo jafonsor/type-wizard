@@ -17,6 +17,8 @@ module Game.State.Menus
   , menuPress
   , controlPress
   , hudShown
+  , stockOf
+  , menuItems
   ) where
 
 import Data.Char (isAsciiLower, isAsciiUpper)
@@ -24,6 +26,8 @@ import Data.Maybe (fromMaybe)
 
 import Game.Heading (turnToward)
 import Game.Menu
+import Game.Outpost (Item (..), Stock (..), canBuy, price)
+import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Round (leaveToStart)
 import Game.State.Stage (advanceStage)
@@ -45,7 +49,7 @@ menuKind st = case st.phase of
 menuKey :: Char -> GameState -> GameState
 menuKey c st = case menuKind st of
   Just kind | isAsciiLower c || isAsciiUpper c ->
-    let items = itemsOf kind st.settingsWord
+    let items = menuItems kind st
         (typing, done) = typeKey items c st.menuTyping
         chosen = case (typing, done) of
           (Just t, _) -> [ i | i <- items, i.itemWord == t.mtWord ]
@@ -57,6 +61,42 @@ menuKey c st = case menuKind st of
         st' = maybe id turnTo begun st { menuTyping = typing }
     in maybe st' (finish st') done
   _ -> st
+
+-- | What the Trader Outpost reads of the Round: the Points earned less those
+-- spent, the Lives, and what was bought.
+stockOf :: GameState -> Stock
+stockOf st = Stock
+  { stPoints = st.roundPoints - st.pointsSpent
+  , stLives = st.lives
+  , stMaxLives = st.maxLives
+  , stLifeRanks = st.lifeRanks
+  , stRestores = st.restores
+  }
+
+-- | The words of a menu that can be typed or clicked now: in the Break, an
+-- item of the Trader Outpost that cannot be bought is left out (its card still
+-- shows, and typing its word does nothing).
+menuItems :: MenuKind -> GameState -> [MenuItem]
+menuItems kind st = case kind of
+  BreakMenu -> [ i | i <- breakItems, available i ]
+  _ -> itemsOf kind st.settingsWord
+  where
+    available i = case i.itemAction of
+      Buy item -> canBuy st.liveSettings (stockOf st) item
+      _ -> True
+
+-- | Buys an item the Round can afford: the price leaves the Points, and a hull
+-- adds its Lives to the maximum (they arrive empty) while a repair fills one.
+buyItem :: Item -> GameState -> GameState
+buyItem item st
+  | not (canBuy cfg stock item) = st
+  | otherwise = case item of
+      Hull -> spent { maxLives = st.maxLives + cfg.lifePerRank, lifeRanks = st.lifeRanks + 1 }
+      Repair -> spent { lives = min st.maxLives (st.lives + 1), restores = st.restores + 1 }
+  where
+    cfg = st.liveSettings
+    stock = stockOf st
+    spent = st { pointsSpent = st.pointsSpent + price cfg stock item }
 
 -- | Tab drops a half-typed word.
 menuDrop :: GameState -> GameState
@@ -70,6 +110,7 @@ turnTo i st = st { heading = turnToward (fromMaybe 0 st.lastTime) (itemAngle i) 
 finish :: GameState -> MenuAction -> GameState
 finish st = \case
   Next -> advanceStage st { menuTyping = Nothing }
+  Buy item -> buyItem item st { menuTyping = Nothing }
   ShowSummary -> st { menuTyping = Nothing, overScreen = SummaryScreen }
   ToStart -> leaveToStart st
   a -> st { menuTyping = Nothing, menuRequest = Just a, menuSeq = st.menuSeq + 1 }
@@ -83,7 +124,7 @@ menuPress fr st = case menuKind st of
   Nothing -> st
   Just kind ->
     let p = toMenuUnits kind st.viewAspect fr
-        items = itemsOf kind st.settingsWord
+        items = menuItems kind st
     in case clickedItem items p of
       Just i -> finish (turnTo i st) i.itemAction
       Nothing

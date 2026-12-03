@@ -104,6 +104,7 @@ finishRound isWin st = st
       , resStreak = st.streak
       , resWon = isWin
       , resStage = st.currentStage
+      , resLifeRanks = st.lifeRanks
       }
   }
 

@@ -81,12 +81,13 @@ hudNodes cfg frame st =
     withColour n _ = n
 
 -- | The Points Counter at time @t@ (the frame time), the number on the HUD's
--- "Points" line: 'roundPoints' less the Plus Signs, over every Kill record,
+-- "Points" line: 'roundPoints' less the Points spent at the Trader Outpost and
+-- less the Plus Signs, over every Kill record,
 -- that have not ended. A sign is pending from its Kill (while the Shot is still
 -- flying too) until 'signEnd', so the line rises by one as each sign reaches
 -- the Player. In 'Over' it is 'roundPoints' at once, however many signs still
 -- fly.
 pointsCounter :: Double -> GameState -> Int
 pointsCounter t st
-  | st.phase == Over = st.roundPoints
-  | otherwise = st.roundPoints - length [ () | k <- st.killAnims, p <- k.kaSigns, t < signEnd k p ]
+  | st.phase == Over = st.roundPoints - st.pointsSpent
+  | otherwise = st.roundPoints - st.pointsSpent - length [ () | k <- st.killAnims, p <- k.kaSigns, t < signEnd k p ]
