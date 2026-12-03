@@ -152,10 +152,14 @@ data GameState = GameState
   , pointsSpent :: Int -- ^ Points spent at the Trader Outpost this Round (the HUD counts 'roundPoints' less these; the Round Summary counts all earned)
   , lifeRanks :: Int -- ^ ranks of Maximum Life bought at the Trader Outpost this Round
   , restores :: Int -- ^ restores of a Life bought at the Trader Outpost this Round
+  , graceRanks :: Int -- ^ ranks of Grace Period bought at the Trader Outpost this Round
+  , slowRanks :: Int -- ^ ranks of slower Enemy movement bought at the Trader Outpost this Round
+  , pointsRanks :: Int -- ^ ranks of More Points bought at the Trader Outpost this Round
+  , pointsRemainder :: Rational -- ^ the part of a Point not yet paid, carried within the Round: always at least 0 and less than 1 (exact, so five awards of 1.2 pay 6)
   , lives :: Int -- ^ Lives left
   , maxLives :: Int -- ^ the Lives the Round started with (@startingLives@ as it was at @Start@) and those bought at the Trader Outpost
   , graceStart :: Maybe Double -- ^ 'roundTime' at which the running Grace Period began
-  , graceLength :: Double -- ^ how long that Grace Period lasts: @gracePeriod@ as it was at the Hit
+  , graceLength :: Double -- ^ how long that Grace Period lasts: @gracePeriod@ and the ranks of Grace Period as they were at the Hit
   , paused :: Bool -- ^ the window lost focus or the settings panel was opened; the Round logic is frozen
   , panelOpen :: Bool -- ^ the settings panel is open: nothing resumes the Round
   , windowFocused :: Bool -- ^ the window has focus (after a @Blur@, until @Focus@)
@@ -213,6 +217,9 @@ data RoundResult = RoundResult
   , resWon :: Bool -- ^ the Round was won (Stage 18 cleared) and not lost
   , resStage :: Int -- ^ the Stage it ended in: the one it was lost in, or 18 when won
   , resLifeRanks :: Int -- ^ the ranks of Maximum Life bought at the Trader Outpost
+  , resGraceRanks :: Int -- ^ the ranks of Grace Period bought there
+  , resSlowRanks :: Int -- ^ the ranks of slower Enemy movement bought there
+  , resPointsRanks :: Int -- ^ the ranks of More Points bought there
   }
   deriving stock (Eq, Show)
 
@@ -255,6 +262,10 @@ initialState = GameState
   , pointsSpent = 0
   , lifeRanks = 0
   , restores = 0
+  , graceRanks = 0
+  , slowRanks = 0
+  , pointsRanks = 0
+  , pointsRemainder = 0
   , lives = defaultSettings.startingLives
   , maxLives = defaultSettings.startingLives
   , graceStart = Nothing

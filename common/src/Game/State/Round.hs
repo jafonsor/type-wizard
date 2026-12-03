@@ -105,6 +105,9 @@ finishRound isWin st = st
       , resWon = isWin
       , resStage = st.currentStage
       , resLifeRanks = st.lifeRanks
+      , resGraceRanks = st.graceRanks
+      , resSlowRanks = st.slowRanks
+      , resPointsRanks = st.pointsRanks
       }
   }
 

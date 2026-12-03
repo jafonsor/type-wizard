@@ -23,12 +23,12 @@ import Renderer
 
 import Game.Layout (hudTextHeight, hudViewHeight)
 import Game.Menu
-import Game.Outpost (Item (..), ranksOf, price, verdict, WhyNot (..))
+import Game.Outpost (Item (..), ranksOf, rankLimit, price, verdict, WhyNot (..))
 import Game.Save (Save (..))
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State (GameState (..), RoundResult (..), capsLineAt, stockOf)
-import Game.Summary (endedText, furthestRow, stagesPassed, summaryRows, upgradesLine)
+import Game.Summary (endedText, furthestRow, stagesPassed, summaryRows, upgradesBought)
 
 -- | The colour of the Furthest Stage once a Round was won.
 goldColour :: Colour
@@ -91,10 +91,10 @@ cardNodes cfg st item =
   framed r (if buyable then plain else dim)
   <> [ Text (Transform (V2 (f word.itemX) (f word.itemY)) 0 (V2 1 1)) AnchorCentre (f itemTextHeight) wordColours ]
   <> icon
-  <> [ line (-0.2) (if buyable then plain else dim) name
-     , line (-1.4) (if buyable then plain else dim) effect
+  <> [ line (-0.5) (if buyable then plain else dim) name
+     , line (-1.55) (if buyable then plain else dim) effect
      , line (-2.6) dim ranks
-     , line (-3.8) (if buyable then goldColour else red) priceText ]
+     , line (-3.65) (if buyable then goldColour else red) priceText ]
   where
     r = cardRect item
     cx = r.rectX
@@ -105,7 +105,8 @@ cardNodes cfg st item =
     word = cardItem item
     plain = hexColour cfg.letterDefaultColour
     dim = hexColour "#7d8590"
-    line dy col str = textLine AnchorCentre cx dy hudTextHeight col str
+    cy = r.rectY
+    line dy col str = textLine AnchorCentre cx (cy + dy) hudTextHeight col str
     typed = case st.menuTyping of
       Just t | t.mtWord == word.itemWord -> Just t
       _ -> Nothing
@@ -123,11 +124,14 @@ cardNodes cfg st item =
       Just NoEmptyLife -> "No empty Life"
     (name, effect) = case item of
       Hull -> ("Maximum Life", "+" ++ show cfgNow.lifePerRank ++ " Life, empty")
+      Ward -> ("Grace Period", "+" ++ shown cfgNow.gracePerRank ++ " s of Grace")
+      Drag -> ("Slower Enemies", "-" ++ shown cfgNow.slowerPerRank ++ "% Enemy speed")
+      Loot -> ("More Points", "+" ++ shown cfgNow.pointsPerRank ++ "% Points")
       Repair -> ("Repair", "Fills one Life")
-    ranks = case item of
-      Hull -> "Bought " ++ show (ranksOf stock Hull) ++ " of " ++ show cfgNow.outpostLifeRanks
-      Repair -> "Bought " ++ show (ranksOf stock Repair)
-    iconY = 1.1
+    ranks = case rankLimit cfgNow item of
+      Just limit -> "Bought " ++ show (ranksOf stock item) ++ " of " ++ show limit
+      Nothing -> "Bought " ++ show (ranksOf stock item)
+    iconY = cy + 0.7
     sq = 0.9 :: Double
     filledAt x = Square (at (V2 (f x) (f iconY)) (f sq) (f sq)) (if buyable then lifeColour else dim)
     outlineAt x = [ Square (at (V2 (f x) (f (iconY + sy * (sq - th) / 2))) (f sq) (f th)) (if buyable then lifeColour else dim) | sy <- [-1, 1] ]
@@ -137,6 +141,17 @@ cardNodes cfg st item =
       Hull -> [filledAt (cx - 1.4), filledAt cx] <> outlineAt (cx + 1.4)
               <> [ textLine AnchorCentre (cx + 1.4) iconY hudTextHeight (if buyable then plain else dim) "+" ]
       Repair -> outlineAt (cx - 1.1) <> [ textLine AnchorCentre cx iconY hudTextHeight (if buyable then plain else dim) ">", filledAt (cx + 1.1) ]
+      -- the Player blinking: its square, dimmed, then whole again
+      Ward -> [filledAt (cx - 1.4)] <> outlineAt cx <> [filledAt (cx + 1.4)]
+      -- a dart with the arrows of its slowing
+      Drag -> [ Sprite (at (V2 (f (cx - 0.9)) (f iconY)) 0.9 0.9) Dart (directionOf pi) (if buyable then lifeColour else dim)
+              , textLine AnchorCentre (cx + 0.9) iconY hudTextHeight (if buyable then plain else dim) "<<" ]
+      Loot -> [ textLine AnchorCentre (cx - 1.5) iconY hudTextHeight (if buyable then goldColour else dim) "+1"
+              , textLine AnchorCentre cx iconY hudTextHeight (if buyable then goldColour else dim) "+1"
+              , textLine AnchorCentre (cx + 1.5) iconY hudTextHeight (if buyable then goldColour else dim) "+1" ]
+    shown :: Double -> String
+    shown v = let n = fromIntegral (round (v * 100) :: Int) / 100 :: Double
+              in if n == fromIntegral (round n :: Int) then show (round n :: Int) else show n
 
 -- | The winning screen: "Round won" over the ship, which 18 darts, one in each
 -- Stage's colour, ring pointing at it, and the word @summary@ under it.
@@ -172,12 +187,17 @@ summaryNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
         <> [ textLine AnchorCentre 0 summaryEndedY itemTextHeight (if r.resWon then goldColour else red) (T.unpack (endedText r)) ]
         <> [ textLine AnchorCentre 0 summaryFurthestY hudTextHeight (if sv.won then goldColour else plain) (T.unpack (label <> ": " <> shown))
            | Just (_, label, shown) <- [furthestRow sv] ]
-        <> [ textLine AnchorCentre 0 (summaryStatY - 1.3 * fromIntegral i) hudTextHeight plain (T.unpack (label <> ": " <> shown))
+        <> [ textLine AnchorCentre 0 (summaryStatY - summaryStatStep * fromIntegral i) hudTextHeight plain (T.unpack (label <> ": " <> shown))
            | (i, (_, label, shown)) <- zip [0 :: Int ..] (summaryRows r) ]
-        <> [ textLine AnchorCentre 0 summaryUpgradesY hudTextHeight plain (T.unpack line) | Just line <- [upgradesLine r] ]
+        <> bought (upgradesBought r)
         <> concatMap (itemNodes cfg st) summaryItems
         <> [ textLine AnchorCentre 0 summaryHintY hudTextHeight muted (T.unpack (hintLine SummaryMenu False 0)) ]
     plain = hexColour cfg.letterDefaultColour
+    bought [] = []
+    bought entries =
+      textLine AnchorCentre 0 summaryUpgradesY hudTextHeight muted "Bought at the Trader Outpost"
+        : [ textLine AnchorCentre (if even i then -summaryBoughtX else summaryBoughtX) (summaryUpgradesY - summaryStatStep * fromIntegral (1 + i `div` 2)) hudTextHeight plain (T.unpack e)
+          | (i, e) <- zip [0 :: Int ..] entries ]
 
 -- | The paused notice: the field dimmed and the line saying how to go on.
 pausedNodes :: Frame -> [Node]

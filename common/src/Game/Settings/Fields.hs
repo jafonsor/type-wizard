@@ -146,6 +146,24 @@ fieldTable defaults =
   , whole "outpostLifeRanks" "Maximum Life ranks at the Trader Outpost"
       "How many ranks of Maximum Life a Round can buy at the Trader Outpost; they last the Round."
       Upgrades (.outpostLifeRanks) (\v s -> s {outpostLifeRanks = v}) (const 0) (const 99)
+  , real "gracePerRank" "Grace Period per rank (s)"
+      "How many seconds one rank of Grace Period bought at the Trader Outpost adds to the Grace Period after a Hit."
+      Upgrades (.gracePerRank) (\v s -> s {gracePerRank = v}) (const 0) (const 60)
+  , whole "outpostGraceRanks" "Grace Period ranks at the Trader Outpost"
+      "How many ranks of Grace Period a Round can buy at the Trader Outpost; they last the Round."
+      Upgrades (.outpostGraceRanks) (\v s -> s {outpostGraceRanks = v}) (const 0) (const 99)
+  , real "slowerPerRank" "Slower Enemies per rank (%)"
+      "The percent one rank of slower Enemy movement takes off every Enemy's speed, Mini-bosses and Bosses too; ranks add up."
+      Upgrades (.slowerPerRank) (\v s -> s {slowerPerRank = v}) (const 0) (const 100)
+  , whole "outpostSlowerRanks" "Slower Enemies ranks at the Trader Outpost"
+      "How many ranks of slower Enemy movement a Round can buy at the Trader Outpost; they last the Round."
+      Upgrades (.outpostSlowerRanks) (\v s -> s {outpostSlowerRanks = v}) (const 0) (const 99)
+  , real "pointsPerRank" "More Points per rank (%)"
+      "The percent one rank of More Points adds to every award of Points; ranks add up and fractions carry over in the Round."
+      Upgrades (.pointsPerRank) (\v s -> s {pointsPerRank = v}) (const 0) (const 1000)
+  , whole "outpostPointsRanks" "More Points ranks at the Trader Outpost"
+      "How many ranks of More Points a Round can buy at the Trader Outpost; they last the Round."
+      Upgrades (.outpostPointsRanks) (\v s -> s {outpostPointsRanks = v}) (const 0) (const 99)
   , whole "upgradeRankPrice" "Upgrade rank price (Points)"
       "What the first rank of an Upgrade costs at the Trader Outpost, in the Round's Points."
       Prices (.upgradeRankPrice) (\v s -> s {upgradeRankPrice = v}) (const 0) (const 1000000)

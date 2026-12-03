@@ -71,6 +71,9 @@ stockOf st = Stock
   , stMaxLives = st.maxLives
   , stLifeRanks = st.lifeRanks
   , stRestores = st.restores
+  , stGraceRanks = st.graceRanks
+  , stSlowRanks = st.slowRanks
+  , stPointsRanks = st.pointsRanks
   }
 
 -- | The words of a menu that can be typed or clicked now: in the Break, an
@@ -92,6 +95,9 @@ buyItem item st
   | not (canBuy cfg stock item) = st
   | otherwise = case item of
       Hull -> spent { maxLives = st.maxLives + cfg.lifePerRank, lifeRanks = st.lifeRanks + 1 }
+      Ward -> spent { graceRanks = st.graceRanks + 1 }
+      Drag -> spent { slowRanks = st.slowRanks + 1 }
+      Loot -> spent { pointsRanks = st.pointsRanks + 1 }
       Repair -> spent { lives = min st.maxLives (st.lives + 1), restores = st.restores + 1 }
   where
     cfg = st.liveSettings

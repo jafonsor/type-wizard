@@ -249,7 +249,9 @@ defaultsTests = TestLabel "defaults" $ TestList
                       | n <- [1 .. 18 :: Int] ]
             <> [ ("miniBossWords", (1, 20)), ("miniLongerChance", (0, 100)), ("miniLongerMax", (0, 11))
               , ("miniApproach", (0.1, 100)), ("miniPushback", (0, 100)) ]
-            <> [ ("lifePerRank", (1, 100)), ("outpostLifeRanks", (0, 99)), ("upgradeRankPrice", (0, 1000000))
+            <> [ ("lifePerRank", (1, 100)), ("outpostLifeRanks", (0, 99))
+              , ("gracePerRank", (0, 60)), ("outpostGraceRanks", (0, 99)), ("slowerPerRank", (0, 100)), ("outpostSlowerRanks", (0, 99))
+              , ("pointsPerRank", (0, 1000)), ("outpostPointsRanks", (0, 99)), ("upgradeRankPrice", (0, 1000000))
               , ("upgradeRankStep", (0, 1000000)), ("restorePrice", (0, 1000000)), ("restoreStep", (0, 1000000)) ]
             <> [ ("worldHeight", (4, 200)), ("cameraTimeConstant", (0, 60)), ("cameraInset", (0, 100))
               , ("playerMargin", (0, 100)), ("cameraFollow", (0, 2))

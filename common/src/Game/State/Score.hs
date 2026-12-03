@@ -38,6 +38,7 @@ import Data.Maybe (fromMaybe)
 import Game.Enemy (Enemy (..))
 import Game.KillAnim (newKillAnim)
 import Game.Meter (LabelView (..), MeterView (..), meterAfterKill, meterAfterTypo, meterShownAt)
+import Game.Outpost (pointsFactor)
 import Game.Save (Save (..))
 import Game.Save qualified as Save
 import Game.Settings (Settings (..))
@@ -60,14 +61,18 @@ onListWord next old st = (payWord False old st)
   { enemies = [ if e.enemyId == old.enemyId then next else e | e <- st.enemies ] }
 
 -- | What a completed Word does, whether it removes its Enemy or not: the Focus
--- drops, the Streak goes up by one and /then/ the Word pays @1 + floor (new
--- Streak / group size)@ Points, and the Shot and the Plus Signs and the meter
--- animations start. @removed@ says whether the Enemy goes.
+-- drops, the Streak goes up by one and /then/ the Word awards @(1 + floor (new
+-- Streak / group size)) x (1 + 0.2 x ranks of More Points)@ Points. The Round
+-- pays the whole part of the award plus what it carried and carries the rest
+-- ('pointsRemainder', exact), so there is one Plus Sign per whole Point. The
+-- Shot and the Plus Signs and the meter animations start. @removed@ says
+-- whether the Enemy goes.
 payWord :: Bool -> Enemy -> GameState -> GameState
 payWord removed e st = st
   { focus = NoFocus
   , streak = streak'
   , roundPoints = st.roundPoints + points
+  , pointsRemainder = remainder
   , runKills = run
   , longestStreak = max st.longestStreak run
   , groupCompletedAt = if streak' `mod` size == 0 then Just st.roundTime else st.groupCompletedAt
@@ -79,7 +84,10 @@ payWord removed e st = st
     t0 = fromMaybe 0 st.lastTime
     size = groupSize st
     streak' = st.streak + 1
-    points = 1 + streak' `div` size
+    award = fromIntegral (1 + streak' `div` size) * pointsFactor st.liveSettings st.pointsRanks
+    owed = st.pointsRemainder + award
+    points = floor owed :: Int
+    remainder = owed - fromIntegral points
     run = st.runKills + 1
     (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e removed streak' points (unRng st.animRng)
 

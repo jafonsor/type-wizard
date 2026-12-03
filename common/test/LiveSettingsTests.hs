@@ -155,7 +155,7 @@ miniKeys =
 
 -- | The Trader Outpost's settings, read at the purchase ("OutpostTests").
 outpostKeys :: [Text]
-outpostKeys = ["lifePerRank", "outpostLifeRanks", "upgradeRankPrice", "upgradeRankStep", "restorePrice", "restoreStep"]
+outpostKeys = ["lifePerRank", "outpostLifeRanks", "gracePerRank", "outpostGraceRanks", "slowerPerRank", "outpostSlowerRanks", "pointsPerRank", "outpostPointsRanks", "upgradeRankPrice", "upgradeRankStep", "restorePrice", "restoreStep"]
 
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.

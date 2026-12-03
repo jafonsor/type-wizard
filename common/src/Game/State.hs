@@ -185,6 +185,7 @@ import Game.Layout (breakDelay, capitalsHintTime)
 import Game.KillAnim (Dying (..), KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
 import Game.Meter (LabelView (..), MeterAnim (..), MeterKind (..), MeterView (..), meterAnimEnd)
 import Game.Save (Save)
+import Game.Outpost (slowFactor)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
@@ -315,7 +316,7 @@ tick ws now st = case st.stageStatus of
       , roundTime = st.roundTime + dt
       , stageClock = clock
       , sinceSpawn = st.sinceSpawn + waved + pastLength
-      , enemies = map (advance cfg st.currentStage (st.roundTime + dt) dt st.playerPos) st.enemies
+      , enemies = map (advance cfg st.currentStage (slowFactor cfg st.slowRanks) (st.roundTime + dt) dt st.playerPos) st.enemies
       }
 
 -- | Drops the records that are over at this Tick's timestamp.

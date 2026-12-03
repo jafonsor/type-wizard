@@ -4,7 +4,7 @@ module Game.Summary
   ( summaryRows
   , endedText
   , stagesPassed
-  , upgradesLine
+  , upgradesBought
   , furthestRow
   , fixed1
   ) where
@@ -39,12 +39,15 @@ endedText r = if r.resWon then "Round won" else "Lost in Stage " <> T.pack (show
 stagesPassed :: RoundResult -> Int
 stagesPassed r = if r.resWon then r.resStage else max 0 (r.resStage - 1)
 
--- | The Upgrades bought at the Trader Outpost, as one line ("Bought: Maximum
--- Life x2"), and nothing when none was.
-upgradesLine :: RoundResult -> Maybe Text
-upgradesLine r
-  | r.resLifeRanks > 0 = Just ("Bought: Maximum Life x" <> T.pack (show r.resLifeRanks))
-  | otherwise = Nothing
+-- | The Upgrades bought at the Trader Outpost, one entry for each that was
+-- (name and ranks, "Maximum Life x2"), in the order of the Trader Outpost's
+-- cards; none when nothing was.
+upgradesBought :: RoundResult -> [Text]
+upgradesBought r =
+  [ name <> " x" <> T.pack (show n)
+  | (name, n) <- [ ("Maximum Life", r.resLifeRanks), ("Grace Period", r.resGraceRanks)
+                 , ("Slower Enemies", r.resSlowRanks), ("More Points", r.resPointsRanks) ]
+  , n > 0 ]
 
 -- | The Furthest Stage as a row of the Start page and the Round Summary, as
 -- (key, label, value): the Stage number, or "Won" once any Round was won (the

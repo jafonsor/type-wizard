@@ -120,15 +120,16 @@ isSliding :: Enemy -> Bool
 isSliding e = maybe False (\m -> maybe False (const True) m.mbSlide) e.enemyMini
 
 -- | Moves an Enemy toward the Player by the speed of the Stage it is moved in
--- (a column of the Stage table; a Mini-boss has its own) times @dt@, stopping
+-- (a column of the Stage table; a Mini-boss has its own) times @slow@ (what the
+-- ranks of slower movement leave of it, 1 with none) times @dt@, stopping
 -- at its Hit distance (an Enemy at or inside it stays put). A Mini-boss in a
 -- slide does that instead, for 'pushTime' from where the slide began, the
 -- @now@ being the Round time at the end of the step.
-advance :: Settings -> Int -> Double -> Double -> Vec2 -> Enemy -> Enemy
-advance cfg stage now dt player e = case e.enemyMini of
+advance :: Settings -> Int -> Double -> Double -> Double -> Vec2 -> Enemy -> Enemy
+advance cfg stage slow now dt player e = case e.enemyMini of
   Just m | Just sl <- m.mbSlide -> slide m sl
-  Just m -> approach m.mbSpeed
-  Nothing -> approach (stageSpeedAt cfg stage)
+  Just m -> approach (m.mbSpeed * slow)
+  Nothing -> approach (stageSpeedAt cfg stage * slow)
   where
     dx = e.enemyPos.vx - player.vx
     dy = e.enemyPos.vy - player.vy

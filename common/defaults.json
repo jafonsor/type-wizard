@@ -147,6 +147,12 @@
 
   "lifePerRank": 1,
   "outpostLifeRanks": 3,
+  "gracePerRank": 0.25,
+  "outpostGraceRanks": 5,
+  "slowerPerRank": 4,
+  "outpostSlowerRanks": 5,
+  "pointsPerRank": 20,
+  "outpostPointsRanks": 5,
 
   "upgradeRankPrice": 20,
   "upgradeRankStep": 10,

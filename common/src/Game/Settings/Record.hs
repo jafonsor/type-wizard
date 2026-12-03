@@ -52,6 +52,12 @@ data Settings = Settings
     -- Upgrades and Prices (the Trader Outpost)
   , lifePerRank :: Int -- ^ the Lives one rank of Maximum Life adds
   , outpostLifeRanks :: Int -- ^ the most ranks of Maximum Life a Round buys at the Trader Outpost
+  , gracePerRank :: Double -- ^ the seconds one rank of Grace Period adds to the Grace Period
+  , outpostGraceRanks :: Int -- ^ the most ranks of Grace Period a Round buys at the Trader Outpost
+  , slowerPerRank :: Double -- ^ the percent one rank of slower Enemy movement takes off every Enemy's speed (ranks add up)
+  , outpostSlowerRanks :: Int -- ^ the most ranks of slower Enemy movement a Round buys at the Trader Outpost
+  , pointsPerRank :: Double -- ^ the percent one rank of More Points adds to every award (ranks add up)
+  , outpostPointsRanks :: Int -- ^ the most ranks of More Points a Round buys at the Trader Outpost
   , upgradeRankPrice :: Int -- ^ the Points of the first rank of an Upgrade
   , upgradeRankStep :: Int -- ^ what each rank of that Upgrade already bought adds to its price
   , restorePrice :: Int -- ^ the Points of the first restore of a Life
