@@ -4,6 +4,7 @@
 module OutpostTests (outpostTests) where
 
 import Data.List (isInfixOf, isPrefixOf)
+import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Renderer
 import Test.HUnit hiding (Node)
@@ -16,7 +17,7 @@ import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
-import Game.Summary (upgradesBought)
+import Game.Summary (upgradesActive)
 import ScoringTests (scoredRound)
 import StateTests (testWords, tinyCfg)
 import TypingTests (enemyAt)
@@ -450,8 +451,8 @@ points = TestLabel "points" $ TestList
           lost = step cfg testWords (Tick 200) st { phase = Running, stageStatus = Fighting, lives = 1, enemies = [plainEnemy 0 (Vec2 0.5 0) "cat" 3] }
       r <- maybe (assertFailure "no result" >> pure undefinedResult) pure lost.roundResult
       (r.resPoints, r.resLifeRanks) @?= (100, 2)
-      upgradesBought r @?= ["Maximum Life x2"]
-      assertBool "drawn" ("Maximum Life x2" `elem` strings lost)
+      upgradesActive Map.empty r @?= ["Maximum Life: 0 + 2"]
+      assertBool "drawn" ("Maximum Life: 0 + 2" `elem` strings lost)
       assertBool "Points row" ("Points: 100" `elem` strings lost)
 
   , "the Round Summary lists every bought rank of all four Upgrades, in the cards' order" ~: do
@@ -459,9 +460,9 @@ points = TestLabel "points" $ TestList
           lost = step cfg testWords (Tick 200) st { phase = Running, stageStatus = Fighting, lives = 1, enemies = [plainEnemy 0 (Vec2 0.5 0) "cat" 3] }
       r <- maybe (assertFailure "no result" >> pure undefinedResult) pure lost.roundResult
       (r.resLifeRanks, r.resGraceRanks, r.resSlowRanks, r.resPointsRanks) @?= (2, 3, 4, 5)
-      upgradesBought r @?= ["Maximum Life x2", "Grace Period x3", "Slower Enemies x4", "More Points x5"]
-      mapM_ (\l -> assertBool l (l `elem` strings lost)) (map T.unpack (upgradesBought r))
-      assertBool "heading" ("Bought at the Trader Outpost" `elem` strings lost)
+      upgradesActive Map.empty r @?= ["Maximum Life: 0 + 2", "Grace Period: 0 + 3", "Slower Enemies: 0 + 4", "More Points: 0 + 5"]
+      mapM_ (\l -> assertBool l (l `elem` strings lost)) (map T.unpack (upgradesActive Map.empty r))
+      assertBool "heading" ("Active Upgrades: Hangar + Trader Outpost ranks" `elem` strings lost)
 
   , "a Round that bought nothing lists no Upgrade" ~: do
       let lost = step cfg testWords (Tick 200) (breakWith 100 3) { phase = Running, stageStatus = Fighting, lives = 1, enemies = [plainEnemy 0 (Vec2 0.5 0) "cat" 3] }

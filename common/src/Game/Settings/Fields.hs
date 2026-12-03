@@ -167,6 +167,18 @@ fieldTable defaults =
   , whole "outpostPointsRanks" "More Points ranks at the Trader Outpost"
       "How many ranks of More Points a Round can buy at the Trader Outpost; they last the Round."
       Upgrades (.outpostPointsRanks) (\v s -> s {outpostPointsRanks = v}) (const 0) (const 99)
+  , whole "hangarLifeRanks" "Maximum Life ranks in the Hangar"
+      "The most permanent ranks of Maximum Life the Hangar sells; owned ranks above it are cut, with no refund."
+      Upgrades (.hangarLifeRanks) (\v s -> s {hangarLifeRanks = v}) (const 0) (const 3)
+  , whole "hangarGraceRanks" "Grace Period ranks in the Hangar"
+      "The most permanent ranks of Grace Period the Hangar sells; owned ranks above it are cut, with no refund."
+      Upgrades (.hangarGraceRanks) (\v s -> s {hangarGraceRanks = v}) (const 0) (const 3)
+  , whole "hangarSlowerRanks" "Slower Enemies ranks in the Hangar"
+      "The most permanent ranks of slower Enemy movement the Hangar sells; owned ranks above it are cut, with no refund."
+      Upgrades (.hangarSlowerRanks) (\v s -> s {hangarSlowerRanks = v}) (const 0) (const 3)
+  , whole "hangarPointsRanks" "More Points ranks in the Hangar"
+      "The most permanent ranks of More Points the Hangar sells; owned ranks above it are cut, with no refund."
+      Upgrades (.hangarPointsRanks) (\v s -> s {hangarPointsRanks = v}) (const 0) (const 3)
   , whole "upgradeRankPrice" "Upgrade rank price (Points)"
       "What the first rank of an Upgrade costs at the Trader Outpost, in the Round's Points."
       Prices (.upgradeRankPrice) (\v s -> s {upgradeRankPrice = v}) (const 0) (const 1000000)
@@ -179,6 +191,15 @@ fieldTable defaults =
   , whole "restoreStep" "Restore price step (Points)"
       "What each restore already bought this Round adds to the price of the next one."
       Prices (.restoreStep) (\v s -> s {restoreStep = v}) (const 0) (const 1000000)
+  , whole "hangarPrice1" "Hangar rank 1 price (Bolts)"
+      "What the first permanent rank of any Upgrade costs in the Hangar, in Bolts."
+      Prices (.hangarPrice1) (\v s -> s {hangarPrice1 = v}) (const 0) (const 1000000)
+  , whole "hangarPrice2" "Hangar rank 2 price (Bolts)"
+      "What the second permanent rank of any Upgrade costs in the Hangar, in Bolts."
+      Prices (.hangarPrice2) (\v s -> s {hangarPrice2 = v}) (const 0) (const 1000000)
+  , whole "hangarPrice3" "Hangar rank 3 price (Bolts)"
+      "What the third permanent rank of any Upgrade costs in the Hangar, in Bolts."
+      Prices (.hangarPrice3) (\v s -> s {hangarPrice3 = v}) (const 0) (const 1000000)
 
   , real "worldHeight" "World height (units)"
       "How many units the field shows from top to bottom (the HUD keeps its size); higher zooms out and makes Words smaller."

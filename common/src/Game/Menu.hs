@@ -25,6 +25,12 @@ module Game.Menu
   , breakItems
   , winningItems
   , summaryItems
+  , hangarItems
+  , hangarBuyItem
+  , hangarSwitchItem
+  , hangarBackItem
+  , upgradeWord
+  , switchWord
   , itemsOf
   , itemTextHeight
   , itemRect
@@ -35,6 +41,18 @@ module Game.Menu
   , cardHeight
   , cardWordDy
   , cardRowY
+  , hangarCardRect
+  , hangarSwitchRect
+  , hangarCardW
+  , hangarCardH
+  , hangarCardY
+  , hangarBoltsY
+  , hangarTitleY
+  , hangarHintY
+  , hangarBackY
+  , startHangarY
+  , startBoltsY
+  , summaryHangarY
   , breakLivesY
   , breakPointsY
   , breakNextY
@@ -75,23 +93,30 @@ module Game.Menu
   , clickedItem
   ) where
 
+import Data.Char (toUpper)
 import Data.Text (Text)
 import Data.Text qualified as T
 
-import Game.Outpost (Item (..))
+import Game.Outpost (Item (..), upgradeItem)
+import Game.Save (Upgrade (..))
 import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlWidth, menuGap, stageBlockWidth)
 
--- | The menus on the canvas so far: the start page, the Break, the winning
--- screen and the Round Summary.
-data MenuKind = StartMenu | BreakMenu | WinningMenu | SummaryMenu
+-- | The menus on the canvas: the start page, the Break, the winning screen, the
+-- Round Summary and the Hangar (opened from the start page or the Summary).
+data MenuKind = StartMenu | BreakMenu | WinningMenu | SummaryMenu | HangarMenu
   deriving stock (Eq, Show)
 
 -- | What a completed word (or a click on it, or on the "Reset progress"
 -- control) asks for. 'Next' starts the next Stage, 'Buy' buys an item of the
 -- Trader Outpost, 'ShowSummary' opens the Round Summary and 'ToStart' leaves
--- for the start page; the rest are for the page (start a Round, play again,
--- open the Settings page, clear the saved progress).
-data MenuAction = Play | PlayAgain | OpenSettings | Next | Buy Item | ShowSummary | ToStart | ResetProgress
+-- for the start page; the Hangar's are 'OpenHangar', 'HangarBack' (return to
+-- where it was opened from), 'HangarBuy' (the next permanent rank of an
+-- Upgrade) and 'HangarSwitch' (an owned Upgrade off or on); the rest are for
+-- the page (start a Round, play again, open the Settings page, clear the saved
+-- progress).
+data MenuAction
+  = Play | PlayAgain | OpenSettings | Next | Buy Item | ShowSummary | ToStart | ResetProgress
+  | OpenHangar | HangarBack | HangarBuy Upgrade | HangarSwitch Upgrade
   deriving stock (Eq, Show)
 
 -- | A word of a menu and where it stands, in the menu's own units.
@@ -120,8 +145,9 @@ itemTextHeight = 2
 -- Settings page (the local build).
 startItems :: Bool -> [MenuItem]
 startItems withSettings
-  | withSettings = [MenuItem "play" Play (-5) (-4.5), MenuItem "settings" OpenSettings 5 (-4.5)]
-  | otherwise = [MenuItem "play" Play 0 (-4.5)]
+  | withSettings = [MenuItem "play" Play (-5) (-4.5), MenuItem "settings" OpenSettings 5 (-4.5), hangarWord]
+  | otherwise = [MenuItem "play" Play 0 (-4.5), hangarWord]
+  where hangarWord = MenuItem "hangar" OpenHangar 0 startHangarY
 
 -- | The Break's words (the Trader Outpost, spec section 9): a card for @hull@
 -- left of the ship and one for @repair@ right of it, the word at the top of
@@ -150,22 +176,58 @@ winningItems = [MenuItem "summary" ShowSummary 0 (-6.5)]
 
 -- | The Round Summary's words: @again@ and @start@, either side of the ship.
 summaryItems :: [MenuItem]
-summaryItems = [MenuItem "again" PlayAgain (-6) 0, MenuItem "start" ToStart 6 0]
+summaryItems = [MenuItem "again" PlayAgain (-6) 0, MenuItem "start" ToStart 6 0, MenuItem "hangar" OpenHangar 0 summaryHangarY]
+
+-- | The Hangar's words (spec section 10), all listed: a card for each Upgrade
+-- (its word, @hull@, @ward@, @drag@, @loot@) with its switch (the word
+-- capitalised) and @back@ under the ship. "Game.State.Menus" leaves out what
+-- cannot be done now: a rank that cannot be bought, the switch of an Upgrade
+-- not owned.
+hangarItems :: [MenuItem]
+hangarItems =
+  [ hangarSwitchItem u | u <- [minBound .. maxBound] ]
+  <> [ hangarBuyItem u | u <- [minBound .. maxBound] ]
+  <> [ hangarBackItem ]
+
+-- | The word that buys the next rank of an Upgrade in the Hangar, at the top of its card.
+hangarBuyItem :: Upgrade -> MenuItem
+hangarBuyItem u = MenuItem (upgradeWord u) (HangarBuy u) r.rectX (r.rectY + hangarWordDy)
+  where r = hangarCardRect u
+
+-- | The word that switches an owned Upgrade, on its switch.
+hangarSwitchItem :: Upgrade -> MenuItem
+hangarSwitchItem u = MenuItem (switchWord u) (HangarSwitch u) (r.rectX - 1.3) r.rectY
+  where r = hangarSwitchRect u
+
+hangarBackItem :: MenuItem
+hangarBackItem = MenuItem "back" HangarBack 0 hangarBackY
+
+-- | The word of an Upgrade (its Trader Outpost card's), and its capitalised
+-- form, which switches it.
+upgradeWord :: Upgrade -> Text
+upgradeWord = cardWord . upgradeItem
+
+switchWord :: Upgrade -> Text
+switchWord u = case T.uncons (upgradeWord u) of
+  Just (c, rest) -> T.cons (toUpper c) rest
+  Nothing -> ""
 
 itemsOf :: MenuKind -> Bool -> [MenuItem]
 itemsOf StartMenu withSettings = startItems withSettings
 itemsOf BreakMenu _ = breakItems
 itemsOf WinningMenu _ = winningItems
 itemsOf SummaryMenu _ = summaryItems
+itemsOf HangarMenu _ = hangarItems
 
 -- | The line that says what to type.
 hintLine :: MenuKind -> Bool -> Int -> Text
 hintLine StartMenu withSettings _
-  | withSettings = "Type play to start, or settings"
-  | otherwise = "Type play to start"
+  | withSettings = "Type play, hangar or settings"
+  | otherwise = "Type play to start, or hangar"
 hintLine BreakMenu _ stage = "Type a card's word to buy, or next for Stage " <> T.pack (show (stage + 1))
 hintLine WinningMenu _ _ = "Type summary to see how the Round went"
-hintLine SummaryMenu _ _ = "Type again to play another Round, or start"
+hintLine SummaryMenu _ _ = "Type again for a new Round, hangar or start"
+hintLine HangarMenu _ _ = "Type a card's word to buy, its capitalised word to switch it, or back"
 
 -- | A letter typed in a menu, given its words and the typing so far: the new
 -- typing and the action when the word is complete. With nothing typed, a
@@ -209,6 +271,37 @@ cardGap = 0.2
 cardRowY = 5.7
 cardWordDy = 3.0
 
+-- | The Hangar's cards, in one row above the ship in the order of 'Upgrade' (the
+-- Comets' cards of a later ticket go elsewhere): size, the height of the row's
+-- centre, how far above a card's centre its word stands, and the rows under
+-- the ship (Bolts, the title, the hint line and @back@).
+hangarCardW, hangarCardH, hangarCardY, hangarWordDy, hangarBoltsY, hangarTitleY, hangarHintY, hangarBackY :: Double
+hangarCardW = 9
+hangarCardH = 10
+hangarCardY = 6.2
+hangarWordDy = 3.7
+hangarBoltsY = -3.2
+hangarTitleY = -5.6
+hangarHintY = -8.2
+hangarBackY = -10.2
+
+-- | The place of an Upgrade's card in the Hangar.
+hangarCardRect :: Upgrade -> Rect
+hangarCardRect u = Rect ((fromIntegral (fromEnum u) - 1.5) * (hangarCardW + cardGap)) hangarCardY hangarCardW hangarCardH
+
+-- | The place of an Upgrade's switch, at the foot of its card: where a click
+-- switches it.
+hangarSwitchRect :: Upgrade -> Rect
+hangarSwitchRect u = Rect r.rectX (r.rectY - 4.1) 7.6 1.6
+  where r = hangarCardRect u
+
+-- | The start page's @hangar@ word and the Bolts line under it, and the
+-- Round Summary's @hangar@ word (menu units).
+startHangarY, startBoltsY, summaryHangarY :: Double
+startHangarY = 4.8
+startBoltsY = 3.0
+summaryHangarY = 3.2
+
 -- | The place of an item's card: the cards stand in one row above the ship, in
 -- the order of 'Item' (the four Upgrades, then @repair@), the middle one right
 -- over the ship.
@@ -228,6 +321,8 @@ breakNextY = -10.2
 -- Outpost, all its card.
 itemRect :: MenuItem -> Rect
 itemRect i | Buy it <- i.itemAction = cardRect it
+itemRect i | HangarBuy u <- i.itemAction = hangarCardRect u
+itemRect i | HangarSwitch u <- i.itemAction = hangarSwitchRect u
 itemRect i = Rect i.itemX i.itemY (fromIntegral (T.length i.itemWord) * glyphAdvance * itemTextHeight + 1) (itemTextHeight + 0.6)
 
 -- | The item under a point of the menu's units, if any.
@@ -243,6 +338,7 @@ menuWidth StartMenu = 18
 menuWidth BreakMenu = 46
 menuWidth WinningMenu = 20
 menuWidth SummaryMenu = 22
+menuWidth HangarMenu = 38
 
 -- | The scale a menu is drawn at in a window of this aspect (width over
 -- height): 1, or less when the window is too narrow for the menu's width.

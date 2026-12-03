@@ -35,7 +35,8 @@
 --
 -- Scoring is persisted from here: each new state in which a Kill or a Typo
 -- just happened fires one @Save -> Save@ edit (the Streak and its Bonus) that
--- the page switch applies to the app's @Dynamic Save@ and stores.
+-- the page switch applies to the app's @Dynamic Save@ and stores; so does each
+-- change the Hangar makes (a rank bought, a switch, ranks cut: @hangarSeq@).
 --
 -- /Round end./ At 0 Lives the Phase is Over and the Round Summary is drawn on
 -- the canvas; a won Round shows the winning screen first ("Game.State.Menus").
@@ -44,7 +45,7 @@
 -- @Start@ with a fresh seed and the current 'Save'; @start@ and Escape are the
 -- state's own: they bring the start page back on the same canvas.
 --
--- /Menus./ The start page, the Break, the winning screen and the Round Summary are drawn on the canvas and moved
+-- /Menus./ The start page, the Break, the winning screen, the Round Summary and the Hangar are drawn on the canvas and moved
 -- through by typing or by pressing a word ("Game.Menu", "Game.State.Menus");
 -- the page only carries what they ask for out: a new Round, the Settings page (@goSettings@)
 -- and the reset of the saved progress (@goReset@).
@@ -161,6 +162,13 @@ gameCanvas' ws settings save panelShown hasSettings = prerender (pure (GameOut n
         (\old new -> if S.progressChanged old new then Just (S.progressSave new) else Nothing)
         (current gameState) (updated gameState)
 
+  -- The Hangar bought a rank, switched an Upgrade or cut ranks above a lowered
+  -- maximum: persist its ranks, switches and the Bolts they cost the moment it
+  -- happens (the page's save keeps everything else as it is).
+  let hangarEdits = attachWithMaybe
+        (\old new -> if new.hangarSeq /= old.hangarSeq then Just (S.hangarSaveEdit new) else Nothing)
+        (current gameState) (updated gameState)
+
   -- The only writer of the handoff cell.
   performEvent_ $ ffor (updated gameState) \st -> do
     liftIO (writeIORef cell (Just st))
@@ -189,7 +197,7 @@ gameCanvas' ws settings save panelShown hasSettings = prerender (pure (GameOut n
     Nothing -> blank
     Just err -> elAttr "p" ("class" =: "game-error" <> "data-error" =: "renderer") (text err)
   pure GameOut
-    { goSave = progress
+    { goSave = leftmost [progress, hangarEdits]
     , goSettings = () <$ ffilter (== OpenSettings) asked
     , goReset = () <$ ffilter (== ResetProgress) asked
     }

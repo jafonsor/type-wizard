@@ -154,11 +154,18 @@
   "outpostSlowerRanks": 5,
   "pointsPerRank": 20,
   "outpostPointsRanks": 5,
+  "hangarLifeRanks": 2,
+  "hangarGraceRanks": 3,
+  "hangarSlowerRanks": 3,
+  "hangarPointsRanks": 3,
 
   "upgradeRankPrice": 20,
   "upgradeRankStep": 10,
   "restorePrice": 20,
   "restoreStep": 10,
+  "hangarPrice1": 25,
+  "hangarPrice2": 60,
+  "hangarPrice3": 150,
 
   "worldHeight": 35,
   "cameraTimeConstant": 0.6,

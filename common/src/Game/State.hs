@@ -115,6 +115,8 @@ module Game.State
   , menuKind
   , menuItems
   , stockOf
+  , hangarSaveEdit
+  , totalRanks
   , leaveToStart
   , waveTimeAt
   , waveReached
@@ -185,12 +187,12 @@ import Game.Heading (HeadingAnim (..), headingAt, turnToward)
 import Game.Layout (breakDelay, capitalsHintTime)
 import Game.KillAnim (Dying (..), KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
 import Game.Meter (LabelView (..), MeterAnim (..), MeterKind (..), MeterView (..), meterAnimEnd)
-import Game.Save (Save)
+import Game.Save (Save, Upgrade (..))
 import Game.Outpost (slowFactor)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
-import Game.State.Menus (controlPress, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
+import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
 import Game.State.Round (leaveToStart, roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, streakBonus, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
@@ -233,14 +235,13 @@ data Input
 -- | One input, under the settings in force. They are taken into the state (see
 -- /Settings/), the rules are 'stepRules', and afterwards the Camera is
 -- retargeted if the Focused Enemy changed ('retarget') and the Cursor record is
--- created, replaced or cleared to match the Focus ('followCursor'). Before the
--- first 'Start' there is no Round to take them into.
+-- created, replaced or cleared to match the Focus ('followCursor'). The start
+-- page takes them too (the Hangar reads its maxima and prices), and after every
+-- input the saved ranks above the maximum in force are cut ('cutSavedRanks').
 step :: Settings -> Words -> Input -> GameState -> GameState
-step settings ws input st = followCursor (turnShip st (retarget st new))
+step settings ws input st = cutSavedRanks (followCursor (turnShip st (retarget st new)))
   where
-    current
-      | st.phase == Idle = st
-      | otherwise = st { liveSettings = settings }
+    current = st { liveSettings = settings }
     new = stepRules settings ws input current
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
@@ -259,7 +260,9 @@ stepRules settings ws input st = case input of
   Saved sv -> st { savedProgress = sv }
   SettingsWord b -> st { settingsWord = b }
   CapsLock on -> st { capsLock = on }
-  Escape | st.panelOpen || st.phase == Idle -> st
+  Escape | st.panelOpen -> st
+  Escape | Just _ <- st.hangarFrom -> closeHangar st
+  Escape | st.phase == Idle -> st
   Escape -> leaveToStart st
   Press fx fy | st.phase == Idle -> menuPress (fx, fy) st
   Press fx fy | hudShown st, controlPress (fx, fy) st -> leaveToStart st
@@ -317,7 +320,7 @@ tick ws now st = case st.stageStatus of
       , roundTime = st.roundTime + dt
       , stageClock = clock
       , sinceSpawn = st.sinceSpawn + waved + pastLength
-      , enemies = map (advance cfg st.currentStage (slowFactor cfg st.slowRanks) (st.roundTime + dt) dt st.playerPos) st.enemies
+      , enemies = map (advance cfg st.currentStage (slowFactor cfg (totalRanks SlowerEnemies st)) (st.roundTime + dt) dt st.playerPos) st.enemies
       }
 
 -- | Drops the records that are over at this Tick's timestamp.

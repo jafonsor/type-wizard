@@ -19,14 +19,19 @@ module Game.State.Menus
   , hudShown
   , stockOf
   , menuItems
+  , closeHangar
+  , hangarSaveEdit
+  , cutSavedRanks
   ) where
 
 import Data.Char (isAsciiLower, isAsciiUpper)
 import Data.Maybe (fromMaybe)
 
+import Game.Hangar qualified as Hangar
 import Game.Heading (turnToward)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), canBuy, price)
+import Game.Save (Save (..), ownedRank)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Round (leaveToStart)
@@ -34,6 +39,7 @@ import Game.State.Stage (advanceStage)
 
 -- | The menu on show, if any.
 menuKind :: GameState -> Maybe MenuKind
+menuKind st | Just _ <- st.hangarFrom = Just HangarMenu
 menuKind st = case st.phase of
   Idle -> Just StartMenu
   Running | st.stageStatus == InBreak -> Just BreakMenu
@@ -82,10 +88,14 @@ stockOf st = Stock
 menuItems :: MenuKind -> GameState -> [MenuItem]
 menuItems kind st = case kind of
   BreakMenu -> [ i | i <- breakItems, available i ]
+  HangarMenu -> [ i | i <- hangarItems, available i ]
   _ -> itemsOf kind st.settingsWord
   where
+    sv = st.savedProgress
     available i = case i.itemAction of
       Buy item -> canBuy st.liveSettings (stockOf st) item
+      HangarBuy u -> Hangar.canBuy st.liveSettings sv u
+      HangarSwitch u -> ownedRank u sv > 0
       _ -> True
 
 -- | Buys an item the Round can afford: the price leaves the Points, and a hull
@@ -104,6 +114,30 @@ buyItem item st
     stock = stockOf st
     spent = st { pointsSpent = st.pointsSpent + price cfg stock item }
 
+-- | Closes the Hangar: back to the screen it was opened from.
+closeHangar :: GameState -> GameState
+closeHangar st = st { hangarFrom = Nothing, menuTyping = Nothing }
+
+-- | The Hangar changed the progress it holds: the page stores that (the count
+-- of the changes rises).
+hangarChanged :: (Save -> Save) -> GameState -> GameState
+hangarChanged edit st = st { savedProgress = edit st.savedProgress, hangarSeq = st.hangarSeq + 1, menuTyping = Nothing }
+
+-- | What the page does to its saved progress when the state says the Hangar
+-- changed it: the Hangar's ranks, switches and the Bolts they cost are the
+-- state's.
+hangarSaveEdit :: GameState -> Save -> Save
+hangarSaveEdit st sv = sv { hangar = st.savedProgress.hangar, bolts = st.savedProgress.bolts }
+
+-- | Cuts the saved ranks above the maximum in force, with no refund, and tells
+-- the page when it did. Run after every input, so lowering a maximum cuts at
+-- once.
+cutSavedRanks :: GameState -> GameState
+cutSavedRanks st
+  | cut == st.savedProgress = st
+  | otherwise = st { savedProgress = cut, hangarSeq = st.hangarSeq + 1 }
+  where cut = Hangar.cutRanks st.liveSettings st.savedProgress
+
 -- | Tab drops a half-typed word.
 menuDrop :: GameState -> GameState
 menuDrop st = st { menuTyping = Nothing }
@@ -119,6 +153,10 @@ finish st = \case
   Buy item -> buyItem item st { menuTyping = Nothing }
   ShowSummary -> st { menuTyping = Nothing, overScreen = SummaryScreen }
   ToStart -> leaveToStart st
+  OpenHangar -> st { menuTyping = Nothing, hangarFrom = menuKind st }
+  HangarBack -> closeHangar st
+  HangarBuy u -> hangarChanged (Hangar.buyRank st.liveSettings u) st
+  HangarSwitch u -> hangarChanged (Hangar.switchUpgrade u) st
   a -> st { menuTyping = Nothing, menuRequest = Just a, menuSeq = st.menuSeq + 1 }
 
 -- | A press at these fractions of the window (from its left and its top) on

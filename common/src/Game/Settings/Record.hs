@@ -59,10 +59,17 @@ data Settings = Settings
   , outpostSlowerRanks :: Int -- ^ the most ranks of slower Enemy movement a Round buys at the Trader Outpost
   , pointsPerRank :: Double -- ^ the percent one rank of More Points adds to every award (ranks add up)
   , outpostPointsRanks :: Int -- ^ the most ranks of More Points a Round buys at the Trader Outpost
+  , hangarLifeRanks :: Int -- ^ the most permanent ranks of Maximum Life the Hangar sells
+  , hangarGraceRanks :: Int -- ^ the most permanent ranks of Grace Period the Hangar sells
+  , hangarSlowerRanks :: Int -- ^ the most permanent ranks of slower Enemy movement the Hangar sells
+  , hangarPointsRanks :: Int -- ^ the most permanent ranks of More Points the Hangar sells
   , upgradeRankPrice :: Int -- ^ the Points of the first rank of an Upgrade
   , upgradeRankStep :: Int -- ^ what each rank of that Upgrade already bought adds to its price
   , restorePrice :: Int -- ^ the Points of the first restore of a Life
   , restoreStep :: Int -- ^ what each restore already bought adds to its price
+  , hangarPrice1 :: Int -- ^ the Bolts of the first Hangar rank of an Upgrade
+  , hangarPrice2 :: Int -- ^ the Bolts of the second
+  , hangarPrice3 :: Int -- ^ the Bolts of the third
     -- Camera
   , worldHeight :: Double
   , cameraTimeConstant :: Double

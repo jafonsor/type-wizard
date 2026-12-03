@@ -13,6 +13,7 @@ module Game.State.Core
   , GameState (..)
   , RoundResult (..)
   , initialState
+  , totalRanks
     -- * Enemies
   , findEnemy
   , focusedEnemy
@@ -34,6 +35,8 @@ import Data.IntMap.Strict qualified as IntMap
 import Data.Char (toUpper)
 import Data.List (sortOn)
 import Data.Maybe (fromMaybe)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Word (Word64)
@@ -45,9 +48,9 @@ import Game.Enemy (Enemy (..), Vec2 (..), shownWords)
 import Game.Heading (HeadingAnim, restingHeading)
 import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
 import Game.Layout (defaultAspect)
-import Game.Menu (MenuAction, MenuTyping)
+import Game.Menu (MenuAction, MenuKind, MenuTyping)
 import Game.Meter (MeterAnim)
-import Game.Save (Save, emptySave)
+import Game.Save (Save, Upgrade (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.Words (Bag, Words, drawWord, fullBag)
 
@@ -203,6 +206,16 @@ data GameState = GameState
   , menuTyping :: Maybe MenuTyping
     -- ^ the word being typed in the menu on show (the start page, the Break):
     -- never a Keystroke, so no counter reads it ("Game.Menu")
+  , hangarFrom :: Maybe MenuKind
+    -- ^ the Hangar is on show, opened from this menu (the start page or the
+    -- Round Summary): @back@ and Escape return there ("Game.Hangar")
+  , hangarSeq :: Int
+    -- ^ counts the changes the Hangar made to the saved progress (a rank bought,
+    -- a switch, ranks cut), so the page sees each one and stores it; it never
+    -- goes back (it carries over a @Start@ and leaving to the start page)
+  , hangarRanks :: Map Upgrade Int
+    -- ^ the Hangar ranks that count in this Round (taken at @Start@: an owned
+    -- Upgrade switched on, up to the maximum; those bought later apply to the next Round)
   , resetArmed :: Bool -- ^ "Reset progress" was clicked once and waits for its second click
   , menuRequest :: Maybe MenuAction
     -- ^ what the latest completed word of the start page or click on "Reset
@@ -299,10 +312,22 @@ initialState = GameState
   , savedProgress = emptySave
   , settingsWord = False
   , menuTyping = Nothing
+  , hangarFrom = Nothing
+  , hangarSeq = 0
+  , hangarRanks = Map.empty
   , resetArmed = False
   , menuRequest = Nothing
   , menuSeq = 0
   }
+
+-- | The ranks of an Upgrade in force this Round: the Hangar's active ranks and
+-- those bought at the Trader Outpost, which add (spec section 8).
+totalRanks :: Upgrade -> GameState -> Int
+totalRanks u st = Map.findWithDefault 0 u st.hangarRanks + case u of
+  MaxLife -> st.lifeRanks
+  GracePeriod -> st.graceRanks
+  SlowerEnemies -> st.slowRanks
+  MorePoints -> st.pointsRanks
 
 -- | The Enemy being typed, if any.
 focusedEnemy :: GameState -> Maybe Enemy

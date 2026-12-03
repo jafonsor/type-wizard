@@ -251,8 +251,11 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("miniApproach", (0.1, 100)), ("miniPushback", (0, 100)) ]
             <> [ ("lifePerRank", (1, 100)), ("outpostLifeRanks", (0, 99))
               , ("gracePerRank", (0, 60)), ("outpostGraceRanks", (0, 99)), ("slowerPerRank", (0, 100)), ("outpostSlowerRanks", (0, 99))
-              , ("pointsPerRank", (0, 1000)), ("outpostPointsRanks", (0, 99)), ("upgradeRankPrice", (0, 1000000))
-              , ("upgradeRankStep", (0, 1000000)), ("restorePrice", (0, 1000000)), ("restoreStep", (0, 1000000)) ]
+              , ("pointsPerRank", (0, 1000)), ("outpostPointsRanks", (0, 99))
+              , ("hangarLifeRanks", (0, 3)), ("hangarGraceRanks", (0, 3)), ("hangarSlowerRanks", (0, 3)), ("hangarPointsRanks", (0, 3))
+              , ("upgradeRankPrice", (0, 1000000))
+              , ("upgradeRankStep", (0, 1000000)), ("restorePrice", (0, 1000000)), ("restoreStep", (0, 1000000))
+              , ("hangarPrice1", (0, 1000000)), ("hangarPrice2", (0, 1000000)), ("hangarPrice3", (0, 1000000)) ]
             <> [ ("worldHeight", (4, 200)), ("cameraTimeConstant", (0, 60)), ("cameraInset", (0, 100))
               , ("playerMargin", (0, 100)), ("cameraFollow", (0, 2))
               , ("shotDuration", (0, 60)), ("plusFlyDuration", (0, 60)), ("plusHold", (0, 60))

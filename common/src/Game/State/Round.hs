@@ -23,12 +23,14 @@ module Game.State.Round
   ) where
 
 import Data.Bits (xor)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import System.Random.SplitMix (mkSMGen)
 
 import Game.Camera (restingCamera)
 import Game.Enemy (Vec2 (..))
-import Game.Save (Save (..))
+import Game.Hangar (activeRanks)
+import Game.Save (Save (..), Upgrade (..))
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Score (accuracy, wpm)
@@ -42,8 +44,9 @@ startRound settings seed carried st = initialState
   , boltsAtStart = max 0 carried.bolts
   , liveSettings = settings
   , currentStage = settings.startingStage
-  , lives = startLives
-  , maxLives = startLives
+  , lives = fullLives
+  , maxLives = fullLives
+  , hangarRanks = ranks
   , paused = st.panelOpen
   , panelOpen = st.panelOpen
   , rng = Rng (mkSMGen seed)
@@ -53,10 +56,14 @@ startRound settings seed carried st = initialState
   , savedProgress = carried
   , settingsWord = st.settingsWord
   , menuSeq = st.menuSeq
+  , hangarSeq = st.hangarSeq
   , camera = restingCamera settings.cameraTimeConstant (Vec2 0 0)
   }
   where
     startLives = max 1 settings.startingLives
+    -- the Hangar's ranks of Maximum Life start filled
+    ranks = activeRanks settings carried
+    fullLives = startLives + settings.lifePerRank * Map.findWithDefault 0 MaxLife ranks
 
 -- | Leaves for the start page (Escape, the Menu control, the word @start@): the
 -- Round is dropped as it stands, with nothing saved or banked (the Streak and
@@ -75,6 +82,7 @@ leaveToStart st = initialState
   , savedProgress = st.savedProgress
   , settingsWord = st.settingsWord
   , menuSeq = st.menuSeq
+  , hangarSeq = st.hangarSeq
   , camera = restingCamera st.liveSettings.cameraTimeConstant (Vec2 0 0)
   }
 

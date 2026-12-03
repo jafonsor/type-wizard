@@ -13,7 +13,7 @@
 --
 -- /Worth./ Each rank of a kind adds its setting's value, and ranks add up:
 -- 'graceExtra' seconds, 'slowFactor' of every Enemy's speed, 'pointsFactor' of
--- every award. (The Hangar's ranks will add to the same counts.)
+-- every award. The Hangar's active ranks add to the same counts ('Game.Hangar').
 module Game.Outpost
   ( Item (..)
   , Stock (..)
@@ -26,8 +26,11 @@ module Game.Outpost
   , graceExtra
   , slowFactor
   , pointsFactor
+  , upgradeItem
+  , itemUpgrade
   ) where
 
+import Game.Save (Upgrade (..))
 import Game.Settings (Settings (..))
 
 -- | The items on sale.
@@ -103,3 +106,21 @@ slowFactor cfg ranks = max 0 (1 - cfg.slowerPerRank / 100 * fromIntegral ranks)
 -- fractions the Round carries add up without error: five awards of 1.2 pay 6).
 pointsFactor :: Settings -> Int -> Rational
 pointsFactor cfg ranks = 1 + toRational cfg.pointsPerRank / 100 * fromIntegral ranks
+
+-- | The item of the Trader Outpost that sells ranks of an Upgrade (the Hangar
+-- sells the same Upgrades; its cards and words are the Outpost's).
+upgradeItem :: Upgrade -> Item
+upgradeItem = \case
+  MaxLife -> Hull
+  GracePeriod -> Ward
+  SlowerEnemies -> Drag
+  MorePoints -> Loot
+
+-- | The Upgrade an item sells ranks of; a restore is none.
+itemUpgrade :: Item -> Maybe Upgrade
+itemUpgrade = \case
+  Hull -> Just MaxLife
+  Ward -> Just GracePeriod
+  Drag -> Just SlowerEnemies
+  Loot -> Just MorePoints
+  Repair -> Nothing

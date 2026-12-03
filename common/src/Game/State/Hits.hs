@@ -37,6 +37,7 @@ module Game.State.Hits
 import Game.Enemy (Enemy (..), Mini (..), Slide (..), Vec2 (..), edgeDistance, enemyHitDistance, isSliding)
 import Game.Layout (blinkDimAlpha, blinkPeriod, hitFlashAlpha, hitFlashTime)
 import Game.Outpost (graceExtra)
+import Game.Save (Upgrade (..))
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Round (endRound)
@@ -76,7 +77,7 @@ hitIfTouching startAt st
   | otherwise = st
       { lives = st.lives - 1
       , graceStart = Just startAt
-      , graceLength = st.liveSettings.gracePeriod + graceExtra st.liveSettings st.graceRanks
+      , graceLength = st.liveSettings.gracePeriod + graceExtra st.liveSettings (totalRanks GracePeriod st)
       , hitAt = st.lastTime
       , enemies = map (pushBack st) st.enemies
       }

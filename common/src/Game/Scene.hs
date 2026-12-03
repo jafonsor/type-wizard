@@ -25,7 +25,7 @@ import Renderer
 
 import Game.Layout (hudViewHeight)
 import Game.Scene.Hud (hudNodes)
-import Game.Scene.Menu (goldColour, pausedNodes, startNodes, summaryNodes, winningNodes)
+import Game.Scene.Menu (goldColour, hangarNodes, pausedNodes, startNodes, summaryNodes, winningNodes)
 import Game.Scene.Paint
 import Game.Scene.World (worldNodes)
 import Game.Settings (Settings (..))
@@ -41,6 +41,7 @@ buildScene cfg frame st = Scene
     worldH = realToFrac cfg.worldHeight
     centre = v2 (cameraCentreAt frame.time st.camera)
     overlay = case (st.phase, st.overScreen) of
+      _ | Just _ <- st.hangarFrom -> hangarNodes cfg frame st
       (Idle, _) -> startNodes cfg frame st
       (Over, WinningScreen) -> winningNodes cfg frame st
       (Over, SummaryScreen) -> summaryNodes cfg frame st

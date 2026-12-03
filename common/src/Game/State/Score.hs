@@ -39,7 +39,7 @@ import Game.Enemy (Enemy (..))
 import Game.KillAnim (newKillAnim)
 import Game.Meter (LabelView (..), MeterView (..), meterAfterKill, meterAfterTypo, meterShownAt)
 import Game.Outpost (pointsFactor)
-import Game.Save (Save (..))
+import Game.Save (Save (..), Upgrade (..))
 import Game.Save qualified as Save
 import Game.Settings (Settings (..))
 import Game.State.Core
@@ -88,7 +88,7 @@ payWord removed e st = st
     t0 = fromMaybe 0 st.lastTime
     size = groupSize st
     streak' = st.streak + 1
-    award = fromIntegral (1 + streak' `div` size) * pointsFactor st.liveSettings st.pointsRanks
+    award = fromIntegral (1 + streak' `div` size) * pointsFactor st.liveSettings (totalRanks MorePoints st)
     -- a Bolt Enemy's award goes to Bolts, with the Round's other remainder
     owed = (if e.enemyBolt then st.boltsRemainder else st.pointsRemainder) + award
     paid = floor owed :: Int

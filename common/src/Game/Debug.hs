@@ -10,11 +10,13 @@ import Data.Aeson (Value (Null), encode, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.ByteString.Lazy qualified as LBS
 import Data.IntMap.Strict qualified as IntMap
+import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf8)
 
 import Game.Menu (MenuTyping (..))
+import Game.Save (Owned (..), Save (..), upgradeKey)
 import Game.State
 
 stateSummary :: GameState -> Value
@@ -50,6 +52,11 @@ stateSummary st = object
   , "lifeRanks" .= st.lifeRanks
   , "restores" .= st.restores
   , "graceRanks" .= st.graceRanks
+  , "hangarRanks" .= object [ Key.fromText (upgradeKey u) .= n | (u, n) <- Map.toList st.hangarRanks ]
+  , "savedBolts" .= st.savedProgress.bolts
+  , "savedHangar" .= object [ Key.fromText (upgradeKey u) .= object ["rank" .= o.rank, "on" .= o.switchedOn] | (u, o) <- Map.toList st.savedProgress.hangar ]
+  , "hangarOpen" .= (st.hangarFrom /= Nothing)
+  , "hangarSeq" .= st.hangarSeq
   , "slowRanks" .= st.slowRanks
   , "pointsRanks" .= st.pointsRanks
   , "pointsRemainder" .= (fromRational st.pointsRemainder :: Double)

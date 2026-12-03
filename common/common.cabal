@@ -189,6 +189,7 @@ library
                       Game.Debug
                       Game.Layout
                       Game.Menu
+                      Game.Hangar
                       Game.Outpost
                       Game.Save
                       Game.Scene
@@ -260,6 +261,7 @@ test-suite common-test
                       LiveSettingsTests
                       MenuTests
                       MiniBossTests
+                      HangarTests
                       OutpostTests
                       SaveTests
                       SceneTests

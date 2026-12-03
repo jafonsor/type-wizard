@@ -128,7 +128,7 @@ rules :: Test
 rules = TestLabel "rules" $ TestList
   [ "every word of a menu starts with a different character, case counted" ~: do
       let firsts = map (T.head . itemWord)
-      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, breakItems, winningItems, summaryItems]
+      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, breakItems, winningItems, summaryItems, hangarItems]
 
   , "typing a word's letters in order finishes it with its action; the first letter alone selects it" ~: do
       let items = startItems True
@@ -154,8 +154,8 @@ rules = TestLabel "rules" $ TestList
       fst (typeKey items 'L' (Just (MenuTyping "play" 1 False))) @?= Just (MenuTyping "play" 1 True)
 
   , "the settings word is offered only when the build has a Settings page" ~: do
-      map itemWord (startItems False) @?= ["play"]
-      map itemWord (startItems True) @?= ["play", "settings"]
+      map itemWord (startItems False) @?= ["play", "hangar"]
+      map itemWord (startItems True) @?= ["play", "settings", "hangar"]
 
   , "the menu is drawn at full size unless the window is too narrow for its width, and then it shrinks to fit" ~: do
       menuScale StartMenu (16 / 9) @?= 1
@@ -249,7 +249,7 @@ clicks = TestLabel "clicks" $ TestList
   [ "a press on a word of the start page does what typing it does" ~: do
       let sp = startPage True emptySave
           (play, sett) = case startItems True of
-            [a, b] -> (a, b)
+            a : b : _ -> (a, b)
             _ -> error "two words"
       pressAt StartMenu sp (itemX play, itemY play) @?= typeWord "play" sp
       pressAt StartMenu sp (itemX sett, itemY sett) @?= typeWord "settings" sp
@@ -261,7 +261,7 @@ clicks = TestLabel "clicks" $ TestList
   , "a press where no word is does nothing" ~: do
       pressAt BreakMenu breakPage (-6, -2) @?= breakPage
       let sp = startPage True emptySave
-      pressAt StartMenu sp (0, 6) @?= sp
+      pressAt StartMenu sp (0, 8) @?= sp
 
   , "a press works at a narrow window too, where the menu is drawn smaller" ~: do
       let narrow = (startPage True emptySave) { viewAspect = 0.5 }
@@ -368,7 +368,7 @@ scene = TestLabel "scene" $ TestList
   , "the start page has the title, Streak and Bonus, Reset progress, the hint line and the words" ~: do
       let ov = (sceneAt (16 / 9) (startPage True emptySave { streak = 23, bonus = 2 })).sceneOverlay
           ss = strings ov
-      mapM_ (\w -> assertBool w (w `elem` ss)) ["TYPE", "WIZARD", "play", "settings", "Streak 23   Bonus 2", "Reset progress", "Type play to start, or settings"]
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["TYPE", "WIZARD", "play", "settings", "Streak 23   Bonus 2", "Reset progress", "Type play, hangar or settings", "hangar", "Bolts 0"]
       assertBool "no Words: line" (not (any ("Words" `isPrefixOf'`) ss))
 
   , "the deployed build's start page has no settings word" ~: do
@@ -523,7 +523,7 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
       let ov = (sceneAt (16 / 9) lostPage { savedProgress = emptySave { furthestStage = Just 4 } }).sceneOverlay
       strings ov @?=
         [ "Lost in Stage 4", "Furthest Stage: 4", "Points: 12", "Bolts: 0", "Words per minute: 0.0", "Accuracy: 100.0%"
-        , "Kills: 9", "Longest Streak: 0", "Streak: 5", "again", "start", "Type again to play another Round, or start" ]
+        , "Kills: 9", "Longest Streak: 0", "Streak: 5", "again", "start", "hangar", "Type again for a new Round, hangar or start" ]
       fmap endedText lostPage.roundResult @?= Just "Lost in Stage 4"
 
   , "the Summary's 18 Stages are lit up to the last one passed, in their colours" ~: do

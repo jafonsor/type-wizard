@@ -197,8 +197,9 @@ phaseRows :: Test
 phaseRows = TestLabel "phase" $ TestList
   [ "keys and Tab are ignored before Start (Idle phase)" ~: do
       let st = initialState { enemies = catDog.enemies }
-      step tinyCfg testWords (Key 'c') st @?= st
-      step tinyCfg testWords Tab st @?= st
+      let idle = st { liveSettings = tinyCfg }
+      step tinyCfg testWords (Key 'c') st @?= idle
+      step tinyCfg testWords Tab st @?= idle
 
   , "keys that start no word of the Summary, and Tab, are ignored when the Round is Over" ~: do
       let over = (keys "c" catDog) { phase = Over }

@@ -4,15 +4,17 @@ module Game.Summary
   ( summaryRows
   , endedText
   , stagesPassed
-  , upgradesBought
+  , upgradesActive
   , furthestRow
   , fixed1
   ) where
 
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 
-import Game.Save (Save (..))
+import Game.Save (Save (..), Upgrade (..))
 import Game.State (RoundResult (..))
 
 -- | The statistics, as (key, label, value) in the spec's order: Points (this
@@ -40,15 +42,18 @@ endedText r = if r.resWon then "Round won" else "Lost in Stage " <> T.pack (show
 stagesPassed :: RoundResult -> Int
 stagesPassed r = if r.resWon then r.resStage else max 0 (r.resStage - 1)
 
--- | The Upgrades bought at the Trader Outpost, one entry for each that was
--- (name and ranks, "Maximum Life x2"), in the order of the Trader Outpost's
--- cards; none when nothing was.
-upgradesBought :: RoundResult -> [Text]
-upgradesBought r =
-  [ name <> " x" <> T.pack (show n)
-  | (name, n) <- [ ("Maximum Life", r.resLifeRanks), ("Grace Period", r.resGraceRanks)
-                 , ("Slower Enemies", r.resSlowRanks), ("More Points", r.resPointsRanks) ]
-  , n > 0 ]
+-- | The Upgrades in force this Round, one entry for each that had ranks (name,
+-- then the Hangar's ranks and the Trader Outpost's: "Maximum Life: 2 + 1"), in
+-- the order of the Trader Outpost's cards; none when it had none. The Hangar's
+-- are the active ranks the Round started with (a switched-off Upgrade gives
+-- none), and the Outpost's are those bought in it.
+upgradesActive :: Map Upgrade Int -> RoundResult -> [Text]
+upgradesActive active r =
+  [ name <> ": " <> T.pack (show h) <> " + " <> T.pack (show n)
+  | (u, name, n) <- [ (MaxLife, "Maximum Life", r.resLifeRanks), (GracePeriod, "Grace Period", r.resGraceRanks)
+                    , (SlowerEnemies, "Slower Enemies", r.resSlowRanks), (MorePoints, "More Points", r.resPointsRanks) ]
+  , let h = Map.findWithDefault 0 u active
+  , h + n > 0 ]
 
 -- | The Furthest Stage as a row of the Start page and the Round Summary, as
 -- (key, label, value): the Stage number, or "Won" once any Round was won (the

@@ -94,7 +94,7 @@ startTests :: Test
 startTests = TestLabel "start" $ TestList
   [ "before Start the state is Idle and a Tick only moves its clock" ~: do
       initialState.phase @?= Idle
-      step tinyCfg testWords (Tick 5) initialState @?= initialState { lastTime = Just 5 }
+      step tinyCfg testWords (Tick 5) initialState @?= initialState { lastTime = Just 5, liveSettings = tinyCfg }
 
   , "Start runs the Round: first Stage, empty field, counters 0, Player at the origin" ~: do
       let st = step tinyCfg { startingStage = 3 } testWords (Start 42 emptySave) initialState
