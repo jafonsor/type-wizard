@@ -1,0 +1,208 @@
+-- | The menus drawn on the canvas (spec section 16): what each one offers, how
+-- a typed letter moves through it, where a click lands and how big the menu is
+-- drawn. Pure, so the rules and the places are tested; "Game.Scene.Menu" draws
+-- what these say and "Game.State" keeps the typing.
+--
+-- /Places./ A menu is laid out in the HUD's units (the overlay is
+-- 'Game.Layout.hudViewHeight' high), with the origin at the middle of the
+-- window and +y up, and drawn at 'menuScale' times that: 1 unless the window is
+-- too narrow to fit the menu's width, so the menu's pixel is the HUD's own
+-- and shrinks only then. A press is mapped back to the unscaled places
+-- ('toMenuUnits').
+--
+-- /Words./ Every word of a menu starts with a different character (case
+-- counts), so the first letter typed names the word ('typeKey'). A wrong
+-- letter locks it, as in the field: the expected letter shows red and nothing
+-- moves until it is typed. Typing in a menu counts towards nothing: no Streak,
+-- Bonus, words per minute or Accuracy, and a wrong letter costs nothing.
+module Game.Menu
+  ( -- * What a menu offers
+    MenuKind (..)
+  , MenuAction (..)
+  , MenuItem (..)
+  , MenuTyping (..)
+  , startItems
+  , breakItems
+  , itemsOf
+  , itemTextHeight
+  , itemRect
+  , hintLine
+    -- * Typing
+  , typeKey
+  , itemAngle
+    -- * Places
+  , menuWidth
+  , menuScale
+  , toMenuUnits
+  , toHudUnits
+  , Rect (..)
+  , inRect
+  , resetRect
+  , menuControlRect
+  , startCellSize
+  , startCellGap
+  , startLineY
+  , furthestY
+  , titleY
+  , streakLineY
+  , startHintY
+  , startCapsY
+  , breakMessageY
+  , breakHintY
+    -- * Clicks
+  , clickedItem
+  ) where
+
+import Data.Text (Text)
+import Data.Text qualified as T
+
+import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlWidth, menuGap, stageBlockWidth)
+
+-- | The menus on the canvas so far: the start page and the Break.
+data MenuKind = StartMenu | BreakMenu
+  deriving stock (Eq, Show)
+
+-- | What a completed word (or a click on it, or on the "Reset progress"
+-- control) asks for. 'Next' starts the next Stage and the rest are for the page
+-- (start a Round, open the Settings page, clear the saved progress).
+data MenuAction = Play | OpenSettings | Next | ResetProgress
+  deriving stock (Eq, Show)
+
+-- | A word of a menu and where it stands, in the menu's own units.
+data MenuItem = MenuItem
+  { itemWord :: Text
+  , itemAction :: MenuAction
+  , itemX :: Double
+  , itemY :: Double
+  }
+  deriving stock (Eq, Show)
+
+-- | The word being typed in a menu: how many letters are typed, and whether a
+-- wrong letter has locked it.
+data MenuTyping = MenuTyping
+  { mtWord :: Text
+  , mtTyped :: Int
+  , mtLocked :: Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | The text height of a menu's words (large, like the Points).
+itemTextHeight :: Double
+itemTextHeight = 2
+
+-- | The start page's words: @play@, and @settings@ when the build has a
+-- Settings page (the local build).
+startItems :: Bool -> [MenuItem]
+startItems withSettings
+  | withSettings = [MenuItem "play" Play (-5) (-4.5), MenuItem "settings" OpenSettings 5 (-4.5)]
+  | otherwise = [MenuItem "play" Play 0 (-4.5)]
+
+-- | The Break's words: @next@.
+breakItems :: [MenuItem]
+breakItems = [MenuItem "next" Next 0 (-5)]
+
+itemsOf :: MenuKind -> Bool -> [MenuItem]
+itemsOf StartMenu withSettings = startItems withSettings
+itemsOf BreakMenu _ = breakItems
+
+-- | The line that says what to type.
+hintLine :: MenuKind -> Bool -> Int -> Text
+hintLine StartMenu withSettings _
+  | withSettings = "Type play to start, or settings"
+  | otherwise = "Type play to start"
+hintLine BreakMenu _ stage = "Type next to start Stage " <> T.pack (show (stage + 1))
+
+-- | A letter typed in a menu, given its words and the typing so far: the new
+-- typing and the action when the word is complete. With nothing typed, a
+-- letter that starts no word does nothing. With a word begun, its expected
+-- letter moves on (a complete word ends the typing and gives its action) and
+-- any other letter locks it; while locked only the expected letter counts.
+typeKey :: [MenuItem] -> Char -> Maybe MenuTyping -> (Maybe MenuTyping, Maybe MenuAction)
+typeKey items c = \case
+  Nothing -> case [ i | i <- items, T.take 1 i.itemWord == T.singleton c ] of
+    i : _ -> advance i 0
+    [] -> (Nothing, Nothing)
+  Just t -> case [ i | i <- items, i.itemWord == t.mtWord ] of
+    i : _
+      | T.index i.itemWord t.mtTyped == c -> advance i t.mtTyped
+      | otherwise -> (Just t { mtLocked = True }, Nothing)
+    [] -> (Nothing, Nothing)
+  where
+    advance i k
+      | k + 1 >= T.length i.itemWord = (Nothing, Just i.itemAction)
+      | otherwise = (Just (MenuTyping i.itemWord (k + 1) False), Nothing)
+
+-- | The direction of a word from the ship at the middle (radians, counter-
+-- clockwise from +x): the ship turns to it.
+itemAngle :: MenuItem -> Double
+itemAngle i = atan2 i.itemY i.itemX
+
+-- | A rectangle: its centre and its width and height.
+data Rect = Rect { rectX :: Double, rectY :: Double, rectW :: Double, rectH :: Double }
+  deriving stock (Eq, Show)
+
+inRect :: Rect -> (Double, Double) -> Bool
+inRect r (x, y) = abs (x - r.rectX) <= r.rectW / 2 && abs (y - r.rectY) <= r.rectH / 2
+
+-- | Where a word can be clicked: its text and a margin.
+itemRect :: MenuItem -> Rect
+itemRect i = Rect i.itemX i.itemY (fromIntegral (T.length i.itemWord) * glyphAdvance * itemTextHeight + 1) (itemTextHeight + 0.6)
+
+-- | The item under a point of the menu's units, if any.
+clickedItem :: [MenuItem] -> (Double, Double) -> Maybe MenuItem
+clickedItem items p = case [ i | i <- items, inRect (itemRect i) p ] of
+  i : _ -> Just i
+  [] -> Nothing
+
+-- | How wide a menu's contents are, in its own units: the window must be this
+-- wide, in units, before the menu is drawn at full size.
+menuWidth :: MenuKind -> Double
+menuWidth StartMenu = 18
+menuWidth BreakMenu = 17
+
+-- | The scale a menu is drawn at in a window of this aspect (width over
+-- height): 1, or less when the window is too narrow for the menu's width.
+menuScale :: MenuKind -> Double -> Double
+menuScale kind aspect = max 0.01 (min 1 (aspect * hudViewHeight / menuWidth kind))
+
+-- | A press at these fractions of the window (from its left and from its top)
+-- as a place in a menu's own units.
+toMenuUnits :: MenuKind -> Double -> (Double, Double) -> (Double, Double)
+toMenuUnits kind aspect (fx, fy) =
+  ((fx - 0.5) * hudViewHeight * aspect / s, (0.5 - fy) * hudViewHeight / s)
+  where s = menuScale kind aspect
+
+-- | A press at these fractions of the window as a place in the HUD's units
+-- (the HUD is never scaled).
+toHudUnits :: Double -> (Double, Double) -> (Double, Double)
+toHudUnits aspect (fx, fy) = ((fx - 0.5) * hudViewHeight * aspect, (0.5 - fy) * hudViewHeight)
+
+-- | The "Reset progress" control of the start page.
+resetRect :: Rect
+resetRect = Rect 0 (-9.2) 8 1.6
+
+-- | The Menu control of the HUD, in the HUD's units (it is not scaled): just
+-- right of the Stage line ('menuGap' from its end), at the top.
+menuControlRect :: Rect
+menuControlRect = Rect
+  (stageBlockWidth / 2 + menuGap + menuControlWidth / 2)
+  (hudViewHeight / 2 - 0.6 - menuControlHeight / 2)
+  menuControlWidth menuControlHeight
+
+-- | The start page's rows (menu units, centre y): the 18 Stages and the cells'
+-- size, the Furthest Stage under them, the title, Streak and Bonus, the hint
+-- line and, above it, the capitals line.
+startCellSize, startCellGap, startLineY, furthestY, titleY, streakLineY, startHintY, startCapsY :: Double
+startCellSize = 0.7
+startCellGap = 0.25
+startLineY = 11.2
+furthestY = 9.8
+titleY = 0
+streakLineY = -7
+startHintY = -12
+startCapsY = -10.8
+
+-- | The Break's message and its hint line.
+breakMessageY, breakHintY :: Double
+breakMessageY = 5
+breakHintY = 3

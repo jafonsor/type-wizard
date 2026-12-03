@@ -14,6 +14,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf8)
 
+import Game.Menu (MenuTyping (..))
 import Game.State
 
 stateSummary :: GameState -> Value
@@ -64,6 +65,10 @@ stateSummary st = object
           , "points" .= k.kaPoints, "signs" .= length k.kaSigns, "end" .= killAnimEnd k ]
       | k <- st.killAnims ]
   , "hitAt" .= st.hitAt
+  , "menu" .= object
+      [ "word" .= fmap (.mtWord) st.menuTyping, "typed" .= fmap (.mtTyped) st.menuTyping
+      , "locked" .= maybe False (.mtLocked) st.menuTyping, "armed" .= st.resetArmed
+      , "request" .= fmap show st.menuRequest, "seq" .= st.menuSeq ]
   , "capsLock" .= st.capsLock
   , "capsHintAt" .= st.capsHintAt
   , "feedback" .= feedbackSummary st

@@ -1,6 +1,6 @@
 -- | Bosses and Breaks (spec sections 3, 4, 6 and 15): the Boss ends each Stage,
 -- is a Mini-boss with a hexagon hull and a 2.4 unit Hit distance, and clearing
--- it opens a Break, ended by Enter, except at Stage 18, which it wins.
+-- it opens a Break, ended by typing the word next, except at Stage 18, which it wins.
 module BossTests (bossTests) where
 
 import Data.Char (isAsciiLower, isAsciiUpper)
@@ -14,6 +14,7 @@ import Game.Save (Save (..), emptySave)
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
+import TestSupport (typeNext)
 import Game.Summary (summaryRows)
 import Game.Words (Words, mkWords)
 import StateTests (handPlaced, typeOut)
@@ -256,14 +257,14 @@ breakRows = TestLabel "breaks" $ TestList
       let st = (quiet cfg []) { stageClock = 1000 }
       (last (ticksFrom cfg 0.5 20 st)).stageStatus @?= Fighting
 
-  , "in the Break keys do nothing, Enter starts the next Stage with its first Enemy at once, and the Stage's clocks start again" ~: do
+  , "in the Break keys that start no word do nothing, typing next starts the next Stage with its first Enemy at once, and the Stage's clocks start again" ~: do
       let opened = tickTo cfg 102 (tickTo cfg 101 (bossGone cfg))
           idle = tickTo cfg 130 opened
       opened.stageStatus @?= InBreak
       mapM_ (\i -> step cfg words' i opened @?= opened) [Key 'a', Key 'Q', Tab]
       idle.stageStatus @?= InBreak
       (idle.stageClock, length idle.enemies) @?= (opened.stageClock, 0)
-      let next = step cfg words' Enter idle
+      let next = typeNext cfg words' idle
       (next.currentStage, next.stageStatus, next.stageClock, next.bossSpawned, next.minisSpawned) @?= (2, Fighting, 0, False, 0)
       let spawned = tickTo cfg 131 next
       (map (.enemyStage) spawned.enemies, map isMini spawned.enemies) @?= ([2], [False])
@@ -273,7 +274,7 @@ breakRows = TestLabel "breaks" $ TestList
           opened = tickTo cfg 102 (tickTo cfg 101 st)
       (opened.focus, opened.graceStart, graceActive opened) @?= (NoFocus, Nothing, False)
       (opened.lives, opened.roundPoints, opened.streak) @?= (2, 7, 5)
-      let next = step cfg words' Enter opened
+      let next = typeNext cfg words' opened
       (next.lives, next.roundPoints, next.streak) @?= (2, 7, 5)
 
   , "words per minute leaves out Breaks: the Round's clock and the Stage's stand still while the field is empty and in the Break" ~: do
@@ -287,7 +288,7 @@ breakRows = TestLabel "breaks" $ TestList
       near "wpm the same however long the Break" 1e-9 (wpm cleared) (wpm long)
       near "wpm as the play alone gives it" 1e-9 (50 / 5 / (cleared.roundTime / 60)) (wpm long)
       -- play goes on from the same clock afterwards
-      let next = tickTo cfg 5001 (step cfg words' Enter long)
+      let next = tickTo cfg 5001 (typeNext cfg words' long)
       (next.roundTime - cleared.roundTime, next.stageClock) @?= (1, 1)
 
   , "a pause holds the second, and Enter wakes a paused Round without ending the Break" ~: do
@@ -301,7 +302,7 @@ breakRows = TestLabel "breaks" $ TestList
 
   , "the Furthest Stage is saved as the next Stage starts, not at the Break" ~: do
       let opened = tickTo cfg 102 (tickTo cfg 101 (bossGone cfg))
-          next = step cfg words' Enter opened
+          next = typeNext cfg words' opened
       progressChanged opened next @?= True
       progressChanged (tickTo cfg 101 (bossGone cfg)) opened @?= False
   ]
@@ -438,11 +439,13 @@ drawRows = TestLabel "drawing" $ TestList
         [sqs] -> let ws = [ w | (_, V2 w _, _) <- sqs ] in (maximum ws > minimum ws, length ws) @?= (True, 5)
         _ -> assertFailure "one hexagon"
 
-  , "the HUD says so in a Break, and not otherwise" ~: do
+  , "the Break's menu is drawn in a Break (the word next), and not otherwise" ~: do
       let opened = tickTo cfg 102 (tickTo cfg 101 (bossGone cfg))
-          hudTexts s = [ map fst cs | Text _ _ _ cs <- (sceneAt 0 s).sceneOverlay ]
-      assertBool "a Break line" (any (T.isInfixOf "Break" . T.pack) (hudTexts opened))
-      assertBool "none in play" (not (any (T.isInfixOf "Break" . T.pack) (hudTexts (bossGone cfg))))
+          hudTexts s = [ map fst cs | n <- (sceneAt 0 s).sceneOverlay, Text _ _ _ cs <- flatten' n ]
+          flatten' (Group _ ns) = concatMap flatten' ns
+          flatten' n = [n]
+      assertBool "next in the Break" ("next" `elem` hudTexts opened)
+      assertBool "none in play" ("next" `notElem` hudTexts (bossGone cfg))
   ]
 
 -- Settings --------------------------------------------------------------------

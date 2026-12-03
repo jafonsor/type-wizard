@@ -144,11 +144,11 @@ progressSave st sv = sv
 
 -- | Did something change that the saved progress holds: a Kill or a Typo (the
 -- Streak), a Stage reached (a Round's start, or the next Stage) or a Round's
--- end (a win)? The page stores 'progressSave' the moment this is true.
+-- end (a win)? Leaving for the start page (the state is Idle again) changes none of it. The page stores 'progressSave' the moment this is true.
 progressChanged :: GameState -> GameState -> Bool
 progressChanged old new =
-  new.kills > old.kills || new.typos > old.typos
-    || new.currentStage /= old.currentStage || new.phase /= old.phase
+  new.phase /= Idle && (new.kills > old.kills || new.typos > old.typos
+    || new.currentStage /= old.currentStage || new.phase /= old.phase)
 
 -- | Counts a correct, or a wrong, Keystroke.
 correct, wrong :: GameState -> GameState

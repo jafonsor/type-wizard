@@ -36,7 +36,7 @@
 -- adds the time past the length to @sinceSpawn@), so each of those spawns waits
 -- as the paced ones did. Once the Boss and every other Enemy are gone
 -- ('stageCleared') the field stays empty for 'breakDelay'; then the Break opens
--- ('openBreak': Focus and the Grace Period end) and Enter starts the next Stage
+-- ('openBreak': Focus and the Grace Period end) and the typed word @next@ starts the next Stage
 -- ('advanceStage'). Killing the Stage 18 Boss wins the Round at once
 -- ("Game.State.Typing"), so there is no Break after Stage 18.
 module Game.State.Stage
@@ -171,7 +171,7 @@ clearField st
 -- | The Break opens: Focus and the Grace Period end (Lives, Points and the
 -- Streak carry over).
 openBreak :: GameState -> GameState
-openBreak st = st { stageStatus = InBreak, focus = NoFocus, graceStart = Nothing, cursor = Nothing }
+openBreak st = st { stageStatus = InBreak, focus = NoFocus, graceStart = Nothing, cursor = Nothing, menuTyping = Nothing }
 
 -- | The Wave time the i-th Mini-boss (from 0) of a Stage comes due at: the i-th
 -- of n spread evenly, at @(i + 1) / (n + 1)@ of the Wave time (spec section 4).
@@ -189,7 +189,7 @@ miniDue st = st.minisSpawned < stageMinisAt cfg stage
     cfg = st.liveSettings
     stage = st.currentStage
 
--- | The next Stage starts (Enter in a Break), with its clock at 0 and its first
+-- | The next Stage starts (the word @next@ in a Break), with its clock at 0 and its first
 -- Enemy due at once. There is none after Stage 18, which ends in a win.
 advanceStage :: GameState -> GameState
 advanceStage st = planExtras st
@@ -201,6 +201,7 @@ advanceStage st = planExtras st
   , minisSpawned = 0
   , bossSpawned = False
   , stageStatus = Fighting
+  , menuTyping = Nothing
   }
 
 -- | The most Extra Enemies one Stage plans, so that a setting asking for

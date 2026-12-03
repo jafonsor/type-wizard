@@ -17,6 +17,7 @@ import Game.Save (emptySave)
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings, stageLettersAt, stagePaceAt, stageSpeedAt)
 import Game.State
+import TestSupport (typeNext)
 import Game.Words (Words, mkWords)
 import StateTests (handPlaced)
 
@@ -151,7 +152,7 @@ spawnRows = TestLabel "spawning" $ TestList
       assertBool "none" (not (any (any (\e -> isMini e && not (isBoss e)) . (.enemies)) (roundOf c 3 0.5 120)))
       let two = cfg { stageMinis = replicate 18 1 }
           late = (quiet two []) { stageClock = 1000, minisSpawned = 1, bossSpawned = True }
-          next = step two miniWords Enter (tickTo two 102 (tickTo two 101 late))
+          next = typeNext two miniWords (tickTo two 102 (tickTo two 101 late))
       (next.currentStage, next.minisSpawned) @?= (2, 0)
 
   , "a Mini-boss spawns with its hull and its top Word wholly outside the slide window (touching its edge counts as outside)" ~:

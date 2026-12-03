@@ -1,5 +1,6 @@
 module SceneTests (sceneTests, lifeMarks) where
 
+import Data.List (partition)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Renderer
@@ -440,9 +441,9 @@ sceneTests = TestLabel "scene" $ TestList
       let st = (scoredRound tinyCfg emptySave { Sv.bolts = 321, Sv.streak = 12 } []) { roundPoints = 8 }
           sc = sceneOf defaultSettings st
           hud = [ (p, a, h, str) | n <- sc.sceneOverlay, Just (p, a, h, str, _) <- [textOf n] ]
-      map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Streak 12"]
+      map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Streak 12", "Menu"]
       case hud of
-        [(V2 x1 y1, a1, h1, _), (V2 x2 y2, a2, h2, _), (V2 x3 y3, a3, _, _), (V2 x4 y4, a4, _, _)] -> do
+        [(V2 x1 y1, a1, h1, _), (V2 x2 y2, a2, h2, _), (V2 x3 y3, a3, _, _), (V2 x4 y4, a4, _, _), _] -> do
           (a1, a2, a3, a4) @?= (AnchorLeft, AnchorLeft, AnchorCentre, AnchorCentre)
           (x1, x2) @?= (-halfW + 0.6, -halfW + 0.6)
           assertBool "top-left, the label above the number" (y1 > y2 && y2 > 0 && y1 < halfH)
@@ -504,9 +505,10 @@ sceneTests = TestLabel "scene" $ TestList
       let w = waveReached defaultSettings 1 -- 35 s, breathers of 4 s: Waves 0-9 / 13-22 / 26-35
       map w [0, 8.9, 9.5, 12.9, 13, 21, 22.5, 25.9, 26, 34.9, 35, 50] @?= [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
 
-  , "the Esc hint is gone, and the HUD names nothing about the menu" ~:
-      assertBool "no text mentions Esc or the menu" (null [ () | n <- (sceneOf defaultSettings (scoredRound tinyCfg emptySave [])).sceneOverlay
-                                                          , Just (_, _, _, str, _) <- [textOf n], any (`isInfixOf'` str) ["Esc", "menu", "Menu"] ])
+  , "the Esc hint is gone: no text mentions Esc or a menu, but the Menu control, which is just \"Menu\"" ~: do
+      let texts = [ str | n <- (sceneOf defaultSettings (scoredRound tinyCfg emptySave [])).sceneOverlay, Just (_, _, _, str, _) <- [textOf n] ]
+      assertBool "no text mentions Esc or the menu" (null [ () | str <- texts, any (`isInfixOf'` str) ["Esc", "menu"] ])
+      length (filter (== "Menu") texts) @?= 1
 
   , "Lives: one 0.5 square per starting Life, centred under the Player, 1.3 below it, all white at full Lives" ~: do
       let st = scoredRound tinyCfg { startingLives = 3 } emptySave []
@@ -532,9 +534,9 @@ sceneTests = TestLabel "scene" $ TestList
       livesCounts (scoredRound tinyCfg { startingLives = 1 } emptySave []) @?= (1, 0)
       livesCounts (scoredRound tinyCfg { startingLives = 10 } emptySave []) @?= (10, 0)
 
-  , "the Lives and the Streak Meter draw in the world with the Player; the overlay has only the Stage segments" ~: do
+  , "the Lives and the Streak Meter draw in the world with the Player; the overlay has only the Stage segments and the Menu control's frame" ~: do
       let sc = sceneOf defaultSettings (scoredRound tinyCfg { startingLives = 3 } emptySave [])
-      length [ () | Square {} <- sc.sceneOverlay ] @?= 3
+      length [ () | Square {} <- sc.sceneOverlay ] @?= 3 + 4
       length (livesWhite' (scoredRound tinyCfg { startingLives = 3 } emptySave [])) @?= 3
 
   , "the Hit flash is the last overlay node, over every HUD node (nothing of the HUD is drawn over it)" ~: do
@@ -560,9 +562,13 @@ sceneTests = TestLabel "scene" $ TestList
                 inView (x0, x1, y0, y1) = x0 >= -hw && x1 <= hw && y0 >= -halfH && y1 <= halfH
                 apart (x0, x1, y0, y1) (a0, a1, b0, b1) = x1 <= a0 + 1e-4 || a1 <= x0 + 1e-4 || y1 <= b0 + 1e-4 || b1 <= y0 + 1e-4
             assertBool ("everything in view at asp " <> show asp) (all (inView . snd) items)
-            assertBool ("clear of the Menu control at asp " <> show asp <> " with " <> show pts <> " Points") (all (apart menu . snd) items)
+            -- the control's own nodes (its frame and its word) are the ones inside its place
+            let inside (x0, x1, y0, y1) = let (m0, m1, n0, n1) = menu in x0 >= m0 - 1e-4 && x1 <= m1 + 1e-4 && y0 >= n0 && y1 <= n1
+                (control, others) = partition (inside . snd) items
+            length control @?= 5
+            assertBool ("clear of the Menu control at asp " <> show asp <> " with " <> show pts <> " Points") (all (apart menu . snd) others)
             sequence_ [ assertBool ("apart at asp " <> show asp <> ": " <> la <> " and " <> lb) (apart ra rb)
-                      | (i, (la, ra)) <- zip [0 :: Int ..] items, (j, (lb, rb)) <- zip [0 ..] items, i < j ]
+                      | (i, (la, ra)) <- zip [0 :: Int ..] others, (j, (lb, rb)) <- zip [0 ..] others, i < j ]
         | asp <- [0.5, 0.7, 1, 16 / 9, 2.4, 3.5 :: Float]
         , (pts, stg) <- [(0 :: Int, 1 :: Int), (8, 7), (99, 18), (1234567, 18)] ]
 

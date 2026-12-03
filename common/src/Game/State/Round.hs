@@ -16,6 +16,7 @@
 -- from a Running to Over transition.
 module Game.State.Round
   ( startRound
+  , leaveToStart
   , endRound
   , winRound
   , roundEnded
@@ -47,10 +48,33 @@ startRound settings seed carried st = initialState
   , animRng = Rng (mkSMGen (seed `xor` 0x9e3779b97f4a7c15))
   , viewAspect = st.viewAspect
   , capsLock = st.capsLock
+  , savedProgress = carried
+  , settingsWord = st.settingsWord
+  , menuSeq = st.menuSeq
   , camera = restingCamera settings.cameraTimeConstant (Vec2 0 0)
   }
   where
     startLives = max 1 settings.startingLives
+
+-- | Leaves for the start page (Escape, the Menu control, "Back to start"): the
+-- Round is dropped as it stands, with nothing saved or banked (the Streak and
+-- Bonus were saved at each Kill or Typo). What belongs to the window and the
+-- page carries over, as at 'startRound'; the Streak too, so nothing reads a
+-- cleared one.
+leaveToStart :: GameState -> GameState
+leaveToStart st = initialState
+  { liveSettings = st.liveSettings
+  , streak = st.streak
+  , panelOpen = st.panelOpen
+  , lastTime = st.lastTime
+  , viewAspect = st.viewAspect
+  , capsLock = st.capsLock
+  , windowFocused = st.windowFocused
+  , savedProgress = st.savedProgress
+  , settingsWord = st.settingsWord
+  , menuSeq = st.menuSeq
+  , camera = restingCamera st.liveSettings.cameraTimeConstant (Vec2 0 0)
+  }
 
 -- | Lives are 0: Over. Focus and Lock drop, the Enemies are discarded with no
 -- Points, and the result is kept. The Round's Points end with the Round: nothing

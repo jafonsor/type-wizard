@@ -12,6 +12,7 @@ import Test.HUnit
 import Game.Save (emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
+import TestSupport (typeNext)
 import StateTests (testWords)
 
 -- | Stage 11 alone, 40 s of it (Waves of 32/3 s), at 60 words a minute and
@@ -37,7 +38,7 @@ rounds c = go (start c) (0 :: Int)
   where
     go st i = let s = step c testWords (Tick (100 + 0.1 * fromIntegral i)) st
                   emptied = s { enemies = [] }
-              in s : go (if s.stageStatus == InBreak then step c testWords Enter emptied else emptied) (i + 1)
+              in s : go (if s.stageStatus == InBreak then typeNext c testWords emptied else emptied) (i + 1)
 
 -- | The part of 'rounds' in the first Stage.
 clearing :: Settings -> [GameState]
@@ -91,7 +92,7 @@ planRows = TestLabel "plan" $ TestList
       assertBool "rising" (lettersIn 18 > 5 * lettersIn 11)
 
   , "the next Stage plans its own when it starts" ~: do
-      let over c = step c' testWords Enter (step c' testWords (Tick 102) (step c' testWords (Tick 100.5) ((start c) { enemies = [], stageClock = 1000, bossSpawned = True })))
+      let over c = typeNext c' testWords (step c' testWords (Tick 102) (step c' testWords (Tick 100.5) ((start c) { enemies = [], stageClock = 1000, bossSpawned = True })))
             where c' = c { maxTickDt = 60 } -- Stage 11's Boss is gone: the Break opens a second later, Enter starts Stage 12
           none = cfg { stageExtraLetters = replicate 11 50 <> [0] <> replicate 6 50 }
       (over cfg).currentStage @?= 12

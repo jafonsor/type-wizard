@@ -11,9 +11,9 @@
 -- last segment, in a hexagon that lights when the Boss has spawned. Bottom-centre "Streak N", and above it, in red, the capitals line ("CAPS LOCK IS ON" or "HOLD SHIFT FOR CAPITALS", 'capsLineAt'; the Charge, when it comes, goes under it). The Lives and the Streak Meter are
 -- drawn with the field ("Game.Scene.World").
 --
--- The DOM Menu control sits just right of the Stage's line ('menuGap' from its
--- end; the page's CSS takes the number from "Game.Layout"), so nothing else is
--- drawn there. The Points keep to the left of the Stage's line: when a large
+-- The Menu control is drawn just right of the Stage's line ('menuGap' from its
+-- end, "Game.Scene.Menu"), so nothing else is drawn there; in a Break the Break's
+-- menu is drawn too. The Points keep to the left of the Stage's line: when a large
 -- number would run into it, it is drawn at the HUD's text height instead (a
 -- number of up to 7 digits fits even the narrowest window, 1 to 2).
 module Game.Scene.Hud
@@ -24,6 +24,7 @@ import Renderer
 
 import Game.Layout
 import Game.Scene.Hull (hexagonMark)
+import Game.Scene.Menu (breakNodes, menuControlNodes)
 import Game.Scene.Paint
 import Game.Settings (Settings (..), stageMinisAt)
 import Game.State (GameState (..), KillAnim (..), Phase (..), StageStatus (..), capsLineAt, signEnd, waveReached)
@@ -42,9 +43,8 @@ hudNodes cfg frame st =
      | i <- [0 .. minis - 1] ]
   <> [ hexagonMark (V2 hexX (top - h - sg / 2 - 0.1)) hexSize (if st.bossSpawned then stageCol else trackColour) ]
   <> [ line AnchorCentre 0 (negate halfH + m + h / 2) h ("Streak " <> show st.streak) ]
-  <> [ line AnchorCentre 0 y h msg
-     | st.stageStatus == InBreak
-     , (y, msg) <- [ (3.6, "Stage " <> show st.currentStage <> " cleared"), (2.4, "Break: press Enter for Stage " <> show (st.currentStage + 1)) ] ]
+  <> menuControlNodes cfg
+  <> (if st.stageStatus == InBreak && st.phase == Running then breakNodes cfg frame st else [])
   <> [ Text (Transform (V2 0 (negate halfH + m + h / 2 + realToFrac capitalsLineGap)) 0 (V2 1 1)) AnchorCentre h [ (ch, red) | ch <- msg ]
      | Just msg <- [capsLineAt st frame.time] ]
   where

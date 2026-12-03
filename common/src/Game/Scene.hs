@@ -10,7 +10,7 @@
 -- @Frame.time@ (spec section 9, "Game.Camera"), at the world height of the
 -- settings given (the page gives the state's @liveSettings@, so colours and the
 -- view height change at once). The overlay holds the HUD, which the Camera does not move
--- and which is 'hudViewHeight' high whatever the world's height,
+-- (on the start page the menu in its place, "Game.Scene.Menu") and which is 'hudViewHeight' high whatever the world's height,
 -- and after it, last (on top), the red Hit overlay (only while its alpha is
 -- above 0).
 module Game.Scene
@@ -18,22 +18,24 @@ module Game.Scene
   , shotColour
   , stageColour
   , hexColour
+  , goldColour
   ) where
 
 import Renderer
 
 import Game.Layout (hudViewHeight)
 import Game.Scene.Hud (hudNodes)
+import Game.Scene.Menu (goldColour, startNodes)
 import Game.Scene.Paint
 import Game.Scene.World (worldNodes)
 import Game.Settings (Settings (..))
-import Game.State (GameState (..), cameraCentreAt, hitFlashAt)
+import Game.State (GameState (..), Phase (..), cameraCentreAt, hitFlashAt)
 
 buildScene :: Settings -> Frame -> GameState -> Scene
 buildScene cfg frame st = Scene
   { sceneCamera = Camera centre worldH (realToFrac hudViewHeight)
   , sceneWorld = worldNodes cfg frame centre worldH st
-  , sceneOverlay = hudNodes cfg frame st <> hitFlashNodes frame st
+  , sceneOverlay = (if st.phase == Idle then startNodes cfg frame st else hudNodes cfg frame st) <> hitFlashNodes frame st
   }
   where
     worldH = realToFrac cfg.worldHeight

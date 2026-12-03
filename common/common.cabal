@@ -188,6 +188,7 @@ library
                       Game.Build
                       Game.Debug
                       Game.Layout
+                      Game.Menu
                       Game.Save
                       Game.Scene
                       Game.Settings
@@ -205,6 +206,7 @@ library
                       Game.Meter
                       Game.Scene.Hud
                       Game.Scene.Hull
+                      Game.Scene.Menu
                       Game.Scene.Paint
                       Game.Scene.World
                       Game.Settings.DefaultsFile
@@ -212,6 +214,7 @@ library
                       Game.Settings.Record
                       Game.State.Core
                       Game.State.Hits
+                      Game.State.Menus
                       Game.State.Round
                       Game.State.Score
                       Game.State.Spawn
@@ -253,10 +256,12 @@ test-suite common-test
                       FurthestTests
                       HitTests
                       LiveSettingsTests
+                      MenuTests
                       MiniBossTests
                       SaveTests
                       SceneTests
                       StageTests
+                      TestSupport
                       ScoringTests
                       StateTests
                       TypingTests

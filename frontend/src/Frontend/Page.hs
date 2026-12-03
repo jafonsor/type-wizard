@@ -1,8 +1,10 @@
 {-# LANGUAGE CPP #-}
 
--- | The pages and the switch between them: Start and Game, and in the local
--- build (cabal flag @local-settings@, ADR 0007) Settings, which is also a panel
--- over the Game page. The current page is a
+-- | The pages and the switch between them: Game, and in the local build (cabal
+-- flag @local-settings@, ADR 0007) Settings, which is also a panel over the
+-- Game page. The Game page is the canvas: the start page, the Round and its
+-- menus are all drawn on it ("Frontend.Game"); Settings is an ordinary web
+-- page. The current page is a
 -- 'Dynamic' held above the switch; there is no URL routing and no
 -- @routeLink@ (spec section 8). Above the switch also sit the two pieces of
 -- state that outlive a page: the 'Settings' record and the 'Save' (spec
@@ -16,7 +18,6 @@ module Frontend.Page
 import Control.Monad.Fix (MonadFix)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Data.Text qualified as T
 import Language.Javascript.JSaddle (liftJSM)
 import Reflex.Dom.Core
 
@@ -25,14 +26,12 @@ import Frontend.Game (GameOut (..), gameCanvas)
 import Frontend.Settings (settingsPage, settingsPanel)
 #endif
 import Frontend.Storage (loadSave, loadSettings, storeSave, storeSettings)
-import Frontend.Words (allWords, gameWords)
+import Frontend.Words (gameWords)
 import Game.Save (Save (..), SaveSlot (..), editSlot, emptySlot, resetSlot, slotFromLoad)
 import Game.Settings qualified as S
-import Game.Summary (furthestRow)
 
 data Page
-  = Start
-  | Game
+  = Game
 #if defined(LOCAL_SETTINGS)
   | Settings
 #endif
@@ -57,7 +56,7 @@ pageSwitch
   :: (DomBuilder t m, PostBuild t m, MonadHold t m, MonadFix m, Prerender t m)
   => m ()
 pageSwitch = mdo
-  page <- holdDyn Start requested
+  page <- holdDyn Game requested
   out <- dyn (pageWidget settings save locked <$> page)
   requested <- switchHold never (pageRequest <$> out)
   settingsEdits <- switchHold never (settingsEdit <$> out)
@@ -74,51 +73,42 @@ pageSwitch = mdo
     performEvent_ (liftJSM . storeSave <$> updated slot)
 
 pageWidget
-  :: (DomBuilder t m, PostBuild t m, MonadHold t m, MonadFix m, Prerender t m)
+  :: ( DomBuilder t m, PostBuild t m, Prerender t m
+#if defined(LOCAL_SETTINGS)
+     , MonadHold t m, MonadFix m
+#endif
+     )
   => Dynamic t S.Settings -> Dynamic t Save -> Dynamic t Bool -> Page -> m (PageOut t)
 pageWidget settings save locked = \case
-  Start -> sectionWith (lockedAttr <$> locked) "start" "Start" do
-    el "p" $ text $ "Words: " <> T.pack (show (length allWords))
-    stat "streak" "Streak" (.streak)
-    stat "bonus" "Bonus" (.bonus)
-    furthestLine
-    play <- button "Play"
-    toSettings <- settingsButton
-    progress <- resetProgress
-    pure (pageOnly (leftmost [Game <$ play, toSettings])) { saveEdit = progress }
-  Game -> section "game" "Game" do
-    menu <- button "Menu"
+  Game -> sectionWith (lockedAttr <$> locked) "game" "Game" do
     (panelOpen, edits) <- gamePanel settings
-    out <- gameCanvas gameWords settings save panelOpen
+    out <- gameCanvas gameWords settings save panelOpen hasSettingsPage
     -- The Round's Points end with it: nothing is banked. The Streak and Bonus
     -- are saved per Kill or Typo, and stored by the persistence above.
-    pure (pageOnly (Start <$ leftmost [menu, goLeave out]))
+    pure (pageOnly (settingsPage' out))
       { settingsEdit = edits
-      , saveEdit = editSlot <$> goSave out }
+      , saveEdit = leftmost [editSlot <$> goSave out, resetSlot <$ goReset out] }
 #if defined(LOCAL_SETTINGS)
   Settings -> section "settings" "Settings" do
     back <- button "Back"
     edits <- settingsPage settings
-    pure (pageOnly (Start <$ back)) { settingsEdit = edits }
+    pure (pageOnly (Game <$ back)) { settingsEdit = edits }
 #endif
   where
-    -- The Furthest Stage, or the win once any Round was won; nothing before
-    -- the first Round.
-    furthestLine = dyn_ $ ffor (furthestRow <$> save) \case
-      Nothing -> blank
-      Just (key, label, shown) -> elAttr "p" ("data-stat" =: key) (text (label <> ": " <> shown))
-    stat key label get =
-      elAttr "p" ("data-stat" =: key) do
-        text (label <> ": ")
-        dynText (T.pack . show . get <$> save)
-
--- | The Start page's button to the Settings page, which only the local build
--- has.
-settingsButton :: DomBuilder t m => m (Event t Page)
+    -- the word @settings@ of the start page goes to the Settings page, which
+    -- only the local build has
 #if defined(LOCAL_SETTINGS)
-settingsButton = fmap (Settings <$) (button "Settings")
+    settingsPage' out = Settings <$ goSettings out
 #else
-settingsButton = pure never
+    settingsPage' _ = never
+#endif
+
+-- | Does the start page offer the word @settings@: the local build only.
+hasSettingsPage :: Bool
+#if defined(LOCAL_SETTINGS)
+hasSettingsPage = True
+#else
+hasSettingsPage = False
 #endif
 
 -- | The Game page's button to the settings panel and the panel, which only the
@@ -135,12 +125,14 @@ gamePanel
 gamePanel _ = pure (constDyn False, never)
 #endif
 
+#if defined(LOCAL_SETTINGS)
 -- | A page: a wrapper tagged with @data-page@ and a title.
 section :: DomBuilder t m => Text -> Text -> m a -> m a
 section key title body =
   elAttr "section" ("data-page" =: key) do
     el "h1" $ text title
     body
+#endif
 
 -- | A page whose wrapper also carries these attributes, which change.
 sectionWith
@@ -151,26 +143,9 @@ sectionWith extra key title body =
     el "h1" $ text title
     body
 
--- | @data-save-locked@ on the Start page while the stored progress came from
+-- | @data-save-locked@ on the Game page while the stored progress came from
 -- a newer build and is left alone (no text: what to tell the player is the
 -- owner's to decide).
 lockedAttr :: Bool -> Map.Map Text Text
 lockedAttr True = Map.singleton "data-save-locked" ""
 lockedAttr False = Map.empty
-
--- | "Reset progress", on the Start page of every build: it needs a second
--- click, "Really reset?", and then clears all the saved progress. The settings
--- are left alone. It is also the one thing that overwrites a record from a
--- newer build ('resetSlot').
-resetProgress
-  :: (DomBuilder t m, MonadHold t m, MonadFix m, PostBuild t m)
-  => m (Event t (SaveSlot -> SaveSlot))
-resetProgress = elClass "div" "reset-progress" do
-  rec armed <- holdDyn False (leftmost [True <$ arm, False <$ confirm])
-      (b, _) <- el' "button" $ dynText (label <$> armed)
-      let click = domEvent Click b
-          arm = gate (not <$> current armed) click
-          confirm = gate (current armed) click
-  pure (resetSlot <$ confirm)
-  where
-    label a = if a then "Really reset?" else "Reset progress"

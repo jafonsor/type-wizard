@@ -9,6 +9,7 @@ import Test.HUnit
 import Game.Save (emptySave)
 import Game.Settings (Settings (..), defaultSettings, stageLettersAt)
 import Game.State
+import TestSupport (typeNext)
 import Game.Words (Words, mkWords)
 
 -- | Words that start with each of the letters, one for each ending.
@@ -91,9 +92,9 @@ stateTests = TestLabel "state" $ TestList
 
 startTests :: Test
 startTests = TestLabel "start" $ TestList
-  [ "before Start the state is Idle and Ticks do nothing" ~: do
+  [ "before Start the state is Idle and a Tick only moves its clock" ~: do
       initialState.phase @?= Idle
-      step tinyCfg testWords (Tick 5) initialState @?= initialState
+      step tinyCfg testWords (Tick 5) initialState @?= initialState { lastTime = Just 5 }
 
   , "Start runs the Round: first Stage, empty field, counters 0, Player at the origin" ~: do
       let st = step tinyCfg { startingStage = 3 } testWords (Start 42 emptySave) initialState
@@ -525,7 +526,7 @@ typeOut cfg ws st = case sortOn (\e -> (distanceKey st e, e.enemyId)) st.enemies
 -- typed out ('typeOut'), and a Break that has opened is ended with Enter.
 clearAndContinue :: Settings -> Words -> GameState -> GameState
 clearAndContinue cfg ws st = case cleared.stageStatus of
-  InBreak -> step cfg ws Enter cleared
+  InBreak -> typeNext cfg ws cleared
   _ -> cleared
   where cleared = typeOut cfg ws st
 
@@ -738,7 +739,7 @@ checkRound seed = go (0 :: Int) (step cfg ws (Start seed emptySave) initialState
                 e : _ | i `mod` 6 == 5 -> killClosest cfg ws (T.head e.enemyWord) ticked
                 _ -> ticked
               held = [ b | not (screenHolds killed), b <- breach "three Words of a letter, or equal Words" ]
-              next = if killed.stageStatus == InBreak then step cfg ws Enter killed else killed
+              next = if killed.stageStatus == InBreak then typeNext cfg ws killed else killed
           in go (i + 1) next (bad <> bad' <> held) tally'
 
 -- | Six Enemies fill the letters a, b and c.
@@ -955,7 +956,7 @@ climbWith ws seed = go 0 (step climbCfg ws (Start seed emptySave) initialState)
               new = [ (i, e.enemyWord, e.enemyStage, e.enemyPos.vx, e.enemyPos.vy)
                     | e <- drop (length st.enemies) ticked.enemies ]
               next = case ticked.stageStatus of
-                InBreak -> step climbCfg ws Enter ticked
+                InBreak -> typeNext climbCfg ws ticked
                 _ | i `mod` 20 == 19 -> killAll ticked
                   | otherwise -> ticked
               (later, end) = go (i + 1) next

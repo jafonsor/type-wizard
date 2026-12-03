@@ -11,18 +11,17 @@ button { font: inherit; margin-right: 0.5rem; }
 .changes li button { margin-left: 0.5rem; }
 .copy-defaults { margin-bottom: 1rem; }
 .copy-defaults textarea { width: 100%; font: 0.8rem ui-monospace, monospace; }
-/* "Reset progress", set apart from the Start page's other buttons. */
-.reset-progress { margin-top: 2rem; }
 
-/* The game page: the canvas fills the window; the page's controls sit over it. */
+/* The game page: the canvas fills the window; the page's controls sit over it. The start page,
+   the Break and the Menu control are drawn on the canvas, not here. */
 .game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; background: #0e1117; }
-/* The Menu control sits top-centre, just right of the Stage line the canvas draws there
-   (Game.Layout: the line is `stageBlockWidth` wide, centred, and the control starts
-   `menuGap` after it, 2 + 0.6 HUD units). A HUD unit is 1/26 of the window's height
-   (`hudViewHeight`), so the control is sized in them too and the HUD never runs under
-   it. The buttons stack, the Settings button of the local build under Menu; in a narrow
-   window the text shrinks (at most 5% of the width) so that Settings fits the screen. */
-section[data-page="game"] { --hud-unit: calc(100vh / 26); position: fixed; top: calc(0.6 * var(--hud-unit)); left: calc(50% + 2.6 * var(--hud-unit)); z-index: 1; color: #e6e6e6; display: flex; flex-direction: column; align-items: flex-start; gap: calc(0.3 * var(--hud-unit)); pointer-events: none; }
+/* The Settings button of the local build sits just under the Menu control the canvas draws
+   top-centre, right of the Stage line (Game.Layout: the line is `stageBlockWidth` wide, centred,
+   the control starts `menuGap` after it, 2 + 0.6 HUD units, and is `menuControlHeight` tall:
+   1.4). A HUD unit is 1/26 of the window's height (`hudViewHeight`), so the button is sized in
+   them too and the HUD never runs under it; in a narrow window the text shrinks (at most 5% of
+   the width) so that it fits the screen. */
+section[data-page="game"] { --hud-unit: calc(100vh / 26); position: fixed; top: calc(2.3 * var(--hud-unit)); left: calc(50% + 2.6 * var(--hud-unit)); z-index: 1; color: #e6e6e6; display: flex; flex-direction: column; align-items: flex-start; gap: calc(0.3 * var(--hud-unit)); pointer-events: none; }
 @supports (height: 100dvh) { section[data-page="game"] { --hud-unit: calc(100dvh / 26); } }
 section[data-page="game"] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 /* The canvas is positioned, so the controls must be too to paint above it. */

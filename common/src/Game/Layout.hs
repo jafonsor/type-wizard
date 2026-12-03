@@ -60,6 +60,8 @@ module Game.Layout
   , hudBigTextHeight
   , stageBlockWidth
   , menuGap
+  , menuControlWidth
+  , menuControlHeight
   , waveSegmentSize
   , waveSegmentGap
   , lifeSize
@@ -291,6 +293,12 @@ hudBigTextHeight = 2
 stageBlockWidth, menuGap :: Double
 stageBlockWidth = 8 * glyphAdvance * hudTextHeight
 menuGap = 0.6
+
+-- | The Menu control of the HUD, drawn on the canvas: a framed "Menu" this
+-- wide and tall, 'menuGap' right of the Stage's line, at the top.
+menuControlWidth, menuControlHeight :: Double
+menuControlWidth = 3.5
+menuControlHeight = 1.4
 
 -- | The Stage progress under the Stage's line: one segment per Wave, each of
 -- this width and 0.25 tall, this far apart; together they are as wide as the

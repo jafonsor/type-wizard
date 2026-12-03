@@ -14,8 +14,14 @@
 --   @Start@ carries the aspect over). A key pressed after a frame is applied
 --   after that frame's @Aspect@ and @Tick@, so 'step' judges which Words are
 --   Visible by the aspect and the Camera centre of the last frame drawn;
--- * entering the page fires @Start seed save@ with a clock-derived seed and
---   the app's current 'Save' (the carried-in Streak);
+-- * the page opens on the start page, a menu drawn on the canvas (the state is
+--   'Idle'; the page tells it the app's 'Save' and whether the build has a
+--   Settings page, and again at each change of the Save). Typing the word
+--   @play@ (or pressing it) makes the state ask for a Round ('S.menuRequest'),
+--   and the page then fires @Start seed save@ with a clock-derived seed and
+--   the app's current 'Save' (the carried-in Streak), a moment later (one
+--   propagation after the request, so the state's own update does not feed
+--   back into its inputs). "Play again" does the same;
 -- * the key shim (@static/src/js/keys.js@) listens to @keydown@ on @window@
 --   while this canvas is attached and fires one @Key c@ (as typed, case
 --   included), @CapsLock@ or @Tab@ per Keystroke through @newTriggerEvent@ (Tab's default is prevented in JS);
@@ -35,7 +41,13 @@
 -- Summary (a DOM panel over the frozen canvas). The Round's Points end with the
 -- Round: nothing is saved at its end (the Streak and Bonus were saved per Kill
 -- or Typo). "Play again" and Enter (Over only) re-fire @Start@ with a fresh
--- seed and the current 'Save'; "Back to start" and Escape leave ('goLeave').
+-- seed and the current 'Save'; "Back to start" sends @Leave@ and Escape is the
+-- state's own @Escape@: both bring the start page back on the same canvas.
+--
+-- /Menus./ The start page and the Break are drawn on the canvas and moved
+-- through by typing or by pressing a word ("Game.Menu", "Game.State.Menus");
+-- the page only carries what they ask for out: the Settings page (@goSettings@)
+-- and the reset of the saved progress (@goReset@).
 --
 -- /Blur./ The key shim reports window @blur@, @focus@ and any pointer press
 -- as inputs; 'step' keeps the pause (see "Game.State"), and a DOM overlay
@@ -64,11 +76,13 @@ import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Word (Word64)
+import Text.Read (readMaybe)
 import Language.Javascript.JSaddle (JSM, function, jsg, liftJSM, toJSVal, valToNumber, valToText, (!), (#), (<#))
 import Reflex.Dom.Core
 
 import Frontend.Bench (runBench)
 import Game.Debug (stateSummaryText)
+import Game.Menu (MenuAction (..))
 import Game.Save (Save)
 import Game.Scene (buildScene)
 import Game.Settings (Settings)
@@ -79,10 +93,12 @@ import Game.Words (Words)
 import Renderer
 
 -- | What the page hands out: edits of the app's 'Save' (the Streak after a
--- Kill or Typo) and a request to leave to Start (Escape, "Back to start").
+-- Kill or Typo), and the requests of the start page that are not the canvas's
+-- own: open the Settings page (local build) and reset the saved progress.
 data GameOut t = GameOut
   { goSave :: Event t (Save -> Save)
-  , goLeave :: Event t ()
+  , goSettings :: Event t ()
+  , goReset :: Event t ()
   }
 
 -- | A choice on the Round Summary.
@@ -91,22 +107,24 @@ data Choice = PlayAgain | BackToStart
 
 -- | The canvas, filling the window behind the page's controls, with the game
 -- on it. If the renderer cannot start (no WebGL), the page shows the reason
--- in place of a blank canvas. The last argument says whether the settings panel
--- is open.
+-- in place of a blank canvas. The two last arguments say whether the settings
+-- panel is open and whether the build has a Settings page (the start page then
+-- offers the word @settings@).
 gameCanvas
   :: (DomBuilder t m, Prerender t m)
-  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> m (GameOut t)
-gameCanvas ws settings save panelShown = do
-  out <- gameCanvas' ws settings save panelShown
+  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> Bool -> m (GameOut t)
+gameCanvas ws settings save panelShown hasSettings = do
+  out <- gameCanvas' ws settings save panelShown hasSettings
   pure GameOut
     { goSave = switchDyn (goSave <$> out)
-    , goLeave = switchDyn (goLeave <$> out)
+    , goSettings = switchDyn (goSettings <$> out)
+    , goReset = switchDyn (goReset <$> out)
     }
 
 gameCanvas'
   :: (DomBuilder t m, Prerender t m)
-  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> m (Dynamic t (GameOut t))
-gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never)) $ mdo
+  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> Bool -> m (Dynamic t (GameOut t))
+gameCanvas' ws settings save panelShown hasSettings = prerender (pure (GameOut never never never)) $ mdo
   (canvas, _) <- elAttr' "canvas" ("class" =: "game-canvas") blank
   pb <- getPostBuild
   (tickE, fireTick) <- newTriggerEvent
@@ -119,9 +137,16 @@ gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never))
   -- Inputs of one batch are merged, never dropped: Start, Aspect and Tick
   -- are different events and may fire together. They apply in this order, so
   -- a Tick that spawns has the aspect of its frame.
-  seedE <- performEvent (liftJSM clockSeed <$ leftmost [pb, playAgain])
+  seedE <- performEvent (liftJSM clockSeed <$ leftmost [playAgain, playAsked])
+  -- The Save changes because of the state (a Kill saves the Streak), so the
+  -- state hears of a change a propagation later, as it hears of a request for
+  -- a Round: the same propagation would be a causality loop.
+  savedLater <- delay 0 (updated save)
   let inputs = mergeWith (<>)
         [ pure <$> attachWith (\sv sd -> S.Start sd sv) (current save) seedE
+        , pure (S.SettingsWord hasSettings) <$ pb
+        , pure . S.Saved <$> leftmost [tag (current save) pb, savedLater]
+        , pure S.Leave <$ backToStart
         , pure . S.Aspect <$> aspectE
         , pure . S.Tick <$> tickE
         , pure . keyInput <$> keyE
@@ -131,11 +156,18 @@ gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never))
     (attachWith (,) (current settings) inputs)
 
   -- Enter plays again, but only while the Round Summary shows. With the
-  -- settings panel open, neither Enter nor Escape does anything.
+  -- settings panel open, Enter does nothing (nor does Escape: 'step' knows).
   let isOver = (\st -> st.phase == Over) <$> current gameState
       closed = not <$> current panelShown
       enterPlay = () <$ gate ((&&) <$> isOver <*> closed) (ffilter (== "Enter") keyE)
-      escapeE = () <$ gate closed (ffilter (== "Escape") keyE)
+
+  -- What the menus ask for: each request of the state, once (its count rises).
+  let asked = attachWithMaybe
+        (\old new -> if new.menuSeq /= old.menuSeq then new.menuRequest else Nothing)
+        (current gameState) (updated gameState)
+  -- The Round starts a propagation later: the state's own update must not feed
+  -- the inputs that make it.
+  playAsked <- delay 0 (() <$ ffilter (== Play) asked)
 
   -- The Round Summary (Phase Over) and the Paused overlay (blur).
   overDyn <- holdUniqDyn (S.roundResult <$> gameState)
@@ -182,14 +214,25 @@ gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never))
   dyn_ $ ffor failure \case
     Nothing -> blank
     Just err -> elAttr "p" ("class" =: "game-error" <> "data-error" =: "renderer") (text err)
-  pure GameOut { goSave = progress, goLeave = leftmost [backToStart, escapeE] }
+  pure GameOut
+    { goSave = progress
+    , goSettings = () <$ ffilter (== OpenSettings) asked
+    , goReset = () <$ ffilter (== ResetProgress) asked
+    }
 
 -- | What the key shim sends: @"Tab"@, one letter as typed (a-z or A-Z),
 -- @"CapsOn"@ or @"CapsOff"@ (when the Caps Lock state changes), @"Blur"@,
--- @"Focus"@, @"Click"@, @"Enter"@ (which ends a Break, as 'S.Enter'), @"Escape"@ or
+-- @"Focus"@, @"Click"@ (or @"Click:fx:fy"@, a press at those fractions of the
+-- canvas, from its left and from its top: 'S.Press'), @"Enter"@ (which does nothing
+-- on a menu, as 'S.Enter'), @"Escape"@ or
 -- @"Other"@ (a key that is no Keystroke, Shift alone and dead keys among them).
 keyInput :: Text -> S.Input
+keyInput t
+  | Just rest <- T.stripPrefix "Click:" t
+  , [fx, fy] <- T.splitOn ":" rest
+  , Just x <- readMaybe (T.unpack fx), Just y <- readMaybe (T.unpack fy) = S.Press x y
 keyInput t = case T.unpack t of
+  "Escape" -> S.Escape
   "Tab" -> S.Tab
   "Blur" -> S.Blur
   "Focus" -> S.Focus

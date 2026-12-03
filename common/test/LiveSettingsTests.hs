@@ -18,6 +18,7 @@ import Game.Scene
 import Game.Settings (Field (..), Group (..), Settings (..), defaultSettings, fields, fieldsIn, setColour, setNumber, stageKey)
 import Game.Settings qualified as S
 import Game.State
+import TestSupport (typeNext)
 import Game.Words (Words, mkWords)
 import SceneTests (lifeMarks)
 import ScoringTests (scoredRound)
@@ -503,7 +504,7 @@ spawnRows = TestLabel "from the next spawn" $ TestList
           held = ticksAt short (every 13 16) st
           cleared = tickAt short 16.5 held { enemies = [] }
           opened = ticksAt short [17, 17.5] cleared
-          entered = step short allStages Enter opened
+          entered = typeNext short allStages opened
           next = tickAt short 18 entered
       (st.currentStage, held.currentStage, held.bossSpawned) @?= (1, 1, True)
       assertBool "Enemies of Stage 1 stay while they live" (not (null held.enemies))

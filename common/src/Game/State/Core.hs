@@ -43,7 +43,9 @@ import Game.Enemy (Enemy (..), Vec2 (..), shownWords)
 import Game.Heading (HeadingAnim, restingHeading)
 import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
 import Game.Layout (defaultAspect)
+import Game.Menu (MenuAction, MenuTyping)
 import Game.Meter (MeterAnim)
+import Game.Save (Save, emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.Words (Bag, Words, drawWord, fullBag)
 
@@ -165,6 +167,21 @@ data GameState = GameState
     -- ^ the generator for the Plus Signs' random places, derived from the
     -- Round's seed; separate from 'rng' so animations never change the Words
     -- or spawn angles of a seed
+  , savedProgress :: Save
+    -- ^ the saved progress as the page last told it ('Game.State.Saved'): what
+    -- the start page shows. It carries over a @Start@ and leaving to the start page
+  , settingsWord :: Bool
+    -- ^ the start page offers the word @settings@ (the local build only)
+  , menuTyping :: Maybe MenuTyping
+    -- ^ the word being typed in the menu on show (the start page, the Break):
+    -- never a Keystroke, so no counter reads it ("Game.Menu")
+  , resetArmed :: Bool -- ^ "Reset progress" was clicked once and waits for its second click
+  , menuRequest :: Maybe MenuAction
+    -- ^ what the latest completed word of the start page or click on "Reset
+    -- progress" asks the page for (start a Round, open Settings, reset)
+  , menuSeq :: Int
+    -- ^ counts the requests, so the page sees each one, a repeated one too; it
+    -- never goes back (it carries over a @Start@ and leaving to the start page)
   }
   deriving stock (Eq, Show)
 
@@ -234,6 +251,12 @@ initialState = GameState
   , hitAt = Nothing
   , meterAnim = Nothing
   , animRng = Rng (mkSMGen 0)
+  , savedProgress = emptySave
+  , settingsWord = False
+  , menuTyping = Nothing
+  , resetArmed = False
+  , menuRequest = Nothing
+  , menuSeq = 0
   }
 
 -- | The Enemy being typed, if any.

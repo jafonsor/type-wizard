@@ -59,11 +59,20 @@
 --
 -- /Breaks./ With the Boss and every other Enemy gone the field is empty for
 -- 'breakDelay' (@stageStatus@ is @Cleared@), keys ignored; then the Break opens
--- (@InBreak@: Focus and the Grace Period end) and 'Enter' starts the next Stage
--- (ticket 16 brings the typed word @next@ in its place). In both the Round's
+-- (@InBreak@: Focus and the Grace Period end), a menu on which typing the word
+-- @next@ (or a press on it) starts the next Stage ("Game.State.Menus"). In both the Round's
 -- and the Stage's clocks stand still, so words per minute leaves them out; the
 -- animation records still run, and a pause holds the second as it holds the
 -- rest. Killing the Stage 18 Boss wins the Round at once instead.
+--
+-- /Menus./ The start page ('Idle') and the Break are menus ("Game.Menu"): a
+-- 'Key' there types a word of the menu, never a Keystroke, 'Tab' drops a
+-- half-typed word, 'Enter' does nothing and a 'Press' on a word does what
+-- typing it does. 'Escape' does nothing on the start page and leaves for it
+-- from a Round (the Break included) or its Summary; 'Leave' does the same; a
+-- 'Press' on the Menu control of the HUD leaves too. A finished word of the
+-- start page is a request for the page (@menuRequest@, counted by @menuSeq@):
+-- start a Round, open the Settings page, reset the progress.
 --
 -- /Expiry./ The animation records are dropped on a Tick, by comparing its raw
 -- timestamp with the record's end, in every Phase: a blur (Ticks still arrive
@@ -100,6 +109,7 @@ module Game.State
   , step
     -- * Pieces the tests and the scene use
   , capsLineAt
+  , leaveToStart
   , waveTimeAt
   , waveReached
   , inBreather
@@ -172,10 +182,11 @@ import Game.Save (Save)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
-import Game.State.Round (roundEnded, startRound)
+import Game.State.Menus (controlPress, menuDrop, menuKey, menuPress)
+import Game.State.Round (leaveToStart, roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, streakBonus, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
-import Game.State.Stage (advanceStage, clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planExtras, stageCleared, waveReached, waveTimeAt)
+import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planExtras, stageCleared, waveReached, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 
@@ -193,7 +204,18 @@ data Input
     -- carried by 'Tick') so 'Tick' keeps the spec's shape, and it survives
     -- 'Start'. Until one arrives the state assumes 16:9; the page sends one
     -- before its first 'Tick', which can already spawn.
-  | Enter -- ^ the Enter key: ends a Break (and, paused, resumes like any key)
+  | Enter -- ^ the Enter key: does nothing on a menu; paused, it resumes like any key
+  | Escape
+    -- ^ the Escape key: nothing on the start page; elsewhere it leaves for the
+    -- start page (abandoning the Round, in a Break too), unless the settings
+    -- panel is open
+  | Press Double Double
+    -- ^ a pointer press at these fractions of the window, from its left and
+    -- from its top: it resumes a paused Round like 'Click', else it is a click
+    -- on the menu on show or on the Menu control
+  | Leave -- ^ "Back to start": leave for the start page
+  | Saved Save -- ^ the saved progress changed (the page sends it at the start and at each change): the start page shows it
+  | SettingsWord Bool -- ^ the start page offers the word @settings@ (the page sends it once)
   | Blur -- ^ the window lost focus: freeze the Round
   | Focus -- ^ the window has focus again (it does not resume by itself)
   | Click -- ^ a pointer press; resumes a paused Round that has its focus back
@@ -220,13 +242,26 @@ stepRules settings ws input st = case input of
   SettingsPanel open -> st { panelOpen = open, paused = st.paused || (open && st.phase == Running) }
   Tick now | st.phase == Running, st.paused -> expire now st { lastTime = Just now }
   Tick now | st.phase == Running -> expire now (tick ws now st)
+  Tick now | st.phase == Idle -> expire now st { lastTime = Just now } -- the start page: time for the ship's turns
   Tick now | st.phase == Over -> expire now st -- finish the animations behind the Summary, nothing else
   Key _ | st.phase == Running, st.paused -> wake st
   Enter | st.phase == Running, st.paused -> wake st
   Tab | st.phase == Running, st.paused -> wake st
   Click | st.phase == Running, st.paused -> wake st
+  Press _ _ | st.phase == Running, st.paused -> wake st
+  Saved sv -> st { savedProgress = sv }
+  SettingsWord b -> st { settingsWord = b }
   CapsLock on -> st { capsLock = on }
-  Enter | st.phase == Running, st.stageStatus == InBreak -> advanceStage st
+  Escape | st.panelOpen || st.phase == Idle -> st
+  Escape -> leaveToStart st
+  Leave | st.phase /= Idle -> leaveToStart st
+  Press fx fy | st.phase == Idle -> menuPress (fx, fy) st
+  Press fx fy | controlPress (fx, fy) st -> leaveToStart st
+  Press fx fy | st.phase == Running -> menuPress (fx, fy) st
+  Key c | st.phase == Idle -> menuKey c st
+  Tab | st.phase == Idle -> menuDrop st
+  Key c | st.phase == Running, st.stageStatus == InBreak -> menuKey c st
+  Tab | st.phase == Running, st.stageStatus == InBreak -> menuDrop st
   Key c | st.phase == Running, st.stageStatus == Fighting, isAsciiLower c || isAsciiUpper c -> keystroke ws c st
   Tab | st.phase == Running, st.stageStatus == Fighting -> st { focus = NoFocus }
   Blur | st.phase == Running -> st { paused = True, windowFocused = False }
@@ -285,11 +320,11 @@ expire now st = st
 
 -- | The red line to show at a time, if any: "CAPS LOCK IS ON" while Caps Lock
 -- is on, else "HOLD SHIFT FOR CAPITALS" for 'capitalsHintTime' after a press
--- that needed Shift and while nothing is Focused (spec section 5). Only while
--- the Round is in play.
+-- that needed Shift and while nothing is Focused (spec section 5). Not on the
+-- Round Summary; on the menus only the first of the two can show.
 capsLineAt :: GameState -> Double -> Maybe String
 capsLineAt st t
-  | st.phase /= Running = Nothing
+  | st.phase == Over = Nothing
   | st.capsLock = Just "CAPS LOCK IS ON"
   | Just h <- st.capsHintAt, t >= h, t < h + capitalsHintTime, st.focus == NoFocus = Just "HOLD SHIFT FOR CAPITALS"
   | otherwise = Nothing

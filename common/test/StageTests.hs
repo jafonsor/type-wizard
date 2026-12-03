@@ -11,6 +11,7 @@ import Test.HUnit
 import Game.Save (emptySave)
 import Game.Settings (Settings (..), defaultSettings, stageCount, stageLengthAt, stagePaceAt)
 import Game.State
+import TestSupport (typeNext)
 import Game.Summary (summaryRows)
 import StateTests (clearAndContinue, testWords)
 
@@ -132,7 +133,7 @@ flowRows = TestLabel "flow" $ TestList
           slow = cfg { maxTickDt = 60 }
           cleared = step slow testWords (Tick 136.1) late { enemies = [], bossSpawned = True }
           opened = step slow testWords (Tick 137.1) cleared
-          next = step slow testWords (Tick 137.1) (step slow testWords Enter opened)
+          next = step slow testWords (Tick 137.1) (typeNext slow testWords opened)
       cleared.stageStatus @?= Cleared 0
       opened.stageStatus @?= InBreak
       next.currentStage @?= 2

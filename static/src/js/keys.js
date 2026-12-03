@@ -26,17 +26,20 @@
 //     Shift is fine (Caps Lock and Shift give capitals). Shift alone, a dead
 //     key ("Dead") and every other key are reported as "Other", which the game
 //     ignores (it is no Keystroke and no Typo).
-//   - Enter: reported as "Enter" (Play again in the Round Summary, and the end of a
-//     Break), unless a
+//   - Enter: reported as "Enter" (Play again in the Round Summary; it does
+//     nothing on a menu), unless a
 //     button or link has the focus (then the browser's own activation runs and
 //     "Other" is reported instead, so Enter on "Back to start" is not also
-//     Play again). Escape: reported as "Escape" (leave to Start).
+//     Play again). Escape: reported as "Escape" (the game leaves for the start
+//     page, except on it).
 //   - any other key (without ctrl/meta/alt) is reported as "Other": the game
 //     ignores it, except that any key resumes a paused Round.
 //   - `event.repeat` (a held key) is ignored; Tab's default is still
 //     prevented while the key is held.
 //   - window `blur` is reported as "Blur", `focus` as "Focus", and a
-//     `mousedown` (capture phase, anywhere) as "Click". The game decides what
+//     `mousedown` (capture phase, anywhere) as "Click:fx:fy", the place of the press
+//     as fractions of the canvas from its left and from its top (the menus are
+//     drawn on the canvas, and a press on a word does what typing it does). The game decides what
 //     they mean (pause, and resume on the first key or click after Focus,
 //     swallowing it); the shim has no state of its own. Like the key listener,
 //     they live only while the canvas is attached.
@@ -131,7 +134,14 @@
     function onMouse(e) {
       if (!alive() || panelOpen() || onPanelButton(e.target)) return;
       stats.events++;
-      callback("Click");
+      // "Click:fx:fy": where the press was, as fractions of the canvas from its
+      // left and from its top (the menus and the Menu control are drawn on the canvas)
+      var r = canvas.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        callback("Click:" + ((e.clientX - r.left) / r.width).toFixed(5) + ":" + ((e.clientY - r.top) / r.height).toFixed(5));
+      } else {
+        callback("Click");
+      }
     }
 
     // Capture phase, so nothing on the page can swallow the key first.

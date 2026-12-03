@@ -1,0 +1,91 @@
+-- | The menus' rules in the state (spec section 16): which menu is on show,
+-- how a letter typed or a press moves through it and what a finished word does.
+-- The places and the word-by-word typing are pure and live in "Game.Menu".
+--
+-- A menu is on show on the start page ('Idle') and in the Break
+-- ('Running' with @stageStatus@ 'InBreak'). Typing in it is never a Keystroke:
+-- no counter ('correctKeys', 'wrongKeys', 'typos', the Streak, the Bonus,
+-- 'roundTime') changes, and a wrong letter locks the word and costs nothing.
+-- The first letter of a word turns the ship to it ('turnToward'). A finished
+-- word, or a press on it, does what the word says: @next@ starts the next
+-- Stage here, and the rest are requests for the page ('menuRequest', counted by
+-- 'menuSeq').
+module Game.State.Menus
+  ( menuKind
+  , menuKey
+  , menuDrop
+  , menuPress
+  , controlPress
+  ) where
+
+import Data.Char (isAsciiLower, isAsciiUpper)
+import Data.Maybe (fromMaybe)
+
+import Game.Heading (turnToward)
+import Game.Menu
+import Game.State.Core
+import Game.State.Stage (advanceStage)
+
+-- | The menu on show, if any.
+menuKind :: GameState -> Maybe MenuKind
+menuKind st = case st.phase of
+  Idle -> Just StartMenu
+  Running | st.stageStatus == InBreak -> Just BreakMenu
+  _ -> Nothing
+
+-- | A letter typed: moves the word being typed, turns the ship to a word
+-- just begun and finishes the word if it is complete. Anything but a letter,
+-- and any letter when no menu is on show, does nothing.
+menuKey :: Char -> GameState -> GameState
+menuKey c st = case menuKind st of
+  Just kind | isAsciiLower c || isAsciiUpper c ->
+    let items = itemsOf kind st.settingsWord
+        (typing, done) = typeKey items c st.menuTyping
+        chosen = case (typing, done) of
+          (Just t, _) -> [ i | i <- items, i.itemWord == t.mtWord ]
+          (Nothing, Just a) -> [ i | i <- items, i.itemAction == a ]
+          _ -> []
+        begun = case (st.menuTyping, chosen) of
+          (Nothing, i : _) -> Just i
+          _ -> Nothing
+        st' = maybe id turnTo begun st { menuTyping = typing }
+    in maybe st' (finish st') done
+  _ -> st
+
+-- | Tab drops a half-typed word.
+menuDrop :: GameState -> GameState
+menuDrop st = st { menuTyping = Nothing }
+
+-- | The ship turns to a word.
+turnTo :: MenuItem -> GameState -> GameState
+turnTo i st = st { heading = turnToward (fromMaybe 0 st.lastTime) (itemAngle i) st.heading }
+
+-- | What a finished word does.
+finish :: GameState -> MenuAction -> GameState
+finish st = \case
+  Next -> advanceStage st { menuTyping = Nothing }
+  a -> st { menuTyping = Nothing, menuRequest = Just a, menuSeq = st.menuSeq + 1 }
+
+-- | A press at these fractions of the window (from its left and its top) on
+-- the menu on show: on a word it does what finishing the word does (the ship
+-- turns to it first), on "Reset progress" (the start page) the first press arms
+-- it and the second asks for the reset, elsewhere nothing.
+menuPress :: (Double, Double) -> GameState -> GameState
+menuPress fr st = case menuKind st of
+  Nothing -> st
+  Just kind ->
+    let p = toMenuUnits kind st.viewAspect fr
+        items = itemsOf kind st.settingsWord
+    in case clickedItem items p of
+      Just i -> finish (turnTo i st) i.itemAction
+      Nothing
+        | kind == StartMenu, inRect resetRect p ->
+            if st.resetArmed
+              then (finish st ResetProgress) { resetArmed = False }
+              else st { resetArmed = True }
+        | otherwise -> st
+
+-- | Is a press on the Menu control of the HUD? ('menuControlRect'; the HUD is
+-- not scaled.)
+controlPress :: (Double, Double) -> GameState -> Bool
+controlPress fr st = inRect menuControlRect (toHudUnits st.viewAspect fr)

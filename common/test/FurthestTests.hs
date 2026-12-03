@@ -9,6 +9,7 @@ import Test.HUnit
 import Game.Save (Save (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
+import TestSupport (typeNext)
 import Game.Summary (furthestRow)
 import StateTests (clearAndContinue, testWords)
 
@@ -29,7 +30,7 @@ rounds c sv = go first (0 :: Int)
               in s : go (emptyAndContinue s) (i + 1)
     -- every Enemy gone, and each Break ended with Enter
     emptyAndContinue s
-      | s.stageStatus == InBreak = step c testWords Enter s { enemies = [] }
+      | s.stageStatus == InBreak = typeNext c testWords s { enemies = [] }
       | otherwise = s { enemies = [] }
 
 -- | The saves the page stores along a Round: 'progressSave' the moment
