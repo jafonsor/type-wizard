@@ -12,11 +12,11 @@ import Game.Save (emptySave)
 import Game.Settings (Settings (..), defaultSettings, stageCount, stageLengthAt, stagePaceAt)
 import Game.State
 import Game.Summary (summaryRows)
-import StateTests (testWords)
+import StateTests (clearAndContinue, testWords)
 
 -- | The defaults, with Lives and Grace to outlast a Stage.
 cfg :: Settings
-cfg = defaultSettings { startingLives = 100, gracePeriod = 10, stageMinis = replicate 18 0 }
+cfg = defaultSettings { startingLives = 100, gracePeriod = 10, stageMinis = replicate 18 0, stageBossWords = replicate 18 1, miniLongerChance = 0 }
 
 near :: String -> Double -> Double -> Assertion
 near msg want got = assertBool (msg <> ": want " <> show want <> ", got " <> show got) (abs (want - got) < 1e-6)
@@ -28,11 +28,10 @@ start c = step c testWords (Start 1 emptySave) initialState
 tickStates :: Settings -> Double -> Int -> GameState -> [GameState]
 tickStates c t0 n st = drop 1 (scanl (\s i -> step c testWords (Tick (t0 + 0.1 * fromIntegral i)) s) st [0 .. n - 1])
 
--- | The Round after ticks, with every Enemy removed after each one (as if all
--- were Killed at once).
+-- | The Round after ticks, with every Enemy typed out after each one (as if all
+-- were Killed at once) and each Break ended by Enter.
 clearing :: Settings -> Int -> GameState -> [GameState]
-clearing c n st0 = drop 1 (scanl (\s i -> clear (step c testWords (Tick (100 + 0.1 * fromIntegral i)) s)) st0 [0 .. n - 1])
-  where clear s = s { enemies = [] }
+clearing c n st0 = drop 1 (scanl (\s i -> clearAndContinue c testWords (step c testWords (Tick (100 + 0.1 * fromIntegral i)) s)) st0 [0 .. n - 1])
 
 stageClockTests :: Test
 stageClockTests = TestLabel "stage clock" $ TestList [wavesRows, paceRows, flowRows, winRows]
@@ -107,10 +106,10 @@ flowRows = TestLabel "flow" $ TestList
       assertBool ("spawns: " <> show (length spawnedAt + 1)) (length spawnedAt + 1 >= 18 && length spawnedAt + 1 <= 21)
       [ b.stageClock | b <- spawnedAt, inBreather cfg 1 b.stageClock ] @?= []
       final.stageClock > 35 @?= True
-      totalSpawned final @?= length spawnedAt + 1 - length [ () | b <- spawnedAt, b.stageClock >= 35 ]
       assertBool "the field is not empty, so Stage 1 goes on" (final.currentStage == 1 && not (null final.enemies))
-      -- no spawn in the last five seconds
-      length [ () | b <- spawnedAt, b.stageClock > 30 ] @?= length [ () | b <- spawnedAt, b.stageClock > 30, b.stageClock < 35 ]
+      -- once the length is over the only spawn is the Boss, and nothing after it
+      [ isBoss (last b.enemies) | b <- spawnedAt, b.stageClock >= 35 ] @?= [True]
+      length [ () | b <- spawnedAt, b.stageClock > 30, b.stageClock < 35 ] @?= length [ () | b <- spawnedAt, b.stageClock > 30, b.stageClock < 35, not (isBoss (last b.enemies)) ]
 
   , "Waves are used in full: a spawn falls in each of the three Waves" ~: do
       let sts = tickStates cfg 100 400 (step cfg testWords (Tick 100) (start cfg))
@@ -118,17 +117,30 @@ flowRows = TestLabel "flow" $ TestList
           wave c = if c < 9 then 1 else if c < 22 then 2 else 3 :: Int
       nub (map wave clocks) @?= [1, 2, 3]
 
-  , "a Stage ends when its length is over and the field is empty: the next starts, its first Enemy at once" ~: do
+  , "the rule of ticket 10 is gone: a Stage whose length is over and whose field is empty does not end, the Boss comes" ~: do
       let sts = tickStates cfg 100 360 (step cfg testWords (Tick 100) (start cfg))
           late = last sts
-          emptied = step cfg testWords (Tick 136.1) late { enemies = [] }
+          slow = cfg { maxTickDt = 60 }
+          emptied = step slow testWords (Tick 140) late { enemies = [], bossSpawned = False }
       late.currentStage @?= 1
-      emptied.currentStage @?= 2
-      (emptied.stageClock, length emptied.enemies) @?= (0, 1)
-      map (.enemyStage) emptied.enemies @?= [2]
-      map (T.length . (.enemyWord)) emptied.enemies @?= [4]
-      spawnedIn emptied 2 @?= 1
-      near "Stage 2's wait, for its first Word" (12 * 4 / paceInForce cfg 2 0) emptied.spawnWait
+      emptied.currentStage @?= 1
+      (emptied.stageStatus, map isBoss emptied.enemies) @?= (Fighting, [True])
+
+  , "once the Boss is out and every Enemy gone, a second later the Break opens, and Enter starts the next Stage, its first Enemy at once" ~: do
+      let sts = tickStates cfg 100 360 (step cfg testWords (Tick 100) (start cfg))
+          late = last sts
+          slow = cfg { maxTickDt = 60 }
+          cleared = step slow testWords (Tick 136.1) late { enemies = [], bossSpawned = True }
+          opened = step slow testWords (Tick 137.1) cleared
+          next = step slow testWords (Tick 137.1) (step slow testWords Enter opened)
+      cleared.stageStatus @?= Cleared 0
+      opened.stageStatus @?= InBreak
+      next.currentStage @?= 2
+      (next.stageClock, length next.enemies) @?= (0, 1)
+      map (.enemyStage) next.enemies @?= [2]
+      map (T.length . (.enemyWord)) next.enemies @?= [4]
+      spawnedIn next 2 @?= 1
+      near "Stage 2's wait, for its first Word" (12 * 4 / paceInForce cfg 2 0) next.spawnWait
 
   , "a Stage with its length not yet over does not end, whatever the field" ~: do
       let st = step cfg testWords (Tick 100) (start cfg)

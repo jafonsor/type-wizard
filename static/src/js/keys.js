@@ -26,7 +26,8 @@
 //     Shift is fine (Caps Lock and Shift give capitals). Shift alone, a dead
 //     key ("Dead") and every other key are reported as "Other", which the game
 //     ignores (it is no Keystroke and no Typo).
-//   - Enter: reported as "Enter" (Play again in the Round Summary), unless a
+//   - Enter: reported as "Enter" (Play again in the Round Summary, and the end of a
+//     Break), unless a
 //     button or link has the focus (then the browser's own activation runs and
 //     "Other" is reported instead, so Enter on "Back to start" is not also
 //     Play again). Escape: reported as "Escape" (leave to Start).

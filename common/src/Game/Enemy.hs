@@ -1,7 +1,7 @@
 -- | An Enemy: what is true of one on its own, and how it moves. Pure, and
 -- below the state ("Game.State.Core" holds the list of them).
 --
--- A Mini-boss is an Enemy with a list of Words (spec section 6): 'enemyWord' is
+-- A Mini-boss or Boss is an Enemy with a list of Words (spec section 6): 'enemyWord' is
 -- its top Word, the only one that can take Focus, and the 'Mini' record holds
 -- the Words shown under it, those not yet shown, how many are done, the speed
 -- it approaches at and the slide a Hit set going.
@@ -12,6 +12,9 @@ module Game.Enemy
   , Slide (..)
   , plainEnemy
   , isMini
+  , isBoss
+  , HullShape (..)
+  , hullShape
   , shownWords
   , hiddenWords
   , enemyHitDistance
@@ -24,7 +27,7 @@ module Game.Enemy
 
 import Data.Text (Text)
 
-import Game.Layout (enemySize, miniHullHeight, miniHullWidth, miniWordOffset, pushTime, wordOffset)
+import Game.Layout (bossHullHeight, bossHullWidth, bossWordOffset, enemySize, miniHullHeight, miniHullWidth, miniWordOffset, pushTime, wordOffset)
 import Game.Settings (Settings (..), stageSpeedAt)
 
 data Vec2 = Vec2 { vx :: Double, vy :: Double }
@@ -49,6 +52,7 @@ data Mini = Mini
   , mbTotal :: Int -- ^ the Words it had at the start
   , mbSpeed :: Double -- ^ the speed it approaches at, units per second, fixed at its spawn
   , mbSlide :: Maybe Slide -- ^ the slide a Hit set going
+  , mbBoss :: Bool -- ^ a Boss (a hexagon hull, a longer Hit distance) and not a Mini-boss
   }
   deriving stock (Eq, Show)
 
@@ -65,8 +69,21 @@ data Slide = Slide
 plainEnemy :: Int -> Vec2 -> Text -> Int -> Enemy
 plainEnemy i p w stage = Enemy i p w stage Nothing
 
+-- | A Mini-boss or a Boss: an Enemy with a list of Words.
 isMini :: Enemy -> Bool
 isMini = maybe False (const True) . (.enemyMini)
+
+-- | A Boss (the Stage's last Enemy).
+isBoss :: Enemy -> Bool
+isBoss = maybe False (.mbBoss) . (.enemyMini)
+
+-- | The shape of a hull: a Mini-boss's diamond or a Boss's hexagon.
+data HullShape = Diamond | Hexagon
+  deriving stock (Eq, Show)
+
+-- | The hull a list-carrying Enemy has.
+hullShape :: Enemy -> HullShape
+hullShape e = if isBoss e then Hexagon else Diamond
 
 -- | The Words on show, top first (all that count for the start letters).
 shownWords :: Enemy -> [Text]
@@ -76,17 +93,27 @@ shownWords e = e.enemyWord : maybe [] (.mbLater) e.enemyMini
 hiddenWords :: Enemy -> Int
 hiddenWords e = maybe 0 (length . (.mbToShow)) e.enemyMini
 
--- | How close an Enemy comes before it is touching (a Hit).
+-- | How close an Enemy comes before it is touching (a Hit): 1.1 for an
+-- ordinary one, 1.6 for a Mini-boss, 2.4 for a Boss, as the settings have them.
 enemyHitDistance :: Settings -> Enemy -> Double
-enemyHitDistance cfg e = if isMini e then cfg.miniHitDistance else cfg.hitDistance
+enemyHitDistance cfg e
+  | isBoss e = cfg.bossHitDistance
+  | isMini e = cfg.miniHitDistance
+  | otherwise = cfg.hitDistance
 
 -- | How far below its centre the top Word is centred.
 enemyWordOffset :: Enemy -> Double
-enemyWordOffset e = if isMini e then miniWordOffset else wordOffset
+enemyWordOffset e
+  | isBoss e = bossWordOffset
+  | isMini e = miniWordOffset
+  | otherwise = wordOffset
 
--- | The width and height of the body (the square, or the diamond hull).
+-- | The width and height of the body (the square, or the diamond or hexagon hull).
 enemyBodySize :: Enemy -> (Double, Double)
-enemyBodySize e = if isMini e then (miniHullWidth, miniHullHeight) else (enemySize, enemySize)
+enemyBodySize e
+  | isBoss e = (bossHullWidth, bossHullHeight)
+  | isMini e = (miniHullWidth, miniHullHeight)
+  | otherwise = (enemySize, enemySize)
 
 -- | Is the Enemy in the middle of a slide?
 isSliding :: Enemy -> Bool

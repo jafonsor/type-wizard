@@ -32,10 +32,11 @@ import Data.Maybe (fromMaybe)
 import Data.Ord (comparing)
 import Data.Text qualified as T
 
-import Game.Enemy (Enemy (..), Mini (..), Vec2 (..), enemyWordOffset)
+import Game.Enemy (Enemy (..), Mini (..), Vec2 (..), enemyWordOffset, isBoss)
 import Game.Layout (wordTextSize)
-import Game.Settings (Settings (..))
+import Game.Settings (Settings (..), stageCount)
 import Game.State.Core
+import Game.State.Round (winRound)
 import Game.State.Score (correct, onKill, onListWord, onTypo, wrong)
 import Game.Words (Words)
 
@@ -104,14 +105,16 @@ wordVisible st e =
 
 -- | k letters of the Enemy's Word are typed: at the Word's length that Word is
 -- done, otherwise it is Focused. The last Word of an Enemy is a Kill; any
--- other Word of a Mini-boss's list brings up the next ('nextWord') and the
--- Mini-boss stays.
+-- other Word of a Mini-boss's or Boss's list brings up the next ('nextWord')
+-- and it stays. The Kill of the Stage 18 Boss wins the Round at once, the other
+-- Enemies discarded without Points.
 advanceWord :: Words -> Enemy -> Int -> GameState -> GameState
 advanceWord ws e k st
   | k < T.length e.enemyWord = st { focus = Focused e.enemyId k }
   | otherwise = case e.enemyMini of
       Just m | not (null m.mbLater) -> let (next, st') = nextWord ws e m st in onListWord next e st'
-      _ -> onKill e st
+      _ | isBoss e, st.currentStage >= stageCount -> winRound (onKill e st)
+        | otherwise -> onKill e st
 
 -- | The Mini-boss with its top Word done: the next Word is on top, and the
 -- Word that now shows in the third place, if one is left, is drawn (each Word

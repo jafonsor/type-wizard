@@ -19,6 +19,13 @@ module Game.Layout
   , miniSquareGap
   , miniCursorBarHeight
   , miniCursorRestHalfGap
+  , bossHullWidth
+  , bossHullHeight
+  , bossWordOffset
+  , bossCursorBarHeight
+  , bossCursorRestHalfGap
+  , bossPulsePeriod
+  , breakDelay
   , pushTime
   , capitalsHintTime
   , capitalsLineGap
@@ -133,6 +140,24 @@ miniSquareGap = 0.15
 miniCursorBarHeight, miniCursorRestHalfGap :: Double
 miniCursorBarHeight = miniHullHeight + 0.4
 miniCursorRestHalfGap = miniHullWidth / 2 + 0.25
+
+-- | A Boss's hull is a hexagon this wide and tall (spec section 6). Its Words
+-- stack under it as a Mini-boss's do, the top one 'bossWordOffset' below its
+-- centre (0.72 below the hull's lower edge); the Cursor around it is its height
+-- and 0.4 tall and rests 0.25 outside its sides. The core's pulse (it fades in
+-- and out) takes 'bossPulsePeriod' seconds.
+bossHullWidth, bossHullHeight, bossWordOffset, bossCursorBarHeight, bossCursorRestHalfGap, bossPulsePeriod :: Double
+bossHullWidth = 3.9
+bossHullHeight = 3.4
+bossWordOffset = bossHullHeight / 2 + 0.72
+bossCursorBarHeight = bossHullHeight + 0.4
+bossCursorRestHalfGap = bossHullWidth / 2 + 0.25
+bossPulsePeriod = 2.4
+
+-- | How long the field stays empty after a Stage's Boss and everything else is
+-- gone before the Break opens (fixed, spec section 17).
+breakDelay :: Double
+breakDelay = 1
 
 -- | How long a Hit's slide of a Mini-boss takes (spec section 15; fixed).
 pushTime :: Double

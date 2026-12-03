@@ -8,6 +8,7 @@ module Game.State.Core
   , Phase (..)
   , Focus (..)
   , focusInfo
+  , StageStatus (..)
   , GameState (..)
   , RoundResult (..)
   , initialState
@@ -67,6 +68,17 @@ data Focus
   | Locked Int Int -- ^ Enemy id, k (the letter expected next is Word index k)
   deriving stock (Eq, Show)
 
+-- | Where a Stage is, past its fighting (spec section 3): in play; the Boss and
+-- every other Enemy gone, the field empty for this many seconds (the Break
+-- opens at 'Game.Layout.breakDelay', and keys are ignored until then); or in the
+-- Break, the empty field that Enter ends. A Round's clock (@roundTime@) and the
+-- Stage's stand still in the last two, so words per minute leaves them out.
+data StageStatus
+  = Fighting
+  | Cleared Double
+  | InBreak
+  deriving stock (Eq, Show)
+
 -- | The Enemy id and the typed count k, when there is a Focus.
 focusInfo :: Focus -> Maybe (Int, Int)
 focusInfo = \case
@@ -84,6 +96,8 @@ data GameState = GameState
   , enemies :: [Enemy] -- ^ in spawn order
   , spawnCounts :: IntMap Int -- ^ paced Enemies spawned so far, per Stage (Extra Enemies are not counted here)
   , minisSpawned :: Int -- ^ Mini-bosses spawned so far in the current Stage
+  , bossSpawned :: Bool -- ^ the current Stage's Boss has spawned: nothing spawns after it
+  , stageStatus :: StageStatus -- ^ in play, the empty second before a Break, or the Break
   , extraPlan :: [(Double, Int)]
     -- ^ the Stage's Extra Enemies still to come, soonest first: the Wave time
     -- each is due at and the letters of its Word; made when the Stage starts
@@ -176,6 +190,8 @@ initialState = GameState
   , enemies = []
   , spawnCounts = IntMap.empty
   , minisSpawned = 0
+  , bossSpawned = False
+  , stageStatus = Fighting
   , extraPlan = []
   , extrasSpawned = IntMap.empty
   , nextEnemyId = 0

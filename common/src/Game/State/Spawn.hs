@@ -7,7 +7,9 @@
 -- @12 * n / pace@ seconds of Wave time, the pace being the one in force at the
 -- spawn ("Game.State.Stage"); the wait is kept in @spawnWait@, so a changed
 -- setting takes hold from the next spawn and never releases a burst of overdue
--- Enemies. Nothing spawns in a breather or after the Stage's length is over.
+-- Enemies. Nothing spawns in a breather. Once the Stage's length is over the
+-- next spawn due is a Mini-boss not yet spawned, if any, and then the Boss
+-- ("Game.State.Stage.nextSpawn"), after which nothing spawns.
 -- An Enemy's Word has its Stage's letters (a column of the Stage table).
 -- Extra Enemies (Stages with extra letters) spawn beside this clock: see
 -- 'spawnExtras'.
@@ -17,7 +19,8 @@
 -- Enemy's first) is owed: @spawnOwed@ is set, the Stage's counter stays, and
 -- every Tick tries again. Only that one spawn is owed. It is made on the first
 -- Tick a Word can be drawn, and the next one is a full wait after it; the time
--- spent waiting is dropped.
+-- spent waiting is dropped. (One owed when the length ends is made as the next
+-- Mini-boss or Boss.)
 --
 -- /Spawn place./ A spawn draws one random angle and puts the Enemy on that ray
 -- from the Player, just outside what an ordinary Camera slide can show
@@ -36,10 +39,10 @@ import Data.Text qualified as T
 import System.Random.SplitMix (SMGen, nextDouble)
 
 import Game.Enemy (Enemy (..), Mini (..), Vec2 (..))
-import Game.Layout (enemySize, miniHullHeight, miniHullWidth, miniShownWords, miniWordOffset, wordOffset, wordTextSize)
-import Game.Settings (Settings (..), stageLettersAt, stagePaceAt, stageSpeedAt)
+import Game.Layout (bossHullHeight, bossHullWidth, bossWordOffset, enemySize, miniHullHeight, miniHullWidth, miniShownWords, miniWordOffset, wordOffset, wordTextSize)
+import Game.Settings (Settings (..), stageBossWordsAt, stageLettersAt, stagePaceAt, stageSpeedAt)
 import Game.State.Core
-import Game.State.Stage (canSpawn, lengthOver, miniDue, waitAfter, waveTimeAt)
+import Game.State.Stage (NextSpawn (..), lengthOver, nextSpawn, waitAfter, waveTimeAt)
 import Game.Words (Words, drawWord, fullBag)
 
 -- | Spawns every Enemy that is due: several in one Tick when the waits are
@@ -53,15 +56,16 @@ spawnDue ws = spawnExtras ws . spawnPaced ws
 
 spawnPaced :: Words -> GameState -> GameState
 spawnPaced ws st
-  | st.phase /= Running = st
-  | lengthOver st = st { spawnOwed = False } -- a spawn owed at the end of the Stage is dropped with it
-  | not (canSpawn st) = st
-  | st.sinceSpawn < st.spawnWait = st
-  | otherwise = case spawnOne ws st of
-      Nothing -> st { spawnOwed = True }
-      Just st'
-        | st.spawnOwed || st.spawnWait == 0 -> st' { sinceSpawn = 0, spawnOwed = False }
-        | otherwise -> spawnPaced ws st' { sinceSpawn = st.sinceSpawn - st.spawnWait }
+  | st.phase /= Running || st.stageStatus /= Fighting = st
+  | otherwise = case nextSpawn st of
+      NoSpawn -> st { spawnOwed = False }
+      kind
+        | st.sinceSpawn < st.spawnWait -> st
+        | otherwise -> case spawnOne ws kind st of
+            Nothing -> st { spawnOwed = True }
+            Just st'
+              | st.spawnOwed || st.spawnWait == 0 -> st' { sinceSpawn = 0, spawnOwed = False }
+              | otherwise -> spawnPaced ws st' { sinceSpawn = st.sinceSpawn - st.spawnWait }
 
 -- | Spawns the Extra Enemies that have come due (see "Game.State.Stage"): at
 -- their Wave time, in a Wave and not in a breather, each with a Word of the
@@ -71,9 +75,9 @@ spawnPaced ws st
 -- is dropped.
 spawnExtras :: Words -> GameState -> GameState
 spawnExtras ws st
-  | st.phase /= Running = st
+  | st.phase /= Running || st.stageStatus /= Fighting = st
   | lengthOver st = st { extraPlan = [] }
-  | not (canSpawn st) = st
+  | nextSpawn st == NoSpawn = st
   | otherwise = settled { extraPlan = reverse failed <> notDue }
   where
     waveTime = waveTimeAt st.liveSettings st.currentStage st.stageClock
@@ -143,18 +147,18 @@ place ws st letters = do
     , rng = Rng g2
     }
 
--- | A paced spawn: 'place' with the Stage's letters, counted in its Stage, and
--- the wait for the next set.
-spawnOne :: Words -> GameState -> Maybe GameState
-spawnOne ws st = do
+-- | A paced spawn of this kind: 'place' with the Stage's letters, or a
+-- Mini-boss or Boss, counted in its Stage, and the wait for the next set.
+spawnOne :: Words -> NextSpawn -> GameState -> Maybe GameState
+spawnOne ws kind st = do
   let cfg = st.liveSettings
       stage = st.currentStage
-  (placed, characters) <-
-    if miniDue st
-      then placeMini ws st
-      else do
-        p <- place ws st (stageLettersAt cfg stage)
-        pure (p, maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse p.enemies)))
+  (placed, characters) <- case kind of
+    NextMini -> placeBig ws False st
+    NextBoss -> placeBig ws True st
+    _ -> do
+      p <- place ws st (stageLettersAt cfg stage)
+      pure (p, maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse p.enemies)))
   pure placed
     { spawnCounts = IntMap.insert stage (spawnedIn st stage + 1) st.spawnCounts
     , spawnWait = waitAfter cfg stage (waveTimeAt cfg stage st.stageClock) characters
@@ -167,28 +171,34 @@ spawnedIn st stage = IntMap.findWithDefault 0 stage st.spawnCounts
 totalSpawned :: GameState -> Int
 totalSpawned = sum . IntMap.elems . (.spawnCounts)
 
--- | A Mini-boss in place of the paced spawn: the letters of each of its Words
+-- | A Mini-boss in place of the paced spawn, or the Stage's Boss (@True@): the letters of each of its Words
 -- are fixed now (a Word is the Stage's letters, or with the chance of
 -- @miniLongerChance@ longer by 1 to @miniLongerMax@, evenly, up to 14), the
 -- first 'miniShownWords' are drawn (each counts for the start letters of the
 -- Words after it) and the rest wait until they show. It approaches at the speed
 -- that makes the way take @miniApproach@ times as long as typing all its
 -- characters at the Stage's pace, and at most the Stage's speed. Returns the
--- state and the characters of all its Words, which the next wait is made of.
-placeMini :: Words -> GameState -> Maybe (GameState, Int)
-placeMini ws st = do
+-- state and the characters of all its Words, which the next wait is made of. A
+-- Boss is the same with the Stage's column of Words, a hexagon hull and its own
+-- Hit distance.
+placeBig :: Words -> Bool -> GameState -> Maybe (GameState, Int)
+placeBig ws boss st = do
   let cfg = st.liveSettings
       stage = st.currentStage
-      (lengths, g1) = drawLengths cfg (stageLettersAt cfg stage) (max 1 cfg.miniBossWords) (unRng st.rng)
+      wordCount = if boss then stageBossWordsAt cfg stage else cfg.miniBossWords
+      body = if boss then (bossHullWidth, bossHullHeight) else (miniHullWidth, miniHullHeight)
+      offset = if boss then bossWordOffset else miniWordOffset
+      hitDistance' = if boss then cfg.bossHitDistance else cfg.miniHitDistance
+      (lengths, g1) = drawLengths cfg (stageLettersAt cfg stage) (max 1 wordCount) (unRng st.rng)
       (shownLengths, toShow) = splitAt miniShownWords lengths
   (drawn, st1) <- drawAll st { rng = Rng g1 } (carriedWords st) shownLengths
   top <- listToMaybe drawn
   let (u, g2) = nextDouble (unRng st1.rng)
       angle = 2 * pi * u
-      r = spawnClearance cfg st.viewAspect angle (miniHullWidth, miniHullHeight) miniWordOffset (T.length top)
+      r = spawnClearance cfg st.viewAspect angle body offset (T.length top)
       characters = sum lengths
       seconds = cfg.miniApproach * 12 * fromIntegral characters / stagePaceAt cfg stage
-      approach = (r - cfg.miniHitDistance) / seconds
+      approach = (r - hitDistance') / seconds
       speed = if seconds > 0 then min (stageSpeedAt cfg stage) approach else stageSpeedAt cfg stage
       enemy = Enemy
         { enemyId = st1.nextEnemyId
@@ -197,10 +207,11 @@ placeMini ws st = do
         , enemyStage = stage
         , enemyMini = Just Mini
             { mbLater = drop 1 drawn, mbToShow = toShow, mbDone = 0, mbTotal = length lengths
-            , mbSpeed = speed, mbSlide = Nothing }
+            , mbSpeed = speed, mbSlide = Nothing, mbBoss = boss }
         }
   pure ( st1 { enemies = st1.enemies <> [enemy], nextEnemyId = st1.nextEnemyId + 1, rng = Rng g2
-             , minisSpawned = st.minisSpawned + 1 }
+             , minisSpawned = if boss then st.minisSpawned else st.minisSpawned + 1
+             , bossSpawned = st.bossSpawned || boss }
        , characters )
   where
     drawAll s _ [] = Just ([], s)

@@ -1,4 +1,4 @@
-module StateTests (stateTests, testWords, runTicks, tinyCfg, quietStages, spawnEvery, handPlaced) where
+module StateTests (stateTests, testWords, runTicks, tinyCfg, quietStages, spawnEvery, handPlaced, typeOut, clearAndContinue) where
 
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (nub, sort, sortOn)
@@ -510,6 +510,25 @@ spawnedLetter t st = case drop (length st.enemies) (step ruleCfg abcWords (Tick 
 lettersOver :: [Enemy] -> [Maybe Char]
 lettersOver es = nub [ spawnedLetter 100 (dueWith seed es) | seed <- [1 .. 30] ]
 
+-- | Types out every Enemy on the field, closest first, every Word of a
+-- Mini-boss's or Boss's list included (in a view so high that every Word is
+-- Visible): as if the Player cleared the field.
+typeOut :: Settings -> Words -> GameState -> GameState
+typeOut cfg ws st = case sortOn (\e -> (distanceKey st e, e.enemyId)) st.enemies of
+  e : _ | st.phase == Running -> typeOut cfg ws (restore (foldl' (flip (step seeing ws . Key)) st { liveSettings = seeing } (T.unpack e.enemyWord)))
+  _ -> st
+  where
+    seeing = cfg { worldHeight = 1e6 }
+    restore s = s { liveSettings = st.liveSettings }
+
+-- | A step of a Round played by clearing the field each time: every Enemy is
+-- typed out ('typeOut'), and a Break that has opened is ended with Enter.
+clearAndContinue :: Settings -> Words -> GameState -> GameState
+clearAndContinue cfg ws st = case cleared.stageStatus of
+  InBreak -> step cfg ws Enter cleared
+  _ -> cleared
+  where cleared = typeOut cfg ws st
+
 -- | Types the Word of the closest Enemy whose Word starts with the letter. The
 -- rows that use it are about spawning, and some of their Enemies have only just
 -- spawned, off screen: the letters are typed in a view so high that every Word
@@ -676,7 +695,7 @@ unevenList = concat
   , lettered "g" ["aaa"] ]
 
 -- | A Round of two Stages (30 s each, the field drained between them by the
--- Kills) with a Kill every few Ticks, checking every Tick
+-- Kills, the Break ended by Enter) with a Kill every few Ticks, checking every Tick
 -- against the rule as the spec words it. Gives the breaches, and how many
 -- spawns took an Available Letter, how many repeated one and how many Ticks
 -- ended with a spawn owed.
@@ -684,7 +703,7 @@ checkRound :: Seed -> ([String], (Int, Int, Int))
 checkRound seed = go (0 :: Int) (step cfg ws (Start seed emptySave) initialState) [] (0, 0, 0)
   where
     ws = mkWords unevenList
-    cfg = spawnEvery 0.5 tinyCfg { stageLengths = replicate 18 30, stageSpeeds = replicate 18 3 }
+    cfg = spawnEvery 0.5 tinyCfg { stageLengths = replicate 18 30, stageSpeeds = replicate 18 3, stageBossWords = replicate 18 1, miniLongerChance = 0 }
     go i st bad tally@(a, r, o)
       | i > 640 = (bad, tally)
       | otherwise =
@@ -705,6 +724,7 @@ checkRound seed = go (0 :: Int) (step cfg ws (Start seed emptySave) initialState
                 | otherwise = take 1 repeats == [c]
               breach msg = [ "seed " <> show seed <> " tick " <> show i <> ": " <> msg ]
               (bad', tally') = case new of
+                [e] | isBoss e -> ([], tally) -- the Stage's Boss: its Word is a list's (a capital, the start letters relaxed)
                 [e] ->
                   let c = T.head e.enemyWord
                   in ( [ b | not (allowed c && e.enemyWord `elem` stageList && e.enemyWord `notElem` words'), b <- breach ("spawned " <> T.unpack e.enemyWord) ]
@@ -718,7 +738,8 @@ checkRound seed = go (0 :: Int) (step cfg ws (Start seed emptySave) initialState
                 e : _ | i `mod` 6 == 5 -> killClosest cfg ws (T.head e.enemyWord) ticked
                 _ -> ticked
               held = [ b | not (screenHolds killed), b <- breach "three Words of a letter, or equal Words" ]
-          in go (i + 1) killed (bad <> bad' <> held) tally'
+              next = if killed.stageStatus == InBreak then step cfg ws Enter killed else killed
+          in go (i + 1) next (bad <> bad' <> held) tally'
 
 -- | Six Enemies fill the letters a, b and c.
 owedCfg :: Settings
@@ -809,61 +830,67 @@ determinismTests = TestLabel "determinism" $ TestList
       map fst spawned @?= map fst recorded
       sequence_ [ assertNear ("angle of " <> T.unpack w) 1e-9 x y | ((w, x), (_, y)) <- zip recorded spawned ]
 
-  , "a seed gives this Round across the Stages (recorded for the paced Stages of ticket 10; earlier recordings were of the Tier ramp)" ~: do
+  , "a seed gives this Round across the Stages (recorded with the Bosses and Breaks of ticket 15; earlier recordings had Stages that ended with the field empty)" ~: do
       let (spawned, final) = climb 11
           -- Tick, Word, Stage and place of each spawn
           recordedSpawns =
-            [ (0, "fbb", 1, -34.72222222222222, -19.695312281356603)
-            , (4, "aaa", 1, -12.60255185833995, -19.75)
-            , (7, "cbb", 1, 34.97222222222222, -12.07763776269337)
-            , (11, "eac", 1, 18.935329926076403, 21.05)
-            , (19, "bbb", 1, -34.97222222222222, -9.543954319862712)
-            , (22, "gaa", 1, -14.81894611894742, 21.05)
-            , (26, "hac", 1, -34.97222222222222, -5.805803420697499)
-            , (29, "bac", 1, 34.97222222222222, -16.081194560326235)
-            , (37, "aac", 1, -0.9818921683836315, 21.05)
-            , (40, "caa", 1, -6.047940724809795, 21.05)
-            , (43, "gbb", 1, 6.138573615327304, -19.75)
-            , (46, "dac", 1, -34.97222222222222, 15.687933464933332)
-            , (49, "haa", 1, 15.88976534915088, 21.05)
-            , (60, "hbbb", 2, 13.148864039439424, -19.75)
-            , (65, "faac", 2, -35.22222222222222, -14.794420838317766)
-            , (70, "bbbb", 2, -12.376869207118528, -19.75)
-            , (79, "dbbb", 2, -20.12309450391244, -19.75)
-            , (83, "gbbb", 2, -34.66169538110514, -19.75)
-            , (88, "haaa", 2, 35.22222222222222, 11.964294624087916)
-            , (97, "faaa", 2, -18.776284912874516, 21.05)
-            , (101, "fbbb", 2, -22.581086260890597, 21.05)
-            , (105, "ebbb", 2, 35.22222222222222, 3.9573930567539013)
-            , (109, "abbb", 2, 25.347833219424142, -19.750000000000004)
-            , (120, "eaaac", 3, 35.47222222222222, 1.6190992515128877)
-            , (126, "aaaaa", 3, -5.829660354905517, 21.05)
-            , (132, "fbbbb", 3, 35.09787335839626, -18.45)
-            , (142, "gaaaa", 3, 4.297601790314654, -19.75)
-            , (148, "eaaaa", 3, 5.22465269198708, -19.75)
-            , (158, "daaac", 3, -35.47222222222222, 16.892408886059084)
-            , (163, "baaac", 3, -35.47222222222222, -14.202912948702217)
-            , (168, "faaac", 3, 2.499663774770169, 21.05)
-            , (180, "ebbbbb", 4, -19.07014191349584, -19.75)
-            , (187, "haaaac", 4, 5.685501203781329, 21.05)
-            , (199, "bbbbbb", 4, 3.0671431155873483, -19.75)
-            , (206, "baaaac", 4, -8.228702935825362, 21.05)
-            , (217, "faaaaa", 4, 4.174654013737832, 21.05)
-            , (223, "caaaaa", 4, -16.611267599999124, 21.05)
-            , (229, "hbbbbb", 4, 2.6261080509210233, -19.75)
-            , (240, "abbbbbb", 5, -35.97222222222222, 16.643222203595926)
-            , (249, "eaaaaac", 5, -5.279100021458671, -19.75)
-            , (261, "haaaaac", 5, -3.758773166191849, 21.05)
-            , (269, "cbbbbbb", 5, -27.692223884132552, 21.05)
-            , (281, "faaaaaa", 5, -27.48433603939711, -19.75)
-            , (289, "gaaaaac", 5, -35.97222222222222, -15.628288775075188)
-            , (300, "ebbbbbbb", 6, 36.22222222222222, 12.143333777294606)
-            , (310, "caaaaaaa", 6, 4.394702825440024, -19.75)
+            [ (0,"fbb",1,-34.72222222222222,-19.695312281356603)
+            , (4,"aaa",1,-12.60255185833995,-19.75)
+            , (7,"cbb",1,34.97222222222222,-12.07763776269337)
+            , (11,"eac",1,18.935329926076403,21.05)
+            , (19,"bbb",1,-34.97222222222222,-9.543954319862712)
+            , (22,"gaa",1,-14.81894611894742,21.05)
+            , (26,"hac",1,-34.97222222222222,-5.805803420697499)
+            , (29,"bac",1,34.97222222222222,-16.081194560326235)
+            , (37,"aac",1,-0.9818921683836315,21.05)
+            , (40,"caa",1,-6.047940724809795,21.05)
+            , (43,"gbb",1,6.138573615327304,-19.75)
+            , (46,"dac",1,-34.97222222222222,15.687933464933332)
+            , (49,"haa",1,15.88976534915088,21.05)
+            , (52,"Abb",1,-36.172222222222224,-15.193450170076812)
+            , (72,"gaac",2,1.0712303837830069e-2,-19.75)
+            , (77,"bbbb",2,-12.376869207118528,-19.75)
+            , (82,"ebbb",2,35.22222222222222,-15.562177449115792)
+            , (91,"daaa",2,-0.20599482246553538,21.05)
+            , (95,"faac",2,-35.22222222222222,0.35680681834179756)
+            , (100,"daac",2,-6.662504479765228,-19.75)
+            , (109,"fbbb",2,-35.22222222222222,-16.674923669159842)
+            , (113,"baac",2,-2.567847541549881,21.05)
+            , (117,"aaaa",2,-5.829660354905517,21.05)
+            , (121,"gbbb",2,35.09787335839626,-18.45)
+            , (125,"Caaa",2,-22.06245684120882,22.17)
+            , (152,"dbbbb",3,35.47222222222222,-16.601710596074824)
+            , (158,"haaaa",3,35.47222222222222,-5.045668382823925)
+            , (164,"baaaa",3,-35.47222222222222,-14.202912948702217)
+            , (174,"eaaac",3,2.499663774770169,21.05)
+            , (180,"fbbbb",3,-19.07014191349584,-19.75)
+            , (190,"caaaa",3,3.0671431155873483,-19.75)
+            , (195,"bbbbb",3,-8.228702935825362,21.05)
+            , (200,"faaac",3,4.174654013737832,21.05)
+            , (205,"Aaaac",3,36.172222222222224,-14.57520913146828)
+            , (232,"caaaaa",4,-3.620296969560654,-19.75)
+            , (239,"baaaaa",4,-35.72222222222222,-4.476709048732939)
+            , (251,"eaaaaa",4,-12.068734277369668,-19.75)
+            , (258,"daaaaa",4,-27.692223884132552,21.05)
+            , (269,"faaaac",4,-27.48433603939711,-19.75)
+            , (275,"gbbbbb",4,-35.72222222222222,-15.519675185132579)
+            , (281,"gaaaac",4,35.72222222222222,11.975711071779802)
+            , (287,"Cbbbbb",4,4.661722743947773,-20.95)
+            , (312,"aaaaaaa",5,-35.97222222222222,18.32261761952107)
+            , (321,"caaaaaa",5,-35.97222222222222,-12.5136267309837)
+            , (333,"faaaaaa",5,35.97222222222222,-5.261452872469544)
+            , (341,"eaaaaaa",5,-35.97222222222222,-15.899044041241373)
+            , (353,"haaaaaa",5,-35.97222222222222,-7.233079852034801)
+            , (360,"abbbbbb",5,-8.110347927772631,-19.75)
+            , (367,"Eaaaaac",5,6.118975060264552,22.17)
+            , (392,"baaaaaaa",6,-2.749036673842365,21.05)
+            , (402,"eaaaaaaa",6,36.22222222222222,13.160777975331925)
+            , (416,"aaaaaaaa",6,36.22222222222222,-1.8914279405833372)
             ]
           -- id and place of each Enemy left at the end
           recordedLeft =
-            [ (44, 34.515573784633226, 11.571187720352048)
-            , (45, 4.248089939386638, -19.09111483425175)
+            [ (50, 34.53043002735779, 12.5460917387887)
+            , (51, 35.99752834449061, -1.8796950249214466)
             ]
           steps = map (\(i, w, s, _, _) -> (i, w, s))
       steps spawned @?= steps recordedSpawns
@@ -879,7 +906,7 @@ determinismTests = TestLabel "determinism" $ TestList
             assertNear ("y of Enemy " <> show i) 1e-9 y e.enemyPos.vy
         | ((i, x, y), e) <- zip recordedLeft final.enemies ]
       -- the Stage reached, Kills, Points and Lives
-      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 44, 124, 100)
+      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 50, 155, 100)
 
   , "another seed gives another game" ~: do
       let a = runTicks tinyCfg testWords 1 0.05 1500
@@ -907,9 +934,11 @@ climbList lengths = concat
 climbCfg :: Settings
 climbCfg = defaultSettings
   { stageLengths = replicate 18 5, breather = 0.5, stagePaces = replicate 18 90
-  , stageMinis = replicate 18 0, startingLives = 100, gracePeriod = 10 }
+  , stageMinis = replicate 18 0, stageBossWords = replicate 18 1, miniLongerChance = 0
+  , startingLives = 100, gracePeriod = 10 }
 
--- | 40 s of a Round that Kills every Enemy on screen every 2.5 s: every spawn
+-- | 52 s of a Round that Kills every Enemy on screen every 2.5 s, and ends each
+-- Break with Enter at once: every spawn
 -- (Tick number, Word, Stage and place), and the state at the end.
 climb :: Seed -> ([(Int, Text, Int, Double, Double)], GameState)
 climb = climbWith climbWords
@@ -920,12 +949,15 @@ climbWith ws seed = go 0 (step climbCfg ws (Start seed emptySave) initialState)
   where
     go :: Int -> GameState -> ([(Int, Text, Int, Double, Double)], GameState)
     go i st
-      | i > 316 = ([], st)
+      | i > 418 = ([], st)
       | otherwise =
           let ticked = step climbCfg ws (Tick (100 + 0.125 * fromIntegral i)) st
               new = [ (i, e.enemyWord, e.enemyStage, e.enemyPos.vx, e.enemyPos.vy)
                     | e <- drop (length st.enemies) ticked.enemies ]
-              next = if i `mod` 20 == 19 then killAll ticked else ticked
+              next = case ticked.stageStatus of
+                InBreak -> step climbCfg ws Enter ticked
+                _ | i `mod` 20 == 19 -> killAll ticked
+                  | otherwise -> ticked
               (later, end) = go (i + 1) next
           in (new <> later, end)
     killAll st = foldl' (\s _ -> case s.enemies of

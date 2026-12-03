@@ -30,18 +30,28 @@
 -- Mini-boss instead of an ordinary Enemy ("Game.State.Spawn"). A late one takes
 -- the next paced spawn, and so on. The wait after it counts all its characters.
 --
--- /End./ Until Bosses exist (ticket 15), a Stage ends when its length is over
--- and no Enemy is left: the next one starts, or, after Stage 18, the Round is
--- won.
+-- /End./ Once the Wave time is over ('lengthOver') the next spawn that falls
+-- due is the Boss, after any Mini-bosses not yet spawned, and nothing spawns
+-- after it ('nextSpawn'). The spawn clock then runs on in plain time ("Game.State"
+-- adds the time past the length to @sinceSpawn@), so each of those spawns waits
+-- as the paced ones did. Once the Boss and every other Enemy are gone
+-- ('stageCleared') the field stays empty for 'breakDelay'; then the Break opens
+-- ('openBreak': Focus and the Grace Period end) and Enter starts the next Stage
+-- ('advanceStage'). Killing the Stage 18 Boss wins the Round at once
+-- ("Game.State.Typing"), so there is no Break after Stage 18.
 module Game.State.Stage
   ( waveTimeAt
   , waveReached
   , inBreather
-  , canSpawn
+  , NextSpawn (..)
+  , nextSpawn
   , paceInForce
   , waitAfter
   , lengthOver
-  , stageOver
+  , lengthAt
+  , stageCleared
+  , clearField
+  , openBreak
   , miniMoment
   , miniDue
   , advanceStage
@@ -113,22 +123,55 @@ waitAfter :: Settings -> Int -> Double -> Int -> Double
 waitAfter cfg stage waveTime characters =
   12 * fromIntegral characters / paceInForce cfg stage waveTime
 
--- | Can an Enemy spawn now: the Stage's length is not over and the clock is not
--- in a breather.
-canSpawn :: GameState -> Bool
-canSpawn st = st.stageClock < len && not (inBreather st.liveSettings st.currentStage st.stageClock)
-  where
-    (len, _, _) = shape st.liveSettings st.currentStage
+-- | What the next paced spawn is, when it falls due.
+data NextSpawn
+  = NoSpawn -- ^ nothing now: in a breather, or the Boss has spawned
+  | Ordinary
+  | NextMini
+  | NextBoss
+  deriving stock (Eq, Show)
 
--- | The Stage's length has passed: nothing spawns any more.
+-- | The next paced spawn: in the Waves, a Mini-boss once its moment has passed
+-- and an ordinary Enemy otherwise (nothing in a breather); once the length is
+-- over, any Mini-boss not yet spawned, then the Boss, then nothing.
+nextSpawn :: GameState -> NextSpawn
+nextSpawn st
+  | lengthOver st
+  = if st.minisSpawned < stageMinisAt cfg stage then NextMini
+    else if not st.bossSpawned then NextBoss
+    else NoSpawn
+  | inBreather cfg stage st.stageClock = NoSpawn
+  | miniDue st = NextMini
+  | otherwise = Ordinary
+  where
+    cfg = st.liveSettings
+    stage = st.currentStage
+
+-- | The Stage's length has passed: no ordinary Enemy spawns any more.
 lengthOver :: GameState -> Bool
-lengthOver st = st.stageClock >= len
+lengthOver st = st.stageClock >= lengthAt st
+
+-- | The current Stage's length, in seconds.
+lengthAt :: GameState -> Double
+lengthAt st = len
   where
     (len, _, _) = shape st.liveSettings st.currentStage
 
--- | The Stage is over: its length has passed and no Enemy is left.
-stageOver :: GameState -> Bool
-stageOver st = lengthOver st && null st.enemies
+-- | The Stage's Boss has spawned and no Enemy is left.
+stageCleared :: GameState -> Bool
+stageCleared st = st.bossSpawned && null st.enemies
+
+-- | The field is empty after the Boss: the Round is won in the last Stage, and
+-- otherwise the second before the Break begins.
+clearField :: GameState -> GameState
+clearField st
+  | st.currentStage >= stageCount = winRound st
+  | otherwise = st { stageStatus = Cleared 0 }
+
+-- | The Break opens: Focus and the Grace Period end (Lives, Points and the
+-- Streak carry over).
+openBreak :: GameState -> GameState
+openBreak st = st { stageStatus = InBreak, focus = NoFocus, graceStart = Nothing, cursor = Nothing }
 
 -- | The Wave time the i-th Mini-boss (from 0) of a Stage comes due at: the i-th
 -- of n spread evenly, at @(i + 1) / (n + 1)@ of the Wave time (spec section 4).
@@ -138,8 +181,7 @@ miniMoment cfg stage i = fromIntegral (i + 1) / fromIntegral (stageMinisAt cfg s
 
 -- | Is a Mini-boss due: one of the Stage's is still to come and its moment in
 -- the Wave time has passed? The next paced spawn is then that Mini-boss. Any
--- not spawned by the end of the Wave time are lost with it (the Boss, which
--- they should come before, is ticket 15's).
+-- not spawned by the end of the Wave time come before the Boss ('nextSpawn').
 miniDue :: GameState -> Bool
 miniDue st = st.minisSpawned < stageMinisAt cfg stage
   && waveTimeAt cfg stage st.stageClock >= miniMoment cfg stage st.minisSpawned
@@ -147,19 +189,19 @@ miniDue st = st.minisSpawned < stageMinisAt cfg stage
     cfg = st.liveSettings
     stage = st.currentStage
 
--- | The next Stage starts, with its clock at 0 and its first Enemy due at once;
--- after Stage 18 the Round is won.
+-- | The next Stage starts (Enter in a Break), with its clock at 0 and its first
+-- Enemy due at once. There is none after Stage 18, which ends in a win.
 advanceStage :: GameState -> GameState
-advanceStage st
-  | st.currentStage >= stageCount = winRound st
-  | otherwise = planExtras st
-      { currentStage = st.currentStage + 1
-      , stageClock = 0
-      , sinceSpawn = 0
-      , spawnWait = 0
-      , spawnOwed = False
-      , minisSpawned = 0
-      }
+advanceStage st = planExtras st
+  { currentStage = min stageCount (st.currentStage + 1)
+  , stageClock = 0
+  , sinceSpawn = 0
+  , spawnWait = 0
+  , spawnOwed = False
+  , minisSpawned = 0
+  , bossSpawned = False
+  , stageStatus = Fighting
+  }
 
 -- | The most Extra Enemies one Stage plans, so that a setting asking for
 -- millions of letters cannot make the plan itself the problem.

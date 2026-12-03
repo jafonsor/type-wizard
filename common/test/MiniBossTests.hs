@@ -56,7 +56,7 @@ firstMini c seed = case [ s | s <- roundOf c seed 0.5 200, s.minisSpawned >= 1 ]
 
 -- | The Mini-boss of a state (the one).
 miniOf :: GameState -> Enemy
-miniOf st = case filter isMini st.enemies of
+miniOf st = case filter (\e -> isMini e && not (isBoss e)) st.enemies of
   e : _ -> e
   [] -> error "no Mini-boss"
 
@@ -69,7 +69,7 @@ lettersOf e = map T.length (shownWords e) <> maybe [] (.mbToShow) e.enemyMini
 miniAt :: Int -> (Double, Double) -> [Text] -> [Int] -> Enemy
 miniAt i (x, y) ws toShow = case ws of
   top : later -> (plainEnemy i (Vec2 x y) top 1)
-    { enemyMini = Just Mini { mbLater = later, mbToShow = toShow, mbDone = 0, mbTotal = length ws + length toShow, mbSpeed = 1, mbSlide = Nothing } }
+    { enemyMini = Just Mini { mbLater = later, mbToShow = toShow, mbDone = 0, mbTotal = length ws + length toShow, mbSpeed = 1, mbSlide = Nothing, mbBoss = False } }
   [] -> error "a Mini-boss has a Word"
 
 -- | A quiet Round (nothing spawns) with these Enemies, at its first Tick.
@@ -148,10 +148,10 @@ spawnRows = TestLabel "spawning" $ TestList
 
   , "a Stage with no Mini-boss spawns none, and the next Stage counts its own" ~: do
       let c = cfg { stageMinis = replicate 18 0 }
-      assertBool "none" (not (any (any isMini . (.enemies)) (roundOf c 3 0.5 120)))
+      assertBool "none" (not (any (any (\e -> isMini e && not (isBoss e)) . (.enemies)) (roundOf c 3 0.5 120)))
       let two = cfg { stageMinis = replicate 18 1 }
-          late = (quiet two []) { stageClock = 1000, minisSpawned = 1 }
-          next = tickTo two 101 late
+          late = (quiet two []) { stageClock = 1000, minisSpawned = 1, bossSpawned = True }
+          next = step two miniWords Enter (tickTo two 102 (tickTo two 101 late))
       (next.currentStage, next.minisSpawned) @?= (2, 0)
 
   , "a Mini-boss spawns with its hull and its top Word wholly outside the slide window (touching its edge counts as outside)" ~:
@@ -183,12 +183,14 @@ spawnRows = TestLabel "spawning" $ TestList
             assertBool "top Word" (outside x (y - miniWordOffset) tw th)
         ) ([1 .. 20 :: Int] :: [Int])
 
-  , "a Stage does not end while a Mini-boss is alive, and ends when it is gone" ~: do
-      let late = (quiet cfg [miniAt 0 (30, 0) ["aaa", "bbb"] []]) { stageClock = 1000 }
+  , "no Break opens while a Mini-boss is alive after the Boss, and one does a second after it is gone" ~: do
+      let late = (quiet cfg [miniAt 0 (30, 0) ["aaa", "bbb"] []]) { stageClock = 1000, bossSpawned = True }
           held = tickTo cfg 101 late
-      held.currentStage @?= 1
-      (tickTo cfg 102 held).currentStage @?= 1
-      (tickTo cfg 103 held { enemies = [] }).currentStage @?= 2
+      (held.currentStage, held.stageStatus) @?= (1, Fighting)
+      (tickTo cfg 102 held).stageStatus @?= Fighting
+      let gone = tickTo cfg 103 held { enemies = [] }
+      gone.stageStatus @?= Cleared 0
+      (tickTo cfg 104 gone).stageStatus @?= InBreak
   ]
 
 -- Words -----------------------------------------------------------------------
@@ -420,7 +422,7 @@ payRows = TestLabel "payment" $ TestList
       let c = cfg { streakGroupSize = 2 }
           st = typed c "aaabbbccc" (quiet c [miniAt 0 (20, 0) ["aaa", "bbb", "ccc"] []])
       (st.kills, st.enemies, st.streak, st.roundPoints) @?= (1, [], 3, 1 + 2 + 2)
-      map (.kaDying) st.killAnims @?= [Staying, Staying, DyingHull 3]
+      map (.kaDying) st.killAnims @?= [Staying, Staying, DyingHull Diamond 3]
       st.focus @?= NoFocus
 
   , "the Bonus is read after the Word has added to the Streak, as for any Kill" ~: do

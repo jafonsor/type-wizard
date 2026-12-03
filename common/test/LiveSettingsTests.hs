@@ -149,8 +149,8 @@ spawnKeys =
 -- "MiniBossTests".
 miniKeys :: [Text]
 miniKeys =
-  ["miniHitDistance", "miniBossWords", "miniLongerChance", "miniLongerMax", "miniApproach", "miniPushback"]
-  <> [ stageKey n "Minis" | n <- [1 .. 18] ]
+  ["miniHitDistance", "bossHitDistance", "miniBossWords", "miniLongerChance", "miniLongerMax", "miniApproach", "miniPushback"]
+  <> [ stageKey n c | n <- [1 .. 18], c <- ["Minis", "Boss"] ]
 
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.
@@ -497,15 +497,19 @@ spawnRows = TestLabel "from the next spawn" $ TestList
           later = ticksAt longer (every 11.5 12.5) st
       map (T.length . (.enemyWord)) later.enemies @?= [3, 4]
 
-  , "a Stage's length: a shorter one that the clock has passed ends the Stage once the field is empty" ~: do
+  , "a Stage's length: a shorter one that the clock has passed brings the Boss, and the Break follows the Boss and an empty field" ~: do
       let st = ticksAt steady (every 10 13) (spawning steady)
-          short = steady { stageLengths = 2 : drop 1 steady.stageLengths }
-          held = tickAt short 13.5 st
-          emptied = tickAt short 14 held { enemies = [] }
-      (st.currentStage, held.currentStage) @?= (1, 1)
+          short = steady { stageLengths = 2 : drop 1 steady.stageLengths, stageBossWords = replicate 18 1, miniLongerChance = 0 }
+          held = ticksAt short (every 13 16) st
+          cleared = tickAt short 16.5 held { enemies = [] }
+          opened = ticksAt short [17, 17.5] cleared
+          entered = step short allStages Enter opened
+          next = tickAt short 18 entered
+      (st.currentStage, held.currentStage, held.bossSpawned) @?= (1, 1, True)
       assertBool "Enemies of Stage 1 stay while they live" (not (null held.enemies))
-      (emptied.currentStage, stagesOf emptied) @?= (2, [2])
-      assertNear "its clock starts again" 0 emptied.stageClock
+      (cleared.stageStatus, opened.stageStatus) @?= (Cleared 0, InBreak)
+      (next.currentStage, stagesOf next) @?= (2, [2])
+      assertNear "its clock starts again" 0 entered.stageClock
 
   , "worldHeight and cameraFollow place the next Enemy; those out stay on their way" ~:
       sequence_

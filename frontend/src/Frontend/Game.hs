@@ -186,14 +186,15 @@ gameCanvas' ws settings save panelShown = prerender (pure (GameOut never never))
 
 -- | What the key shim sends: @"Tab"@, one letter as typed (a-z or A-Z),
 -- @"CapsOn"@ or @"CapsOff"@ (when the Caps Lock state changes), @"Blur"@,
--- @"Focus"@, @"Click"@, or @"Enter"@, @"Escape"@, @"Other"@ (a key that is no
--- Keystroke, Shift alone and dead keys among them).
+-- @"Focus"@, @"Click"@, @"Enter"@ (which ends a Break, as 'S.Enter'), @"Escape"@ or
+-- @"Other"@ (a key that is no Keystroke, Shift alone and dead keys among them).
 keyInput :: Text -> S.Input
 keyInput t = case T.unpack t of
   "Tab" -> S.Tab
   "Blur" -> S.Blur
   "Focus" -> S.Focus
   "Click" -> S.Click
+  "Enter" -> S.Enter
   "CapsOn" -> S.CapsLock True
   "CapsOff" -> S.CapsLock False
   [c] -> S.Key c

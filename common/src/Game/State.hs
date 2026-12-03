@@ -52,10 +52,18 @@
 -- the next 'Key', 'Tab' or 'Click' resumes and is swallowed, as above.
 --
 -- /Order inside a Tick./ Existing Enemies move first, then a Hit is judged, then
--- a Stage whose length is over and whose field is empty gives way to the next
--- (or the Round is won), then due Enemies spawn (unless the Round ended), so an
+-- a Stage whose Boss and other Enemies are all gone starts its Break's second
+-- ("Game.State.Stage"), then due Enemies spawn (unless the Round ended), so an
 -- Enemy is exactly at its spawn place in the Tick it appears, and a Stage's
 -- first Enemy appears in the Tick that starts it.
+--
+-- /Breaks./ With the Boss and every other Enemy gone the field is empty for
+-- 'breakDelay' (@stageStatus@ is @Cleared@), keys ignored; then the Break opens
+-- (@InBreak@: Focus and the Grace Period end) and 'Enter' starts the next Stage
+-- (ticket 16 brings the typed word @next@ in its place). In both the Round's
+-- and the Stage's clocks stand still, so words per minute leaves them out; the
+-- animation records still run, and a pause holds the second as it holds the
+-- rest. Killing the Stage 18 Boss wins the Round at once instead.
 --
 -- /Expiry./ The animation records are dropped on a Tick, by comparing its raw
 -- timestamp with the record's end, in every Phase: a blur (Ticks still arrive
@@ -71,6 +79,9 @@ module Game.State
   , Slide (..)
   , plainEnemy
   , isMini
+  , isBoss
+  , HullShape (..)
+  , hullShape
   , shownWords
   , hiddenWords
   , isSliding
@@ -81,6 +92,7 @@ module Game.State
   , Rng (..)
   , Focus (..)
   , focusInfo
+  , StageStatus (..)
   , Input (..)
   , RoundResult (..)
   , Seed
@@ -151,9 +163,9 @@ import Data.Maybe (fromMaybe)
 
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
-import Game.Enemy (Enemy (..), Mini (..), Slide (..), Vec2 (..), advance, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, isMini, plainEnemy, shownWords, isSliding)
+import Game.Enemy (Enemy (..), HullShape (..), Mini (..), Slide (..), Vec2 (..), advance, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, plainEnemy, shownWords, isSliding)
 import Game.Heading (HeadingAnim (..), headingAt, turnToward)
-import Game.Layout (capitalsHintTime)
+import Game.Layout (breakDelay, capitalsHintTime)
 import Game.KillAnim (Dying (..), KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
 import Game.Meter (LabelView (..), MeterAnim (..), MeterKind (..), MeterView (..), meterAnimEnd)
 import Game.Save (Save)
@@ -163,7 +175,7 @@ import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, player
 import Game.State.Round (roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, streakBonus, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
-import Game.State.Stage (advanceStage, inBreather, miniMoment, paceInForce, planExtras, stageOver, waveReached, waveTimeAt)
+import Game.State.Stage (advanceStage, clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planExtras, stageCleared, waveReached, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 
@@ -181,6 +193,7 @@ data Input
     -- carried by 'Tick') so 'Tick' keeps the spec's shape, and it survives
     -- 'Start'. Until one arrives the state assumes 16:9; the page sends one
     -- before its first 'Tick', which can already spawn.
+  | Enter -- ^ the Enter key: ends a Break (and, paused, resumes like any key)
   | Blur -- ^ the window lost focus: freeze the Round
   | Focus -- ^ the window has focus again (it does not resume by itself)
   | Click -- ^ a pointer press; resumes a paused Round that has its focus back
@@ -209,11 +222,13 @@ stepRules settings ws input st = case input of
   Tick now | st.phase == Running -> expire now (tick ws now st)
   Tick now | st.phase == Over -> expire now st -- finish the animations behind the Summary, nothing else
   Key _ | st.phase == Running, st.paused -> wake st
+  Enter | st.phase == Running, st.paused -> wake st
   Tab | st.phase == Running, st.paused -> wake st
   Click | st.phase == Running, st.paused -> wake st
   CapsLock on -> st { capsLock = on }
-  Key c | st.phase == Running, isAsciiLower c || isAsciiUpper c -> keystroke ws c st
-  Tab | st.phase == Running -> st { focus = NoFocus }
+  Enter | st.phase == Running, st.stageStatus == InBreak -> advanceStage st
+  Key c | st.phase == Running, st.stageStatus == Fighting, isAsciiLower c || isAsciiUpper c -> keystroke ws c st
+  Tab | st.phase == Running, st.stageStatus == Fighting -> st { focus = NoFocus }
   Blur | st.phase == Running -> st { paused = True, windowFocused = False }
   Focus -> st { windowFocused = True }
   Aspect a | a > 0 && not (isInfinite a) -> st { viewAspect = a }
@@ -225,12 +240,20 @@ stepRules settings ws input st = case input of
 wake :: GameState -> GameState
 wake st = if st.windowFocused && not st.panelOpen then st { paused = False } else st
 
--- | A Tick of a Round in play (see /Order inside a Tick/). The Stage's clock
--- advances by the clamped step, and the spawn clock by the Wave time of it.
+-- | A Tick of a Round in play (see /Order inside a Tick/ and /Breaks/). The
+-- Stage's clock advances by the clamped step, and the spawn clock by the Wave
+-- time of it, and by the time past the Stage's length (the Boss and the
+-- Mini-bosses before it come after waits as the paced spawns do).
 tick :: Words -> Double -> GameState -> GameState
-tick ws now st = case resolveHit st' of
-  hit | hit.phase == Running -> spawnDue ws (if stageOver hit then advanceStage hit else hit)
-      | otherwise -> hit
+tick ws now st = case st.stageStatus of
+  InBreak -> st { lastTime = Just now }
+  Cleared t
+    | t + dt >= breakDelay -> openBreak st { lastTime = Just now }
+    | otherwise -> st { lastTime = Just now, stageStatus = Cleared (t + dt) }
+  Fighting -> case resolveHit st' of
+    hit | hit.phase /= Running -> hit
+        | stageCleared hit -> clearField hit
+        | otherwise -> spawnDue ws hit
   where
     cfg = st.liveSettings
     dt = case st.lastTime of
@@ -238,11 +261,12 @@ tick ws now st = case resolveHit st' of
       Just prev -> max 0 (min cfg.maxTickDt (now - prev))
     clock = st.stageClock + dt
     waved = waveTimeAt cfg st.currentStage clock - waveTimeAt cfg st.currentStage st.stageClock
+    pastLength = if lengthOver st { stageClock = clock } then clock - max st.stageClock (lengthAt st) else 0
     st' = st
       { lastTime = Just now
       , roundTime = st.roundTime + dt
       , stageClock = clock
-      , sinceSpawn = st.sinceSpawn + waved
+      , sinceSpawn = st.sinceSpawn + waved + pastLength
       , enemies = map (advance cfg st.currentStage (st.roundTime + dt) dt st.playerPos) st.enemies
       }
 

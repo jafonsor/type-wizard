@@ -27,6 +27,7 @@ module Game.Settings
   , stageSpeedAt
   , stageExtraAt
   , stageMinisAt
+  , stageBossWordsAt
     -- * The field table
   , Group (..)
   , groups
@@ -91,6 +92,10 @@ stageExtraAt s = cellOf s.stageExtraLetters
 -- | The Mini-bosses among a Stage's Waves.
 stageMinisAt :: Settings -> Int -> Int
 stageMinisAt s = cellOf s.stageMinis
+
+-- | The Words of a Stage's Boss.
+stageBossWordsAt :: Settings -> Int -> Int
+stageBossWordsAt s = cellOf s.stageBossWords
 
 stageLettersAt :: Settings -> Int -> Int
 stageLettersAt s = cellOf s.stageWordLetters

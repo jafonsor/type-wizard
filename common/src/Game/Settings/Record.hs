@@ -32,6 +32,7 @@ data Settings = Settings
   , wavePaceEnd :: Double -- ^ and at the end of it
   , hitDistance :: Double -- ^ between centres, for an ordinary Enemy
   , miniHitDistance :: Double -- ^ the same for a Mini-boss
+  , bossHitDistance :: Double -- ^ and for a Boss
   , extraLettersMin :: Int -- ^ the fewest letters of an Extra Enemy's Word
   , extraLettersMax :: Int -- ^ and the most
     -- Stages: the 18 rows of the Stage table, one list per column, Stage 1 first
@@ -39,9 +40,10 @@ data Settings = Settings
   , stageLengths :: [Double] -- ^ seconds: three Waves and two breathers
   , stageWordLetters :: [Int] -- ^ the letters of an ordinary Enemy's Word
   , stageMinis :: [Int] -- ^ the Mini-bosses among the Stage's Waves
+  , stageBossWords :: [Int] -- ^ the Words of the Stage's Boss
   , stageSpeeds :: [Double] -- ^ Enemy speed, units per second
   , stageExtraLetters :: [Double] -- ^ the letters of a Stage's Extra Enemies, in percent of the letters its pace brings
-    -- Mini-bosses
+    -- Mini-bosses and Bosses
   , miniBossWords :: Int -- ^ the Words of a Mini-boss
   , miniLongerChance :: Double -- ^ the chance, in percent, that a Mini-boss's Word is longer than the Stage's letters
   , miniLongerMax :: Int -- ^ the most letters it is longer by
@@ -95,7 +97,7 @@ stageCount = 18
 -- (@stage3Pace@), and the record field each fills.
 stageColumns :: [(Text, Text)]
 stageColumns =
-  [ ("Pace", "stagePaces"), ("Length", "stageLengths"), ("Letters", "stageWordLetters"), ("Minis", "stageMinis"), ("Speed", "stageSpeeds")
+  [ ("Pace", "stagePaces"), ("Length", "stageLengths"), ("Letters", "stageWordLetters"), ("Minis", "stageMinis"), ("Boss", "stageBossWords"), ("Speed", "stageSpeeds")
   , ("Extra", "stageExtraLetters") ]
 
 -- | A Stage's key for a column: @stageKey 3 "Pace"@ is @stage3Pace@.

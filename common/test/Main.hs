@@ -13,6 +13,7 @@ import Test.HUnit
 
 import Game.Settings
 import AnimationTests (animationTests)
+import BossTests (bossTests)
 import BuildTests (buildTests)
 import CameraTests (cameraTests)
 import CapitalsTests (capitalsTests)
@@ -35,7 +36,7 @@ import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests, miniBossTests, capitalsTests])
+  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests, miniBossTests, capitalsTests, bossTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field
@@ -63,9 +64,9 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 18 numbers of the Stage table in six columns, 33 other numbers and 14 colours" ~: do
+  , "there are 18 numbers of the Stage table in seven columns, 34 other numbers and 14 colours" ~: do
       let nums = [ f | f <- fields, Num _ <- [f.fieldSpec] ]
-      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (108, 33)
+      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (126, 34)
       length [ () | f <- fields, Colour _ <- [f.fieldSpec] ] @?= 14
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "every field has a description (ADR 0005)" ~:
@@ -77,14 +78,14 @@ settingsTests = TestLabel "settings" $ TestList
           column f = T.dropWhile (`elem` ['0' .. '9']) (T.drop 5 f.fieldKey)
           columns = [ (column f, f.fieldDescription) | f <- fields, f.fieldGroup == Stages ]
       length (uniq (map (.fieldDescription) outside)) @?= length outside
-      map fst (uniq columns) @?= ["Pace", "Length", "Letters", "Minis", "Speed", "Extra"]
-      length (uniq (map snd columns)) @?= 6
+      map fst (uniq columns) @?= ["Pace", "Length", "Letters", "Minis", "Boss", "Speed", "Extra"]
+      length (uniq (map snd columns)) @?= 7
       -- no description of the table is a description of anything else
       [ f.fieldKey | f <- outside, f.fieldDescription `elem` map snd columns ] @?= []
   , "every cell of the Stage table has its own key and label, row by row" ~: do
       let table = filter ((== Stages) . (.fieldGroup)) fields
-      map (.fieldKey) table @?= [ "stage" <> tshow n <> c | n <- [1 .. 18], c <- ["Pace", "Length", "Letters", "Minis", "Speed", "Extra"] ]
-      length (uniq (map (.fieldLabel) table)) @?= 108
+      map (.fieldKey) table @?= [ "stage" <> tshow n <> c | n <- [1 .. 18], c <- ["Pace", "Length", "Letters", "Minis", "Boss", "Speed", "Extra"] ]
+      length (uniq (map (.fieldLabel) table)) @?= 126
   , "no description names a stored key" ~:
       [ (f.fieldKey, k) | f <- fields, k <- map (.fieldKey) fields, k `T.isInfixOf` f.fieldDescription ] @?= []
   , "defaults match spec sections 4 and 17" ~: do
@@ -102,6 +103,9 @@ settingsTests = TestLabel "settings" $ TestList
       defaultSettings.stageSpeeds @?= [1, 1.025, 1.05, 1.075, 1.1, 1.125, 1.15, 1.175, 1.2, 1.225, 1.25, 1.275, 1.3, 1.325, 1.35, 1.375, 1.4, 1.4]
   , "the Stage table's Mini-bosses are spec section 4's: 2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 5, 6, 7, 7, 8, 9, 10, 11" ~:
       defaultSettings.stageMinis @?= [2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 5, 6, 7, 7, 8, 9, 10, 11]
+  , "the Stage table's Boss Words are spec section 4's: 5 to 15 (15 from Stage 11), and the Boss Hit distance is 2.4" ~: do
+      defaultSettings.stageBossWords @?= [5 .. 15] <> replicate 7 15
+      defaultSettings.bossHitDistance @?= 2.4
   , "the Mini-boss settings are spec section 17's: 2 Words, 70% longer by up to 3, approach 1.3, pushback 50%, Hit distance 1.6" ~: do
       (defaultSettings.miniBossWords, defaultSettings.miniLongerChance, defaultSettings.miniLongerMax) @?= (2, 70, 3)
       (defaultSettings.miniApproach, defaultSettings.miniPushback, defaultSettings.miniHitDistance) @?= (1.3, 50, 1.6)

@@ -19,7 +19,7 @@ import StateTests (testWords)
 -- letters, which the test list has. Enemies are too slow to arrive.
 cfg :: Settings
 cfg = defaultSettings
-  { startingLives = 100, gracePeriod = 10, startingStage = 11, stageMinis = replicate 18 0
+  { startingLives = 100, gracePeriod = 10, startingStage = 11, stageMinis = replicate 18 0, stageBossWords = replicate 18 1, miniLongerChance = 0
   , stageLengths = replicate 18 40, stagePaces = replicate 18 60
   , stageWordLetters = replicate 18 3, stageSpeeds = replicate 18 0.01
   , stageExtraLetters = replicate 18 50
@@ -30,12 +30,14 @@ start c = step c testWords (Start 1 emptySave) initialState
 
 -- | The states of a Round of 0.1 s Ticks in which every Enemy is Killed after
 -- each step (each state is as the step made it, before the Kill), so the
--- field is empty when the Stage's length is over and the Stage ends then.
+-- field is empty once the Boss has spawned, the Break opens a second later, and
+-- Enter ends it at once.
 rounds :: Settings -> [GameState]
 rounds c = go (start c) (0 :: Int)
   where
     go st i = let s = step c testWords (Tick (100 + 0.1 * fromIntegral i)) st
-              in s : go s { enemies = [] } (i + 1)
+                  emptied = s { enemies = [] }
+              in s : go (if s.stageStatus == InBreak then step c testWords Enter emptied else emptied) (i + 1)
 
 -- | The part of 'rounds' in the first Stage.
 clearing :: Settings -> [GameState]
@@ -89,7 +91,8 @@ planRows = TestLabel "plan" $ TestList
       assertBool "rising" (lettersIn 18 > 5 * lettersIn 11)
 
   , "the next Stage plans its own when it starts" ~: do
-      let over c = step c testWords (Tick 100) ((start c) { enemies = [], stageClock = 1000 }) -- Stage 11's length is over
+      let over c = step c' testWords Enter (step c' testWords (Tick 102) (step c' testWords (Tick 100.5) ((start c) { enemies = [], stageClock = 1000, bossSpawned = True })))
+            where c' = c { maxTickDt = 60 } -- Stage 11's Boss is gone: the Break opens a second later, Enter starts Stage 12
           none = cfg { stageExtraLetters = replicate 11 50 <> [0] <> replicate 6 50 }
       (over cfg).currentStage @?= 12
       assertBool "Stage 12 plans some" (not (null (over cfg).extraPlan))

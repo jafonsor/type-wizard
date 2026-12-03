@@ -10,13 +10,14 @@ import Game.Save (Save (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
 import Game.Summary (furthestRow)
-import StateTests (testWords)
+import StateTests (clearAndContinue, testWords)
 
 -- | Short Stages of three-letter Words, to climb in a test.
 cfg :: Settings
 cfg = defaultSettings
   { startingLives = 100, gracePeriod = 10
-  , stageLengths = replicate 18 9, stageWordLetters = replicate 18 3, stageExtraLetters = replicate 18 0 }
+  , stageLengths = replicate 18 9, stageWordLetters = replicate 18 3, stageExtraLetters = replicate 18 0
+  , stageMinis = replicate 18 0, stageBossWords = replicate 18 1, miniLongerChance = 0 }
 
 -- | The Round of 0.1 s Ticks with every Enemy Killed after each, from a Start
 -- with this save: the states (before them, the one Start made).
@@ -24,7 +25,12 @@ rounds :: Settings -> Save -> [GameState]
 rounds c sv = go first (0 :: Int)
   where
     first = step c testWords (Start 1 sv) initialState
-    go st i = let s = step c testWords (Tick (100 + 0.1 * fromIntegral i)) st in s : go s { enemies = [] } (i + 1)
+    go st i = let s = step c testWords (Tick (100 + 0.1 * fromIntegral i)) st
+              in s : go (emptyAndContinue s) (i + 1)
+    -- every Enemy gone, and each Break ended with Enter
+    emptyAndContinue s
+      | s.stageStatus == InBreak = step c testWords Enter s { enemies = [] }
+      | otherwise = s { enemies = [] }
 
 -- | The saves the page stores along a Round: 'progressSave' the moment
 -- 'progressChanged' says so, as 'Frontend.Game' does.
@@ -71,8 +77,10 @@ furthestTests = TestLabel "furthest stage" $ TestList
 
   , "the win is saved the moment the Round is won, and not before" ~: do
       let c = cfg { startingStage = 18 }
-          sts = takeWhile ((/= Over) . (.phase)) (rounds c emptySave)
-          ended = rounds c emptySave !! length sts
+          -- the Boss is typed out: a Round is won only by killing the Stage 18 Boss
+          typed' = scanl (\s i -> clearAndContinue c testWords (step c testWords (Tick (100 + 0.1 * fromIntegral i)) s)) (step c testWords (Start 1 emptySave) initialState) [0 .. 199 :: Int]
+          sts = takeWhile ((/= Over) . (.phase)) typed'
+          ended = typed' !! length sts
       ended.phase @?= Over
       map (.won) (stored emptySave (sts <> [ended])) @?= replicate (length sts + 1) False <> [True]
       let final = last (stored emptySave (sts <> [ended]))

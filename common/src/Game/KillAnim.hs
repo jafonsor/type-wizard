@@ -31,7 +31,7 @@ module Game.KillAnim
 
 import System.Random.SplitMix (SMGen, nextDouble)
 
-import Game.Enemy (Enemy (..), Mini (..), Vec2 (..))
+import Game.Enemy (Enemy (..), HullShape, Mini (..), Vec2 (..), hullShape)
 import Game.Layout (piecesTime)
 import Game.Settings (Settings (..))
 
@@ -54,10 +54,10 @@ data KillAnim = KillAnim
   }
   deriving stock (Eq, Show)
 
--- | What a Kill's Shot takes away: an ordinary Enemy's dart, a Mini-boss's hull
--- (of this many plates, all dimmed), or nothing when the Enemy stays (a
+-- | What a Kill's Shot takes away: an ordinary Enemy's dart, a Mini-boss's or
+-- Boss's hull (of this shape and many plates, all dimmed), or nothing when the Enemy stays (a
 -- Mini-boss's Word that is not its last: the Shot and the Plus Signs still come).
-data Dying = DyingDart | DyingHull Int | Staying
+data Dying = DyingDart | DyingHull HullShape Int | Staying
   deriving stock (Eq, Show)
 
 -- | One Plus Sign: where it starts around the Enemy (random) and how long it
@@ -82,7 +82,7 @@ newKillAnim cfg t player e removed streakAfter points g = (anim, g')
       , kaStage = e.enemyStage
       , kaDying = case e.enemyMini of
           _ | not removed -> Staying
-          Just m -> DyingHull m.mbTotal
+          Just m -> DyingHull (hullShape e) m.mbTotal
           Nothing -> DyingDart
       , kaStreak = streakAfter
       , kaGroup = max 1 cfg.streakGroupSize

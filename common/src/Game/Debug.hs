@@ -76,13 +76,15 @@ stateSummary st = object
   , "heading" .= headingAt (fromMaybe 0 st.lastTime) st.heading
   , "roundResult" .= fmap resultSummary st.roundResult
   , "minisSpawned" .= st.minisSpawned
+  , "bossSpawned" .= st.bossSpawned
+  , "stageStatus" .= case st.stageStatus of { Fighting -> "fighting"; Cleared t -> "cleared " <> show t; InBreak -> "break" }
   , "enemies" .=
       [ object
           [ "id" .= e.enemyId, "word" .= e.enemyWord, "stage" .= e.enemyStage
           , "x" .= e.enemyPos.vx, "y" .= e.enemyPos.vy, "distance" .= distanceToPlayer st e
           , "mini" .= fmap (\m -> object
               [ "words" .= shownWords e, "hidden" .= hiddenWords e, "done" .= m.mbDone, "total" .= m.mbTotal
-              , "speed" .= m.mbSpeed, "sliding" .= maybe False (const True) m.mbSlide ]) e.enemyMini ]
+              , "boss" .= m.mbBoss, "speed" .= m.mbSpeed, "sliding" .= maybe False (const True) m.mbSlide ]) e.enemyMini ]
       | e <- st.enemies ]
   ]
 

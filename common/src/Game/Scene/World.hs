@@ -37,7 +37,7 @@ import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State
   ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), PlusSign (..), Vec2 (..)
-  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, hiddenWords, isMini, shownWords, focusedEnemy, headingAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
+  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 -- | The world's nodes at the frame time, back to front, under a Camera with
 -- this centre and world height.
@@ -47,7 +47,7 @@ worldNodes cfg frame centre worldH st =
   , starNodes cfg centre worldH frame.viewport.aspect
   , playerNodes cfg frame.time st
   , meterNodes cfg frame.time st
-  ] <> map (enemyBody cfg st.playerPos) st.enemies
+  ] <> map (enemyBody cfg frame.time st.playerPos) st.enemies
     <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
     <> concatMap (killNodes cfg frame.time) st.killAnims
@@ -117,7 +117,10 @@ cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
         V2 ex ey = v2 e.enemyPos
         f = realToFrac :: Double -> Float
         th = f cursorThickness
-        (barH, restGap) = if isMini e then (miniCursorBarHeight, miniCursorRestHalfGap) else (cursorBarHeight, cursorRestHalfGap)
+        (barH, restGap)
+          | isBoss e = (bossCursorBarHeight, bossCursorRestHalfGap)
+          | isMini e = (miniCursorBarHeight, miniCursorRestHalfGap)
+          | otherwise = (cursorBarHeight, cursorRestHalfGap)
         bx = ex + side * f (restGap * gapScale)
         bar = Square (at (V2 bx ey) th (f barH)) col
         -- the arm starts at the bar's outer edge and runs towards the Enemy
@@ -150,7 +153,7 @@ killNodes cfg t k = dying <> pieces <> shot <> concatMap sign k.kaSigns
     (dx, dy) = (tx - fx, ty - fy)
     dying = case k.kaDying of
       DyingDart -> [ dartAt (stageColour cfg k.kaStage) to (directionOf (realToFrac (atan2 (fy - ty) (fx - tx)))) | t < arrival ]
-      DyingHull n -> [ Group (Transform to 0 (V2 1 1)) (hullNodes (stageColour cfg k.kaStage) n (n - 1) (Just (1 / fromIntegral n))) | t < arrival ]
+      DyingHull shape n -> [ Group (Transform to 0 (V2 1 1)) (hullNodes shape (stageColour cfg k.kaStage) n (n - 1) (Just (1 / fromIntegral n)) (pulseAt t)) | t < arrival ]
       Staying -> []
     pu = clamp01 ((t - arrival) / piecesTime)
     Colour sr sg sb _ = stageColour cfg k.kaStage
@@ -240,13 +243,19 @@ livesNodes st = concatMap life [0 .. total - 1]
       where x = (fromIntegral i - (fromIntegral total - 1) / 2) * pitch
 
 -- | An Enemy's body: a dart in its Stage's colour, pointing at the Player, or a
--- Mini-boss's hull (see "Game.Scene.Hull"), whose plates for the Words done are
--- dimmed and whose core shrinks with the Words left.
-enemyBody :: Settings -> Vec2 -> Enemy -> Node
-enemyBody cfg _ e | Just m <- e.enemyMini =
+-- Mini-boss's or Boss's hull (see "Game.Scene.Hull"), whose plates for the Words
+-- done are dimmed and whose core shrinks with the Words left. A Boss's core
+-- pulses with the frame time.
+enemyBody :: Settings -> Double -> Vec2 -> Enemy -> Node
+enemyBody cfg t _ e | Just m <- e.enemyMini =
   Group (Transform (v2 e.enemyPos) 0 (V2 1 1))
-    (hullNodes (stageColour cfg e.enemyStage) m.mbTotal m.mbDone (Just (fromIntegral (m.mbTotal - m.mbDone) / fromIntegral (max 1 m.mbTotal))))
-enemyBody cfg player e = dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx)))
+    (hullNodes (hullShape e) (stageColour cfg e.enemyStage) m.mbTotal m.mbDone (Just (fromIntegral (m.mbTotal - m.mbDone) / fromIntegral (max 1 m.mbTotal))) (pulseAt t))
+enemyBody cfg _ player e = dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx)))
+
+-- | How bright a Boss's core is at time @t@ (0 to 1): it fades in and out,
+-- 'bossPulsePeriod' seconds for the round.
+pulseAt :: Double -> Double
+pulseAt t = 0.5 - 0.5 * cos (2 * pi * t / bossPulsePeriod)
 
 dartAt :: Colour -> V2 -> Int -> Node
 dartAt c p d = Sprite (at p size size) Dart d c

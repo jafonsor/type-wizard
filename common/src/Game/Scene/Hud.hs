@@ -7,7 +7,8 @@
 -- 'pointsCounter'). Top-centre the Stage's line, "Stage N" in the Stage's
 -- colour, and under it one segment per Wave, lit from the Wave reached
 -- ('waveReached'), and under them a diamond mark for each Mini-boss of the Stage
--- at its place along the Waves, lit once it has spawned. Bottom-centre "Streak N", and above it, in red, the capitals line ("CAPS LOCK IS ON" or "HOLD SHIFT FOR CAPITALS", 'capsLineAt'; the Charge, when it comes, goes under it). The Lives and the Streak Meter are
+-- at its place along the Waves, lit once it has spawned. The strip ends, right of the
+-- last segment, in a hexagon that lights when the Boss has spawned. Bottom-centre "Streak N", and above it, in red, the capitals line ("CAPS LOCK IS ON" or "HOLD SHIFT FOR CAPITALS", 'capsLineAt'; the Charge, when it comes, goes under it). The Lives and the Streak Meter are
 -- drawn with the field ("Game.Scene.World").
 --
 -- The DOM Menu control sits just right of the Stage's line ('menuGap' from its
@@ -22,9 +23,10 @@ module Game.Scene.Hud
 import Renderer
 
 import Game.Layout
+import Game.Scene.Hull (hexagonMark)
 import Game.Scene.Paint
 import Game.Settings (Settings (..), stageMinisAt)
-import Game.State (GameState (..), KillAnim (..), Phase (..), capsLineAt, signEnd, waveReached)
+import Game.State (GameState (..), KillAnim (..), Phase (..), StageStatus (..), capsLineAt, signEnd, waveReached)
 
 -- | The HUD: Points, the Stage's line and its Waves, the Streak.
 hudNodes :: Settings -> Frame -> GameState -> [Node]
@@ -38,7 +40,11 @@ hudNodes cfg frame st =
      , let x = (fromIntegral i - 1) * realToFrac (waveSegmentSize + waveSegmentGap) ]
   <> [ Square (Transform (V2 (miniX i) (top - h - sg - 0.1 - markSize * 0.75)) (pi / 4) (V2 markSize markSize)) (if i < st.minisSpawned then stageCol else trackColour)
      | i <- [0 .. minis - 1] ]
+  <> [ hexagonMark (V2 hexX (top - h - sg / 2 - 0.1)) hexSize (if st.bossSpawned then stageCol else trackColour) ]
   <> [ line AnchorCentre 0 (negate halfH + m + h / 2) h ("Streak " <> show st.streak) ]
+  <> [ line AnchorCentre 0 y h msg
+     | st.stageStatus == InBreak
+     , (y, msg) <- [ (3.6, "Stage " <> show st.currentStage <> " cleared"), (2.4, "Break: press Enter for Stage " <> show (st.currentStage + 1)) ] ]
   <> [ Text (Transform (V2 0 (negate halfH + m + h / 2 + realToFrac capitalsLineGap)) 0 (V2 1 1)) AnchorCentre h [ (ch, red) | ch <- msg ]
      | Just msg <- [capsLineAt st frame.time] ]
   where
@@ -55,6 +61,9 @@ hudNodes cfg frame st =
     -- of its moment in the Wave time, lit once it has spawned
     minis = stageMinisAt st.liveSettings st.currentStage
     markSize = 0.3 :: Float
+    -- the Boss's hexagon ends the strip, right of the last segment
+    hexSize = 0.4 :: Float
+    hexX = realToFrac (stageBlockWidth / 2) + 0.1 + hexSize / 2
     segW = realToFrac waveSegmentSize :: Float
     miniX i = (fromIntegral k - 1) * (segW + realToFrac waveSegmentGap) + (frac - 0.5) * segW
       where
