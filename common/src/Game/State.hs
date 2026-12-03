@@ -106,6 +106,9 @@ module Game.State
   , cameraCentreAt
   , cameraNow
   , restingCamera
+    -- * Heading
+  , HeadingAnim (..)
+  , headingAt
     -- * Cursor
   , CursorAnim (..)
   , cursorScaleAt
@@ -134,6 +137,7 @@ import Data.Maybe (fromMaybe)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
 import Game.Enemy (Enemy (..), Vec2 (..), advance)
+import Game.Heading (HeadingAnim (..), headingAt, turnToward)
 import Game.KillAnim (KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
 import Game.Meter (LabelView (..), MeterAnim (..), MeterKind (..), MeterView (..), meterAnimEnd)
 import Game.Save (Save)
@@ -173,7 +177,7 @@ data Input
 -- created, replaced or cleared to match the Focus ('followCursor'). Before the
 -- first 'Start' there is no Round to take them into.
 step :: Settings -> Words -> Input -> GameState -> GameState
-step settings ws input st = followCursor (retarget st new)
+step settings ws input st = followCursor (turnShip st (retarget st new))
   where
     current
       | st.phase == Idle = st
@@ -249,6 +253,15 @@ retarget old new
       Nothing -> new.playerPos
     -- a Start has just reset the record, so evaluating the old one is moot there
     t0 = fromMaybe 0 new.lastTime
+
+-- | After an input: when a different Enemy has Focus than before, the ship
+-- starts to turn to face it ('turnToward'). Focus ending leaves the heading as
+-- it is.
+turnShip :: GameState -> GameState -> GameState
+turnShip old new = case focusedEnemy new of
+  Just e | fmap fst (focusInfo old.focus) /= Just e.enemyId ->
+    new { heading = turnToward (fromMaybe 0 new.lastTime) (atan2 (e.enemyPos.vy - new.playerPos.vy) (e.enemyPos.vx - new.playerPos.vx)) new.heading }
+  _ -> new
 
 -- | After an input, keep the Cursor record in step with the Focus
 -- ('followFocus').

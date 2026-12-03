@@ -200,6 +200,7 @@ library
     other-modules:    Game.Camera
                       Game.Cursor
                       Game.Enemy
+                      Game.Heading
                       Game.KillAnim
                       Game.Meter
                       Game.Scene.Hud

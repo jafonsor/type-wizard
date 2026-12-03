@@ -15,8 +15,18 @@ module Game.Layout
   , wordPlatePadX
   , wordPlatePadY
   , wordPlateSize
-  , dotSpacing
-  , dotRadius
+  , spriteSize
+  , playerHullScale
+  , dartScale
+  , headingTurnTime
+  , starCell
+  , starSize
+  , starBigSize
+  , piecesTime
+  , pieceCount
+  , pieceSize
+  , pieceStart
+  , pieceTravel
   , defaultAspect
   , meterSquares
   , meterSquareSize
@@ -115,10 +125,48 @@ wordPlateSize :: Int -> (Double, Double)
 wordPlateSize n = (w + 2 * wordPlatePadX, h + 2 * wordPlatePadY)
   where (w, h) = wordTextSize n
 
--- | Dot grid spacing and dot radius.
-dotSpacing, dotRadius :: Double
-dotSpacing = 2
-dotRadius = 0.08
+-- | A ship's or the Shot's image is this many units on a side: 36 game pixels
+-- (@Renderer.spritePixels@; a test pins the two together). The images are
+-- drawn at the position of what they show, centred.
+spriteSize :: Double
+spriteSize = 36 * fieldPixel
+
+-- | How big the pixel art is against the squares the rules were made for, as
+-- the scale of the shapes the renderer makes (look D of the Space theme
+-- prototype): the Player's hull reaches about 0.95 from its centre, an Enemy's
+-- dart 0.7, which keeps the dart inside the Cursor's brackets and clear of the
+-- Word under it. Documentation only: the shapes live in the renderer's JS, in
+-- these units.
+playerHullScale, dartScale :: Double
+playerHullScale = 0.9
+dartScale = 0.7
+
+-- | The Player's ship eases round to face a newly Focused Enemy over this long
+-- (quadratic ease-out).
+headingTurnTime :: Double
+headingTurnTime = 0.3
+
+-- | The stars: the world is cut into square cells of this side, each holding
+-- one star at a place and with a brightness fixed by the cell, so the stars
+-- stay where they are in the world. A star is 'starSize' (2 game pixels) on a
+-- side, a few 'starBigSize' (4).
+starCell, starSize, starBigSize :: Double
+starCell = 3.5
+starSize = 2 * fieldPixel
+starBigSize = 4 * fieldPixel
+
+-- | The pieces of a destroyed Enemy: 'pieceCount' squares of 'pieceSize' fly
+-- out from where it was, evenly spread round it, from 'pieceStart' to
+-- 'pieceStart' plus 'pieceTravel' away, and fade, over 'piecesTime' (spec
+-- section 15).
+piecesTime, pieceSize, pieceStart, pieceTravel :: Double
+piecesTime = 0.7
+pieceSize = 3 * fieldPixel
+pieceStart = 0.3
+pieceTravel = 0.9
+
+pieceCount :: Int
+pieceCount = 6
 
 -- | The aspect ratio (width over height) assumed until the page reports the
 -- real one: 16:9.
@@ -133,8 +181,8 @@ meterSquares :: Int
 meterSquares = 10
 
 meterSquareSize, meterSquareGap, meterOffset :: Double
-meterSquareSize = 0.3
-meterSquareGap = 0.1
+meterSquareSize = 5 * fieldPixel
+meterSquareGap = 2 * fieldPixel
 meterOffset = 1.6
 
 -- | The Streak Meter's width.
@@ -190,7 +238,7 @@ shotWidth = 0.3
 -- as a fraction of that size.
 plusSize, plusBarThickness :: Double
 plusSize = 0.5
-plusBarThickness = 0.2
+plusBarThickness = 0.25
 
 -- | Over the last 'plusShrinkTime' seconds of its flight a Plus Sign shrinks
 -- to 'plusShrinkScale' times its size and fades out.
@@ -230,4 +278,4 @@ cursorBarHeight, cursorRestHalfGap, cursorArmLength, cursorThickness :: Double
 cursorBarHeight = enemySize + 0.5
 cursorRestHalfGap = enemySize / 2 + 0.25
 cursorArmLength = 0.25
-cursorThickness = 0.1
+cursorThickness = 2 * fieldPixel

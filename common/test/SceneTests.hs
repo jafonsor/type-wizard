@@ -3,10 +3,10 @@ module SceneTests (sceneTests, lifeMarks) where
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Renderer
-import Renderer.Internal (glyphAspect)
+import Renderer.Internal (glyphAspect, spriteDirections, spritePixels)
 import Test.HUnit hiding (Node)
 
-import Game.Layout (fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, stageBlockWidth, wordPlatePadX, wordPlatePadY, wordTextSize)
+import Game.Layout (dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
 import Game.Save (Save, emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
@@ -27,11 +27,21 @@ stateWithTwoStages = st { enemies = [ e { enemyStage = if even e.enemyId then 1 
 sceneOf :: Settings -> GameState -> Scene
 sceneOf cfg = buildScene cfg frame
 
+-- | The state after a Tick at this time.
+ticked :: Double -> GameState -> GameState
+ticked t = step tinyCfg testWords (Tick t)
+
+-- | The direction (0 to 63) of the Player's hull at a frame time.
+shipAt :: GameState -> Double -> Int
+shipAt st t = case (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) t) st).sceneWorld of
+  _ : _ : Group _ (hull : _) : _ | Just (_, _, _, d, _) <- spriteAt hull -> d
+  _ -> error "no Player"
+
 -- Query helpers ---------------------------------------------------------------
 
--- | The Enemy part of the world (Draw Order): after the background, the dot
--- grid, the Player and the meter group come all Enemy squares (as many as
--- there are Words), then each Word as a backing plate and its Text.
+-- | The Enemy part of the world (Draw Order): after the background, the stars,
+-- the Player and the meter group come all Enemy darts (as many as there are
+-- Words), then each Word as a backing plate and its Text.
 enemySquares :: Scene -> [Node]
 enemySquares sc = take (length (wordTexts sc)) (drop 4 sc.sceneWorld)
 
@@ -49,6 +59,11 @@ wordPairs sc = go (drop (4 + length (wordTexts sc)) sc.sceneWorld)
 -- | The Word's text of a Text node.
 wordStr :: Node -> String
 wordStr n = maybe "" (\(_, _, _, s, _) -> s) (textOf n)
+
+-- | A Sprite's place, size, shape, direction and colour.
+spriteAt :: Node -> Maybe (V2, V2, Shape, Int, Colour)
+spriteAt (Sprite (Transform p _ sz) sh d c) = Just (p, sz, sh, d, c)
+spriteAt _ = Nothing
 
 squareAt :: Node -> Maybe (V2, V2, Colour)
 squareAt (Square (Transform p _ sz) c) = Just (p, sz, c)
@@ -70,16 +85,83 @@ sceneTests = TestLabel "scene" $ TestList
           other -> assertFailure ("not a centred square: " <> show other)
         _ -> assertFailure "no world"
 
-  , "the dot grid comes second, with the visual spec's spacing, radius and colour" ~:
+  , "the stars come second, one layer: a Group of small Squares in the star colour, 2 or 4 game pixels" ~:
       case (sceneOf defaultSettings stateWithTwoStages).sceneWorld of
-        _ : DotGrid sp r c : _ -> do
-          (sp, r) @?= (2, 0.08)
-          c @?= hexColour defaultSettings.dotGridColour
-        other -> assertFailure ("second node is not the dot grid: " <> show (take 2 other))
+        _ : Group _ stars : _ -> do
+          assertBool "there are stars" (length stars > 20)
+          sequence_
+            [ do
+                assertBool "small, square, 2 or 4 pixels" (w == h && w `elem` [realToFrac starSize, realToFrac starBigSize])
+                (r, g, b) @?= (r0, g0, b0)
+                assertBool "dimmer than full, never invisible" (a >= 0.45 && a <= 1)
+            | Just (_, V2 w h, Colour r g b a) <- map squareAt stars
+            , let Colour r0 g0 b0 _ = hexColour defaultSettings.starColour ]
+          assertBool "all of them are Squares" (all (maybe False (const True) . squareAt) stars)
+        other -> assertFailure ("second node is not the stars: " <> show (take 2 other))
 
-  , "the Player is a 1.2 square at the centre in the Player colour, drawn third" ~:
+  , "the stars are sparse and cover the whole view, whatever its size" ~: do
+      let count :: Settings -> Double -> Int
+          count cfg asp = case (buildScene cfg (Frame (Viewport 1600 (1600 / realToFrac asp) (realToFrac asp)) 12.5) stateWithTwoStages).sceneWorld of
+            _ : Group _ stars : _ -> length stars
+            _ -> 0
+          area cfg asp = realToFrac cfg.worldHeight * realToFrac cfg.worldHeight * asp :: Double
+          perUnit cfg asp = fromIntegral (count cfg asp) / area cfg asp
+      -- one star per cell of starCell, a margin of a cell round the view
+      assertBool "about one star per cell" (all (\(cfg, asp) -> perUnit cfg asp < 2 / (starCell * starCell) && perUnit cfg asp > 0.5 / (starCell * starCell))
+        [(defaultSettings, 16 / 9), (defaultSettings { worldHeight = 70 }, 16 / 9), (defaultSettings, 1)])
+
+  , "the stars are fixed in the world: the same star is at the same place whatever the Camera shows, and none moves with time" ~: do
+      let starsAt t st = case (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) t) st).sceneWorld of
+            _ : Group _ stars : _ -> [ p | Square (Transform p _ _) _ <- stars ]
+            _ -> []
+          shifted = stateWithTwoStages { camera = (stateWithTwoStages.camera) { caStart = 0, caFrom = Vec2 5 0, caTarget = Vec2 5 0 } }
+          here = starsAt 12.5 stateWithTwoStages
+          there = starsAt 12.5 shifted
+      starsAt 12.5 stateWithTwoStages @?= starsAt 99 stateWithTwoStages
+      assertBool "the views overlap" (length (filter (`elem` here) there) > length here `div` 2)
+      assertBool "the Camera shows other stars at the edge" (here /= there)
+
+  , "the Player is a white hull with a blue engine over it, each one image 2.25 units wide, at the centre, drawn third" ~:
       case (sceneOf defaultSettings stateWithTwoStages).sceneWorld of
-        _ : _ : p : _ -> squareAt p @?= Just (V2 0 0, V2 1.2 1.2, hexColour "#f5f5f5")
+        _ : _ : Group (Transform pos _ _) [hull, engine] : _ -> do
+          pos @?= V2 0 0
+          fmap (\(p, sz, sh, _, c) -> (p, sz, sh, c)) (spriteAt hull) @?= Just (V2 0 0, V2 2.25 2.25, ShipHull, hexColour "#f5f5f5")
+          fmap (\(p, sz, sh, _, c) -> (p, sz, sh, c)) (spriteAt engine) @?= Just (V2 0 0, V2 2.25 2.25, ShipEngine, hexColour "#4aa3ff")
+          fmap (\(_, _, _, d, _) -> d) (spriteAt hull) @?= fmap (\(_, _, _, d, _) -> d) (spriteAt engine)
+        _ -> assertFailure "no Player"
+
+  , "the ship eases round to face a newly Focused Enemy: quadratic ease-out over 0.3 s, in 64 directions" ~: do
+      let focused = ticked 10 (keys "c" (ticked 10 (roundWith [enemyAt 0 (6, 0) "cats"])))
+      map (shipAt focused) [10, 10.15, 10.3, 11] @?= [16, 4, 0, 0]
+      -- eased: three quarters of the 90 degrees by half the time
+      map (shipAt focused) [9] @?= [16]
+
+  , "the ship turns the shorter way round" ~: do
+      let below = ticked 10 (keys "c" (ticked 10 (roundWith [enemyAt 0 (6, -6) "cats"])))
+          behind = ticked 10 (keys "c" (ticked 10 (roundWith [enemyAt 0 (-6, 1) "cats"])))
+      map (shipAt below) [10, 10.15, 10.3] @?= [16, 62, 56]
+      map (shipAt behind) [10, 10.15, 10.3] @?= [16, 27, 30]
+
+  , "the ship keeps its heading when Focus ends, and does not turn without a Focus" ~: do
+      let focused = ticked 10 (keys "c" (ticked 10 (roundWith [enemyAt 0 (6, 0) "cats"])))
+          tabbed = ticked 12 (step tinyCfg testWords Tab focused)
+      map (shipAt tabbed) [12, 12.3, 20] @?= [0, 0, 0]
+      map (shipAt (ticked 12 (roundWith [enemyAt 0 (6, 0) "cats"]))) [12, 12.3, 20] @?= [16, 16, 16]
+
+  , "a turn begun in the middle of another goes on from where the ship is" ~: do
+      let first = ticked 10 (keys "c" (ticked 10 (roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "dust"])))
+          second = ticked 10.15 (keys "d" (step tinyCfg testWords Tab (ticked 10.15 first)))
+      shipAt first 10.15 @?= 4
+      shipAt second 10.15 @?= 4
+      assertBool "then on toward the other Enemy, up" (shipAt second 10.3 > 4 && shipAt second 10.45 == 16)
+
+  , "the images are 36 game pixels, the size the renderer's JS makes, in 64 directions" ~: do
+      realToFrac spriteSize @?= fromIntegral spritePixels * (1 / 16 :: Float)
+      spriteDirections @?= 64
+
+  , "the Player faces up at the start of a Round" ~:
+      case (sceneOf defaultSettings stateWithTwoStages).sceneWorld of
+        _ : _ : Group _ [hull, _] : _ -> fmap (\(_, _, _, d, _) -> d) (spriteAt hull) @?= Just 16
         _ -> assertFailure "no Player"
 
   , "the Camera is fixed on the Player at the settings' world height" ~: do
@@ -95,19 +177,21 @@ sceneTests = TestLabel "scene" $ TestList
       length sc.sceneWorld @?= 4 + 3 * n
       assertBool "Enemies of two Stages" (length (filter ((== 4) . (.enemyStage)) stateWithTwoStages.enemies) > 0)
 
-  , "an Enemy is a 1.0 square at its position in its Stage's colour" ~:
+  , "an Enemy is a dart at its position in its Stage's colour, pointing at the Player in one of 64 directions" ~:
       sequence_
         [ do
-            (p, sz, c) <- maybe (assertFailure "not a square" >> undefined) pure (squareAt sq)
+            (p, sz, sh, d, c) <- maybe (assertFailure "not a sprite" >> undefined) pure (spriteAt sq)
             p @?= V2 (realToFrac e.enemyPos.vx) (realToFrac e.enemyPos.vy)
-            sz @?= V2 1 1
+            sz @?= V2 2.25 2.25
+            sh @?= Dart
+            d @?= directionOf (atan2 (negate e.enemyPos.vy) (negate e.enemyPos.vx))
             c @?= hexColour (if e.enemyStage == 1 then defaultSettings.stage1Colour else defaultSettings.stage2Colour)
         | (e, sq) <- zip stateWithTwoStages.enemies (enemySquares (sceneOf defaultSettings stateWithTwoStages)) ]
 
   , "the Stage colours follow the settings" ~: do
       let cfg = defaultSettings { stage1Colour = "#010203", stage2Colour = "#a0b0c0" }
           st = stateWithTwoStages { liveSettings = cfg }
-          colours = [ c | sq <- enemySquares (sceneOf cfg st), Just (_, _, c) <- [squareAt sq] ]
+          colours = [ c | sq <- enemySquares (sceneOf cfg st), Just (_, _, _, _, c) <- [spriteAt sq] ]
       assertBool "Stage 1 colour present" (hexColour "#010203" `elem` colours)
       assertBool "Stage 2 colour present" (hexColour "#a0b0c0" `elem` colours)
       assertBool "default colours gone" (hexColour defaultSettings.stage1Colour `notElem` colours)
@@ -133,11 +217,11 @@ sceneTests = TestLabel "scene" $ TestList
             cols @?= replicate (length str) (hexColour defaultSettings.letterDefaultColour)
         | tx <- wordTexts sc, Just (_, anchor, h, str, cols) <- [textOf tx] ]
 
-  , "Enemy squares are drawn after the Player (on top of it) and in spawn order" ~:
-      [ p | sq <- enemySquares (sceneOf defaultSettings stateWithTwoStages), Just (p, _, _) <- [squareAt sq] ]
+  , "Enemy darts are drawn after the Player (on top of it) and in spawn order" ~:
+      [ p | sq <- enemySquares (sceneOf defaultSettings stateWithTwoStages), Just (p, _, _, _, _) <- [spriteAt sq] ]
         @?= [ V2 (realToFrac e.enemyPos.vx) (realToFrac e.enemyPos.vy) | e <- stateWithTwoStages.enemies ]
 
-  , "Draw Order: all Enemy squares, then all Words (plate then Text), in that order in the world" ~: do
+  , "Draw Order: all Enemy darts, then all Words (plate then Text), in that order in the world" ~: do
       let st = roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "dust", enemyAt 2 (3, 3) "ring"]
           kinds = kindsOf (drop 4 (sceneOf defaultSettings st).sceneWorld)
       kinds @?= replicate 3 'S' <> concat (replicate 3 "PT")
@@ -180,14 +264,14 @@ sceneTests = TestLabel "scene" $ TestList
         (plate, _) : _ | Just (_, V2 w _, _) <- squareAt plate -> assertBool "wider than 4 letters" (w > 0.5 * 2)
         _ -> assertFailure "no plate"
 
-  , "a plate never covers its own Enemy's square" ~: do
+  , "a plate never covers its own Enemy's dart" ~: do
       let st = roundWith [enemyAt 0 (6, 0) "cats", enemyAt 1 (0, 9) "ox"]
           sc = sceneOf defaultSettings st
       sequence_
         [ do
             Just (V2 _ y, V2 _ h, _) <- pure (squareAt plate)
-            let squareBottom = realToFrac e.enemyPos.vy - 0.5
-            assertBool ("the plate of " <> T.unpack e.enemyWord <> " reaches into its square")
+            let squareBottom = realToFrac e.enemyPos.vy - realToFrac dartScale
+            assertBool ("the plate of " <> T.unpack e.enemyWord <> " reaches into its dart")
               (y + h / 2 <= squareBottom + 1e-5)
         | e <- st.enemies
         , (plate, tx) <- wordPairs sc
@@ -258,7 +342,7 @@ sceneTests = TestLabel "scene" $ TestList
       take 3 kinds @?= "SPT"
       assertBool "kill nodes follow" (length kinds > 3)
 
-  , "an empty field draws only the background, grid, Player and the meter group" ~:
+  , "an empty field draws only the background, stars, Player and the meter group" ~:
       length (sceneOf defaultSettings (roundWith [])).sceneWorld @?= 4
 
   , "the scene is a fresh value for each frame (same state, any frame)" ~:
@@ -293,13 +377,13 @@ sceneTests = TestLabel "scene" $ TestList
       length (wordTexts (sceneOf defaultSettings st)) @?= 1
       length (enemySquares (sceneOf defaultSettings st)) @?= 1
 
-  , "the meter group follows the Player: ten dim 0.3 squares, 0.1 apart, centred 1.6 above its centre" ~:
+  , "the meter group follows the Player: ten dim 5-pixel squares, 2 pixels apart, centred 1.6 above its centre" ~:
       case meterOf (scoredRound tinyCfg emptySave []) of
         Just (Group (Transform p _ _) kids) -> do
           p @?= V2 0 0
           let tracks = take 10 [ (q, sz, c) | k <- kids, Just (q, sz, c) <- [squareAt k] ]
-          assertBool "centred 0.4 apart" (and (zipWith (\(V2 x y, _, _) i -> abs (x - (fromIntegral i - 4.5) * 0.4) < 1e-5 && y == 1.6) tracks [0 :: Int ..]))
-          assertBool "all 0.3 and dim" (all (\(_, sz, c) -> sz == V2 0.3 0.3 && c == hexColour "#2a3140") tracks)
+          assertBool "centred 0.4375 apart" (and (zipWith (\(V2 x y, _, _) i -> abs (x - (fromIntegral i - 4.5) * 0.4375) < 1e-5 && y == 1.6) tracks [0 :: Int ..]))
+          assertBool "all 0.3125 and dim" (all (\(_, sz, c) -> sz == V2 0.3125 0.3125 && c == hexColour "#2a3140") tracks)
         other -> assertFailure ("no meter group: " <> show other)
 
   , "Streak 0: nothing lit, and no \"+N\" label" ~: do
@@ -308,7 +392,7 @@ sceneTests = TestLabel "scene" $ TestList
 
   , "the squares lit are ten times (Streak mod group) / group, from the left" ~: do
       litCount (scoredRound tinyCfg (carried 4) []) @?= 4
-      assertBool "the first four places" (and (zipWith (\(V2 x y, _) i -> abs (x - (fromIntegral i - 4.5) * 0.4) < 1e-5 && y == 1.6) (litSquares (scoredRound tinyCfg (carried 4) [])) [0 :: Int ..]))
+      assertBool "the first four places" (and (zipWith (\(V2 x y, _) i -> abs (x - (fromIntegral i - 4.5) * 0.4375) < 1e-5 && y == 1.6) (litSquares (scoredRound tinyCfg (carried 4) [])) [0 :: Int ..]))
       litCount (scoredRound tinyCfg (carried 5) []) @?= 5
       litCount (scoredRound tinyCfg (carried 29) []) @?= 9
 
@@ -326,8 +410,8 @@ sceneTests = TestLabel "scene" $ TestList
         sqs@(_ : _) -> do
           length sqs @?= 8
           let (V2 x y, V2 w h) = last sqs
-          (w, h) @?= (0.15, 0.3)
-          assertBool "left aligned in the eighth square (its left edge is 0.85)" (abs (x - 0.925) < 1e-4)
+          (w, h) @?= (0.15625, 0.3125)
+          assertBool "left aligned in the eighth square (its left edge is 0.9375)" (abs (x - 1.015625) < 1e-4)
           y @?= 1.6
         [] -> assertFailure "nothing lit"
 
@@ -340,7 +424,7 @@ sceneTests = TestLabel "scene" $ TestList
       meterLabel (scoredRound tinyCfg (carried 9) []) @?= Nothing
       case meterLabel (scoredRound tinyCfg (carried 10) []) of
         Just (V2 x y, anchor, str) -> do
-          assertBool "right of the ten squares (they end at 1.95)" (x > 1.95)
+          assertBool "right of the ten squares (they end at 2.125)" (x > 2.125)
           y @?= 1.6
           anchor @?= AnchorLeft
           str @?= "+1"
@@ -537,10 +621,10 @@ focusColoursWith cfg st i = case drop i st.enemies of
   e : _ -> concat [ cs | t <- wordTexts (sceneOf cfg st), Just (_, _, _, str, cs) <- [textOf t], str == T.unpack e.enemyWord ]
   [] -> []
 
--- | S for a square, P for a plate (a square right before a Text), T for text, G for others.
+-- | S for a sprite, P for a plate (a square right before a Text), T for text, G for others.
 kindsOf :: [Node] -> String
 kindsOf (Square {} : Text {} : rest) = 'P' : 'T' : kindsOf rest
-kindsOf (Square {} : rest) = 'S' : kindsOf rest
+kindsOf (Sprite {} : rest) = 'S' : kindsOf rest
 kindsOf (Text {} : rest) = 'T' : kindsOf rest
 kindsOf (_ : rest) = 'G' : kindsOf rest
 kindsOf [] = []

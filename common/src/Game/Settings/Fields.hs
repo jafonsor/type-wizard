@@ -132,7 +132,7 @@ fieldTable defaults =
       Camera (.cameraFollow) (\v s -> s {cameraFollow = v}) (const 0) (const 2)
 
   , real "shotDuration" "Shot duration (s)"
-      "How long the Shot takes to reach a killed Enemy, whose square stays on screen until then."
+      "How long the Shot takes to reach a killed Enemy, whose ship stays on screen until then."
       Animation (.shotDuration) (\v s -> s {shotDuration = v}) (const 0) (const 60)
   , real "plusFlyDuration" "Plus Sign fly duration (s)"
       "How long a Plus Sign takes to fly to the Player, where it adds 1 to the Points Counter."
@@ -185,7 +185,7 @@ fieldTable defaults =
       "The colour of the squares of Enemies in Stages 16 to 18."
       (.stage6Colour) (\v s -> s {stage6Colour = v})
   , colour "playerColour" "Player"
-      "The colour of the Player's square."
+      "The colour of the Player's ship (its engine is blue)."
       (.playerColour) (\v s -> s {playerColour = v})
   , colour "backgroundColour" "Background"
       "The colour of the background during a Round, and of the plate behind each Word."
@@ -193,9 +193,9 @@ fieldTable defaults =
   , real "wordPlateOpacity" "Word plate opacity"
       "How solid the background-coloured plate behind each Word is: 0 is invisible, 1 hides what is behind it."
       Colours (.wordPlateOpacity) (\v s -> s {wordPlateOpacity = v}) (const 0) (const 1)
-  , colour "dotGridColour" "Dot grid"
-      "The colour of the grid of dots on the background."
-      (.dotGridColour) (\v s -> s {dotGridColour = v})
+  , colour "starColour" "Stars"
+      "The colour of the still stars on the background."
+      (.starColour) (\v s -> s {starColour = v})
   , colour "letterDefaultColour" "Letter"
       "The colour of letters still to be typed in Words, and of the Points, Total and Streak lines."
       (.letterDefaultColour) (\v s -> s {letterDefaultColour = v})

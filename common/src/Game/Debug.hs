@@ -71,6 +71,7 @@ stateSummary st = object
       , "centre" .= vec (cameraNow st) ]
   , "cursor" .= fmap (\c -> object [ "enemy" .= c.cuEnemy, "start" .= c.cuStart
                                     , "scale" .= cursorScaleAt (fromMaybe 0 st.lastTime) c ]) st.cursor
+  , "heading" .= headingAt (fromMaybe 0 st.lastTime) st.heading
   , "roundResult" .= fmap resultSummary st.roundResult
   , "enemies" .=
       [ object

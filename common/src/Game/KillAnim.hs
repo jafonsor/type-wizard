@@ -31,6 +31,7 @@ module Game.KillAnim
 import System.Random.SplitMix (SMGen, nextDouble)
 
 import Game.Enemy (Enemy (..), Vec2 (..))
+import Game.Layout (piecesTime)
 import Game.Settings (Settings (..))
 
 -- | The animations of one Kill (spec sections 6 and 9): a Shot from the Player
@@ -115,7 +116,8 @@ signFlyStart k p = shotArrival k + k.kaHold + p.psDelay
 signEnd :: KillAnim -> PlusSign -> Double
 signEnd k p = signFlyStart k p + k.kaFly
 
--- | When the whole record is over: its last sign has reached the Player (the
--- Shot's own end if there are no signs).
+-- | When the whole record is over: its last sign has reached the Player and
+-- the pieces of the Enemy have faded (they last 'piecesTime' from the Shot's
+-- arrival).
 killAnimEnd :: KillAnim -> Double
-killAnimEnd k = maximum (shotArrival k : map (signEnd k) k.kaSigns)
+killAnimEnd k = maximum (shotArrival k + piecesTime : map (signEnd k) k.kaSigns)

@@ -10,8 +10,9 @@
 // Buffer layout (must match Renderer.Internal.packScene):
 //   header, 18 floats: world matrix (column-major 3x3), overlay matrix (same).
 //   then `count` instances of 13 floats:
-//     kind (0 square, 1 triangle, 2 dot, 3 glyph), glyph index, space (0 world,
-//     1 overlay), affine a b c d tx ty, colour r g b a (straight, 0..1).
+//     kind (0 square, 1 triangle, 2 glyph, 3 sprite), glyph or sprite index,
+//     space (0 world, 1 overlay), affine a b c d tx ty, colour r g b a
+//     (straight, 0..1).
 //
 // Test and measurement hooks: `TypeWizardRenderer.stats` (frames, draws,
 // loops started and stopped, and, with `?bench` in the page URL, the time
@@ -37,6 +38,80 @@
   var CELL_H = GLYPH_H + 2 * GUTTER;
   var ATLAS_COLS = 16;
   var ATLAS_ROWS = Math.ceil(GLYPH_COUNT / ATLAS_COLS);
+  // The sprite atlas: the ships and the Shot, made once at start-up as one image
+  // for each of DIRECTIONS directions, in white (alpha is the shape's own, so a
+  // dart's tail is fainter) and tinted by the instance's colour. An image is
+  // SPRITE_PX game pixels on a side, a game pixel being 1/16 unit; the shapes are
+  // in units, +x forward and centred. The order of SHAPES is that of
+  // Renderer.Internal.Shape, and the index of an image is shape * DIRECTIONS +
+  // direction (Renderer.Internal.spriteIndex); direction d points d/DIRECTIONS of
+  // a turn counter-clockwise from +x.
+  var DIRECTIONS = 64;
+  var SPRITE_PX = 36;
+  var SPRITE_CELL = SPRITE_PX + 2 * GUTTER;
+  var SPRITE_COLS = 16;
+  var UNIT_PX = 16; // game pixels per unit
+  function ngon(r, n) {
+    var pts = [];
+    for (var i = 0; i < n; i++) pts.push([r * Math.cos(2 * Math.PI * i / n), r * Math.sin(2 * Math.PI * i / n)]);
+    return pts;
+  }
+  function scaled(pts, k) { return pts.map(function (p) { return [p[0] * k, p[1] * k]; }); }
+  // Each shape: polygons [points, alpha] drawn in order, then holes cleared.
+  // Look D of the Space theme prototype: the ship's hull scaled 0.9 (Game.Layout
+  // playerHullScale), the dart 0.7 (dartScale), the Shot as the old triangle.
+  var SHAPES = [
+    { polys: [[scaled([[1.05, 0], [-0.7, -0.8], [-0.3, 0], [-0.7, 0.8]], 0.9), 1]], holes: [scaled(ngon(0.19, 8), 0.9)] },
+    { polys: [[scaled([[-0.42, -0.25], [-1, 0], [-0.42, 0.25]], 0.9), 1]], holes: [] },
+    { polys: [[scaled([[-0.2, -0.2], [-0.9, 0], [-0.2, 0.2]], 0.7), 0.55],
+              [scaled([[1, 0], [-0.55, -0.62], [-0.2, 0], [-0.55, 0.62]], 0.7), 1]], holes: [] },
+    { polys: [[[[0.25, 0], [-0.25, -0.15], [-0.25, 0.15]], 1]], holes: [] }
+  ];
+  function inside(x, y, pts) {
+    var r = false;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      var ax = pts[i][0], ay = pts[i][1], bx = pts[j][0], by = pts[j][1];
+      if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) r = !r;
+    }
+    return r;
+  }
+  function buildSprites(gl, tex) {
+    var n = SHAPES.length * DIRECTIONS;
+    var rows = Math.ceil(n / SPRITE_COLS);
+    var w = SPRITE_COLS * SPRITE_CELL;
+    var h = rows * SPRITE_CELL;
+    var data = new Uint8Array(w * h * 4);
+    for (var sh = 0; sh < SHAPES.length; sh++) {
+      for (var d = 0; d < DIRECTIONS; d++) {
+        var idx = sh * DIRECTIONS + d;
+        var ox = (idx % SPRITE_COLS) * SPRITE_CELL + GUTTER;
+        var oy = Math.floor(idx / SPRITE_COLS) * SPRITE_CELL + GUTTER;
+        var ang = d * 2 * Math.PI / DIRECTIONS, c = Math.cos(ang), s = Math.sin(ang);
+        for (var j = 0; j < SPRITE_PX; j++) {
+          for (var i = 0; i < SPRITE_PX; i++) {
+            // the pixel's centre in units, then turned back by the direction
+            var px = (i + 0.5 - SPRITE_PX / 2) / UNIT_PX, py = (SPRITE_PX / 2 - j - 0.5) / UNIT_PX;
+            var x = px * c + py * s, y = -px * s + py * c;
+            var a = 0;
+            SHAPES[sh].polys.forEach(function (p) { if (inside(x, y, p[0])) a = p[1]; });
+            SHAPES[sh].holes.forEach(function (p) { if (inside(x, y, p)) a = 0; });
+            if (a > 0) {
+              var o = ((oy + j) * w + ox + i) * 4;
+              data[o] = data[o + 1] = data[o + 2] = 255;
+              data[o + 3] = Math.round(a * 255);
+            }
+          }
+        }
+      }
+    }
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return { w: w, h: h };
+  }
   var WAIT_FRAMES = 120; // frames a canvas may take to be attached before its loop gives up
 
   var bench = /[?&]bench\b/.test(window.location.search);
@@ -55,6 +130,9 @@
     "uniform vec2 u_cell;",                // atlas cell size in texels, with its gutter
     "uniform vec2 u_glyph;",               // glyph size in texels
     "uniform float u_cols;",               // atlas columns
+    "uniform vec2 u_scell;",               // the same three for the sprite atlas
+    "uniform vec2 u_sglyph;",
+    "uniform float u_scols;",
     "out vec2 v_local;",
     "out vec2 v_tex;",
     "out vec4 v_col;",
@@ -62,14 +140,18 @@
     "void main() {",
     "  vec2 c = a_corner;",
     "  if (i_kind.x > 0.5 && i_kind.x < 1.5 && c.x > 0.0) { c.y = 0.0; }",  // triangle: apex on the right edge
-    "  if (i_kind.x > 2.5) { c = a_corner * u_cell / u_glyph; }",           // glyph: the quad covers the gutter too
+    "  bool spr = i_kind.x > 2.5;",
+    "  vec2 cell = spr ? u_scell : u_cell;",
+    "  vec2 gsz = spr ? u_sglyph : u_glyph;",
+    "  float cols = spr ? u_scols : u_cols;",
+    "  if (i_kind.x > 1.5) { c = a_corner * cell / gsz; }",                 // glyph or sprite: the quad covers the gutter too
     "  vec2 p = vec2(i_aff.x * c.x + i_aff.z * c.y + i_t.x, i_aff.y * c.x + i_aff.w * c.y + i_t.y);",
     "  mat3 m = i_kind.z > 0.5 ? u_overlay : u_world;",
     "  gl_Position = vec4((m * vec3(p, 1.0)).xy, 0.0, 1.0);",
     "  v_local = a_corner;",
-    "  float col = mod(i_kind.y, u_cols);",
-    "  float row = floor(i_kind.y / u_cols);",
-    "  v_tex = (vec2(col, row) + 0.5) * u_cell + vec2(c.x, -c.y) * u_glyph;",  // texels, from the atlas's top left
+    "  float col = mod(i_kind.y, cols);",
+    "  float row = floor(i_kind.y / cols);",
+    "  v_tex = (vec2(col, row) + 0.5) * cell + vec2(c.x, -c.y) * gsz;",  // texels, from the atlas's top left
     "  v_col = i_col;",
     "  v_kind = i_kind.x;",
     "}"
@@ -83,22 +165,20 @@
     "in vec4 v_col;",
     "flat in float v_kind;",
     "uniform sampler2D u_tex;",
+    "uniform sampler2D u_stex;",           // the sprite atlas
     "uniform vec2 u_atlasSize;",           // atlas size in texels
+    "uniform vec2 u_satlasSize;",
     "out vec4 o;",
     "void main() {",
     "  float cover = 1.0;",
-    "  if (v_kind > 1.5 && v_kind < 2.5) {",
-    "    float d = length(v_local * 2.0);",
-    "    float w = max(fwidth(d), 1e-4);",
-    "    cover = 1.0 - smoothstep(1.0 - w, 1.0, d);",
-    "  } else if (v_kind > 2.5) {",
+    "  if (v_kind > 1.5) {",
     // Blended pixel edges (ADR 0008): a game pixel is flat except over one
     // screen pixel around each of its edges, where it blends with its neighbour,
     // so pixels look even whatever fraction of a screen pixel they cover.
     "    vec2 fw = max(fwidth(v_tex), 1e-4);",
     "    vec2 seam = floor(v_tex + 0.5);",
     "    vec2 t = seam + clamp((v_tex - seam) / fw, -0.5, 0.5);",
-    "    cover = texture(u_tex, t / u_atlasSize).a;",
+    "    cover = v_kind > 2.5 ? texture(u_stex, t / u_satlasSize).a : texture(u_tex, t / u_atlasSize).a;",
     "  }",
     "  float a = v_col.a * cover;",
     "  o = vec4(v_col.rgb * a, a);",   // premultiplied, as the canvas expects
@@ -197,7 +277,16 @@
       gl.bindTexture(gl.TEXTURE_2D, atlasTex);
       buildAtlas(gl, atlasTex);
 
+      var spriteTex = gl.createTexture();
+      var spriteSize = buildSprites(gl, spriteTex);
+
       var s = {
+        spriteTex: spriteTex, spriteW: spriteSize.w, spriteH: spriteSize.h,
+        uSCell: gl.getUniformLocation(program, "u_scell"),
+        uSGlyph: gl.getUniformLocation(program, "u_sglyph"),
+        uSCols: gl.getUniformLocation(program, "u_scols"),
+        uSAtlasSize: gl.getUniformLocation(program, "u_satlasSize"),
+        uSTex: gl.getUniformLocation(program, "u_stex"),
         canvas: canvas, gl: gl, program: program, vao: vao, inst: inst, atlasTex: atlasTex,
         uWorld: gl.getUniformLocation(program, "u_world"),
         uOverlay: gl.getUniformLocation(program, "u_overlay"),
@@ -310,6 +399,14 @@
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, s.atlasTex);
       gl.uniform1i(s.uTex, 0);
+      gl.uniform2f(s.uSCell, SPRITE_CELL, SPRITE_CELL);
+      gl.uniform2f(s.uSGlyph, SPRITE_PX, SPRITE_PX);
+      gl.uniform1f(s.uSCols, SPRITE_COLS);
+      gl.uniform2f(s.uSAtlasSize, s.spriteW, s.spriteH);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, s.spriteTex);
+      gl.uniform1i(s.uSTex, 1);
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindBuffer(gl.ARRAY_BUFFER, s.inst);
       gl.bufferData(gl.ARRAY_BUFFER, floats.subarray(HEADER_FLOATS), gl.DYNAMIC_DRAW);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);

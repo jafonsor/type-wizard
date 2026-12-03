@@ -6,6 +6,7 @@ module Game.Scene.Paint
   , shotColour
   , rampColour
   , trackColour
+  , engineColour
   , lifeColour
   , lifeOutlineColour
   , v2
@@ -20,7 +21,11 @@ import Renderer
 import Game.Settings (Settings (..))
 import Game.State (Vec2 (..))
 
--- | The dim colour of the meter's track (the dot-grid grey, spec section 9).
+-- | The engine of the Player's ship: blue (spec section 15; fixed, not a setting).
+engineColour :: Colour
+engineColour = hexColour "#4aa3ff"
+
+-- | The dim colour of the meter's track (spec section 9).
 trackColour :: Colour
 trackColour = hexColour "#2a3140"
 

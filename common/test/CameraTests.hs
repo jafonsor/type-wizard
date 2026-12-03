@@ -487,17 +487,24 @@ sceneRows = TestLabel "scene" $ TestList
       let (_, _, h) = camOf (scene cfg 11 st)
       h @?= 20
 
-  , "the dot grid is a world node (the renderer anchors it to the Camera centre, so it scrolls with a pan)" ~: do
+  , "the stars are a world node (fixed in the world, so they scroll with a pan)" ~: do
       let st = typeKeys cfg "c" (roundOf cfg [cutRight])
-          isGrid n = case n of DotGrid {} -> True; _ -> False
-      assertBool "in the world" (any isGrid (scene cfg 12 st).sceneWorld)
-      assertBool "not in the overlay" (not (any isGrid (scene cfg 12 st).sceneOverlay))
+          starsOf s = case s.sceneWorld of
+            _ : Group _ stars : _ -> [ p | Square (Transform p _ _) _ <- stars ]
+            _ -> []
+          panned = starsOf (scene cfg 100 st)
+      assertBool "there are stars" (not (null panned))
+      assertBool "none in the overlay" (null [ () | Group _ (Square {} : _) <- (scene cfg 12 st).sceneOverlay, False ])
+      -- a star in view before and after the pan has not moved in the world
+      let before = starsOf (scene cfg 10 st)
+      assertBool "the same stars stand where they stood" (all (`elem` before) (filter (`elem` before) panned))
+      assertBool "and some are shared" (not (null (filter (`elem` before) panned)))
 
   , "the background follows the Camera, the Player stays in the world at its position" ~: do
       let st = typeKeys cfg "c" (roundOf cfg [cutRight])
           s = scene cfg 100 st
       case s.sceneWorld of
-        Square (Transform p _ _) _ : _ : Square (Transform pp _ _) _ : _ -> do
+        Square (Transform p _ _) _ : _ : Group (Transform pp _ _) _ : _ -> do
           p @?= V2 (realToFrac cutRightX) 0
           pp @?= V2 0 0
         other -> assertFailure ("unexpected world: " <> show (take 3 other))
@@ -506,9 +513,9 @@ sceneRows = TestLabel "scene" $ TestList
       let st = typeKeys cfg "c" (roundOf cfg [cutRight])
       (scene cfg 10 st).sceneOverlay @?= (scene cfg 100 st).sceneOverlay
 
-  , "world nodes stay at world coordinates: the Enemy's square does not move with the Camera" ~: do
+  , "world nodes stay at world coordinates: the Enemy's dart does not move with the Camera" ~: do
       let st = typeKeys cfg "c" (roundOf cfg [cutRight])
-          enemySquare s = [ p | Square (Transform p _ _) _ <- s.sceneWorld, p == V2 20.5 0 ]
+          enemySquare s = [ p | Sprite (Transform p _ _) _ _ _ <- s.sceneWorld, p == V2 20.5 0 ]
       enemySquare (scene cfg 10 st) @?= [V2 20.5 0]
       enemySquare (scene cfg 100 st) @?= [V2 20.5 0]
 

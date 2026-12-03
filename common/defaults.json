@@ -107,7 +107,7 @@
   "playerMargin": 3,
   "cameraFollow": 0.1,
 
-  "shotDuration": 0.12,
+  "shotDuration": 0.3,
   "plusFlyDuration": 1,
   "plusHold": 0.15,
   "plusStagger": 0.08,
@@ -129,7 +129,7 @@
   "playerColour": "#f5f5f5",
   "backgroundColour": "#0e1117",
   "wordPlateOpacity": 0.5,
-  "dotGridColour": "#2a3140",
+  "starColour": "#2a3140",
   "letterDefaultColour": "#e6e6e6",
   "letterTypedColour": "#6fe08a",
   "letterLockColour": "#ff5c5c",

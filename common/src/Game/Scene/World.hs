@@ -1,12 +1,16 @@
 -- | The world of the scene: everything the Camera moves over. In draw order:
--- the background, the dot grid, the Player and Streak Meter, all Enemy squares,
--- then all Words (Draw Order: farthest from the Player first, nearest on top,
--- ties by Enemy id, each over a see-through backing plate), then the Cursor
--- (brackets around the Focused Enemy), then the kill animations.
+-- the background, the stars (one layer, a 'Group'), the Player (a 'Group' of
+-- its hull and engine) and Streak Meter, all Enemy darts, then all Words (Draw
+-- Order: farthest from the Player first, nearest on top, ties by Enemy id, each
+-- over a see-through backing plate), then the Cursor (brackets around the
+-- Focused Enemy), then the kill animations.
 --
--- The dot grid is anchored to the world: the renderer takes its extent and
--- offset from the Camera centre, so it scrolls with a pan. The background
--- square follows the Camera.
+-- The stars are fixed in the world ('starNodes'), so they scroll with a pan;
+-- the background square follows the Camera. The Player is a white ship with a
+-- blue engine facing its 'headingAt'; an Enemy is a dart in its Stage's colour
+-- pointing at the Player. Each is one 'Sprite': an image made at start-up for
+-- 64 directions and tinted; nothing spins (a heading is eased, never turned
+-- continuously) and the stars and the engine are still.
 --
 -- /Player side./ Right after the Player (before the Enemies) comes one
 -- 'Group' at the Player: the Streak Meter (ten dim squares, @(Streak mod group)
@@ -21,7 +25,9 @@ module Game.Scene.World
   ) where
 
 import Data.List (sortBy)
+import Data.Bits (shiftR, xor)
 import Data.Ord (Down (..), comparing)
+import Data.Word (Word64)
 import Data.Text qualified as T
 import Renderer
 
@@ -30,23 +36,65 @@ import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State
   ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), PlusSign (..), Vec2 (..)
-  , cursorScaleAt, distanceKey, focusedEnemy, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
+  , cursorScaleAt, distanceKey, focusedEnemy, headingAt, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 -- | The world's nodes at the frame time, back to front, under a Camera with
 -- this centre and world height.
 worldNodes :: Settings -> Frame -> V2 -> Float -> GameState -> [Node]
 worldNodes cfg frame centre worldH st =
   [ Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (hexColour cfg.backgroundColour)
-  , DotGrid (realToFrac dotSpacing) (realToFrac dotRadius) (hexColour cfg.dotGridColour)
-  , Square (at (v2 st.playerPos) (realToFrac playerSize) (realToFrac playerSize)) playerCol
+  , starNodes cfg centre worldH frame.viewport.aspect
+  , playerNodes cfg frame.time st
   , meterNodes cfg frame.time st
-  ] <> map (enemySquare cfg) st.enemies
+  ] <> map (enemyDart cfg st.playerPos) st.enemies
     <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
     <> concatMap (killNodes cfg frame.time) st.killAnims
   where
-    Colour pr pg pb _ = hexColour cfg.playerColour
-    playerCol = Colour pr pg pb (realToFrac (playerAlphaAt st frame.time))
+
+-- | The stars: one 'Group' of 'Square's. The world is cut into cells of
+-- 'starCell'; each cell holds one star, its place in the cell, size (one in
+-- seven is the big one) and brightness all made from the cell's two numbers,
+-- so a star is where it was whenever it comes back into view, and no star moves
+-- or twinkles. The cells drawn are those that can reach the view.
+starNodes :: Settings -> V2 -> Float -> Float -> Node
+starNodes cfg (V2 cx cy) worldH asp = Group (at (V2 0 0) 1 1) (map star cells)
+  where
+    cell = realToFrac starCell :: Float
+    halfH = worldH / 2 + cell
+    halfW = worldH * asp / 2 + cell
+    cells = [ (i, j) | j <- [floor ((cy - halfH) / cell) .. ceiling ((cy + halfH) / cell)]
+                     , i <- [floor ((cx - halfW) / cell) .. ceiling ((cx + halfW) / cell)] ]
+    Colour r g b _ = hexColour cfg.starColour
+    star (i, j) = Square (at (V2 ((fromIntegral i + unit 0) * cell) ((fromIntegral j + unit 1) * cell)) size size) (Colour r g b (0.45 + 0.55 * unit 3))
+      where
+        unit :: Int -> Float
+        unit k = cellHash i j k
+        size = realToFrac (if unit 2 > 6 / 7 then starBigSize else starSize)
+
+-- | A number in @[0, 1)@ fixed by a cell and a purpose (a mixing of the three
+-- integers, the finalizer of MurmurHash3).
+cellHash :: Int -> Int -> Int -> Float
+cellHash i j k = fromIntegral (mix3 `shiftR` 40) / 16777216
+  where
+    mix :: Word64 -> Word64
+    mix x0 = let x1 = (x0 `xor` (x0 `shiftR` 33)) * 0xff51afd7ed558ccd
+                 x2 = (x1 `xor` (x1 `shiftR` 33)) * 0xc4ceb9fe1a85ec53
+             in x2 `xor` (x2 `shiftR` 33)
+    mix3 = mix (mix (mix (fromIntegral i) + fromIntegral j * 0x9e3779b97f4a7c15) + fromIntegral k * 0xbf58476d1ce4e5b9)
+
+-- | The Player: the hull (the Player colour, with the Hit blink's alpha) and the
+-- blue engine over it, both facing the heading at time @t@.
+playerNodes :: Settings -> Double -> GameState -> Node
+playerNodes cfg t st = Group (at (v2 st.playerPos) 1 1)
+  [ Sprite (at (V2 0 0) size size) ShipHull dir (withAlpha (hexColour cfg.playerColour))
+  , Sprite (at (V2 0 0) size size) ShipEngine dir (withAlpha engineColour)
+  ]
+  where
+    size = realToFrac spriteSize
+    dir = directionOf (headingAt t st.heading)
+    alpha = realToFrac (playerAlphaAt st t)
+    withAlpha (Colour r g b _) = Colour r g b alpha
 
 -- | The Cursor: two square brackets around the Focused Enemy's current
 -- position (nothing without a Cursor record or a Focused Enemy). Each is a bar
@@ -75,20 +123,21 @@ cursorNodes cfg t st = case (st.cursor, focusedEnemy st) of
 
 -- | The animations of one Kill at time @t@ (the frame time; the builder's
 -- clock is the records' clock, see "Game.KillAnim"), in draw order: the dying
--- Enemy's square (no Word) until the Shot arrives, the Shot, then the Plus
--- Signs. Nothing before the record's own parts begin or after they end.
+-- Enemy's dart (no Word) until the Shot arrives, then the pieces it breaks into
+-- for 'piecesTime', the Shot, then the Plus Signs. Nothing before the record's
+-- own parts begin or after they end.
 --
--- The Shot is a triangle 'shotLength' long (its centre travels from the
--- Player to the Enemy's position with quadratic ease-out, pointing along
--- travel) in the 'shotColour' of the Streak after the Kill, by the group size at
--- the Kill. When it arrives
--- the Enemy square goes and the signs appear at the Enemy's position plus
--- their offset, hold, then fly to the Player with quadratic ease-in, each
+-- The Shot is the 'ShotArrow' sprite, 'shotLength' long (its centre travels
+-- from the Player to the Enemy's position with quadratic ease-out, pointing
+-- along travel) in the 'shotColour' of the Streak after the Kill, by the group
+-- size at the Kill. When it arrives the dart goes and breaks into 'pieceCount'
+-- squares that fly out and fade (no spin), and the signs appear at the Enemy's
+-- position plus their offset, hold, then fly to the Player with quadratic ease-in, each
 -- after its own delay (so one after another), shrinking to 'plusShrinkScale'
 -- and fading over the last 'plusShrinkTime' of the flight, and are gone on
 -- reaching the Player.
 killNodes :: Settings -> Double -> KillAnim -> [Node]
-killNodes cfg t k = dying <> shot <> concatMap sign k.kaSigns
+killNodes cfg t k = dying <> pieces <> shot <> concatMap sign k.kaSigns
   where
     shotCol = rampColour cfg k.kaGroup k.kaStreak
     arrival = shotArrival k
@@ -97,12 +146,21 @@ killNodes cfg t k = dying <> shot <> concatMap sign k.kaSigns
     V2 fx fy = from
     V2 tx ty = to
     (dx, dy) = (tx - fx, ty - fy)
-    dying =
-      [ Square (at to (realToFrac enemySize) (realToFrac enemySize)) (stageColour cfg k.kaStage) | t < arrival ]
+    dying = [ dartAt (stageColour cfg k.kaStage) to (directionOf (realToFrac (atan2 (fy - ty) (fx - tx)))) | t < arrival ]
+    pu = clamp01 ((t - arrival) / piecesTime)
+    Colour sr sg sb _ = stageColour cfg k.kaStage
+    pieces =
+      [ Square (at (V2 (tx + d * cos a) (ty + d * sin a)) ps ps) (Colour sr sg sb (0.8 * realToFrac (1 - pu)))
+      | t >= arrival, t < arrival + piecesTime
+      , i <- [0 .. pieceCount - 1]
+      , let a = fromIntegral i * 2 * pi / fromIntegral pieceCount + tx
+            d = realToFrac (pieceStart + pieceTravel * pu)
+            ps = realToFrac pieceSize ]
     shot =
-      [ Triangle (Transform (lerpV from to (realToFrac (easeOut p))) (atan2 dy dx) (V2 (realToFrac shotLength) (realToFrac shotWidth))) shotCol
+      [ Sprite (at (lerpV from to (realToFrac (easeOut p))) size size) ShotArrow (directionOf (atan2 (realToFrac dy) (realToFrac dx))) shotCol
       | t < arrival
-      , let p = clamp01 ((t - k.kaStart) / k.kaShotDur) ]
+      , let p = clamp01 ((t - k.kaStart) / k.kaShotDur)
+            size = realToFrac spriteSize ]
     sign p
       | t < arrival || t >= signEnd k p = []
       | otherwise = [Group (Transform pos 0 (V2 sz sz)) [bar 1 th, bar th 1]]
@@ -176,9 +234,13 @@ livesNodes st = concatMap life [0 .. total - 1]
           <> [ Square (at (V2 (x + sx * (sz - th) / 2) y) th (sz - 2 * th)) lifeOutlineColour | sx <- [-1, 1] ]
       where x = (fromIntegral i - (fromIntegral total - 1) / 2) * pitch
 
--- | An Enemy square in its Stage's colour.
-enemySquare :: Settings -> Enemy -> Node
-enemySquare cfg e = Square (at (v2 e.enemyPos) (realToFrac enemySize) (realToFrac enemySize)) (stageColour cfg e.enemyStage)
+-- | An Enemy: a dart in its Stage's colour, pointing at the Player.
+enemyDart :: Settings -> Vec2 -> Enemy -> Node
+enemyDart cfg player e = dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx)))
+
+dartAt :: Colour -> V2 -> Int -> Node
+dartAt c p d = Sprite (at p size size) Dart d c
+  where size = realToFrac spriteSize
 
 -- | The Enemies in Word draw order (Draw Order): farthest from the Player
 -- (Enemy centre to Player centre) first, nearest last so it is on top; ties

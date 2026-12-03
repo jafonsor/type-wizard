@@ -9,6 +9,7 @@ import Data.Maybe (isJust, isNothing)
 import Renderer
 import Test.HUnit hiding (Node)
 
+import Game.Layout (meterSquareSize, meterSquares)
 import Game.Save (emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
@@ -66,7 +67,7 @@ sceneAt c t = buildScene c (Frame (Viewport 1600 900 (16 / 9)) t)
 -- | The Player's alpha at a time (the third world node).
 playerAlpha :: Settings -> GameState -> Double -> Float
 playerAlpha c st t = case (sceneAt c t st).sceneWorld of
-  _ : _ : Square _ (Colour _ _ _ a) : _ -> a
+  _ : _ : Group _ (Sprite _ _ _ (Colour _ _ _ a) : _) : _ -> a
   other -> error ("no Player: " <> show (length other))
 
 -- | The red overlay's alpha (0 when there is no overlay node).
@@ -78,15 +79,15 @@ flash c st t = case [ a | Square _ (Colour 1 0 0 a) <- (sceneAt c t st).sceneOve
 
 -- | The meter as drawn: (the filled share as the width of a bar twice as wide as
 -- the group's share, fill colour, label scale, label alpha, label text). The
--- lit squares together are 3 units wide when the meter is full, so the
--- share, 0 to 1, is their width over 3.
+-- lit squares together are ten squares wide when the meter is full, so the
+-- share, 0 to 1, is their width over that.
 data Meter = Meter { fillW :: Float, fillCol :: Maybe Colour, labScale :: Maybe Float, labAlpha :: Maybe Float, labText :: Maybe String }
   deriving stock (Eq, Show)
 
 meterAt :: GameState -> Double -> Meter
 meterAt st t = case (sceneAt meterCfg t st).sceneWorld of
   _ : _ : _ : Group _ kids : _ -> Meter
-    { fillW = 2 * sum [ w | w <- map fst lit ] / 3
+    { fillW = 2 * sum [ w | w <- map fst lit ] / realToFrac (fromIntegral meterSquares * meterSquareSize)
     , fillCol = case map snd lit of { c : _ -> Just c; [] -> Nothing }
     , labScale = case [ s | Text (Transform _ _ (V2 s _)) _ _ _ <- kids ] of { s : _ -> Just s; [] -> Nothing }
     , labAlpha = case [ a | Text _ _ _ ((_, Colour _ _ _ a) : _) <- kids ] of { a : _ -> Just a; [] -> Nothing }
@@ -136,7 +137,7 @@ blinkRows = TestLabel "blink" $ TestList
 
   , "only the Player's alpha changes (colour is the Player colour)" ~:
       case (sceneAt hitCfg 100.15 (hitRound hitCfg [touch 0])).sceneWorld of
-        _ : _ : Square _ (Colour r g b _) : _ -> Colour r g b 1 @?= hexColour tinyCfg.playerColour
+        _ : _ : Group _ (Sprite _ _ _ (Colour r g b _) : _) : _ -> Colour r g b 1 @?= hexColour tinyCfg.playerColour
         _ -> assertFailure "no Player"
 
   , "a parked Enemy re-Hitting restarts the blink at each Grace Period" ~: do

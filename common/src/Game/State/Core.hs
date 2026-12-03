@@ -32,6 +32,7 @@ import System.Random.SplitMix (SMGen, mkSMGen, unseedSMGen)
 import Game.Camera (CameraAnim, cameraCentreAt, restingCamera)
 import Game.Cursor (CursorAnim)
 import Game.Enemy (Enemy (..), Vec2 (..))
+import Game.Heading (HeadingAnim, restingHeading)
 import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
 import Game.Layout (defaultAspect)
 import Game.Meter (MeterAnim)
@@ -121,6 +122,8 @@ data GameState = GameState
   , roundResult :: Maybe RoundResult -- ^ set when the Round ends ('Over')
   , killAnims :: [KillAnim] -- ^ the Shots and Plus Signs in flight, oldest first
   , camera :: CameraAnim -- ^ the Camera's current easing record
+  , heading :: HeadingAnim
+    -- ^ which way the Player's ship faces (see "Game.Heading"); it turns to a newly Focused Enemy and keeps its heading when Focus ends
   , cursor :: Maybe CursorAnim
     -- ^ the Cursor's start-time record while an Enemy has Focus (see "Game.Cursor")
   , hitAt :: Maybe Double
@@ -191,6 +194,7 @@ initialState = GameState
   , roundResult = Nothing
   , killAnims = []
   , camera = restingCamera defaultSettings.cameraTimeConstant (Vec2 0 0)
+  , heading = restingHeading
   , cursor = Nothing
   , hitAt = Nothing
   , meterAnim = Nothing

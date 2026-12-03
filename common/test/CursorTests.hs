@@ -230,12 +230,12 @@ sceneRows = TestLabel "scene" $ TestList
               other -> assertFailure ("one Focused Word expected: " <> show other)
         | t <- times ]
 
-  , "none for a dying Enemy (the Kill draws its square without brackets)" ~: do
+  , "none for a dying Enemy (the Kill draws its dart without brackets)" ~: do
       let killed = typeKeys "cat" (typeKeys "c" (roundOf two))
       length killed.killAnims @?= 1
       cursorOf (scene 10 killed) @?= []
-      -- the dying square is the last node before the Shot, a plain Enemy-sized square
-      assertBool "an Enemy-sized square is drawn" (any (\(_, _, w, h, _) -> near w (realToFrac enemySize) && near h (realToFrac enemySize)) (parts (scene 10 killed).sceneWorld))
+      -- the dying dart is drawn besides the live one
+      length [ () | Sprite _ Dart _ _ <- (scene 10 killed).sceneWorld ] @?= 2
   ]
   where
     focused = typeKeys "c" (roundOf two)

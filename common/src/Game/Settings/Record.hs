@@ -68,7 +68,7 @@ data Settings = Settings
   , playerColour :: Text
   , backgroundColour :: Text
   , wordPlateOpacity :: Double -- ^ of a Word's backing plate (background colour), 0 to 1
-  , dotGridColour :: Text
+  , starColour :: Text
   , letterDefaultColour :: Text
   , letterTypedColour :: Text
   , letterLockColour :: Text

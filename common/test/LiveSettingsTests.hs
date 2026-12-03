@@ -77,7 +77,7 @@ shapes (Scene view world overlay) = Scene view (map shape world) (map shape over
       Group t ns -> Group t (map shape ns)
       Square t _ -> Square t blank
       Triangle t _ -> Triangle t blank
-      DotGrid s r _ -> DotGrid s r blank
+      Sprite t sh d _ -> Sprite t sh d blank
       Text t a h cs -> Text t a h [ (c, blank) | (c, _) <- cs ]
     blank = Colour 0 0 0 0
 
@@ -200,7 +200,7 @@ paintRows = TestLabel "at once: colours" $ TestList
   [ "the Round used here shows the dying square, the Shot, a Lock and the meter" ~: do
       colourful.focus @?= Locked 1 2
       length colourful.killAnims @?= 1
-      assertBool "Plus Signs to come" (activePlusSigns 10.2 colourful > 0)
+      assertBool "Plus Signs to come" (activePlusSigns 10.4 colourful > 0)
 
   , "every Colours setting repaints the field at the next Tick, and moves and renames nothing" ~:
       sequence_

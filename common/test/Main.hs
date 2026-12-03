@@ -87,7 +87,7 @@ settingsTests = TestLabel "settings" $ TestList
       [ (f.fieldKey, k) | f <- fields, k <- map (.fieldKey) fields, k `T.isInfixOf` f.fieldDescription ] @?= []
   , "defaults match spec sections 4 and 17" ~: do
       defaultSettings.startingLives @?= 3
-      defaultSettings.shotDuration @?= 0.12
+      defaultSettings.shotDuration @?= 0.3
       defaultSettings.maxTickDt @?= 0.1
       defaultSettings.stage1Colour @?= "#5ec8e5"
       defaultSettings.shotEndColour @?= "#ff3b3b"
@@ -207,12 +207,12 @@ settingsTests = TestLabel "settings" $ TestList
       in (r.stagePaces, r.breather) @?= (defaultSettings.stagePaces, 2)
   , "reset Camera, Animation, Timing, Colours" ~: do
       let s = edit "worldHeight" 30 $ edit "shotDuration" 0.9 $ edit "maxTickDt" 0.4
-                $ edit "wordPlateOpacity" 0.9 $ setColour (col "dotGridColour") "#123456" defaultSettings
+                $ edit "wordPlateOpacity" 0.9 $ setColour (col "starColour") "#123456" defaultSettings
       (resetGroup Camera s).worldHeight @?= 35
       (resetGroup Camera s).shotDuration @?= 0.9
-      (resetGroup Animation s).shotDuration @?= 0.12
+      (resetGroup Animation s).shotDuration @?= 0.3
       (resetGroup Timing s).maxTickDt @?= 0.1
-      (resetGroup Colours s).dotGridColour @?= "#2a3140"
+      (resetGroup Colours s).starColour @?= "#2a3140"
       (resetGroup Colours s).wordPlateOpacity @?= 0.5
       (resetGroup Camera s).wordPlateOpacity @?= 0.9
       (resetGroup Colours s).worldHeight @?= 30
