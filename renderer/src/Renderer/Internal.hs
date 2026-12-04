@@ -7,11 +7,19 @@
 --
 -- /Units./ The world is measured in world units; the Camera shows a fixed
 -- 'cameraWorldHeight' of them from top to bottom and a width that follows the
--- aspect ratio. +x is right and +y is up. Rotation is counter-clockwise, in
+-- aspect ratio; the overlay shows 'cameraOverlayHeight' of its own units, so
+-- that the HUD keeps its own pixel size whatever the world's. +x is right and +y is up. Rotation is counter-clockwise, in
 -- radians. A 'Triangle' of rotation 0 points along +x.
 --
+-- /Sprites./ A 'Sprite' is a pixel-art ship (or the Shot) that the JS side
+-- makes once at start-up, as 'spriteDirections' images for each 'Shape', and
+-- tints with the node's colour. The image is 'spritePixels' game pixels on a
+-- side; the node's scale is that size in units (a field game pixel is 1/16
+-- unit, so 2.25). The direction is whole: image @d@ points @d@ steps of a
+-- full turn over 'spriteDirections' counter-clockwise from +x ('directionOf').
+--
 -- /Text./ A glyph cell is 'glyphAspect' wide and 1 tall in units of the
--- text's height argument. The cell is centred on the text's position
+-- text's height argument (the bitmap font's 8 by 16 pixels). The cell is centred on the text's position
 -- vertically; 'Anchor' places the line horizontally.
 --
 -- /Buffer layout./ One frame is a flat sequence of 'Float's: a header of
@@ -25,6 +33,7 @@ module Renderer.Internal
   , Colour (..)
   , Anchor (..)
   , Node (..)
+  , Shape (..)
   , Camera (..)
   , Scene (..)
   , Viewport (..)
@@ -41,7 +50,10 @@ module Renderer.Internal
   , flatten
   , glyphAspect
   , glyphIndex
-  , maxDots
+  , spriteDirections
+  , spritePixels
+  , directionOf
+  , spriteIndex
     -- * Camera
   , cameraMatrix
   , overlayMatrix
@@ -65,6 +77,12 @@ data Transform = Transform { position :: V2, rotation :: Float, scale :: V2 }
 data Colour = Colour Float Float Float Float
   deriving stock (Eq, Show)
 
+-- | The shapes the JS side makes images of: the Player's hull (white, with a
+-- hole in the middle) and its engine, an Enemy's dart (with a fainter tail)
+-- and the Shot. The order is the atlas's: JS makes them in it.
+data Shape = ShipHull | ShipEngine | Dart | ShotArrow
+  deriving stock (Eq, Show, Enum, Bounded)
+
 data Anchor = AnchorLeft | AnchorCentre | AnchorRight
   deriving stock (Eq, Show)
 
@@ -72,11 +90,12 @@ data Node
   = Group Transform [Node]
   | Square Transform Colour
   | Triangle Transform Colour
-  | DotGrid { spacing :: Float, radius :: Float, colour :: Colour }
+  | Sprite Transform Shape Int Colour
+    -- ^ the image of the 'Shape' for this direction (see 'directionOf'), tinted
   | Text Transform Anchor Float [(Char, Colour)]
   deriving stock (Eq, Show)
 
-data Camera = Camera { cameraCentre :: V2, cameraWorldHeight :: Float }
+data Camera = Camera { cameraCentre :: V2, cameraWorldHeight :: Float, cameraOverlayHeight :: Float }
   deriving stock (Eq, Show)
 
 data Scene = Scene { sceneCamera :: Camera, sceneWorld :: [Node], sceneOverlay :: [Node] }
@@ -122,9 +141,10 @@ applyAffine (Affine a b c d tx ty) (V2 x y) = V2 (a * x + c * y + tx) (b * x + d
 
 -- | What one instance is. The shape is drawn in the unit square centred on
 -- the origin: a 'Square' fills it, a 'Triangle' has its base on the left
--- edge and its apex at the middle of the right edge, a 'Dot' is the inscribed
--- circle, and a 'Glyph' is the atlas cell for the given index.
-data Kind = KSquare | KTriangle | KDot | KGlyph Int
+-- edge and its apex at the middle of the right edge, a 'Glyph' is the font
+-- atlas cell for the given index, and a 'Sprite' the sprite atlas cell for the
+-- given index ('spriteIndex').
+data Kind = KSquare | KTriangle | KGlyph Int | KSprite Int
   deriving stock (Eq, Show)
 
 -- | World instances use the Camera, overlay instances do not.
@@ -139,10 +159,11 @@ data Instance = Instance
   }
   deriving stock (Eq, Show)
 
--- | The width of a glyph cell over its height. The JS atlas draws into cells
--- of this shape.
+-- | The width of a glyph over its height: the bitmap font's 8 pixels over 16.
+-- At a text height of 1 a letter is 0.5 wide and 1 tall, which a field game
+-- pixel (0.0625) makes 8 by 16 pixels. The JS atlas holds glyphs of this shape.
 glyphAspect :: Float
-glyphAspect = 0.6
+glyphAspect = 0.5
 
 -- | The atlas index of a character: printable ASCII from @!@ (0) to @~@ (93).
 -- A space has no instance. Anything else draws as @?@.
@@ -154,32 +175,36 @@ glyphIndex ch
   where
     o = ord ch
 
--- | A DotGrid that would need more dots than this draws none (a guard
--- against a spacing that is tiny next to the view).
-maxDots :: Int
-maxDots = 50_000
+-- | The images made for each 'Shape': one per direction.
+spriteDirections :: Int
+spriteDirections = 64
 
--- | The draw order: 'sceneWorld' in tree order, then 'sceneOverlay'. The
--- aspect ratio is needed for the extent of a 'DotGrid'.
---
--- A 'DotGrid' ignores the transforms of the groups around it: it is anchored
--- to the world (or, in the overlay, to the screen centre) and covers the
--- visible area.
-flatten :: Float -> Scene -> [Instance]
-flatten asp (Scene cam world overlay) =
-  concatMap (node World centre0 identityAffine) world
-    <> concatMap (node Overlay (V2 0 0) identityAffine) overlay
+-- | An image is this many game pixels on a side (the JS side makes them so).
+spritePixels :: Int
+spritePixels = 36
+
+-- | The direction (0 up to 'spriteDirections' less 1) nearest an angle, in
+-- radians counter-clockwise from +x.
+directionOf :: Double -> Int
+directionOf a = round (a / (2 * pi) * fromIntegral spriteDirections) `mod` spriteDirections
+
+-- | The sprite atlas cell of a shape's image for a direction (taken modulo
+-- 'spriteDirections').
+spriteIndex :: Shape -> Int -> Int
+spriteIndex sh d = fromEnum sh * spriteDirections + d `mod` spriteDirections
+
+-- | The draw order: 'sceneWorld' in tree order, then 'sceneOverlay'.
+flatten :: Scene -> [Instance]
+flatten (Scene _ world overlay) =
+  concatMap (node World identityAffine) world
+    <> concatMap (node Overlay identityAffine) overlay
   where
-    Camera centre0 worldHeight = cam
-    halfH = worldHeight / 2
-    halfW = halfH * asp
-
-    node :: Space -> V2 -> Affine -> Node -> [Instance]
-    node sp centre parent = \case
-      Group t kids -> concatMap (node sp centre (composeAffine parent (fromTransform t))) kids
+    node :: Space -> Affine -> Node -> [Instance]
+    node sp parent = \case
+      Group t kids -> concatMap (node sp (composeAffine parent (fromTransform t))) kids
       Square t c -> [Instance KSquare sp (composeAffine parent (fromTransform t)) c]
       Triangle t c -> [Instance KTriangle sp (composeAffine parent (fromTransform t)) c]
-      DotGrid s r c -> dots sp centre s r c
+      Sprite t sh d c -> [Instance (KSprite (spriteIndex sh d)) sp (composeAffine parent (fromTransform t)) c]
       Text t anchor h chars ->
         let base = composeAffine parent (fromTransform t)
             adv = glyphAspect * h
@@ -194,27 +219,11 @@ flatten asp (Scene cam world overlay) =
            , let gx = start + (fromIntegral i + 0.5) * adv
            ]
 
-    dots sp (V2 cx cy) s r c
-      | s <= 0 || r <= 0 || nx <= 0 || ny <= 0 || nx * ny > maxDots = []
-      | otherwise =
-          [ Instance KDot sp (Affine d 0 0 d (fromIntegral i * s) (fromIntegral j * s)) c
-          | j <- [j0 .. j1]
-          , i <- [i0 .. i1]
-          ]
-      where
-        d = 2 * r
-        i0 = ceiling ((cx - halfW - r) / s) :: Int
-        i1 = floor ((cx + halfW + r) / s) :: Int
-        j0 = ceiling ((cy - halfH - r) / s) :: Int
-        j1 = floor ((cy + halfH + r) / s) :: Int
-        nx = i1 - i0 + 1
-        ny = j1 - j0 + 1
-
 -- | World to clip space, column-major 3x3: the Camera centre goes to the
 -- middle of the screen, 'cameraWorldHeight' spans the height, and the width
 -- follows the aspect ratio.
 cameraMatrix :: Float -> Camera -> [Float]
-cameraMatrix asp (Camera (V2 cx cy) worldHeight) =
+cameraMatrix asp (Camera (V2 cx cy) worldHeight _) =
   [ sx, 0, 0
   , 0, sy, 0
   , negate cx * sx, negate cy * sy, 1
@@ -225,9 +234,10 @@ cameraMatrix asp (Camera (V2 cx cy) worldHeight) =
     sx = sy / max 1e-6 asp
 
 -- | The same for the overlay: the origin is the middle of the screen, the
--- Camera's centre is ignored, its height is kept.
+-- Camera's centre and world height are ignored, 'cameraOverlayHeight' spans the
+-- height.
 overlayMatrix :: Float -> Camera -> [Float]
-overlayMatrix asp (Camera _ worldHeight) = cameraMatrix asp (Camera (V2 0 0) worldHeight)
+overlayMatrix asp (Camera _ _ overlayHeight) = cameraMatrix asp (Camera (V2 0 0) overlayHeight overlayHeight)
 
 -- | Floats before the first instance: two 3x3 matrices.
 headerFloats :: Int
@@ -237,8 +247,8 @@ headerFloats = 18
 instanceFloats :: Int
 instanceFloats = 13
 
--- | The instance layout, in order: kind (0 square, 1 triangle, 2 dot, 3
--- glyph), glyph index (0 unless a glyph), space (0 world, 1 overlay), the
+-- | The instance layout, in order: kind (0 square, 1 triangle, 2 glyph, 3
+-- sprite), glyph or sprite index (0 for the others), space (0 world, 1 overlay), the
 -- affine @a b c d tx ty@, and the colour @r g b a@. @instanceFields@ names
 -- them for the JS side to read the same layout.
 instanceFields :: [String]
@@ -251,8 +261,8 @@ packInstance (Instance k sp (Affine a b c d tx ty) (Colour r g bl al)) =
     (kindCode, glyph) = case k of
       KSquare -> (0, 0)
       KTriangle -> (1, 0)
-      KDot -> (2, 0)
-      KGlyph i -> (3, fromIntegral i)
+      KGlyph i -> (2, fromIntegral i)
+      KSprite i -> (3, fromIntegral i)
     spaceCode = case sp of
       World -> 0
       Overlay -> 1
@@ -262,5 +272,5 @@ packInstance (Instance k sp (Affine a b c d tx ty) (Colour r g bl al)) =
 packScene :: Float -> Scene -> (Int, [Float])
 packScene asp scene = (length insts, header <> concatMap packInstance insts)
   where
-    insts = flatten asp scene
+    insts = flatten scene
     header = cameraMatrix asp (sceneCamera scene) <> overlayMatrix asp (sceneCamera scene)

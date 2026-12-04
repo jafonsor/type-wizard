@@ -61,9 +61,9 @@ runpy.run_module("libscowl", run_name="__main__")
   >"$work/scowl.txt" 2>"$work/word-list.log" ||
   { cat "$work/word-list.log" >&2; fail "SCOWL could not list the words"; }
 
-# Only lowercase a-z, 3 to 8 letters. Capitalised entries (proper nouns) are
+# Only lowercase a-z, 3 to 14 letters. Capitalised entries (proper nouns) are
 # dropped here, never lowercased.
-grep -E '^[a-z]{3,8}$' "$work/scowl.txt" | sort -u >"$work/candidates"
+grep -E '^[a-z]{3,14}$' "$work/scowl.txt" | sort -u >"$work/candidates"
 
 # Every word SCOWL tags offensive or vulgar in any sense, at any size or
 # spelling, with the inflected forms of that sense.

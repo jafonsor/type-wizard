@@ -14,11 +14,15 @@ import Game.Scene
 import Game.Settings (Settings (..))
 import Game.State
 import ScoringTests (scoredRound)
-import StateTests (testWords, tinyCfg)
+import StateTests (testWords, quietStages, tinyCfg)
 import TypingTests (enemyAt)
 
 cfg :: Settings
-cfg = tinyCfg { intervalStart = 1000, intervalEnd = 1000, maxTickDt = 5, enemySpeed = 1, startingLives = 1 }
+cfg = tinyCfg { stagePaces = quietStages, maxTickDt = 5, stageSpeeds = replicate 18 1, startingLives = 1 }
+
+-- | The record of a Focus on an Enemy that began at a time, under 'cfg'.
+record :: Int -> Double -> CursorAnim
+record i t = CursorAnim i t cfg.cursorSnapTime cfg.cursorSnapScale cfg.cursorPulseAmount cfg.cursorPulsePeriod
 
 -- | A Round with these Enemies and its first Tick at 10.
 roundOf :: [Enemy] -> GameState
@@ -75,29 +79,29 @@ recordRows = TestLabel "record" $ TestList
 
   , "the first Focus creates a record with the Enemy's id and the time Focus began (lastTime)" ~: do
       let st = typeKeys "c" (roundOf two)
-      st.cursor @?= Just (CursorAnim 0 10)
+      st.cursor @?= Just (record 0 10)
 
   , "more letters do not restart it" ~: do
       let st = tickTo 11 (typeKeys "c" (roundOf two))
-      (typeKeys "a" st).cursor @?= Just (CursorAnim 0 10)
+      (typeKeys "a" st).cursor @?= Just (record 0 10)
 
   , "a Typo and the Lock do not restart it, and the correct letter after does not either" ~: do
       let st = tickTo 11 (typeKeys "c" (roundOf two))
           typo = typeKeys "x" st
       typo.focus @?= Locked 0 1
-      typo.cursor @?= Just (CursorAnim 0 10)
-      (typeKeys "a" typo).cursor @?= Just (CursorAnim 0 10)
+      typo.cursor @?= Just (record 0 10)
+      (typeKeys "a" typo).cursor @?= Just (record 0 10)
 
   , "repeated wrong letters while Locked keep the record" ~: do
       let st = tickTo 12 (typeKeys "c" (roundOf two))
-      (typeKeys "xx" st).cursor @?= Just (CursorAnim 0 10)
+      (typeKeys "xx" st).cursor @?= Just (record 0 10)
 
   , "a Focus on a different Enemy replaces it (with the new id and time)" ~: do
       let st = tickTo 11 (typeKeys "c" (roundOf two))
           other = step cfg testWords Tab st
           again = typeKeys "d" (tickTo 12 other)
       again.focus @?= Focused 1 1
-      again.cursor @?= Just (CursorAnim 1 12)
+      again.cursor @?= Just (record 1 12)
 
   , "Tab clears it (Tab ends Focus, it does not move it)" ~: do
       let st = tickTo 11 (typeKeys "c" (roundOf two))
@@ -117,7 +121,7 @@ recordRows = TestLabel "record" $ TestList
   , "the first letter after a Tab starts a fresh record, even on the same Enemy" ~: do
       let st = tickTo 11 (typeKeys "c" (roundOf two))
           again = typeKeys "c" (tickTo 13 (step cfg testWords Tab st))
-      again.cursor @?= Just (CursorAnim 0 13)
+      again.cursor @?= Just (record 0 13)
 
   , "Ticks and a moving Enemy leave the record alone" ~: do
       let st = typeKeys "c" (roundOf two)
@@ -226,12 +230,12 @@ sceneRows = TestLabel "scene" $ TestList
               other -> assertFailure ("one Focused Word expected: " <> show other)
         | t <- times ]
 
-  , "none for a dying Enemy (the Kill draws its square without brackets)" ~: do
+  , "none for a dying Enemy (the Kill draws its dart without brackets)" ~: do
       let killed = typeKeys "cat" (typeKeys "c" (roundOf two))
       length killed.killAnims @?= 1
       cursorOf (scene 10 killed) @?= []
-      -- the dying square is the last node before the Shot, a plain Enemy-sized square
-      assertBool "an Enemy-sized square is drawn" (any (\(_, _, w, h, _) -> near w (realToFrac enemySize) && near h (realToFrac enemySize)) (parts (scene 10 killed).sceneWorld))
+      -- the dying dart is drawn besides the live one
+      length [ () | Sprite _ Dart _ _ <- (scene 10 killed).sceneWorld ] @?= 2
   ]
   where
     focused = typeKeys "c" (roundOf two)

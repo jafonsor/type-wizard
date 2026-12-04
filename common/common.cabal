@@ -45,6 +45,9 @@ build-type:         Simple
 extra-doc-files:
 
 -- Extra source files to be distributed with the package, such as examples, or a tutorial module.
+-- The defaults file, read at compile time (Game.Settings.DefaultsFile);
+-- haskell.nix copies only the files a package names.
+extra-source-files: defaults.json
 
 flag strict
   description: Build with options, such as -Werror, which are inconvenient for development but good for CI
@@ -182,8 +185,17 @@ library
     -- Modules exported by the library.
     exposed-modules:  Common
                       Common.Route
+                      Game.Bomb
+                      Game.Build
+                      Game.Charge
+                      Game.Comet
                       Game.Debug
+                      Game.Hangar
                       Game.Layout
+                      Game.Menu
+                      Game.Outpost
+                      Game.Power
+                      Game.Reach
                       Game.Save
                       Game.Scene
                       Game.Settings
@@ -191,8 +203,32 @@ library
                       Game.Summary
                       Game.Words
 
-    -- Modules included in this library but not exported.
-    -- other-modules:
+    -- Modules included in this library but not exported: the parts behind
+    -- Game.Settings, Game.State and Game.Scene.
+    other-modules:    Game.Camera
+                      Game.Cursor
+                      Game.Enemy
+                      Game.Heading
+                      Game.KillAnim
+                      Game.Meter
+                      Game.Scene.Challenge
+                      Game.Scene.Hud
+                      Game.Scene.Hull
+                      Game.Scene.Menu
+                      Game.Scene.Paint
+                      Game.Scene.World
+                      Game.Settings.DefaultsFile
+                      Game.Settings.Fields
+                      Game.Settings.Record
+                      Game.State.Bombs
+                      Game.State.Core
+                      Game.State.Hits
+                      Game.State.Menus
+                      Game.State.Round
+                      Game.State.Score
+                      Game.State.Spawn
+                      Game.State.Stage
+                      Game.State.Typing
 
     -- LANGUAGE extensions used by modules in this package.
     -- other-extensions:
@@ -206,6 +242,7 @@ library
                     , renderer
                     , scientific
                     , splitmix
+                    , template-haskell
                     , text
 
     -- Directories containing source files.
@@ -217,13 +254,34 @@ test-suite common-test
     type:             exitcode-stdio-1.0
     main-is:          Main.hs
     other-modules:    AnimationTests
+                      BoltTests
+                      BombTests
+                      BossTests
+                      BuildTests
                       CameraTests
+                      CapitalsTests
+                      ChargeTests
+                      CometTests
                       CursorTests
+                      DefaultsTests
+                      ExtraTests
                       FeedbackTests
+                      FreezeJackpotTests
+                      FreezeTests
+                      FurthestTests
+                      HangarTests
                       HitTests
+                      LiveSettingsTests
+                      MenuTests
+                      MiniBossTests
+                      OutpostTests
+                      PowerTests
+                      SaveTests
                       SceneTests
                       ScoringTests
+                      StageTests
                       StateTests
+                      TestSupport
                       TypingTests
                       VisibilityTests
                       WordsTests
@@ -233,6 +291,7 @@ test-suite common-test
                     , bytestring
                     , common
                     , containers
+                    , file-embed
                     , HUnit
                     , renderer
                     , splitmix

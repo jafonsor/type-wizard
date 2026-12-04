@@ -2,7 +2,11 @@
 //
 // `TypeWizardKeys.attach(canvas, callback)` listens to `keydown` on `window`
 // for as long as `canvas` is attached to the document, and calls
-// `callback("a".."z")` or `callback("Tab")` once per Keystroke. It is the only
+// `callback("a".."z")`, `callback("A".."Z")`, `callback` of one of the thirteen
+// Comet symbols (``! % ( ) + , - . / : = ? _``) or `callback("Tab")` once per
+// Keystroke, and `callback("CapsOn")` or `callback("CapsOff")` when the Caps
+// Lock state (`getModifierState("CapsLock")` at a keydown) differs from the
+// one last reported (the first keydown reports it). It is the only
 // key listener of the game, so the Start and Settings pages' keys (including
 // Tab navigation) are untouched: the listener removes itself on the first
 // event or frame at which the canvas has left the document, and, being
@@ -14,26 +18,42 @@
 //     still a Tab. Tab with ctrl/meta/alt is left to the browser (tab switch).
 //   - `/` and `'` (no ctrl/meta/alt): `preventDefault`, because Firefox opens
 //     its quick-find bar on them and the bar would then take the letters
-//     that follow. Still reported as "Other". With a modifier they are left
+//     that follow. `/` is a Comet symbol and is reported as such; `'` is "Other". With a modifier they are left
 //     to the browser. (Chrome has no such shortcut; checked there only for
 //     the event being cancelled.)
-//   - a to z (`event.key`, either case): reported lowercase. Not reported
-//     with ctrl, meta or alt held (shortcuts such as Ctrl+C are not
-//     Keystrokes and keep working); Shift is fine (Caps Lock and Shift give
-//     capitals).
-//   - Enter: reported as "Enter" (Play again in the Round Summary), unless a
+//   - a to z (`event.key`, either case) and the thirteen Comet symbols: reported
+//     as typed, a capital as a capital (the game matches the case; the symbols
+//     are what the key gives, so a layout types them with or without Shift). Not reported with ctrl, meta or alt
+//     held (shortcuts such as Ctrl+C are not Keystrokes and keep working);
+//     Shift is fine (Caps Lock and Shift give capitals). Shift alone, a dead
+//     key ("Dead") and every other key are reported as "Other", which the game
+//     ignores (it is no Keystroke and no Typo).
+//   - Enter: reported as "Enter" (Play again in the Round Summary; it does
+//     nothing on a menu), unless a
 //     button or link has the focus (then the browser's own activation runs and
 //     "Other" is reported instead, so Enter on "Back to start" is not also
-//     Play again). Escape: reported as "Escape" (leave to Start).
+//     Play again). Escape: reported as "Escape" (the game leaves for the start
+//     page, except on it).
 //   - any other key (without ctrl/meta/alt) is reported as "Other": the game
 //     ignores it, except that any key resumes a paused Round.
 //   - `event.repeat` (a held key) is ignored; Tab's default is still
 //     prevented while the key is held.
 //   - window `blur` is reported as "Blur", `focus` as "Focus", and a
-//     `mousedown` (capture phase, anywhere) as "Click". The game decides what
+//     `mousedown` (capture phase, anywhere) as "Click:fx:fy", the place of the press
+//     as fractions of the canvas from its left and from its top (the menus are
+//     drawn on the canvas, and a press on a word does what typing it does). The game decides what
 //     they mean (pause, and resume on the first key or click after Focus,
 //     swallowing it); the shim has no state of its own. Like the key listener,
 //     they live only while the canvas is attached.
+//
+// The settings panel (local build only): while an element with
+// `data-settings-panel` is in the document, no key and no press is reported and
+// no default is prevented, so Tab, typing and clicking work as on any page.
+// That covers the key or click that closes the panel, which is seen before the
+// panel goes. Window `blur` and `focus` are still reported. Its button
+// (`data-settings-toggle`) is left to the browser too: a press of it, and Enter
+// or Space with it focused, open the panel and are not reported. Without these
+// elements, as in the deployed build, none of this does anything.
 //
 // Test hook: `TypeWizardKeys.stats` counts attaches, detaches, letters and
 // Tabs sent (`sent`) and the other events sent (`events`).
@@ -43,10 +63,19 @@
   var WAIT_FRAMES = 120; // frames a canvas may take to be attached before the shim gives up
   var stats = { attached: 0, detached: 0, sent: 0, active: 0, events: 0 };
 
+  function panelOpen() {
+    return document.querySelector("[data-settings-panel]") !== null;
+  }
+
+  function onPanelButton(target) {
+    return !!(target && target.closest && target.closest("[data-settings-toggle]"));
+  }
+
   function attach(canvas, callback) {
     var seen = false;
     var waited = 0;
     var done = false;
+    var caps = null; // the Caps Lock state last reported (null: none yet)
 
     function detach() {
       if (done) return;
@@ -70,6 +99,12 @@
     function onKey(e) {
       if (!alive()) return;
       if (!canvas.isConnected) return;
+      if (panelOpen()) return;
+      if (onPanelButton(e.target) && (e.key === "Enter" || e.key === " ")) return;
+      if (typeof e.getModifierState === "function") {
+        var on = e.getModifierState("CapsLock");
+        if (on !== caps) { caps = on; stats.events++; callback(on ? "CapsOn" : "CapsOff"); }
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Tab") {
         e.preventDefault();
@@ -80,9 +115,9 @@
       }
       if (e.key === "/" || e.key === "'") e.preventDefault();
       if (e.repeat) return;
-      if (typeof e.key === "string" && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
+      if (typeof e.key === "string" && e.key.length === 1 && /^[a-zA-Z!%()+,\-.\/:=?_]$/.test(e.key)) {
         stats.sent++;
-        callback(e.key.toLowerCase());
+        callback(e.key);
         return;
       }
       stats.events++;
@@ -98,7 +133,18 @@
 
     function onBlur() { if (alive()) { stats.events++; callback("Blur"); } }
     function onFocus() { if (alive()) { stats.events++; callback("Focus"); } }
-    function onMouse() { if (alive()) { stats.events++; callback("Click"); } }
+    function onMouse(e) {
+      if (!alive() || panelOpen() || onPanelButton(e.target)) return;
+      stats.events++;
+      // "Click:fx:fy": where the press was, as fractions of the canvas from its
+      // left and from its top (the menus and the Menu control are drawn on the canvas)
+      var r = canvas.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        callback("Click:" + ((e.clientX - r.left) / r.width).toFixed(5) + ":" + ((e.clientY - r.top) / r.height).toFixed(5));
+      } else {
+        callback("Click");
+      }
+    }
 
     // Capture phase, so nothing on the page can swallow the key first.
     window.addEventListener("keydown", onKey, true);

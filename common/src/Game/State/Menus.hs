@@ -1,0 +1,206 @@
+-- | The menus' rules in the state (spec section 16): which menu is on show,
+-- how a letter typed or a press moves through it and what a finished word does.
+-- The places and the word-by-word typing are pure and live in "Game.Menu".
+--
+-- A menu is on show on the start page ('Idle') and in the Break
+-- ('Running' with @stageStatus@ 'InBreak'). Typing in it is never a Keystroke:
+-- no counter ('correctKeys', 'wrongKeys', 'typos', the Streak, the Bonus,
+-- 'roundTime') changes, and a wrong letter locks the word and costs nothing.
+-- The first letter of a word turns the ship to it ('turnToward'). A finished
+-- word, or a press on it, does what the word says: @next@ starts the next
+-- Stage here, and the rest are requests for the page ('menuRequest', counted by
+-- 'menuSeq').
+module Game.State.Menus
+  ( menuKind
+  , menuKey
+  , menuDrop
+  , menuPress
+  , controlPress
+  , hudShown
+  , stockOf
+  , menuItems
+  , closeHangar
+  , hangarSaveEdit
+  , cutSavedRanks
+  ) where
+
+import Data.Char (isAsciiLower, isAsciiUpper)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
+
+import Game.Hangar qualified as Hangar
+import Game.Heading (turnToward)
+import Game.Menu
+import Game.Outpost (Item (..), Stock (..), canBuy, price)
+import Game.Save (CometKind (..), Save (..), ownedRank)
+import Game.Settings (Settings (..))
+import Game.State.Core
+import Game.State.Round (leaveToStart)
+import Game.State.Stage (advanceStage)
+
+-- | The menu on show, if any.
+menuKind :: GameState -> Maybe MenuKind
+menuKind st | Just _ <- st.hangarFrom = Just HangarMenu
+menuKind st = case st.phase of
+  Idle -> Just StartMenu
+  Running | st.stageStatus == InBreak -> Just BreakMenu
+  Over -> case st.overScreen of
+    WinWait _ -> Nothing
+    WinningScreen -> Just WinningMenu
+    SummaryScreen -> Just SummaryMenu
+  _ -> Nothing
+
+-- | A letter typed: moves the word being typed, turns the ship to a word
+-- just begun and finishes the word if it is complete. Anything but a letter,
+-- and any letter when no menu is on show, does nothing.
+menuKey :: Char -> GameState -> GameState
+menuKey c st = case menuKind st of
+  Just kind | isAsciiLower c || isAsciiUpper c ->
+    let items = menuItems kind st
+        (typing, done) = typeKey items c st.menuTyping
+        chosen = case (typing, done) of
+          (Just t, _) -> [ i | i <- items, i.itemWord == t.mtWord ]
+          (Nothing, Just a) -> [ i | i <- items, i.itemAction == a ]
+          _ -> []
+        begun = case (st.menuTyping, chosen) of
+          (Nothing, i : _) -> Just i
+          _ -> Nothing
+        st' = maybe id turnTo begun st { menuTyping = typing }
+    in maybe st' (finish st') done
+  _ -> st
+
+-- | What the Trader Outpost reads of the Round: the Points earned less those
+-- spent, the Lives, and what was bought.
+stockOf :: GameState -> Stock
+stockOf st = Stock
+  { stPoints = st.roundPoints - st.pointsSpent
+  , stLives = st.lives
+  , stMaxLives = st.maxLives
+  , stLifeRanks = st.lifeRanks
+  , stRestores = st.restores
+  , stGraceRanks = st.graceRanks
+  , stSlowRanks = st.slowRanks
+  , stPointsRanks = st.pointsRanks
+  , stBombs = st.bombs
+  , stBombsBought = st.bombsBought
+  , stUnlocked = st.savedProgress.unlockedComets
+  , stComets = st.cometsBought
+  }
+
+-- | The words of a menu that can be typed or clicked now: in the Break, an
+-- item of the Trader Outpost that cannot be bought is left out (its card still
+-- shows, and typing its word does nothing).
+menuItems :: MenuKind -> GameState -> [MenuItem]
+menuItems kind st = case kind of
+  BreakMenu -> [ i | i <- breakItems, available i ]
+  HangarMenu -> [ i | i <- hangarItems, available i ]
+  _ -> itemsOf kind st.settingsWord
+  where
+    sv = st.savedProgress
+    available i = case i.itemAction of
+      Buy item -> canBuy st.liveSettings (stockOf st) item
+      HangarBuy u -> Hangar.canBuy st.liveSettings sv u
+      HangarSwitch u -> ownedRank u sv > 0
+      HangarUnlock k -> Hangar.canUnlock st.liveSettings sv k
+      _ -> True
+
+-- | Buys an item the Round can afford: the price leaves the Points, and a hull
+-- adds its Lives to the maximum (they arrive empty) while a repair fills one.
+buyItem :: Item -> GameState -> GameState
+buyItem item st
+  | not (canBuy cfg stock item) = st
+  | otherwise = case item of
+      Hull -> spent { maxLives = st.maxLives + cfg.lifePerRank, lifeRanks = st.lifeRanks + 1 }
+      Ward -> spent { graceRanks = st.graceRanks + 1 }
+      Drag -> spent { slowRanks = st.slowRanks + 1 }
+      Loot -> spent { pointsRanks = st.pointsRanks + 1 }
+      Repair -> spent { lives = min st.maxLives (st.lives + 1), restores = st.restores + 1 }
+      Bomb -> spent { bombs = st.bombs + 1, bombsBought = st.bombsBought + 1 }
+      ShockwaveItem -> spent { cometsBought = bought Shockwave }
+      FreezeItem -> spent { cometsBought = bought Freeze }
+      JackpotItem -> spent { cometsBought = bought Jackpot }
+  where
+    cfg = st.liveSettings
+    stock = stockOf st
+    spent = st { pointsSpent = st.pointsSpent + price cfg stock item }
+    -- the kind first (no ranks), then a rank each time
+    bought k = Map.insertWith (\_ n -> n + 1) k 0 st.cometsBought
+
+-- | Closes the Hangar: back to the screen it was opened from.
+closeHangar :: GameState -> GameState
+closeHangar st = st { hangarFrom = Nothing, menuTyping = Nothing }
+
+-- | The Hangar changed the progress it holds: the page stores that (the count
+-- of the changes rises).
+hangarChanged :: (Save -> Save) -> GameState -> GameState
+hangarChanged edit st = st { savedProgress = edit st.savedProgress, hangarSeq = st.hangarSeq + 1, menuTyping = Nothing }
+
+-- | What the page does to its saved progress when the state says the Hangar
+-- changed it: the Hangar's ranks, switches and the Bolts they cost are the
+-- state's.
+hangarSaveEdit :: GameState -> Save -> Save
+hangarSaveEdit st sv = sv { hangar = st.savedProgress.hangar, bolts = st.savedProgress.bolts, unlockedComets = st.savedProgress.unlockedComets }
+
+-- | Cuts the saved ranks above the maximum in force, with no refund, and tells
+-- the page when it did. Run after every input, so lowering a maximum cuts at
+-- once.
+cutSavedRanks :: GameState -> GameState
+cutSavedRanks st
+  | cut == st.savedProgress = st
+  | otherwise = st { savedProgress = cut, hangarSeq = st.hangarSeq + 1 }
+  where cut = Hangar.cutRanks st.liveSettings st.savedProgress
+
+-- | Tab drops a half-typed word.
+menuDrop :: GameState -> GameState
+menuDrop st = st { menuTyping = Nothing }
+
+-- | The ship turns to a word.
+turnTo :: MenuItem -> GameState -> GameState
+turnTo i st = st { heading = turnToward (fromMaybe 0 st.lastTime) (itemAngle i) st.heading }
+
+-- | What a finished word does.
+finish :: GameState -> MenuAction -> GameState
+finish st = \case
+  Next -> advanceStage st { menuTyping = Nothing }
+  Buy item -> buyItem item st { menuTyping = Nothing }
+  ShowSummary -> st { menuTyping = Nothing, overScreen = SummaryScreen }
+  ToStart -> leaveToStart st
+  OpenHangar -> st { menuTyping = Nothing, hangarFrom = menuKind st }
+  HangarBack -> closeHangar st
+  HangarBuy u -> hangarChanged (Hangar.buyRank st.liveSettings u) st
+  HangarSwitch u -> hangarChanged (Hangar.switchUpgrade u) st
+  HangarUnlock k -> hangarChanged (Hangar.unlockComet st.liveSettings k) st
+  a -> st { menuTyping = Nothing, menuRequest = Just a, menuSeq = st.menuSeq + 1 }
+
+-- | A press at these fractions of the window (from its left and its top) on
+-- the menu on show: on a word it does what finishing the word does (the ship
+-- turns to it first), on "Reset progress" (the start page) the first press arms
+-- it and the second asks for the reset, elsewhere nothing.
+menuPress :: (Double, Double) -> GameState -> GameState
+menuPress fr st = case menuKind st of
+  Nothing -> st
+  Just kind ->
+    let p = toMenuUnits kind st.viewAspect fr
+        items = menuItems kind st
+    in case clickedItem items p of
+      Just i -> finish (turnTo i st) i.itemAction
+      Nothing
+        | kind == StartMenu, inRect resetRect p ->
+            if st.resetArmed
+              then (finish st ResetProgress) { resetArmed = False }
+              else st { resetArmed = True }
+        | otherwise -> st
+
+-- | Is a press on the Menu control of the HUD? ('menuControlRect'; the HUD is
+-- not scaled.)
+controlPress :: (Double, Double) -> GameState -> Bool
+controlPress fr st = inRect menuControlRect (toHudUnits st.viewAspect fr)
+
+-- | Is the HUD (and so its Menu control) on show: in a Round, and behind the
+-- second a won Round's field stands before the winning screen. In a Break the
+-- menu is drawn over it.
+hudShown :: GameState -> Bool
+hudShown st = case st.phase of
+  Running -> True
+  Over | WinWait _ <- st.overScreen -> True
+  _ -> False

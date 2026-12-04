@@ -1,10 +1,10 @@
 -- | Word selection (better-words spec section 2): the word list as per-length
--- buckets, and one bag per Tier. Pure: the random picks run on a splitmix
+-- buckets, and one bag per length. Pure: the random picks run on a splitmix
 -- generator that the caller threads, so a fixed seed gives a fixed sequence.
 --
--- A Word's start letter is its first letter. 'drawWord' picks a Word of the
--- Tier's length by the start letters of the carried Words: those of every Enemy
--- of the Round (of every Tier), Visible or not.
+-- A Word's start letter is its first letter. 'drawWord' picks a Word of one
+-- length (the Stage's) by the start letters of the carried Words: those of every
+-- Enemy of the Round (of every Stage), Visible or not.
 --
 -- 1. /Available Letters/ (no carried Word starts with them): a Word of the bag
 --    that starts with any of them. This picks letter and Word in one step, so a
@@ -18,17 +18,20 @@
 --    draw fails with 'Nothing' and the caller owes the spawn. Two equal Words
 --    are never carried.
 --
+-- A capital and its lowercase are one start letter, and the same Word: the
+-- carried Words are read in lowercase.
+--
 -- Nothing but the carried Words records which letters are in use, so a Word
 -- whose Enemy is gone releases its letter by itself.
 --
--- /The bag./ A Tier's bag holds the Words of its length that are still to draw:
+-- /The bag./ A length's bag holds the Words of that length that are still to draw:
 -- all of them at first. A draw takes one of the bag's Words that fit (one of the
 -- letters of the step, free) at random, each with the same chance, and removes
 -- it, so a letter gains nothing by having been passed over. The 'recentCap'
 -- latest draws (at most the bucket size less one) are left out while another of
 -- those Words fits; when only they do, one of them is taken.
 --
--- Which letters are used is decided by the Tier's list, not by the bag. When the
+-- Which letters are used is decided by the length's list, not by the bag. When the
 -- bag holds no Word that fits but the list does, the Words of the letters being
 -- tried go back into the bag (the carried ones stay out), and the bag's Words of
 -- every other letter stay as they were. So a Word returns only after every other
@@ -46,6 +49,7 @@ module Game.Words
   , recentCap
   ) where
 
+import Data.Char (toLower)
 import Data.Containers.ListUtils (nubOrd)
 import Data.Foldable (find)
 import Data.IntMap.Strict (IntMap)
@@ -58,7 +62,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import System.Random.SplitMix (SMGen, nextInteger)
 
--- | The word list, as buckets by length (the Tier).
+-- | The word list, as buckets by length.
 newtype Words = Words (IntMap Bucket)
   deriving stock (Eq, Show)
 
@@ -75,7 +79,7 @@ data Bucket = Bucket
 -- | Builds the buckets. Blank entries and repeated Words are dropped; order
 -- inside a bucket is the list's order.
 --
--- The list has some 24,000 Words and this runs in the browser, so nothing here
+-- The list has some 38,000 Words and this runs in the browser, so nothing here
 -- may be quadratic: repeats are found through a set, and each bucket is built
 -- back to front (appending to its end would walk it once per Word).
 mkWords :: [Text] -> Words
@@ -88,9 +92,11 @@ mkBucket :: [Text] -> Bucket
 mkBucket ws = Bucket ws (Map.map Set.fromList byLetter)
   where byLetter = Map.fromListWith (<>) [ (c, [w]) | w <- reverse ws, Just c <- [startLetter w] ]
 
--- | The first letter of a Word ('Nothing' for an empty one).
+-- | The start letter of a Word ('Nothing' for an empty one): its first
+-- letter, lowercased, because a capital and its lowercase are one start
+-- letter (spec section 5). A Mini-boss's Words start with a capital.
 startLetter :: Text -> Maybe Char
-startLetter = fmap fst . T.uncons
+startLetter = fmap (toLower . fst) . T.uncons
 
 lookupBucket :: Words -> Int -> Bucket
 lookupBucket (Words m) n = IntMap.findWithDefault (mkBucket []) n m
@@ -99,7 +105,7 @@ lookupBucket (Words m) n = IntMap.findWithDefault (mkBucket []) n m
 bucket :: Words -> Int -> [Text]
 bucket ws n = (lookupBucket ws n).bucketWords
 
--- | A Tier's bag: the Words still to draw, by start letter, and the latest draws
+-- | A length's bag: the Words still to draw, by start letter, and the latest draws
 -- (most recent first). A letter with no entry has all its Words still to draw.
 data Bag = Bag { bagLetters :: Map Char (Set Text), bagRecent :: [Text] }
   deriving stock (Eq, Show)
@@ -120,13 +126,13 @@ bagWords ws len bag = Set.unions (Map.mapWithKey (held bag) (lookupBucket ws len
 recentCap :: Int
 recentCap = 10
 
--- | Draws a Word of one length. Arguments: the word list, the length (the
--- Tier), the carried Words with /the closest Enemy's first/ (a tie in the
--- distance: the earlier spawn first), that Tier's bag and the generator. A
+-- | Draws a Word of one length. Arguments: the word list, the length, the
+-- carried Words with /the closest Enemy's first/ (a tie in the distance: the
+-- earlier spawn first), that length's bag and the generator. A
 -- failed draw takes nothing from either.
 drawWord :: Words -> Int -> [Text] -> Bag -> SMGen -> Maybe (Text, Bag, SMGen)
 drawWord ws len carried bag g = do
-  -- The first step that has a Word in the Tier's list decides the letters; the
+  -- The first step that has a Word in the length's list decides the letters; the
   -- bag only decides which of their Words it is.
   letters <- find (any hasFreeWord) (available : map Set.singleton repeatable)
   let tried = Map.toList (Map.restrictKeys pool.bucketByLetter letters)
@@ -146,7 +152,9 @@ drawWord ws len carried bag g = do
   where
     pool = lookupBucket ws len
     listedWith c = Map.findWithDefault Set.empty c pool.bucketByLetter
-    shown = Set.fromList carried
+    -- two Words differing only in case are the same Word (a list's Words
+    -- carry a capital)
+    shown = Set.fromList (map T.toLower carried)
     shownLetters = [ c | w <- carried, Just c <- [startLetter w] ]
     uses = Map.fromListWith (+) [ (c, 1 :: Int) | c <- shownLetters ]
     available = Map.keysSet pool.bucketByLetter `Set.difference` Map.keysSet uses

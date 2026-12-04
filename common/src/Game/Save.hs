@@ -1,79 +1,273 @@
--- | Saved progress (spec sections 8 and 12): Total Points, Streak and Bonus.
--- These are saved state, not settings, and have their own key and codec.
--- Pure: the @localStorage@ access is in the frontend.
+-- | Saved progress (spec section 18): Streak, Bonus, Bolts, the Hangar's ranks
+-- and switches, the unlocked Comet kinds, the Furthest Stage and whether a
+-- Round was ever won. These are saved state, not settings, and have their own
+-- key ('Game.Build.saveKey') and codec. Pure: the @localStorage@ access is in
+-- the frontend.
+--
+-- Version 2 is the current shape. Version 1 (Total Points, Streak, Bonus) is
+-- migrated on load: Streak and Bonus are kept, the Total Points are dropped,
+-- everything else starts empty. A record of a /newer/ version is not read
+-- ('FromNewerBuild'), and the 'SaveSlot' that holds it never offers text to
+-- store, so the build that cannot read it leaves it as it is.
+--
+-- /Adding an entry./ A new Upgrade or Comet kind is one more constructor and
+-- its key in 'upgradeKey' or 'cometKey' (the compiler asks for it): the codec,
+-- the clamping and the tests that walk @[minBound ..]@ follow. A new saved
+-- field is a field here, its default in 'emptySave', its clamp in 'clampSave'
+-- and its key in 'saveToValue' and 'saveFromValue', with a new version only
+-- if an old record could no longer be read as it is.
 module Game.Save
   ( Save (..)
+  , Upgrade (..)
+  , CometKind (..)
+  , Owned (..)
   , emptySave
-  , storageKey
   , currentVersion
+  , upgradeKey
+  , cometKey
+  , rankCeiling
+  , stageCeiling
+  , countCeiling
+  , ownedRank
+  , upgradeOn
+  , withBolts
   , clampSave
   , encodeSave
+  , LoadedSave (..)
   , decodeSave
   , saveToValue
   , saveFromValue
+  , SaveSlot (..)
+  , emptySlot
+  , slotFromLoad
+  , editSlot
+  , resetSlot
+  , slotText
   ) where
 
 import Data.Aeson (Value (..), eitherDecodeStrict, encode, object, (.=))
+import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Lazy qualified as LBS
+import Data.Foldable (toList)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Scientific (toRealFloat)
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf8, encodeUtf8)
 
--- | All three are non-negative whole numbers. Bonus is stored, not derived:
--- it is the completed groups of the Streak at the group size in force when
--- each group completed, and that size is a setting that can change between
--- sessions, so it cannot be recomputed from the Streak on load.
+-- | The four Upgrades the Hangar sells (spec section 8): Maximum Life, Grace
+-- Period, slower Enemy movement and More Points.
+data Upgrade = MaxLife | GracePeriod | SlowerEnemies | MorePoints
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+-- | The Comet kinds the Hangar unlocks (spec section 13).
+data CometKind = Shockwave | Freeze | Jackpot
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+-- | A permanent Upgrade the player owns: its Hangar rank (1 or more, see
+-- 'rankCeiling') and whether its switch is on. A switched-off Upgrade gives
+-- none of its ranks.
+data Owned = Owned
+  { rank :: Int
+  , switchedOn :: Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | Whole numbers are non-negative. Bonus is stored, not derived: it is the
+-- completed groups of the Streak at the group size in force when each group
+-- completed, and that size is a setting that can change between sessions, so
+-- it cannot be recomputed from the Streak on load.
+--
+-- 'hangar' holds only owned Upgrades (rank 1 or more): an Upgrade not in it
+-- has rank 0 and no switch to speak of. 'furthestStage' is 'Nothing' before
+-- the first Round; 'Game.State.progressSave' writes it and 'won'.
 data Save = Save
-  { totalPoints :: Int
-  , streak :: Int
+  { streak :: Int
   , bonus :: Int
+  , bolts :: Int
+  , hangar :: Map Upgrade Owned
+  , unlockedComets :: Set CometKind
+  , furthestStage :: Maybe Int
+  , won :: Bool -- ^ a Round was ever won
   }
   deriving stock (Eq, Show)
 
 emptySave :: Save
-emptySave = Save {totalPoints = 0, streak = 0, bonus = 0}
-
-storageKey :: Text
-storageKey = "typewizard.save"
+emptySave = Save
+  { streak = 0, bonus = 0, bolts = 0, hangar = Map.empty
+  , unlockedComets = Set.empty, furthestStage = Nothing, won = False }
 
 currentVersion :: Int
-currentVersion = 1
+currentVersion = 2
 
--- | Negative values become 0.
+-- | The key of each Upgrade and Comet kind in the stored record.
+upgradeKey :: Upgrade -> Text
+upgradeKey = \case
+  MaxLife -> "maxLife"
+  GracePeriod -> "gracePeriod"
+  SlowerEnemies -> "slowerEnemies"
+  MorePoints -> "morePoints"
+
+cometKey :: CometKind -> Text
+cometKey = \case
+  Shockwave -> "shockwave"
+  Freeze -> "freeze"
+  Jackpot -> "jackpot"
+
+-- | The widest Hangar rank the save holds. The maximum Hangar ranks are
+-- settings (spec section 17) and cut what is above them with no refund, so
+-- the save only stops what no setting could allow.
+rankCeiling :: Int
+rankCeiling = 99
+
+-- | The highest Stage the save holds (spec section 4: 18 Stages).
+stageCeiling :: Int
+stageCeiling = 18
+
+-- | The largest whole number the save holds. It fits an 'Int' of 32 bits,
+-- which is what the wasm build has.
+countCeiling :: Int
+countCeiling = 1_000_000_000
+
+-- | The Hangar rank of an Upgrade: 0 when not owned.
+ownedRank :: Upgrade -> Save -> Int
+ownedRank u s = maybe 0 (.rank) (Map.lookup u s.hangar)
+
+-- | Whether the Upgrade's ranks count: owned and switched on.
+upgradeOn :: Upgrade -> Save -> Bool
+upgradeOn u s = maybe False (.switchedOn) (Map.lookup u s.hangar)
+
+-- | Every value brought into what the save can hold: counts to 0 to
+-- 'countCeiling', ranks to 1 to 'rankCeiling' (an Upgrade of rank 0 is not
+-- owned, so it is dropped), the Furthest Stage to 1 to 'stageCeiling'.
 clampSave :: Save -> Save
-clampSave s = Save {totalPoints = max 0 s.totalPoints, streak = max 0 s.streak, bonus = max 0 s.bonus}
+clampSave s = Save
+  { streak = count s.streak
+  , bonus = count s.bonus
+  , bolts = count s.bolts
+  , hangar = Map.mapMaybe owned s.hangar
+  , unlockedComets = s.unlockedComets
+  , furthestStage = min stageCeiling <$> (s.furthestStage >>= \n -> if n >= 1 then Just n else Nothing)
+  , won = s.won
+  }
+  where
+    count = min countCeiling . max 0
+    owned o | o.rank >= 1 = Just o { rank = min rankCeiling o.rank }
+            | otherwise = Nothing
 
 saveToValue :: Save -> Value
 saveToValue s = object
   [ "version" .= currentVersion
-  , "totalPoints" .= s.totalPoints
   , "streak" .= s.streak
   , "bonus" .= s.bonus
+  , "bolts" .= s.bolts
+  , "hangar" .= object
+      [ Key.fromText (upgradeKey u) .= object ["rank" .= o.rank, "on" .= o.switchedOn]
+      | (u, o) <- Map.toList s.hangar ]
+  , "comets" .= map cometKey (Set.toList s.unlockedComets)
+  , "furthestStage" .= s.furthestStage
+  , "won" .= s.won
   ]
 
 encodeSave :: Save -> Text
 encodeSave = decodeUtf8 . LBS.toStrict . encode . saveToValue . clampSave
 
--- | Anything unreadable gives 'emptySave'.
-decodeSave :: Text -> Save
-decodeSave t = either (const emptySave) saveFromValue (eitherDecodeStrict (encodeUtf8 t))
+-- | What reading a stored record gives: the progress, or the news that a newer
+-- build wrote it and this one cannot read it.
+data LoadedSave
+  = Loaded Save
+  | FromNewerBuild
+  deriving stock (Eq, Show)
 
--- | A version other than the current one gives 'emptySave' (no migration
--- exists yet). A missing, non-numeric or fractional field is 0; a negative
--- one is 0; one beyond the range of 'Int' is the largest 'Int'.
-saveFromValue :: Value -> Save
+-- | Unreadable text, a non-object or a record with no readable version gives
+-- the empty save.
+decodeSave :: Text -> LoadedSave
+decodeSave t = either (const (Loaded emptySave)) saveFromValue (eitherDecodeStrict (encodeUtf8 t))
+
+-- | Version 2 is read as it is, version 1 is migrated, a newer version is
+-- 'FromNewerBuild', anything else (no version, a fractional or older one, a
+-- wrong type) is the empty save. Within a record, a missing or wrongly typed
+-- field is its empty value; a negative number is 0, a fractional count is 0,
+-- one beyond the range of 'Int' is the largest, and the rest is 'clampSave'.
+saveFromValue :: Value -> LoadedSave
 saveFromValue = \case
   Object o
-    | Just (Number v) <- KeyMap.lookup "version" o
-    , toRealFloat v == (fromIntegral currentVersion :: Double) ->
-        Save {totalPoints = field "totalPoints" o, streak = field "streak" o, bonus = field "bonus" o}
-  _ -> emptySave
+    | Just (Number v) <- KeyMap.lookup "version" o ->
+        let d = toRealFloat v :: Double
+        in if d == 2 then Loaded (clampSave (current o))
+           else if d == 1 then Loaded (migrated o)
+           else if d > 2 then FromNewerBuild
+           else Loaded emptySave
+  _ -> Loaded emptySave
   where
+    -- Version 1: Streak and Bonus kept, the Total Points discarded.
+    migrated o = emptySave { streak = field "streak" o, bonus = field "bonus" o }
+    current o = Save
+      { streak = field "streak" o
+      , bonus = field "bonus" o
+      , bolts = field "bolts" o
+      , hangar = Map.fromList (mapMaybe (owned o) [minBound .. maxBound])
+      , unlockedComets = case KeyMap.lookup "comets" o of
+          Just (Array xs) -> Set.fromList [ k | String n <- toList xs, k <- [minBound .. maxBound], cometKey k == n ]
+          _ -> Set.empty
+      , furthestStage = case KeyMap.lookup "furthestStage" o of
+          Just (Number n) -> wholeCount (toRealFloat n)
+          _ -> Nothing
+      , won = KeyMap.lookup "won" o == Just (Bool True)
+      }
+    owned o u = case KeyMap.lookup "hangar" o >>= \case { Object h -> KeyMap.lookup (Key.fromText (upgradeKey u)) h; _ -> Nothing } of
+      Just (Object e) -> Just (u, Owned { rank = field "rank" e, switchedOn = KeyMap.lookup "on" e /= Just (Bool False) })
+      _ -> Nothing
+    -- A whole non-negative number, capped at 'countCeiling'.
+    wholeCount :: Double -> Maybe Int
+    wholeCount d
+      | d >= fromIntegral countCeiling = Just countCeiling
+      | d >= 0 && d == fromIntegral (floor d :: Int) = Just (floor d)
+      | otherwise = Nothing
+    field :: Key.Key -> KeyMap.KeyMap Value -> Int
     field k o = case KeyMap.lookup k o of
-      Just (Number n) ->
-        let d = toRealFloat n :: Double
-        in if d >= 9.0e15 then 9_000_000_000_000_000
-           else if d >= 0 && d == fromIntegral (floor d :: Int) then floor d
-           else 0
+      Just (Number n) -> fromMaybe 0 (wholeCount (toRealFloat n))
       _ -> 0
+
+-- | What the page holds above its pages: the progress, and whether it may be
+-- stored. It cannot be when the record found was from a newer build: that
+-- page plays with an empty save in memory and leaves the record alone.
+data SaveSlot = SaveSlot
+  { slotSave :: Save
+  , slotWritable :: Bool
+  }
+  deriving stock (Eq, Show)
+
+emptySlot :: SaveSlot
+emptySlot = SaveSlot emptySave True
+
+slotFromLoad :: LoadedSave -> SaveSlot
+slotFromLoad = \case
+  Loaded s -> SaveSlot s True
+  FromNewerBuild -> SaveSlot emptySave False
+
+-- | An edit of the progress; it never makes a locked slot writable.
+editSlot :: (Save -> Save) -> SaveSlot -> SaveSlot
+editSlot f sl = sl { slotSave = f sl.slotSave }
+
+-- | The save with its Bolts set to this many (held to 'countCeiling'): the
+-- local build's "Saved Bolts" testing shortcut.
+withBolts :: Int -> Save -> Save
+withBolts n sv = sv { bolts = min countCeiling (max 0 n) }
+
+-- | "Reset progress": everything cleared, and the slot writable again, so a
+-- newer build's record is overwritten by the empty one (the player asked for
+-- it, with two clicks).
+resetSlot :: SaveSlot -> SaveSlot
+resetSlot _ = emptySlot
+
+-- | The text to store for the slot's progress, or 'Nothing' when it must not
+-- be stored.
+slotText :: SaveSlot -> Maybe Text
+slotText sl
+  | sl.slotWritable = Just (encodeSave sl.slotSave)
+  | otherwise = Nothing

@@ -10,11 +10,11 @@ import Test.HUnit
 import Game.Save (emptySave)
 import Game.Settings (Settings (..))
 import Game.State
-import StateTests (handPlaced, runTicks, testWords, tinyCfg)
+import StateTests (handPlaced, runTicks, spawnEvery, testWords, tinyCfg)
 
 -- | An Enemy of the given id at the given position with the given Word.
 enemyAt :: Int -> (Double, Double) -> Text -> Enemy
-enemyAt i (x, y) w = Enemy { enemyId = i, enemyPos = Vec2 x y, enemyWord = w, enemyTier = 3 }
+enemyAt i (x, y) w = plainEnemy i (Vec2 x y) w 1
 
 -- | A Running Round (fixed seed) holding exactly these Enemies.
 roundWith :: [Enemy] -> GameState
@@ -68,7 +68,7 @@ idleRows = TestLabel "idle" $ TestList
       focusOf (keys "c" (roundWith [enemyAt 2 (-5, 0) "cub", enemyAt 1 (0, 5) "cow"])) @?= Focused 1 1
 
   , "Enemies parked at contact (equal up to rounding) tie: the earliest spawn wins" ~: do
-      let st = runTicks tinyCfg testWords 5 0.05 1500
+      let st = runTicks (spawnEvery 1 tinyCfg) testWords 5 0.05 1500
           parked = [ e | e <- st.enemies, distanceToPlayer st e < 1.1 + 1e-6 ]
           firsts = [ T.head e.enemyWord | e <- parked ]
           shared = [ c | c <- ['a' .. 'z'], length (filter (== c) firsts) >= 2 ]
@@ -197,21 +197,21 @@ phaseRows :: Test
 phaseRows = TestLabel "phase" $ TestList
   [ "keys and Tab are ignored before Start (Idle phase)" ~: do
       let st = initialState { enemies = catDog.enemies }
-      step tinyCfg testWords (Key 'c') st @?= st
-      step tinyCfg testWords Tab st @?= st
+      let idle = st { liveSettings = tinyCfg }
+      step tinyCfg testWords (Key 'c') st @?= idle
+      step tinyCfg testWords Tab st @?= idle
 
-  , "keys and Tab are ignored when the Round is Over" ~: do
+  , "keys that start no word of the Summary, and Tab, are ignored when the Round is Over" ~: do
       let over = (keys "c" catDog) { phase = Over }
-      press (Key 'a') over @?= over
+      press (Key 'x') over @?= over
       press Tab over @?= over
 
-  , "only a-z letters are Keystrokes" ~: do
+  , "only letters are Keystrokes (case counts, see CapitalsTests)" ~: do
       press (Key 'C') catDog @?= catDog
       press (Key '1') catDog @?= catDog
       press (Key ' ') catDog @?= catDog
       let focused = keys "c" catDog
-      press (Key 'A') focused @?= focused
-      press (Key '-') focused @?= focused
+      press (Key '5') focused @?= focused
 
   , "Start resets Focus and the counters" ~: do
       let st = step tinyCfg testWords (Start 2 emptySave) (keys "cx" catDog)

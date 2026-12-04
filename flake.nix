@@ -20,9 +20,13 @@
 
       packages = eachSystem (system:
         let project = import ./default.nix { inherit system inputs; };
+            localProject = import ./default.nix { inherit system inputs; localSettings = true; };
         in rec {
+          # The deployed build: no Settings page.
           default = haskell-nix;
           haskell-nix = project.haskell-nix.serverExe.wasm;
+          # The local build, for playtesting: with the Settings page.
+          local = localProject.haskell-nix.serverExe.wasm;
           nixpkgs = project.nixpkgs.serverExe.js;
         });
 

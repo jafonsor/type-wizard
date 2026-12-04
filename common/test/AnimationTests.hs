@@ -4,11 +4,12 @@
 -- "cat" at Tick time 10, so a record starts at 10.
 module AnimationTests (animationTests) where
 
-import Data.List (isPrefixOf, nub, sort)
+import Data.List (nub, sort)
 import Data.Maybe (fromMaybe)
 import Renderer
 import Test.HUnit hiding (Node)
 
+import Game.Layout (pieceCount, pieceSize, pieceStart, pieceTravel, piecesTime)
 import Game.Save (emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
@@ -30,7 +31,7 @@ killed :: Settings -> Int -> GameState
 killed cfg strk = foldl' (flip (step cfg testWords . Key)) (roundAt cfg strk [cat]) ("cat" :: String)
 
 oneKill :: GameState
-oneKill = killed tinyCfg 0
+oneKill = killed cfg0 0
 
 -- | The first record of a state.
 anim :: GameState -> KillAnim
@@ -54,9 +55,10 @@ firstOver states = case [ s | s <- states, s.phase == Over ] of
 sceneAt :: Settings -> Double -> GameState -> Scene
 sceneAt cfg t = buildScene cfg (Frame (Viewport 1600 900 (16 / 9)) t)
 
--- | The world nodes after the Player, the meter and the Enemies: the animation nodes.
+-- | The world nodes after the Player, the meter (not drawn behind the winning
+-- screen and the Summary) and the Enemies: the animation nodes.
 animNodes :: Settings -> Double -> GameState -> [Node]
-animNodes cfg t st = drop (4 + 3 * length st.enemies) (sceneAt cfg t st).sceneWorld
+animNodes cfg t st = drop ((if hudShown st then 4 else 3) + 3 * length st.enemies) (sceneAt cfg t st).sceneWorld
 
 near :: Float -> Float -> Bool
 near a b = abs (a - b) < 1e-4
@@ -68,8 +70,13 @@ assertNear what want got = assertBool (what <> ": want " <> show want <> ", got 
 signs :: [Node] -> [(V2, Float, Float)]
 signs ns = [ (p, sx, a) | Group (Transform p _ (V2 sx _)) (Square _ (Colour _ _ _ a) : _) <- ns ]
 
-triangles :: [Node] -> [(V2, Float, V2, Colour)]
-triangles ns = [ (p, r, sz, c) | Triangle (Transform p r sz) c <- ns ]
+-- | The Shots among the nodes: (position, direction, size, colour).
+shots :: [Node] -> [(V2, Int, V2, Colour)]
+shots ns = [ (p, d, sz, c) | Sprite (Transform p _ sz) ShotArrow d c <- ns ]
+
+-- | The pieces of a destroyed Enemy: the Squares of three game pixels.
+pieces :: [Node] -> [(V2, Float, Colour)]
+pieces ns = [ (p, w, c) | Square (Transform p 0 (V2 w h)) c <- ns, w == h, w == realToFrac pieceSize ]
 
 -- | The first 'Colour' of a Plus Sign group (its alpha aside).
 signColour :: Node -> Maybe Colour
@@ -77,10 +84,12 @@ signColour (Group _ (Square _ c : _)) = Just c
 signColour _ = Nothing
 
 cfg0 :: Settings
-cfg0 = tinyCfg
+-- | The timings below are those of a Shot of 0.12 s (the default is 0.3, pinned
+-- in Main's defaults test).
+cfg0 = tinyCfg { shotDuration = 0.12 }
 
 animationTests :: Test
-animationTests = TestLabel "animation" $ TestList [recordRows, shotRows, plusRows, perPointRows, staggerRows, expiryRows, roundEndRows, counterRows]
+animationTests = TestLabel "animation" $ TestList [recordRows, shotRows, piecesRows, plusRows, perPointRows, staggerRows, expiryRows, roundEndRows, counterRows]
 
 recordRows :: Test
 recordRows = TestLabel "records" $ TestList
@@ -125,40 +134,41 @@ recordRows = TestLabel "records" $ TestList
 
 shotRows :: Test
 shotRows = TestLabel "shot" $ TestList
-  [ "at the Kill the Shot is at the Player centre, 0.5 long and pointing along travel, with the dying Enemy square under it" ~: do
+  [ "at the Kill the Shot is at the Player centre, an image pointing along travel, with the dying Enemy's dart (facing the Player) under it" ~: do
       case animNodes cfg0 10 oneKill of
-        [Square (Transform (V2 6 0) _ (V2 1 1)) c, Triangle (Transform (V2 sx sy) r (V2 l w)) col] -> do
-          c @?= tierColour cfg0 3
-          (sx, sy, l, w) @?= (0, 0, 0.5, 0.3)
-          assertNear "rotation" 0 r
+        [Sprite (Transform (V2 6 0) _ (V2 2.25 2.25)) Dart dd c, Sprite (Transform (V2 sx sy) _ (V2 2.25 2.25)) ShotArrow d col] -> do
+          c @?= stageColour cfg0 1
+          dd @?= 32 -- the Enemy is at +x, the Player is behind it
+          (sx, sy) @?= (0, 0)
+          d @?= 0
           col @?= shotColour cfg0 1
         other -> assertFailure (show other)
 
   , "it points along travel for any direction" ~: do
       let st = foldl' (flip (step cfg0 testWords . Key)) (roundAt cfg0 0 [enemyAt 0 (0, 6) "cat"]) ("cat" :: String)
-      case triangles (animNodes cfg0 10 st) of
-        [(_, r, _, _)] -> assertNear "rotation" (pi / 2) r
+      case shots (animNodes cfg0 10 st) of
+        [(_, d, _, _)] -> d @?= 16
         other -> assertFailure (show other)
 
   , "midway (0.06 s) the ease-out puts it at 0.75 of the way, not 0.5" ~: do
-      case triangles (animNodes cfg0 10.06 oneKill) of
+      case shots (animNodes cfg0 10.06 oneKill) of
         [(V2 x y, _, _, _)] -> assertNear "x" 4.5 x >> assertNear "y" 0 y
         other -> assertFailure (show other)
 
   , "at 25 percent of the duration it is at 0.4375 of the way (ease-out is quadratic)" ~: do
-      case triangles (animNodes cfg0 10.03 oneKill) of
+      case shots (animNodes cfg0 10.03 oneKill) of
         [(V2 x _, _, _, _)] -> assertNear "x" (6 * 0.4375) x
         other -> assertFailure (show other)
 
-  , "it ends at the Enemy: just before the duration it is nearly there, at the duration it is gone with the dying square" ~: do
-      case triangles (animNodes cfg0 10.1199 oneKill) of
+  , "it ends at the Enemy: just before the duration it is nearly there, at the duration it is gone with the dying dart" ~: do
+      case shots (animNodes cfg0 10.1199 oneKill) of
         [(V2 x _, _, _, _)] -> assertBool "near the Enemy" (x > 5.99)
         other -> assertFailure (show other)
-      triangles (animNodes cfg0 10.12 oneKill) @?= []
-      [ () | Square (Transform _ _ (V2 1 1)) _ <- animNodes cfg0 10.12 oneKill ] @?= []
+      shots (animNodes cfg0 10.12 oneKill) @?= []
+      [ () | Sprite _ Dart _ _ <- animNodes cfg0 10.12 oneKill ] @?= []
 
   , "the Shot colour is the ramp at the Streak after the Kill: 0, 9, 10 and 100 (11 stops, group 10)" ~: do
-      let colourOf strk = case triangles (animNodes cfg0 10 (oneKill { killAnims = [(anim oneKill) { kaStreak = strk }] })) of
+      let colourOf strk = case shots (animNodes cfg0 10 (oneKill { killAnims = [(anim oneKill) { kaStreak = strk }] })) of
             [(_, _, _, c)] -> c
             other -> error (show other)
       colourOf 0 @?= hexColour defaultSettings.shotStartColour
@@ -169,20 +179,54 @@ shotRows = TestLabel "shot" $ TestList
       colourOf 250 @?= hexColour defaultSettings.shotEndColour
 
   , "the Shot colour at a carried Streak of 9: the Kill makes it 10, so the Shot is already stop 1" ~: do
-      case triangles (animNodes cfg0 10 (killed cfg0 9)) of
+      case shots (animNodes cfg0 10 (killed cfg0 9)) of
         [(_, _, _, c)] -> c @?= shotColour cfg0 10
         other -> assertFailure (show other)
 
   , "the duration is the Round's setting" ~: do
       let st = killed cfg0 { shotDuration = 0.5 } 0
-      case triangles (animNodes cfg0 10.25 st) of
+      case shots (animNodes cfg0 10.25 st) of
         [(V2 x _, _, _, _)] -> assertNear "x" 4.5 x
         other -> assertFailure (show other)
 
   , "before the record's start the Shot waits at the Player" ~: do
-      case triangles (animNodes cfg0 9 oneKill) of
+      case shots (animNodes cfg0 9 oneKill) of
         [(V2 x _, _, _, _)] -> assertNear "x" 0 x
         other -> assertFailure (show other)
+  ]
+
+piecesRows :: Test
+piecesRows = TestLabel "pieces" $ TestList
+  [ "a destroyed Enemy breaks into six pieces for 0.7 s from the Shot's arrival, none before" ~: do
+      (pieceCount, piecesTime) @?= (6, 0.7)
+      length (pieces (animNodes cfg0 10 oneKill)) @?= 0
+      length (pieces (animNodes cfg0 10.1199 oneKill)) @?= 0
+      length (pieces (animNodes cfg0 10.12 oneKill)) @?= 6
+      length (pieces (animNodes cfg0 10.8 oneKill)) @?= 6
+      length (pieces (animNodes cfg0 10.8199 oneKill)) @?= 6
+      length (pieces (animNodes cfg0 10.82 oneKill)) @?= 0
+
+  , "the pieces fly out from the Enemy's place, evenly round it, and fade in the Stage's colour" ~: do
+      let Colour sr sg sb _ = stageColour cfg0 1
+          at' t = pieces (animNodes cfg0 t oneKill)
+          dist (V2 x y, _, _) = sqrt ((x - 6) ^ (2 :: Int) + y ^ (2 :: Int))
+      sequence_ [ assertNear "starts at pieceStart" (realToFrac pieceStart) (dist q) | q <- at' 10.12 ]
+      sequence_ [ assertNear "halfway" (realToFrac (pieceStart + pieceTravel / 2)) (dist q) | q <- at' 10.47 ]
+      sequence_ [ c @?= Colour sr sg sb 0.8 | (_, _, c) <- at' 10.12 ]
+      sequence_ [ assertNear "half faded" 0.4 a | (_, _, Colour _ _ _ a) <- at' 10.47 ]
+      -- six directions, 60 degrees apart
+      let angles = sort [ atan2 y (x - 6) | (V2 x y, _, _) <- at' 10.12 ]
+          gaps = zipWith (-) (drop 1 angles) angles
+      sequence_ [ assertNear "60 degrees" (pi / 3) g | g <- gaps ]
+
+  , "nothing spins: the pieces' angle in the world is the same at every moment (they only move out)" ~: do
+      let dir t = sort [ round (atan2 y (x - 6) * 100) :: Int | (V2 x y, _, _) <- pieces (animNodes cfg0 t oneKill) ]
+      dir 10.12 @?= dir 10.3
+      dir 10.12 @?= dir 10.7
+
+  , "the record lasts until the pieces are gone even with no Plus Signs left to fly" ~: do
+      let k = (anim oneKill) { kaSigns = [] }
+      killAnimEnd k @?= shotArrival k + piecesTime
   ]
 
 -- | One "cat" Kill at Streak 9 (2 Points, 2 signs).
@@ -392,18 +436,18 @@ staggerRows = TestLabel "stagger" $ TestList
       length st.killAnims @?= 2
       sequence_ [ assertNears "delays" [0, 0.08] (map (.psDelay) k.kaSigns) | k <- st.killAnims ]
 
-  , "the delays are fixed at the Kill from the Round's settings: later settings change nothing" ~: do
-      let kill cfg later = foldl' (flip (step later testWords . Key)) (roundAt cfg (streakFor 4) [cat]) ("cat" :: String)
-          round1 = cfg0 { plusStagger = 0.2, plusStaggerMax = 5 }
+  , "the delays are fixed at the Kill from the settings then in force: later settings change nothing" ~: do
+      let kill cfg = foldl' (flip (step cfg testWords . Key)) (roundAt cfg (streakFor 4) [cat]) ("cat" :: String)
+          atKill = cfg0 { plusStagger = 0.2, plusStaggerMax = 5 }
           other = cfg0 { plusStagger = 0.5, plusStaggerMax = 0.1 }
-          st = kill round1 other
+          st = kill atKill
           end = 10.12 + 0.15 + 0.6 + 1
-      assertNears "the Round's gap" (apart 0.2 4) (delays st)
-      assertNears "the Round's cap" (apart 0.05 4) (delays (kill cfg0 { plusStaggerMax = 0.15 } other))
+      assertNears "the gap" (apart 0.2 4) (delays st)
+      assertNears "the cap" (apart 0.05 4) (delays (kill cfg0 { plusStaggerMax = 0.15 }))
       assertNears "end" [end] [killAnimEnd (anim st)]
       -- the builder and the expiry read the record, not the settings they are given
-      mapM_ (\t -> do signs (animNodes other t st) @?= signs (animNodes round1 t st)
-                      pointsLine other t st @?= pointsLine round1 t st) [10.5, 11.5, 11.8]
+      mapM_ (\t -> do signs (animNodes other t st) @?= signs (animNodes atKill t st)
+                      pointsLine other t st @?= pointsLine atKill t st) [10.5, 11.5, 11.8]
       length (step other testWords (Tick (end - 0.001)) st).killAnims @?= 1
       (step other testWords (Tick (end + 0.001)) st).killAnims @?= []
 
@@ -497,19 +541,26 @@ roundEndRows = TestLabel "round end" $ TestList
       assertBool "signs on show when the Round ends" (length (signs (animNodes cfg tOver over)) == 2)
       -- later Ticks change nothing but the records
       let later = step cfg testWords (Tick (tOver + 0.5)) over
-      later { killAnims = [], hitAt = Nothing } @?= over { killAnims = [], hitAt = Nothing }
+      later { killAnims = [], hitAt = Nothing, lastTime = Nothing } @?= over { killAnims = [], hitAt = Nothing, lastTime = Nothing }
       length later.killAnims @?= 1
       let done = step cfg testWords (Tick (killAnimEnd k)) over
       done.killAnims @?= []
-      done { killAnims = over.killAnims, hitAt = over.hitAt } @?= over
+      done { killAnims = over.killAnims, hitAt = over.hitAt, lastTime = over.lastTime } @?= over
       signs (animNodes cfg (killAnimEnd k) over) @?= []
 
-  , "a record keeps finishing in Over after the Summary shows: lastTime is not advanced by Over Ticks" ~: do
+  , "a record keeps finishing in Over after the Summary shows: an Over Tick moves lastTime on (the ship turns on the Summary) and expires" ~: do
       let cfg = cfg0 { startingLives = 1, gracePeriod = 10, plusFlyDuration = 2 }
           st0 = foldl' (flip (step cfg testWords . Key)) (roundAt cfg 0 [cat, enemyAt 1 (0, 2.4) "dog"]) ("cat" :: String)
           over = firstOver (scanl (\s i -> step cfg testWords (Tick (10 + 0.1 * i)) s) st0 [1 .. 60])
-      (step cfg testWords (Tick 500) over).lastTime @?= over.lastTime
+      let later = step cfg testWords (Tick 500) over
+      later.lastTime @?= Just 500
+      later.killAnims @?= []
   ]
+
+-- | A node and what it holds, Groups opened.
+flat :: Node -> [Node]
+flat n@(Group _ ns) = n : concatMap flat ns
+flat n = [n]
 
 -- | The overlay's text lines at a frame time.
 hudLines :: Settings -> Double -> GameState -> [String]
@@ -517,7 +568,9 @@ hudLines cfg t st = [ map fst cs | Text _ _ _ cs <- (sceneAt cfg t st).sceneOver
 
 -- | The HUD's "Points N" line (the Points Counter) at a frame time.
 pointsLine :: Settings -> Double -> GameState -> String
-pointsLine cfg t st = concat [ l | l <- hudLines cfg t st, "Points " `isPrefixOf` l ]
+pointsLine cfg t st = case dropWhile (/= "Points") (hudLines cfg t st) of
+  _ : n : _ -> "Points " <> n
+  _ -> ""
 
 pts :: Int -> String
 pts n = "Points " <> show n
@@ -588,7 +641,7 @@ counterRows = TestLabel "points counter" $ TestList
       (length late.killAnims, late.roundPoints) @?= (1, 4)
       pointsLine cfg0 11.6 late @?= "Points 2"
 
-  , "at Round end the line is the true roundPoints at once, signs still flying; Total and Summary too" ~: do
+  , "at Round end the line is the true roundPoints at once, signs still flying; the Summary too" ~: do
       let cfg = cfg0 { startingLives = 1, gracePeriod = 10, plusFlyDuration = 2, plusHold = 1 }
           st0 = foldl' (flip (step cfg testWords . Key)) (roundAt cfg 9 [cat, enemyAt 1 (0, 2.4) "dog"]) ("cat" :: String)
           ticks = scanl (\s i -> step cfg testWords (Tick (10 + 0.1 * i)) s) st0 [1 .. 60]
@@ -600,17 +653,18 @@ counterRows = TestLabel "points counter" $ TestList
           pointsLine cfg (fromMaybe 0 before.lastTime) before @?= "Points 0"
           activePlusSigns tOver over @?= 2
           length (signs (animNodes cfg tOver over)) @?= 2
-          hudLines cfg tOver over @?= ["Points 2", "Total 2", "Streak 10", "Esc: menu"]
-          pointsLine cfg (tOver + 0.2) over @?= "Points 2"
+          -- the Summary says the true Points at once, in place of the HUD
+          assertBool "Points on the Summary" ("Points: 2" `elem` [ map fst cs | Text _ _ _ cs <- concatMap flat (sceneAt cfg tOver over).sceneOverlay ])
+          hudLines cfg tOver over @?= []
           fmap (.resPoints) over.roundResult @?= Just 2
         _ -> assertFailure "the Round should run, then end"
 
-  , "only the Points line is deferred: Total, Streak, Streak Meter and Bonus label are immediate" ~: do
-      let st = (killed cfg0 9) { totalPoints = 321 }
+  , "only the Points line is deferred: Streak, Streak Meter and Bonus label are immediate" ~: do
+      let st = killed cfg0 9
           k = anim st
           -- the Group after the Player: the Streak Meter and the "+N" label
           meterAt t s = take 1 (drop 3 (sceneAt cfg0 t s).sceneWorld)
-      hudLines cfg0 k.kaStart st @?= ["Points 0", "Total 321", "Streak 10", "Esc: menu"]
+      hudLines cfg0 k.kaStart st @?= ["Points", "0", "Stage 1", "Charge", "Streak 10", "0", "Menu"]
       [ map fst cs | Group _ ns <- meterAt k.kaStart st, Text _ _ _ cs <- ns ] @?= ["+1"]
       -- the same with the signs pending as with none
       mapM_ (\t -> meterAt t st @?= meterAt t st { killAnims = [] }) [k.kaStart, shotArrival k, k.kaStart + 0.5]

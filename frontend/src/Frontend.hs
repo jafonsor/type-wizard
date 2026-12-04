@@ -24,6 +24,8 @@ frontendHead = do
   elAttr "link" ("rel" =: "stylesheet" <> "href" =: static @"css/app.css") blank
   -- The localStorage shim (Frontend.Storage), loaded before the app starts.
   elAttr "script" ("src" =: static @"js/storage.js") blank
+  -- The bitmap font (Spleen 8x16, licence in static/src/fonts) the renderer's glyph atlas is made from.
+  elAttr "script" ("src" =: static @"js/spleen.js") blank
   -- The renderer's JS executor (the renderer package), also loaded first.
   elAttr "script" ("src" =: static @"js/renderer.js") blank
   -- The Game page's key shim (Frontend.Game), loaded first as well.

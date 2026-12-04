@@ -20,10 +20,12 @@ module Renderer
     Scene (..)
   , Camera (..)
   , Node (..)
+  , Shape (..)
   , Anchor (..)
   , Transform (..)
   , Colour (..)
   , V2 (..)
+  , directionOf
     -- * Running
   , Viewport (..)
   , Frame (..)

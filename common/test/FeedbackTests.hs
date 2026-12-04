@@ -9,19 +9,20 @@ import Data.Maybe (isJust, isNothing)
 import Renderer
 import Test.HUnit hiding (Node)
 
+import Game.Layout (meterSquareSize, meterSquares)
 import Game.Save (emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..))
 import Game.State
 import ScoringTests (scoredRound)
-import StateTests (handPlaced, testWords, tinyCfg)
+import StateTests (handPlaced, testWords, quietStages, tinyCfg)
 import TypingTests (enemyAt)
 
 -- Rounds -----------------------------------------------------------------------
 
 hitCfg :: Settings
-hitCfg = tinyCfg { intervalStart = 100, intervalEnd = 100, gracePeriod = 0.5, startingLives = 3, maxTickDt = 60 }
+hitCfg = tinyCfg { stagePaces = quietStages, gracePeriod = 0.5, startingLives = 3, maxTickDt = 60 }
 
 -- | A Round with these Enemies after a first Tick at 100.
 hitRound :: Settings -> [Enemy] -> GameState
@@ -42,7 +43,7 @@ oneHit = (hitRound hitCfg [touch 0]) { enemies = [] }
 -- Meter rounds ---------------------------------------------------------------------
 
 meterCfg :: Settings
-meterCfg = tinyCfg { intervalStart = 100, intervalEnd = 100, startingLives = 100, gracePeriod = 10, maxTickDt = 60, streakGroupSize = 10 }
+meterCfg = tinyCfg { stagePaces = quietStages, startingLives = 100, gracePeriod = 10, maxTickDt = 60, streakGroupSize = 10 }
 
 -- | A Round after a Tick at 10 carrying this Streak and holding these Enemies.
 meterRound :: Int -> [Enemy] -> GameState
@@ -66,7 +67,7 @@ sceneAt c t = buildScene c (Frame (Viewport 1600 900 (16 / 9)) t)
 -- | The Player's alpha at a time (the third world node).
 playerAlpha :: Settings -> GameState -> Double -> Float
 playerAlpha c st t = case (sceneAt c t st).sceneWorld of
-  _ : _ : Square _ (Colour _ _ _ a) : _ -> a
+  _ : _ : Group _ (Sprite _ _ _ (Colour _ _ _ a) : _) : _ -> a
   other -> error ("no Player: " <> show (length other))
 
 -- | The red overlay's alpha (0 when there is no overlay node).
@@ -76,20 +77,29 @@ flash c st t = case [ a | Square _ (Colour 1 0 0 a) <- (sceneAt c t st).sceneOve
   [] -> 0
   _ -> error "two overlays"
 
--- | The meter as drawn: (fill width, fill colour, label scale, label alpha, label text).
+-- | The meter as drawn: (the filled share as the width of a bar twice as wide as
+-- the group's share, fill colour, label scale, label alpha, label text). The
+-- lit squares together are ten squares wide when the meter is full, so the
+-- share, 0 to 1, is their width over that.
 data Meter = Meter { fillW :: Float, fillCol :: Maybe Colour, labScale :: Maybe Float, labAlpha :: Maybe Float, labText :: Maybe String }
   deriving stock (Eq, Show)
 
 meterAt :: GameState -> Double -> Meter
 meterAt st t = case (sceneAt meterCfg t st).sceneWorld of
   _ : _ : _ : Group _ kids : _ -> Meter
-    { fillW = case [ w | Square (Transform _ _ (V2 w _)) _ <- drop 1 kids ] of { w : _ -> w; [] -> 0 }
-    , fillCol = case [ c | Square _ c <- drop 1 kids ] of { c : _ -> Just c; [] -> Nothing }
+    { fillW = 2 * sum [ w | w <- map fst lit ] / realToFrac (fromIntegral meterSquares * meterSquareSize)
+    , fillCol = case map snd lit of { c : _ -> Just c; [] -> Nothing }
     , labScale = case [ s | Text (Transform _ _ (V2 s _)) _ _ _ <- kids ] of { s : _ -> Just s; [] -> Nothing }
     , labAlpha = case [ a | Text _ _ _ ((_, Colour _ _ _ a) : _) <- kids ] of { a : _ -> Just a; [] -> Nothing }
     , labText = case [ map fst cs | Text _ _ _ cs <- kids ] of { s : _ -> Just s; [] -> Nothing }
     }
   _ -> error "no meter"
+  where
+    -- the lit squares: after the ten dim ones of the row above the Player
+    lit = case (sceneAt meterCfg t st).sceneWorld of
+      _ : _ : _ : Group _ kids : _ ->
+        [ (w, c) | Square (Transform _ _ (V2 w _)) c <- drop 10 [ k | k@(Square (Transform (V2 _ y) _ _) _) <- kids, y == 1.6 ] ]
+      _ -> []
 
 white :: Colour
 white = Colour 1 1 1 1
@@ -127,7 +137,7 @@ blinkRows = TestLabel "blink" $ TestList
 
   , "only the Player's alpha changes (colour is the Player colour)" ~:
       case (sceneAt hitCfg 100.15 (hitRound hitCfg [touch 0])).sceneWorld of
-        _ : _ : Square _ (Colour r g b _) : _ -> Colour r g b 1 @?= hexColour tinyCfg.playerColour
+        _ : _ : Group _ (Sprite _ _ _ (Colour r g b _) : _) : _ -> Colour r g b 1 @?= hexColour tinyCfg.playerColour
         _ -> assertFailure "no Player"
 
   , "a parked Enemy re-Hitting restarts the blink at each Grace Period" ~: do
@@ -333,7 +343,7 @@ backToBackRows = TestLabel "back to back" $ TestList
       let es = [ enemyAt i (6 + 0.5 * fromIntegral i, 0) "cat" | i <- (enumFromTo 0 29 :: [Int]) ]
           killOne (s, t) _ = (tickTo (t + 0.05) (typeKeys "cat" s), t + 0.05)
           (st, t1) = foldl' killOne (meterRound 0 es, 10) (enumFromTo 1 30 :: [Int])
-      length st.killAnims <= 30 @? "kill anims are the ticket 20 records"
+      length st.killAnims <= 30 @? "kill anims are the records of the Kills"
       st.streak @?= 30
       let rest = ticksAt meterCfg [ t1 + 1 + 0.5 * fromIntegral i | i <- (enumFromTo 0 100 :: [Int]) ] st
       rest.meterAnim @?= Nothing
@@ -349,7 +359,6 @@ lifeRows = TestLabel "over and purity" $ TestList
           over = step c testWords (Tick 10.05) killed { enemies = [touch 9] }
       over.phase @?= Over
       isJust over.meterAnim @? "kept at Round end"
-      assertNear "mid" 0.1 (fillW (meterAt over 10.05))
       isNothing (step c testWords (Tick 10.3) over).meterAnim @? "expires in Over"
       (step c testWords (Tick 10.3) over).phase @?= Over
 

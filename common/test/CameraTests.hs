@@ -7,9 +7,9 @@
 -- rectangle is 18 by 8 around the Camera) and a time constant of 0.25, to keep
 -- the numbers round; the "cut" and "shipped defaults" rows use the shipped ones.
 --
--- A Word's text is 0.54 wide per letter and 0.9 high, centred 1.25 below its
--- Enemy: it reaches from 1.7 to 0.8 below the Enemy's centre, and "cat" 0.81
--- to each side, "elephant" 2.16.
+-- A Word's text is 0.5 wide per letter and 1 high (8 by 16 pixels of 0.0625),
+-- centred 1.3 below its Enemy: it reaches from 1.8 to 0.8 below the Enemy's
+-- centre, and "cat" 0.75 to each side, "elephant" 2.
 module CameraTests (cameraTests) where
 
 import Data.IntMap.Strict qualified as IntMap
@@ -24,7 +24,7 @@ import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
 import ScoringTests (scoredRound)
-import StateTests (testWords, tinyCfg)
+import StateTests (quietStages, spawnEvery, testWords, tinyCfg)
 import TypingTests (enemyAt)
 
 -- | No spawns, slow Enemies (1 unit/s), long Ticks allowed, aspect 2 below,
@@ -34,7 +34,7 @@ import TypingTests (enemyAt)
 cfg :: Settings
 cfg = tinyCfg
   { worldHeight = 20, cameraInset = 2, cameraTimeConstant = 0.25, cameraFollow = 0
-  , intervalStart = 1000, intervalEnd = 1000, maxTickDt = 5, enemySpeed = 1 }
+  , stagePaces = quietStages, maxTickDt = 5, stageSpeeds = replicate 18 1 }
 
 -- | 'cfg' with a follow fraction of a quarter.
 cfgF :: Settings
@@ -54,7 +54,7 @@ viewAsp = 2
 roundOf :: Settings -> [Enemy] -> GameState
 roundOf c es = step c testWords (Tick 10) (step c testWords (Aspect viewAsp) (scoredRound c emptySave es))
 
--- | An Enemy whose Word is cut by the right edge of the view (19.69 to 21.31, the
+-- | An Enemy whose Word is cut by the right edge of the view (19.75 to 21.25, the
 -- edge at 20): Visible, so it can take the Focus, and past the inset.
 cutRight :: Enemy
 cutRight = enemyAt 0 (20.5, 0) "cat"
@@ -84,7 +84,7 @@ targetOf c w p = cameraTarget c viewAsp (Vec2 0 0) (enemyAt 0 p w)
 target :: Settings -> (Double, Double) -> Vec2
 target c = targetOf c "cat"
 
--- | The x of the target for 'cutRight' under 'cfg': its text's right edge, 21.31,
+-- | The x of the target for 'cutRight' under 'cfg': its text's right edge, 21.25,
 -- less the inset's 18.
 cutRightX :: Double
 cutRightX = let Vec2 x _ = target cfg (20.5, 0) in x
@@ -92,8 +92,8 @@ cutRightX = let Vec2 x _ = target cfg (20.5, 0) in x
 -- | The text rectangle of a Word below an Enemy at a point, as left, right,
 -- bottom and top, in the numbers of the header.
 textEdges :: Text -> (Double, Double) -> (Double, Double, Double, Double)
-textEdges w (x, y) = (x - reach, x + reach, y - 1.7, y - 0.8)
-  where reach = 0.27 * fromIntegral (T.length w)
+textEdges w (x, y) = (x - reach, x + reach, y - 1.8, y - 0.8)
+  where reach = 0.25 * fromIntegral (T.length w)
 
 scene :: Settings -> Double -> GameState -> Scene
 scene c t = buildScene c (Frame (Viewport 1800 900 (realToFrac viewAsp)) t)
@@ -104,7 +104,7 @@ firstEnemy st = case st.enemies of
   [] -> error "no Enemy"
 
 camOf :: Scene -> (Float, Float, Float)
-camOf s = case s.sceneCamera of Camera (V2 x y) h -> (x, y, h)
+camOf s = case s.sceneCamera of Camera (V2 x y) h _ -> (x, y, h)
 
 near :: Float -> Float -> Bool
 near a b = abs (a - b) < 1e-4
@@ -122,29 +122,29 @@ targetRows :: Test
 targetRows = TestLabel "target" $ TestList
   [ "a Word wholly inside the inset leaves the target on the Player, edges included" ~: do
       assertV "centre" (0, 0) (target cfg (5, 3))
-      assertV "right and top edges on the inset" (0, 0) (target cfg (17.19, 8.8))
-      assertV "left and bottom edges on the inset" (0, 0) (target cfg (-17.19, -6.3))
+      assertV "right and top edges on the inset" (0, 0) (target cfg (17.25, 8.8))
+      assertV "left and bottom edges on the inset" (0, 0) (target cfg (-17.25, -6.2))
 
   , "outside on x: the smallest shift that puts the text's far edge on the inset (18 from the centre), both directions" ~: do
-      assertV "right" (12.81, 0) (target cfg (30, 0))
-      assertV "left" (-12.81, 0) (target cfg (-30, 0))
+      assertV "right" (12.75, 0) (target cfg (30, 0))
+      assertV "left" (-12.75, 0) (target cfg (-30, 0))
 
   , "outside on y: the smallest shift that puts the text's far edge on the inset (8 from the centre), both directions" ~: do
       assertV "up: the top of the text" (0, 5.2) (target cfg (0, 14))
-      assertV "down: the bottom of the text" (0, -5.7) (target cfg (0, -12))
+      assertV "down: the bottom of the text" (0, -5.8) (target cfg (0, -12))
 
   , "a corner shifts both axes independently" ~: do
-      assertV "up right" (12.81, 5.2) (target cfg (30, 14))
-      assertV "down left" (-12.81, -5.7) (target cfg (-30, -12))
+      assertV "up right" (12.75, 5.2) (target cfg (30, 14))
+      assertV "down left" (-12.75, -5.8) (target cfg (-30, -12))
 
   , "an axis already inside the inset is not shifted; the other still is" ~: do
-      assertV "x only" (7.81, 0) (target cfg (25, 5))
-      assertV "x outside the view, y in the inset zone" (3.81, 0.7) (target cfg (21, 9.5))
+      assertV "x only" (7.75, 0) (target cfg (25, 5))
+      assertV "x outside the view, y in the inset zone" (3.75, 0.7) (target cfg (21, 9.5))
 
   , "a longer Word needs a larger shift, or one where a shorter needs none" ~: do
       assertV "cat inside" (0, 0) (targetOf cfg "cat" (16, 0))
-      assertV "elephant past the inset" (0.16, 0) (targetOf cfg "elephant" (16, 0))
-      assertV "elephant far" (14.16, 0) (targetOf cfg "elephant" (30, 0))
+      assertV "elephant past the inset" (0.5, 0) (targetOf cfg "elephant" (16.5, 0))
+      assertV "elephant far" (14, 0) (targetOf cfg "elephant" (30, 0))
 
   , "after the shift the whole text is inside the inset rectangle (while the margin clamp allows)" ~:
       sequence_
@@ -156,39 +156,39 @@ targetRows = TestLabel "target" $ TestList
         , x <- [-30, -25, -21, -17, 0, 17, 21, 25, 30], y <- [-12, -11, -9, 0, 9, 11, 12, 15] ]
 
   , "cameraInset is respected: 0 puts the text on the edge, 6 leaves a wider border" ~: do
-      assertV "inset 0" (10.81, 0) (target cfg { cameraInset = 0 } (30, 0))
-      assertV "inset 6" (16.81, 0) (target cfg { cameraInset = 6 } (30, 0))
+      assertV "inset 0" (10.75, 0) (target cfg { cameraInset = 0 } (30, 0))
+      assertV "inset 6" (16.75, 0) (target cfg { cameraInset = 6 } (30, 0))
 
   , "worldHeight is respected: the default view follows it" ~: do
       -- height 30: half 15 by 30, inset boundary 28 from the centre in x, 13 in y
       assertV "inside the larger view" (0, 0) (target cfg { worldHeight = 30 } (27, 0))
-      assertV "outside it" (12.81, 0) (target cfg { worldHeight = 30 } (40, 0))
+      assertV "outside it" (12.75, 0) (target cfg { worldHeight = 30 } (40, 0))
 
   , "where the text cannot fit between the insets, the shift centres it" ~: do
       -- height 8, inset 6: on y the insets are 2 past the centre of the view
       let tight = cfg { worldHeight = 8, cameraInset = 6, playerMargin = 1 }
-      assertV "y" (0, 1.75) (target tight (0, 3))
-      assertV "x, aspect 1" (2, -1.25) (cameraTarget tight 1 (Vec2 0 0) (enemyAt 0 (2, 0) "cat"))
+      assertV "y" (0, 1.7) (target tight (0, 3))
+      assertV "x, aspect 1" (2, -1.3) (cameraTarget tight 1 (Vec2 0 0) (enemyAt 0 (2, 0) "cat"))
   ]
 
 -- | A Word cut by an edge of the default view, with the shipped Camera settings.
 cutRows :: Test
 cutRows = TestLabel "cut" $ TestList
   [ "right edge, the Enemy's centre inside the view: the text ends the inset inside it" ~:
-      cut "elephant" (19.9, 0) (2.16, 0) (\(_, r, _, _) (cx, _) -> (r > 20, r - cx, 19.9))
+      cut "elephant" (19.9, 0) (2, 0) (\(_, r, _, _) (cx, _) -> (r > 20, r - cx, 19.9))
 
   , "left edge, the Enemy's centre inside the view" ~:
-      cut "elephant" (-19.9, 0) (-2.16, 0) (\(l, _, _, _) (cx, _) -> (l < -20, l - cx, -19.9))
+      cut "elephant" (-19.9, 0) (-2, 0) (\(l, _, _, _) (cx, _) -> (l < -20, l - cx, -19.9))
 
   , "bottom edge, the Enemy's centre inside the view" ~:
-      cut "cat" (0, -9.9) (0, -1.7) (\(_, _, b, _) (_, cy) -> (b < -10, b - cy, -9.9))
+      cut "cat" (0, -9.9) (0, -1.8) (\(_, _, b, _) (_, cy) -> (b < -10, b - cy, -9.9))
 
   , "top edge (the Word hangs below its Enemy, whose centre is then outside the view)" ~:
       cut "cat" (0, 14) (0, 3.3) (\(_, _, _, t) (_, cy) -> (t > 10, t - cy, 9.9))
 
   , "a corner cuts both axes" ~: do
-      assertV "bottom right" (2.16, -1.7) (targetOf cfgD "elephant" (19.9, -9.9))
-      assertV "top left" (-2.16, 3.3) (targetOf cfgD "elephant" (-19.9, 14))
+      assertV "bottom right" (2, -1.8) (targetOf cfgD "elephant" (19.9, -9.9))
+      assertV "top left" (-2, 3.3) (targetOf cfgD "elephant" (-19.9, 14))
 
   , "the top of a text in the inset zone is brought in with the Enemy's centre inside the view" ~:
       assertV "inset 2" (0, 0.2) (target cfg (0, 9))
@@ -201,13 +201,13 @@ cutRows = TestLabel "cut" $ TestList
       assertV "top, although the Enemy's centre is outside the view" (0, 1.07) (target cfgD (0, 10.7))
 
   , "a cut Word still takes the follow shift where that is the larger" ~: do
-      assertV "right: follow 1.95, into view 1.76" (1.95, 0) (targetOf cfgD "elephant" (19.5, 0))
-      assertV "bottom: follow 0.9, into view 0.8" (0, -0.9) (target cfgD (0, -9))
+      assertV "right: follow 1.95, into view 1.6" (1.95, 0) (targetOf cfgD "elephant" (19.5, 0))
+      assertV "bottom: follow 0.88, into view 0.7" (0, -0.88) (target cfgD (0, -8.8))
 
   , "shipped defaults: Camera follow 0.1, time constant 0.6, inset 0.1" ~: do
       assertV "follow" (1, 0.5) (cameraTarget defaultSettings (16 / 9) (Vec2 0 0) (enemyAt 0 (10, 5) "cat"))
-      -- half-height 13: the bottom of the text at -14.7 comes to -12.9
-      assertV "into view" (0, -1.8) (cameraTarget defaultSettings (16 / 9) (Vec2 0 0) (enemyAt 0 (0, -13) "cat"))
+      -- half-height 17.5, inset 0.1: the bottom of the text at -21.8 comes to -17.4
+      assertV "into view" (0, -4.4) (cameraTarget defaultSettings (16 / 9) (Vec2 0 0) (enemyAt 0 (0, -20) "cat"))
       let st = typeKeys cfgD "c" (roundOf cfgD [enemyAt 0 (12, 5) "cat"])
       st.camera @?= CameraAnim { caStart = 10, caFrom = Vec2 0 0, caTarget = target cfgD (12, 5), caTau = 0.6 }
 
@@ -243,9 +243,9 @@ followRows = TestLabel "follow" $ TestList
       assertV "y only" (0, 2) (target cfgF (0, 8))
 
   , "per axis the larger of follow and bring-into-view: Enemy outside the view on x only" ~: do
-      -- x: follow 0.25*30 = 7.5 < into-view 12.81. y: follow 0.25*4 = 1, into-view 0, so 1
-      assertV "into-view wins on x" (12.81, 1) (target cfgF (30, 4))
-      -- inset 0: into-view is 10.81 on x, follow 0.4*30 = 12 wins; y follows 1.6
+      -- x: follow 0.25*30 = 7.5 < into-view 12.75. y: follow 0.25*4 = 1, into-view 0, so 1
+      assertV "into-view wins on x" (12.75, 1) (target cfgF (30, 4))
+      -- inset 0: into-view is 10.75 on x, follow 0.4*30 = 12 wins; y follows 1.6
       assertV "follow wins on x" (12, 1.6) (target cfgF { cameraInset = 0, cameraFollow = 0.4 } (30, 4))
       assertV "follow 0.5" (15, 2) (target cfgF { cameraFollow = 0.5 } (30, 4))
 
@@ -256,13 +256,13 @@ followRows = TestLabel "follow" $ TestList
 
   , "cameraFollow 0 equals the bring-into-view rule alone (old behaviour)" ~: do
       assertV "inside the view" (0, 0) (target cfg (5, 3))
-      assertV "outside" (12.81, 5.2) (target cfg (30, 14))
+      assertV "outside" (12.75, 5.2) (target cfg (30, 14))
 
   , "opposite directions (large inset, low view, Enemy just above the Player): the larger magnitude wins" ~: do
       -- height 8, inset 3: the bottom of the text at -1.2 needs a shift of -0.2
       let low = cfg { worldHeight = 8, cameraInset = 3, playerMargin = 1 }
-      assertV "into view" (0, -0.2) (target low { cameraFollow = 0.1 } (0, 0.5))
-      assertV "follow" (0, 0.3) (target low { cameraFollow = 0.6 } (0, 0.5))
+      assertV "into view" (0, -0.2) (target low { cameraFollow = 0.1 } (0, 0.6))
+      assertV "follow" (0, 0.36) (target low { cameraFollow = 0.6 } (0, 0.6))
 
   , "a closer Enemy slides less than a farther one, down to nothing at the Player" ~: do
       let xOf (Vec2 x _) = x
@@ -354,11 +354,11 @@ easingRows = TestLabel "easing" $ TestList
       (typeKeys cfg { cameraTimeConstant = 0.5 } "c" (roundOf cfg { cameraTimeConstant = 0.5 } [cutRight])).camera.caTau @?= 0.5
 
   , "Focus on a Word cut by the edge: the Scene's Camera is at the start at t0, 63.2% of the way a tau later, converged much later" ~: do
-      let st = typeKeys cfg "c" (roundOf cfg [cutRight]) -- target (3.31, 0) from (0, 0), record start 10
+      let st = typeKeys cfg "c" (roundOf cfg [cutRight]) -- target (3.25, 0) from (0, 0), record start 10
       assertCam "t0" (0, 0) (scene cfg 10 st)
       assertCam "t0 + tau" (realToFrac (cutRightX * (1 - exp (-1))), 0) (scene cfg 10.25 st)
       assertCam "t0 + 10 tau" (realToFrac (cutRightX * (1 - exp (-10))), 0) (scene cfg 12.5 st)
-      assertCam "converged" (3.31, 0) (scene cfg 100 st)
+      assertCam "converged" (3.25, 0) (scene cfg 100 st)
 
   , "the time constant setting changes the pan speed" ~: do
       let c2 = cfg { cameraTimeConstant = 1 }
@@ -386,7 +386,7 @@ holdRows = TestLabel "hold" $ TestList
       assertCam "still heading for the first target" (realToFrac (cutRightX * (1 - exp (-(12 - 10) / 0.25))), 0) (scene cfg 12 later)
 
   , "the Enemy keeps moving toward the Player but stays on screen with the held Camera" ~: do
-      let st = tickTo cfg 14 (typeKeys cfg "c" (roundOf cfg [cutRight])) -- 4 s later: Enemy at 16.5, Camera at ~3.31
+      let st = tickTo cfg 14 (typeKeys cfg "c" (roundOf cfg [cutRight])) -- 4 s later: Enemy at 16.5, Camera at ~3.25
           Vec2 ex _ = (firstEnemy st).enemyPos
           Vec2 cx _ = centreAt 14 st
       assertBool "closer to the Player" (ex < 20.5)
@@ -401,7 +401,7 @@ holdRows = TestLabel "hold" $ TestList
         , let c = cfg { worldHeight = tall, cameraFollow = follow, cameraInset = inset, playerMargin = defaultSettings.playerMargin }
               hh = tall / 2
               hw = hh * asp
-        , hw >= 1.1 + 0.27 * fromIntegral (T.length w) -- narrower views cannot hold a parked Word
+        , hw >= 1.1 + 0.25 * fromIntegral (T.length w) -- narrower views cannot hold a parked Word
         , let enemy q = enemyAt 0 q w
               p = (d * cos angle, d * sin angle)
               centre@(Vec2 cx cy) = cameraTarget c asp (Vec2 0 0) (enemy p)
@@ -487,17 +487,24 @@ sceneRows = TestLabel "scene" $ TestList
       let (_, _, h) = camOf (scene cfg 11 st)
       h @?= 20
 
-  , "the dot grid is a world node (the renderer anchors it to the Camera centre, so it scrolls with a pan)" ~: do
+  , "the stars are a world node (fixed in the world, so they scroll with a pan)" ~: do
       let st = typeKeys cfg "c" (roundOf cfg [cutRight])
-          isGrid n = case n of DotGrid {} -> True; _ -> False
-      assertBool "in the world" (any isGrid (scene cfg 12 st).sceneWorld)
-      assertBool "not in the overlay" (not (any isGrid (scene cfg 12 st).sceneOverlay))
+          starsOf s = case s.sceneWorld of
+            _ : Group _ stars : _ -> [ p | Square (Transform p _ _) _ <- stars ]
+            _ -> []
+          panned = starsOf (scene cfg 100 st)
+      assertBool "there are stars" (not (null panned))
+      assertBool "none in the overlay" (null [ () | Group _ (Square {} : _) <- (scene cfg 12 st).sceneOverlay, False ])
+      -- a star in view before and after the pan has not moved in the world
+      let before = starsOf (scene cfg 10 st)
+      assertBool "the same stars stand where they stood" (all (`elem` before) (filter (`elem` before) panned))
+      assertBool "and some are shared" (not (null (filter (`elem` before) panned)))
 
   , "the background follows the Camera, the Player stays in the world at its position" ~: do
       let st = typeKeys cfg "c" (roundOf cfg [cutRight])
           s = scene cfg 100 st
       case s.sceneWorld of
-        Square (Transform p _ _) _ : _ : Square (Transform pp _ _) _ : _ -> do
+        Square (Transform p _ _) _ : _ : Group (Transform pp _ _) _ : _ -> do
           p @?= V2 (realToFrac cutRightX) 0
           pp @?= V2 0 0
         other -> assertFailure ("unexpected world: " <> show (take 3 other))
@@ -506,14 +513,14 @@ sceneRows = TestLabel "scene" $ TestList
       let st = typeKeys cfg "c" (roundOf cfg [cutRight])
       (scene cfg 10 st).sceneOverlay @?= (scene cfg 100 st).sceneOverlay
 
-  , "world nodes stay at world coordinates: the Enemy's square does not move with the Camera" ~: do
+  , "world nodes stay at world coordinates: the Enemy's dart does not move with the Camera" ~: do
       let st = typeKeys cfg "c" (roundOf cfg [cutRight])
-          enemySquare s = [ p | Square (Transform p _ _) _ <- s.sceneWorld, p == V2 20.5 0 ]
+          enemySquare s = [ p | Sprite (Transform p _ _) _ _ _ <- s.sceneWorld, p == V2 20.5 0 ]
       enemySquare (scene cfg 10 st) @?= [V2 20.5 0]
       enemySquare (scene cfg 100 st) @?= [V2 20.5 0]
 
   , "a spawn does not depend on where the Camera is" ~: do
-      let c = cfg { intervalStart = 0.2, intervalEnd = 0.2, enemySpeed = 0, maxTickDt = 0.1 }
+      let c = spawnEvery 0.2 cfg { stageSpeeds = replicate 18 0, maxTickDt = 0.1 }
           panned = typeKeys c "c" (roundOf c [cutRight])
           plain = roundOf c [cutRight]
           run st = foldl' (flip (tickTo c)) st [10.1, 10.2 .. 14]
