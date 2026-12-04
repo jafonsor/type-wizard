@@ -190,9 +190,9 @@ library
                       Game.Charge
                       Game.Comet
                       Game.Debug
+                      Game.Hangar
                       Game.Layout
                       Game.Menu
-                      Game.Hangar
                       Game.Outpost
                       Game.Power
                       Game.Reach
@@ -211,6 +211,7 @@ library
                       Game.Heading
                       Game.KillAnim
                       Game.Meter
+                      Game.Scene.Challenge
                       Game.Scene.Hud
                       Game.Scene.Hull
                       Game.Scene.Menu
@@ -219,7 +220,6 @@ library
                       Game.Settings.DefaultsFile
                       Game.Settings.Fields
                       Game.Settings.Record
-                      Game.Scene.Challenge
                       Game.State.Bombs
                       Game.State.Core
                       Game.State.Hits
@@ -258,10 +258,10 @@ test-suite common-test
                       BombTests
                       BossTests
                       BuildTests
-                      ChargeTests
-                      CometTests
                       CameraTests
                       CapitalsTests
+                      ChargeTests
+                      CometTests
                       CursorTests
                       DefaultsTests
                       ExtraTests
@@ -269,19 +269,19 @@ test-suite common-test
                       FreezeJackpotTests
                       FreezeTests
                       FurthestTests
+                      HangarTests
                       HitTests
                       LiveSettingsTests
                       MenuTests
                       MiniBossTests
-                      HangarTests
                       OutpostTests
                       PowerTests
                       SaveTests
                       SceneTests
-                      StageTests
-                      TestSupport
                       ScoringTests
+                      StageTests
                       StateTests
+                      TestSupport
                       TypingTests
                       VisibilityTests
                       WordsTests

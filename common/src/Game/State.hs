@@ -178,7 +178,6 @@ module Game.State
     -- * Hits and Round end
   , graceActive
   , graceRemaining
-  , roundEnded
   ) where
 
 import Data.Char (isAsciiLower, isAsciiUpper)
@@ -202,7 +201,7 @@ import Game.State.Bombs (bombKey, bombTick, canFire, fireBomb)
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
 import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
-import Game.State.Round (leaveToStart, roundEnded, startRound)
+import Game.State.Round (leaveToStart, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, reachCue, streakBonus, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
 import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planBolts, planComets, planExtras, planPowers, stageCleared, waveReached, waveTimeAt)

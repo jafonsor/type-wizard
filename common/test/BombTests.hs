@@ -1,6 +1,6 @@
 {-# LANGUAGE NoOverloadedLists #-}
 {-# LANGUAGE NoMonadComprehensions #-}
--- | Bombs (spec sections 7, 9, 14, 16 and 17, ticket 25): buying at the Trader
+-- | Bombs (spec sections 7, 9, 14, 16 and 17): buying at the Trader
 -- Outpost, firing with Enter, the paused field and the Challenge, what a Typo
 -- does, how the Challenge counts, the range circle and the blast, what a blast
 -- pays, the HUD's Bomb places, the Break's six cards and the settings.

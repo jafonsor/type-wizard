@@ -118,7 +118,7 @@ flowRows = TestLabel "flow" $ TestList
           wave c = if c < 9 then 1 else if c < 22 then 2 else 3 :: Int
       nub (map wave clocks) @?= [1, 2, 3]
 
-  , "the rule of ticket 10 is gone: a Stage whose length is over and whose field is empty does not end, the Boss comes" ~: do
+  , "the old rule is gone: a Stage whose length is over and whose field is empty does not end, the Boss comes" ~: do
       let sts = tickStates cfg 100 360 (step cfg testWords (Tick 100) (start cfg))
           late = last sts
           slow = cfg { maxTickDt = 60 }

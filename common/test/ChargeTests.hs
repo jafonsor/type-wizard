@@ -1,4 +1,4 @@
--- | The Charge (spec sections 11 and 16, ticket 22): its fill, drain, Sticky Fill
+-- | The Charge (spec sections 11 and 16): its fill, drain, Sticky Fill
 -- and Charge Level, when it is held still and emptied, its settings and its bar
 -- on the HUD.
 module ChargeTests (chargeTests) where

@@ -1,4 +1,4 @@
--- | Power Enemies (spec sections 4, 7, 12, 15, 16 and 17, ticket 23): which
+-- | Power Enemies (spec sections 4, 7, 12, 15, 16 and 17): which
 -- spawns carry a Power, what a Kill without a Typo gives (restoring a Life,
 -- doubling Points for a time the Charge Level sets), and how it is shown.
 module PowerTests (powerTests) where

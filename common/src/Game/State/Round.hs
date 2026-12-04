@@ -12,14 +12,12 @@
 -- and @roundResult@ holds the 'RoundResult'. 'winRound' (Stage 18 cleared,
 -- "Game.State.Stage") ends the Round the same way, as won. Over
 -- ignores every input but @Start@ (and @Aspect@), so the counters, @roundTime@
--- and so WPM and Accuracy are final. 'roundEnded' derives the one-shot result
--- from a Running to Over transition.
+-- and so WPM and Accuracy are final.
 module Game.State.Round
   ( startRound
   , leaveToStart
   , endRound
   , winRound
-  , roundEnded
   ) where
 
 import Data.Bits (xor)
@@ -120,11 +118,3 @@ finishRound isWin st = st
       , resPointsRanks = st.pointsRanks
       }
   }
-
--- | The 'RoundResult' of a Running to Over transition (old state, new state)
--- and nothing for any other pair, so a state re-emitted while Over cannot end
--- the Round (or bank) twice.
-roundEnded :: GameState -> GameState -> Maybe RoundResult
-roundEnded old new
-  | old.phase == Running, new.phase == Over = new.roundResult
-  | otherwise = Nothing

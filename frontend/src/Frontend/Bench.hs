@@ -2,7 +2,7 @@
 {-# LANGUAGE ForeignFunctionInterface #-}
 
 -- | A dev-only measurement of the cost of crossing the wasm/JS boundary
--- (ticket 15, spec section 15). It runs only when the page URL has a
+-- (spec section 15). It runs only when the page URL has a
 -- @bench@ query parameter (@.../?bench@), after the renderer has started, and
 -- writes its numbers to @window.TypeWizardBench@ (milliseconds). Nothing else
 -- in the game calls it.

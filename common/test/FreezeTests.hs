@@ -1,5 +1,4 @@
--- | The Freeze and Push back Powers (spec sections 4, 12, 15, 16 and 17, ticket
--- 24): which Enemies a Kill reaches, what freezing and pushing do to them, the
+-- | The Freeze and Push back Powers (spec sections 4, 12, 15, 16 and 17): which Enemies a Kill reaches, what freezing and pushing do to them, the
 -- reach circles and the snowflake timer.
 module FreezeTests (freezeTests) where
 
@@ -306,7 +305,7 @@ timerRows = TestLabel "snowflake timer" $ TestList
       let full = maximum (0 : bar (16 / 9) [frozenE 1 100])
       assertBool "a bar" (full > 1)
       -- the fill is the longest left over the longer of the Power's freeze time and the
-      -- longest a Freeze Comet's can be (6 s with all its ranks, ticket 27)
+      -- longest a Freeze Comet's can be (6 s with all its ranks)
       bar (16 / 9) [frozenE 1 2, frozenE 2 1] @?= [full, full / 3]
       bar (16 / 9) [frozenE 1 100] @?= [full, full]
 

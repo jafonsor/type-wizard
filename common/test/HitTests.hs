@@ -262,16 +262,7 @@ resultRows = TestLabel "result" $ TestList
 
 bankRows :: Test
 bankRows = TestLabel "nothing banked" $ TestList
-  [ "roundEnded is the Running to Over transition, once" ~: do
-      let running = roundOf cfg { startingLives = 1 } emptySave []
-          over = step cfg { startingLives = 1 } testWords (Tick 100.5) running { enemies = [touch 0] }
-      over.phase @?= Over
-      fmap (.resPoints) (roundEnded running over) @?= Just 0
-      roundEnded over over @?= Nothing
-      roundEnded running running @?= Nothing
-      roundEnded over running @?= Nothing
-
-  , "nothing is banked at Round end: the save after a Round with Points differs from the one before only in the Streak and Bonus" ~: do
+  [ "nothing is banked at Round end: the save after a Round with Points differs from the one before only in the Streak and Bonus" ~: do
       let before = emptySave
             { bolts = 77, furthestStage = Just 4, won = True, streak = 3, bonus = 0
             , unlockedComets = Set.fromList [Freeze], hangar = Map.fromList [(MaxLife, Owned 2 False)] }

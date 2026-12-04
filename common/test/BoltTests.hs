@@ -1,4 +1,4 @@
--- | Bolt Enemies (spec sections 4, 7 and 18, ticket 20): the Stage's marked
+-- | Bolt Enemies (spec sections 4, 7 and 18): the Stage's marked
 -- Enemies, what they award, how the Bolts are kept and shown.
 module BoltTests (boltTests, cfg, start, rounds, spawnedIn', stageOf, quiet, type', lose) where
 
@@ -222,7 +222,7 @@ savedRows = TestLabel "saved the moment they are earned" $ TestList
       (out.phase, progressChanged st out) @?= (Idle, False)
       (page emptySave { Sv.bolts = 5 } (withBolt quiet emptySave { Sv.bolts = 5 } [boltCat 0 (6, 0)], st)).bolts @?= 6
 
-  , "the saved Bolts are not lowered by saving (a shortcut or a later ticket may have raised them)" ~: do
+  , "the saved Bolts are not lowered by saving (a shortcut may have raised them)" ~: do
       let st = type' quiet "cat" (withBolt quiet emptySave { Sv.bolts = 1 } [boltCat 0 (6, 0)])
       (progressSave st emptySave { Sv.bolts = 500 }).bolts @?= 500
   ]

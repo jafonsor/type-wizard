@@ -831,7 +831,7 @@ determinismTests = TestLabel "determinism" $ TestList
       map fst spawned @?= map fst recorded
       sequence_ [ assertNear ("angle of " <> T.unpack w) 1e-9 x y | ((w, x), (_, y)) <- zip recorded spawned ]
 
-  , "a seed gives this Round across the Stages (recorded with the Bosses and Breaks of ticket 15; earlier recordings had Stages that ended with the field empty)" ~: do
+  , "a seed gives this Round across the Stages (recorded with the Bosses and Breaks; earlier recordings had Stages that ended with the field empty)" ~: do
       let (spawned, final) = climb 11
           -- Tick, Word, Stage and place of each spawn
           recordedSpawns =
@@ -907,8 +907,8 @@ determinismTests = TestLabel "determinism" $ TestList
             assertNear ("y of Enemy " <> show i) 1e-9 y e.enemyPos.vy
         | ((i, x, y), e) <- zip recordedLeft final.enemies ]
       -- the Stage reached, Kills, Points and Lives
-      -- (more than the plain 90 since the Power Enemies of ticket 23: double Points doubles awards while it
-      -- runs; 103 since ticket 24, with all four kinds drawn the Round meets fewer of double Points)
+      -- (more than the plain 90 since the Power Enemies: double Points doubles awards while it
+      -- runs; 103 since the Freeze and push back Powers, with all four kinds drawn the Round meets fewer of double Points)
       (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 50, 103, 100)
 
   , "another seed gives another game" ~: do

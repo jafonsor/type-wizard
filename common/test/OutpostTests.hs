@@ -1,4 +1,4 @@
--- | The Trader Outpost (spec sections 8 and 9, ticket 18): the cards of the
+-- | The Trader Outpost (spec sections 8 and 9): the cards of the
 -- Break, buying @hull@ and @repair@ by typing or clicking, what they cost and
 -- when they cannot be bought, what happens to the Points and the Round Summary.
 module OutpostTests (outpostTests) where

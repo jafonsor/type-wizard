@@ -3,8 +3,8 @@
 -- "Game.State.Score".
 --
 -- /Typing./ "Game.State" hands input on only while the Phase is Running. Only
--- letters, a-z and A-Z, are Keystrokes (a @Key@ with anything else is
--- ignored), and case counts: a Focused Word takes exactly its letter, and with
+-- letters, a-z and A-Z, and the symbols of a Comet's Word ('isKeystroke') are
+-- Keystrokes (a @Key@ with anything else is ignored), and case counts: a Focused Word takes exactly its letter, and with
 -- nothing Focused a letter matches only a Word that starts with the same case. The Focus
 -- is one of 'NoFocus' (the table's Idle), 'Focused' or 'Locked', each carrying
 -- the Enemy's id and the typed count k; a Tab or a Kill drops it (so the Word

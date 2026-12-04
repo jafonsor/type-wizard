@@ -239,7 +239,7 @@ defaultsTests = TestLabel "defaults" $ TestList
     ]
 
   , TestLabel "ranges" $ TestList
-    [ "every number's range (ticket 10 lists the new ones for the owner)" ~:
+    [ "every number's range" ~:
         [ (f.fieldKey, fieldBounds n d) | f <- fields, Num n <- [f.fieldSpec] ]
           @?= [ ("startingLives", (1, 1000)), ("gracePeriod", (0, 3600)), ("streakGroupSize", (1, 10000))
               , ("breather", (0, 60)), ("wavePaceStart", (1, 1000)), ("wavePaceEnd", (1, 1000)), ("hitDistance", (0.1, 2)), ("miniHitDistance", (0.1, 10)), ("bossHitDistance", (0.1, 10))

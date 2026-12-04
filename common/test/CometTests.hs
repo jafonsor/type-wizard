@@ -1,4 +1,4 @@
--- | The Shockwave Comet (spec sections 4, 5, 9, 10, 13, 15 and 17, ticket 26):
+-- | The Shockwave Comet (spec sections 4, 5, 9, 10, 13, 15 and 17):
 -- unlocking it in the Hangar and buying it at the Trader Outpost, the Comets a
 -- Stage plans, a Word of symbols, its flight and its Hit, what its Kill does,
 -- and how it and its burst look.

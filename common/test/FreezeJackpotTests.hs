@@ -1,4 +1,4 @@
--- | The Freeze and Jackpot Comets (spec sections 7, 13, 15, 16 and 17, ticket 27):
+-- | The Freeze and Jackpot Comets (spec sections 7, 13, 15, 16 and 17):
 -- unlocking and buying them, the Comets a Stage plans from the bought kinds, what
 -- their Kills do (stop each Enemy in reach; double what each awards), how Jackpot
 -- and the double Points Power stack, the diamonds and the two timers, the nine

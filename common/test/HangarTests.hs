@@ -1,4 +1,4 @@
--- | The Hangar (spec sections 8, 10, 16 and 18, ticket 21): how it opens and
+-- | The Hangar (spec sections 8, 10, 16 and 18): how it opens and
 -- closes, what a rank costs and when it cannot be bought, the switches, which
 -- ranks count in a Round and how they add to the Trader Outpost's, the save
 -- on every change, the cut of ranks above a lowered maximum, and what the
