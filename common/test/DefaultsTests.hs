@@ -259,7 +259,7 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("reach1", (0, 100)), ("reach2", (0, 100)), ("reach3", (0, 100)), ("reach4", (0, 100)), ("freezeSeconds", (0, 600)), ("pushDistance", (0, 1000))
               , ("cometSpeed", (0, 20)), ("cometSymbolsMin", (1, 20)), ("cometSymbolsMax", (1, 20))
               , ("cometReach1", (0, 100)), ("cometReach2", (0, 100)), ("cometReach3", (0, 100)), ("cometReach4", (0, 100))
-              , ("shockwavePush", (0, 1000)), ("shockwaveStep", (0, 1000)), ("cometRanks", (0, 9))
+              , ("shockwavePush", (0, 1000)), ("shockwaveStep", (0, 1000)), ("freezeCometSeconds", (0, 600)), ("freezeCometStep", (0, 600)), ("jackpotSeconds", (0, 600)), ("jackpotStep", (0, 600)), ("cometRanks", (0, 9))
               , ("bombsHeld", (0, 9)), ("bombWords", (1, 40)), ("bombLettersMin", (3, 14)), ("bombLettersMax", (3, 14))
               , ("bombRadiusMin", (0, 200)), ("bombRadiusMax", (0, 200)), ("bombSpeedMin", (0, 10000)), ("bombSpeedMax", (0, 10000))
               , ("upgradeRankPrice", (0, 1000000))

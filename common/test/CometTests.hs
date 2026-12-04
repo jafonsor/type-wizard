@@ -664,11 +664,11 @@ settingRows = TestLabel "settings" $ TestList
 
   , "each one has a field with a description, and the group Comets holds those not of Spawning or Prices" ~: do
       let keys = [ "cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReach1", "cometReach2", "cometReach3", "cometReach4"
-                 , "shockwavePush", "shockwaveStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice" ]
+                 , "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice" ]
           found = [ f | k <- keys, f <- fields, f.fieldKey == k ]
       length found @?= length keys
       assertBool "described" (all (not . T.null . T.strip . (.fieldDescription)) found)
-      length [ () | f <- found, f.fieldGroup == Comets ] @?= 10
+      length [ () | f <- found, f.fieldGroup == Comets ] @?= 14
 
   , "the prices and ranks are read at the purchase" ~: do
       let c = defaultSettings { cometKindPrice = 5, cometRankPrice = 7, cometRankStep = 1, cometRanks = 1 }

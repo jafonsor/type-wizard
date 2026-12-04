@@ -51,6 +51,7 @@ data Enemy = Enemy
   , enemyFrozen :: Double -- ^ seconds it is still frozen for (spec section 12): it neither moves nor Hits while above 0
   , enemyPush :: Maybe Slide -- ^ the slide a Push back Power set going, from where it is, away from the Player
   , enemyComet :: Maybe Comet -- ^ a Comet (spec section 13): an ordinary Enemy whose Word is symbols and that flies faster; never a Power or Bolt Enemy
+  , enemyJackpot :: Double -- ^ seconds it is still under a Jackpot Comet's effect for (spec section 13): what it awards is doubled while above 0
   }
   deriving stock (Eq, Show)
 
@@ -85,7 +86,7 @@ data Slide = Slide
 
 -- | An ordinary Enemy (not a Bolt Enemy).
 plainEnemy :: Int -> Vec2 -> Text -> Int -> Enemy
-plainEnemy i p w stage = Enemy i p w stage Nothing False Nothing 0 Nothing Nothing
+plainEnemy i p w stage = Enemy i p w stage Nothing False Nothing 0 Nothing Nothing 0
 
 -- | A Comet (a flying Enemy whose Word is symbols).
 isComet :: Enemy -> Bool
@@ -155,7 +156,7 @@ isFrozen e = e.enemyFrozen > 0
 -- Push back Power or a Comet set sliding ('enemyPush'), whatever its kind. A Comet
 -- approaches at 'cometSpeed' times the Stage's speed. A frozen Enemy
 -- ('enemyFrozen') does not approach (a slide still goes on), and its time runs
--- down by @dt@.
+-- down by @dt@, as does the time it is under a Jackpot ('enemyJackpot').
 advance :: Settings -> Int -> Double -> Double -> Double -> Vec2 -> Enemy -> Enemy
 advance cfg stage slow now dt player e = thaw $ case (e.enemyPush, e.enemyMini) of
   (Just sl, _) -> slide sl (\x -> x { enemyPush = Nothing })
@@ -178,7 +179,7 @@ advance cfg stage slow now dt player e = thaw $ case (e.enemyPush, e.enemyMini) 
       | p >= 1 = done e { enemyPos = at' sl.slTo }
       | otherwise = e { enemyPos = at' (sl.slFrom + (sl.slTo - sl.slFrom) * (1 - (1 - p) * (1 - p))) }
       where p = max 0 (min 1 ((now - sl.slStart) / pushTime))
-    thaw x = x { enemyFrozen = max 0 (x.enemyFrozen - dt) }
+    thaw x = x { enemyFrozen = max 0 (x.enemyFrozen - dt), enemyJackpot = max 0 (x.enemyJackpot - dt) }
 
 -- | How far from the Player the edge of the default view lies along a
 -- direction (the view centred on the Player, this high, this aspect): where a

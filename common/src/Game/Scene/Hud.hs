@@ -29,6 +29,7 @@ import Renderer
 
 import Game.Charge (Charge (..), chargeLevel, levelCount)
 import Game.Layout
+import Game.Comet (freezeCometLongest, jackpotLongest)
 import Game.Power (Power (..), doubleLongest)
 import Game.Scene.Hull (bombIcon, hexNut, hexagonMark, powerIcon)
 import Game.Scene.Menu (breakNodes, menuControlNodes)
@@ -177,17 +178,19 @@ chargeBarWidth frame = chargeFullWidth * chargeShrink frame
 
 -- | The running timers at the bottom right (spec section 16): an icon and a bar
 -- that shrinks as the time runs out, one row each. Row 0, level with the Charge,
--- is double Points; row 1, above it, is the snowflake with the longest freeze
--- left of any Enemy. Each row keeps its place whether or not the other runs. A
+-- is the x2 with the longer of the double Points left and the longest Jackpot left
+-- of any Enemy; row 1, above it, is the snowflake with the longest freeze
+-- left of any Enemy (a Power's or a Comet's). Each row keeps its place whether or not the other runs. A
 -- bar is the time left over the longest time that row can show (double Points:
--- the longest of the four Charge Level times; freeze: the freeze time), at most
+-- the longest of the four Charge Level times and of the Jackpot's with all its
+-- ranks; freeze: the longer of the Power's and the Comet's with all its ranks), at most
 -- full and at most 2.2 units long, and a narrow window shortens it so that it
 -- keeps clear of what is to its left: the Charge for row 0, the Streak line for
 -- row 1.
 timerNodes :: Settings -> Frame -> GameState -> [Node]
 timerNodes cfg frame st =
-  timerRow frame DoublePoints 0 (chargeBarWidth frame / 2) st.doubleLeft (doubleLongest cfg)
-  <> timerRow frame Freeze 1 streakHalf (maximum (0 : map (.enemyFrozen) st.enemies)) cfg.freezeSeconds
+  timerRow frame DoublePoints 0 (chargeBarWidth frame / 2) (max st.doubleLeft (maximum (0 : map (.enemyJackpot) st.enemies))) (max (doubleLongest cfg) (jackpotLongest cfg))
+  <> timerRow frame Freeze 1 streakHalf (maximum (0 : map (.enemyFrozen) st.enemies)) (max cfg.freezeSeconds (freezeCometLongest cfg))
   where
     -- half the width of the Streak line, which is centred
     streakHalf = fromIntegral (length ("Streak " <> show st.streak)) * realToFrac (glyphAdvance * hudTextHeight) / 2

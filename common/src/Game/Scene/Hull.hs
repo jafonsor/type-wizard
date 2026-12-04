@@ -19,6 +19,7 @@ module Game.Scene.Hull
   , hexNut
   , powerRing
   , powerIcon
+  , jackpotDiamonds
   , bombIcon
   , frozenHexagon
   , cometNodes
@@ -121,6 +122,15 @@ powerRing place radius (Colour r g b _) alpha = Group (Transform place 0 (V2 1 1
   where
     side = realToFrac (2 * fieldPixel) :: Float
     ringSquares = 28 :: Int
+
+-- | The four diamonds round an Enemy under a Jackpot (spec section 15), centred on
+-- a place, @radius@ from the centre above, below and to each side: squares turned
+-- a quarter, @side@ wide, in the colour given at an opacity (0 to 1) that the
+-- caller fades in and out.
+jackpotDiamonds :: V2 -> Float -> Float -> Colour -> Float -> Node
+jackpotDiamonds (V2 x y) radius side (Colour r g b _) alpha = Group (Transform (V2 0 0) 0 (V2 1 1))
+  [ Square (Transform (V2 (x + dx) (y + dy)) (pi / 4) (V2 side side)) (Colour r g b alpha)
+  | (dx, dy) <- [(radius, 0), (-radius, 0), (0, radius), (0, -radius)] ]
 
 -- | A Power's icon, drawn in square pixels @px@ wide, centred on a place: a
 -- heart for restoring a Life, "x2" for double Points (spec section 15).

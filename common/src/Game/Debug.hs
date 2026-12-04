@@ -125,7 +125,7 @@ stateSummary st = object
   , "enemies" .=
       [ object
           [ "id" .= e.enemyId, "word" .= e.enemyWord, "stage" .= e.enemyStage
-          , "bolt" .= e.enemyBolt, "power" .= fmap show e.enemyPower, "comet" .= fmap (show . cometKind) e.enemyComet, "spoiled" .= fmap cometSpoiled e.enemyComet, "frozen" .= e.enemyFrozen, "pushed" .= isSliding e, "x" .= e.enemyPos.vx, "y" .= e.enemyPos.vy, "distance" .= distanceToPlayer st e
+          , "bolt" .= e.enemyBolt, "power" .= fmap show e.enemyPower, "comet" .= fmap (show . cometKind) e.enemyComet, "spoiled" .= fmap cometSpoiled e.enemyComet, "frozen" .= e.enemyFrozen, "jackpot" .= e.enemyJackpot, "pushed" .= isSliding e, "x" .= e.enemyPos.vx, "y" .= e.enemyPos.vy, "distance" .= distanceToPlayer st e
           , "mini" .= fmap (\m -> object
               [ "words" .= shownWords e, "hidden" .= hiddenWords e, "done" .= m.mbDone, "total" .= m.mbTotal
               , "boss" .= m.mbBoss, "speed" .= m.mbSpeed, "sliding" .= maybe False (const True) m.mbSlide ]) e.enemyMini ]

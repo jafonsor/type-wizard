@@ -154,6 +154,7 @@ place ws st bolt power letters = do
         , enemyFrozen = 0
         , enemyPush = Nothing
         , enemyComet = Nothing
+        , enemyJackpot = 0
         }
   pure st
     { enemies = st.enemies <> [enemy]
@@ -250,6 +251,7 @@ placeBig ws boss st = do
         , enemyFrozen = 0
         , enemyPush = Nothing
         , enemyComet = Nothing
+        , enemyJackpot = 0
         , enemyMini = Just Mini
             { mbLater = drop 1 drawn, mbToShow = toShow, mbDone = 0, mbTotal = length lengths
             , mbSpeed = speed, mbSlide = Nothing, mbBoss = boss }

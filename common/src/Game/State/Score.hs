@@ -43,7 +43,7 @@ import Data.Maybe (fromMaybe)
 import Game.Charge (chargeAdd, chargeLevel, chargeRules)
 import Data.List (minimumBy)
 import Data.Ord (comparing)
-import Game.Comet (Burst (..), cometReachAt, shockwavePushAt)
+import Game.Comet (Burst (..), cometReachAt, freezeCometAt, jackpotAt, shockwavePushAt)
 import Game.Enemy (Comet (..), Enemy (..), Mini (..), Slide (..), Vec2 (..))
 import Data.Map.Strict qualified as Map
 import Game.KillAnim (newKillAnim)
@@ -98,7 +98,10 @@ pushAway st units e = e
 -- every Enemy whose centre is within the reach the Charge Level sets, round where
 -- the Comet died (the edge counts), is acted on; a burst there shows the reach. A
 -- Shockwave pushes each away from the Player (not from the blast) by its push and
--- a push for each rank bought this Round. A Comet that a Typo spoiled does nothing.
+-- a push for each rank bought this Round; a Freeze stops each for its time (3 s and 1 s a
+-- rank) and a Jackpot doubles what each awards for its time (4 s and 2 s a rank), the
+-- time added to what the Enemy has left. The Comet itself is gone by now, so its own pay is
+-- never doubled by its effect. A Comet that a Typo spoiled does nothing.
 fireComet :: Enemy -> GameState -> GameState
 fireComet e st = case e.enemyComet of
   Just (Comet kind False) -> burst kind (act kind)
@@ -107,10 +110,12 @@ fireComet e st = case e.enemyComet of
     cfg = st.liveSettings
     radius = cometReachAt cfg (chargeLevel st.charge)
     near x = let dx = x.enemyPos.vx - e.enemyPos.vx; dy = x.enemyPos.vy - e.enemyPos.vy in sqrt (dx * dx + dy * dy) <= radius
-    ranks = Map.findWithDefault 0 Save.Shockwave st.cometsBought
+    ranksOfKind k = Map.findWithDefault 0 k st.cometsBought
+    -- Freezing and the Jackpot add their time to what an Enemy has left
     act = \case
-      Save.Shockwave -> st { enemies = [ if near x then pushAway st (shockwavePushAt cfg ranks) x else x | x <- st.enemies ] }
-      _ -> st
+      Save.Shockwave -> st { enemies = [ if near x then pushAway st (shockwavePushAt cfg (ranksOfKind Save.Shockwave)) x else x | x <- st.enemies ] }
+      Save.Freeze -> st { enemies = [ if near x then x { enemyFrozen = x.enemyFrozen + freezeCometAt cfg (ranksOfKind Save.Freeze) } else x | x <- st.enemies ] }
+      Save.Jackpot -> st { enemies = [ if near x then x { enemyJackpot = x.enemyJackpot + jackpotAt cfg (ranksOfKind Save.Jackpot) } else x | x <- st.enemies ] }
     burst kind s = s { bursts = s.bursts <> [Burst (fromMaybe 0 st.lastTime) e.enemyPos radius kind] }
 
 -- | Is the Enemy's centre within the reach of the Charge Level now, round the
@@ -165,7 +170,7 @@ payWord removed e st = st
     size = groupSize st
     streak' = st.streak + 1
     award = fromIntegral (1 + streak' `div` size) * pointsFactor st.liveSettings (totalRanks MorePoints st)
-      * (if st.doubleLeft > 0 then 2 else 1)
+      * doubling st e
     -- a Bolt Enemy's award goes to Bolts, with the Round's other remainder
     owed = (if e.enemyBolt then st.boltsRemainder else st.pointsRemainder) + award
     paid = floor owed :: Int
@@ -238,11 +243,16 @@ payBombed e st = st
     award
       | e.enemyBolt = 0
       | otherwise = fromIntegral (1 + st.streak `div` groupSize st) * pointsFactor st.liveSettings (totalRanks MorePoints st)
-          * (if st.doubleLeft > 0 then 2 else 1)
+          * doubling st e
     owed = st.pointsRemainder + award
     paid = floor owed :: Int
     remainder = owed - fromIntegral paid
     (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e True st.streak paid (unRng st.animRng)
+
+-- | What an Enemy's award is multiplied by (spec section 7): 2 while double Points
+-- runs, and 2 again while the Enemy is under a Jackpot, so both make 4.
+doubling :: GameState -> Enemy -> Rational
+doubling st e = (if st.doubleLeft > 0 then 2 else 1) * (if e.enemyJackpot > 0 then 2 else 1)
 
 -- | The group size in force (at least 1, so a hand-made state cannot divide by 0).
 groupSize :: GameState -> Int

@@ -190,6 +190,8 @@ cardWord = \case
   Repair -> "repair"
   Bomb -> "bomb"
   ShockwaveItem -> "shockwave"
+  FreezeItem -> "freeze"
+  JackpotItem -> "jackpot"
 
 -- | The winning screen's word: @summary@.
 winningItems :: [MenuItem]
@@ -365,8 +367,8 @@ startBoltsY = 3.0
 summaryHangarY = 3.2
 
 -- | The place of an item's card: the cards stand in one row above the ship, in
--- the order of 'Item' (the four Upgrades, @repair@, then @bomb@), the row
--- centred over the ship.
+-- the order of 'Item' (the four Upgrades, @repair@, @bomb@, then the three Comet
+-- kinds), the nine in a row centred over the ship.
 cardRect :: Item -> Rect
 cardRect item = Rect ((fromIntegral (fromEnum item) - fromIntegral (fromEnum (maxBound :: Item)) / 2) * (cardWidth + cardGap)) cardRowY cardWidth cardHeight
 

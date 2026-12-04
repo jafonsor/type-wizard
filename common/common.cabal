@@ -266,6 +266,7 @@ test-suite common-test
                       DefaultsTests
                       ExtraTests
                       FeedbackTests
+                      FreezeJackpotTests
                       FreezeTests
                       FurthestTests
                       HitTests

@@ -25,6 +25,10 @@ module Game.Comet
   , cometReachAt
   , cometReachLongest
   , shockwavePushAt
+  , freezeCometAt
+  , freezeCometLongest
+  , jackpotAt
+  , jackpotLongest
   , Burst (..)
   , burstTime
   , burstShown
@@ -42,10 +46,9 @@ import Game.Save (CometKind (..))
 import Game.Settings (Settings (..))
 import Game.Words (startLetter)
 
--- | The Comet kinds there are to draw and sell: Shockwave so far (Freeze and
--- Jackpot are a later ticket's).
+-- | The Comet kinds there are to draw and sell: all three.
 builtComets :: [CometKind]
-builtComets = [Shockwave]
+builtComets = [Shockwave, Freeze, Jackpot]
 
 -- | The symbols of a Comet's Word (spec section 5).
 cometSymbols :: String
@@ -123,6 +126,22 @@ cometReachLongest cfg = maximum [ cometReachAt cfg l | l <- [1 .. 4] ]
 -- | How far a Shockwave Comet pushes with this many ranks, in units.
 shockwavePushAt :: Settings -> Int -> Double
 shockwavePushAt cfg ranks = max 0 (cfg.shockwavePush + cfg.shockwaveStep * fromIntegral ranks)
+
+-- | How many seconds a Freeze Comet stops each Enemy in its reach with this many
+-- ranks of Freeze, and the longest it can be (all the ranks a Round buys).
+freezeCometAt :: Settings -> Int -> Double
+freezeCometAt cfg ranks = max 0 (cfg.freezeCometSeconds + cfg.freezeCometStep * fromIntegral ranks)
+
+freezeCometLongest :: Settings -> Double
+freezeCometLongest cfg = freezeCometAt cfg cfg.cometRanks
+
+-- | How many seconds a Jackpot Comet doubles what each Enemy in its reach awards
+-- with this many ranks of Jackpot, and the longest it can be.
+jackpotAt :: Settings -> Int -> Double
+jackpotAt cfg ranks = max 0 (cfg.jackpotSeconds + cfg.jackpotStep * fromIntegral ranks)
+
+jackpotLongest :: Settings -> Double
+jackpotLongest cfg = jackpotAt cfg cfg.cometRanks
 
 -- | The burst that shows the reach of a Comet's effect once it is fired: when
 -- (the Tick clock), where, how far and of which kind.

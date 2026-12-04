@@ -23,12 +23,13 @@ import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Renderer
 
-import Game.Comet (builtComets, shockwavePushAt)
+import Game.Comet (builtComets, freezeCometAt, jackpotAt, shockwavePushAt)
 import Game.Layout (glyphAdvance, hudTextHeight, hudViewHeight)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), cometOf, itemOfComet, ranksOf, rankLimit, price, verdict, WhyNot (..))
 import Game.Scene.Hull (bombIcon, powerIcon)
 import Game.Power (Power (PushBack))
+import Game.Power qualified as P
 import Game.Hangar qualified as Hangar
 import Game.Outpost (upgradeItem)
 import Data.Map.Strict qualified as Map
@@ -149,6 +150,8 @@ cardNodes cfg st item =
 cardTexts :: Settings -> Int -> Item -> (String, String)
 cardTexts cfgNow ranksNow = \case
   ShockwaveItem -> ("Shockwave Comet", "Pushes " ++ shown (shockwavePushAt cfgNow ranksNow) ++ " units")
+  FreezeItem -> ("Freeze Comet", "Stops " ++ shown (freezeCometAt cfgNow ranksNow) ++ " s")
+  JackpotItem -> ("Jackpot Comet", "Doubles " ++ shown (jackpotAt cfgNow ranksNow) ++ " s")
   Hull -> ("Maximum Life", "+" ++ show cfgNow.lifePerRank ++ " Life, empty")
   Ward -> ("Grace Period", "+" ++ shown cfgNow.gracePerRank ++ " s of Grace")
   Drag -> ("Slower Enemies", "-" ++ shown cfgNow.slowerPerRank ++ "% Enemy speed")
@@ -173,6 +176,8 @@ cardIcon cfg item cx iconY buyable = case item of
           , textLine AnchorCentre (cx + 0.9) iconY hudTextHeight (if buyable then plain else dim) "<<" ]
   Bomb -> [ bombIcon True (V2 (f cx) (f iconY)) 0.125 (if buyable then bombColour else dim) ]
   ShockwaveItem -> [ powerIcon PushBack (V2 (f cx) (f iconY)) 0.125 (if buyable then cometColour Shockwave else dim) ]
+  FreezeItem -> [ powerIcon P.Freeze (V2 (f cx) (f iconY)) 0.125 (if buyable then cometColour Freeze else dim) ]
+  JackpotItem -> [ powerIcon P.DoublePoints (V2 (f cx) (f iconY)) 0.125 (if buyable then cometColour Jackpot else dim) ]
   Loot -> [ textLine AnchorCentre (cx - 1.5) iconY hudTextHeight (if buyable then goldColour else dim) "+1"
           , textLine AnchorCentre cx iconY hudTextHeight (if buyable then goldColour else dim) "+1"
           , textLine AnchorCentre (cx + 1.5) iconY hudTextHeight (if buyable then goldColour else dim) "+1" ]

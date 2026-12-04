@@ -266,6 +266,18 @@ fieldTable defaults =
   , real "shockwaveStep" "Shockwave push per rank (units)"
       "How many more units each rank of Shockwave bought this Round adds to the push."
       Comets (.shockwaveStep) (\v s -> s {shockwaveStep = v}) (const 0) (const 1000)
+  , real "freezeCometSeconds" "Freeze Comet time (s)"
+      "How many seconds a Freeze Comet stops each Enemy in its reach, with no ranks bought; freezing it again adds time."
+      Comets (.freezeCometSeconds) (\v s -> s {freezeCometSeconds = v}) (const 0) (const 600)
+  , real "freezeCometStep" "Freeze Comet time per rank (s)"
+      "How many more seconds each rank of Freeze bought this Round adds to the time."
+      Comets (.freezeCometStep) (\v s -> s {freezeCometStep = v}) (const 0) (const 600)
+  , real "jackpotSeconds" "Jackpot time (s)"
+      "How many seconds a Jackpot Comet doubles what each Enemy in its reach awards, with no ranks bought; more time adds."
+      Comets (.jackpotSeconds) (\v s -> s {jackpotSeconds = v}) (const 0) (const 600)
+  , real "jackpotStep" "Jackpot time per rank (s)"
+      "How many more seconds each rank of Jackpot bought this Round adds to the time."
+      Comets (.jackpotStep) (\v s -> s {jackpotStep = v}) (const 0) (const 600)
   , whole "cometRanks" "Comet ranks at the Trader Outpost"
       "The most ranks of a Comet kind a Round buys at the Trader Outpost, once the kind itself is bought."
       Comets (.cometRanks) (\v s -> s {cometRanks = v}) (const 0) (const 9)

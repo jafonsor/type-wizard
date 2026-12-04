@@ -186,7 +186,7 @@ bombKeys = ["bombsHeld", "bombWords", "bombLettersMin", "bombLettersMax", "bombR
 -- speed at the spawn and the Tick, the reach and the push at the Kill, the prices and
 -- the ranks at the purchase and the unlock ("CometTests").
 cometKeys :: [Text]
-cometKeys = ["cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReach1", "cometReach2", "cometReach3", "cometReach4", "shockwavePush", "shockwaveStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice"]
+cometKeys = ["cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReach1", "cometReach2", "cometReach3", "cometReach4", "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice"]
 
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.

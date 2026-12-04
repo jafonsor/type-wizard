@@ -189,6 +189,10 @@
   "cometReach4": 7.5,
   "shockwavePush": 4,
   "shockwaveStep": 2,
+  "freezeCometSeconds": 3,
+  "freezeCometStep": 1,
+  "jackpotSeconds": 4,
+  "jackpotStep": 2,
   "cometRanks": 3,
 
   "bombsHeld": 2,

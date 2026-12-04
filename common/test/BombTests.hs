@@ -605,8 +605,8 @@ aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
 
 cardRows :: Test
 cardRows = TestLabel "the Break's cards" $ TestList
-  [ "seven cards, each word starting differently from the others and from next" ~: do
-      length ([minBound .. maxBound] :: [Item]) @?= 7
+  [ "nine cards, each word starting differently from the others and from next" ~: do
+      length ([minBound .. maxBound] :: [Item]) @?= 9
       let ws = map itemWord breakItems
       length (nub (map T.head ws)) @?= length ws
       "bomb" `elem` ws @?= True

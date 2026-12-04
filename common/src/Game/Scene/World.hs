@@ -35,7 +35,7 @@ import Game.Layout
 import Game.Bomb (Blast (..), blastRadius, blastShown, blastTime, challengeSpeed)
 import Game.Comet (Burst (..), burstShown, burstTime)
 import Game.Reach (Reach (..))
-import Game.Scene.Hull (cometNodes, frozenHexagon, hexNut, hullNodes, powerIcon, powerRing)
+import Game.Scene.Hull (cometNodes, frozenHexagon, hexNut, hullNodes, jackpotDiamonds, powerIcon, powerRing)
 import Game.Scene.Paint
 import Game.Power (Power, reachAt)
 import Game.Settings (Settings (..))
@@ -325,12 +325,15 @@ livesNodes st = concatMap life [0 .. total - 1]
 -- | An Enemy's body: a dart in its Stage's colour, pointing at the Player, or a
 -- Mini-boss's or Boss's hull (see "Game.Scene.Hull"), whose plates for the Words
 -- done are dimmed and whose core shrinks with the Words left. A Boss's core
--- pulses with the frame time.
+-- pulses with the frame time. A frozen Enemy has a hexagon round it, and one under a
+-- Jackpot four gold diamonds that fade in and out as a Power's ring does.
 enemyBody :: Settings -> Double -> Vec2 -> Enemy -> Node
 enemyBody cfg t player e
-  | e.enemyFrozen > 0 = Group (Transform (V2 0 0) 0 (V2 1 1))
-      [ bodyOf cfg t player e
-      , frozenHexagon (v2 e.enemyPos) (realToFrac (fst (enemyBodySize e) / 2 + 0.6)) iceColour ]
+  | e.enemyFrozen > 0 || e.enemyJackpot > 0 = Group (Transform (V2 0 0) 0 (V2 1 1))
+      ( [ bodyOf cfg t player e ]
+        <> [ frozenHexagon (v2 e.enemyPos) (realToFrac (fst (enemyBodySize e) / 2 + 0.6)) iceColour | e.enemyFrozen > 0 ]
+        <> [ jackpotDiamonds (v2 e.enemyPos) (realToFrac (fst (enemyBodySize e) / 2 + 0.9)) 0.35 boltColour
+               (realToFrac (0.45 + 0.55 * (0.5 - 0.5 * cos (2 * pi * t / powerPulsePeriod)))) | e.enemyJackpot > 0 ] )
   | otherwise = bodyOf cfg t player e
 
 bodyOf :: Settings -> Double -> Vec2 -> Enemy -> Node

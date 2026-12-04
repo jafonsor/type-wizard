@@ -116,11 +116,15 @@ buyItem item st
       Loot -> spent { pointsRanks = st.pointsRanks + 1 }
       Repair -> spent { lives = min st.maxLives (st.lives + 1), restores = st.restores + 1 }
       Bomb -> spent { bombs = st.bombs + 1, bombsBought = st.bombsBought + 1 }
-      ShockwaveItem -> spent { cometsBought = Map.insertWith (\_ n -> n + 1) Shockwave 0 st.cometsBought }
+      ShockwaveItem -> spent { cometsBought = bought Shockwave }
+      FreezeItem -> spent { cometsBought = bought Freeze }
+      JackpotItem -> spent { cometsBought = bought Jackpot }
   where
     cfg = st.liveSettings
     stock = stockOf st
     spent = st { pointsSpent = st.pointsSpent + price cfg stock item }
+    -- the kind first (no ranks), then a rank each time
+    bought k = Map.insertWith (\_ n -> n + 1) k 0 st.cometsBought
 
 -- | Closes the Hangar: back to the screen it was opened from.
 closeHangar :: GameState -> GameState

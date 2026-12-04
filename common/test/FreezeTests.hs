@@ -303,10 +303,11 @@ timerRows = TestLabel "snowflake timer" $ TestList
       added (16 / 9) [enemyAt 1 (9, 0) "dog"] @?= []
       assertBool "icon and bar" (length (added (16 / 9) [frozenE 1 3]) > 10)
       assertBool "bottom right" (all (\(x, y, _, _, _) -> x > 0 && y < 0) (added (16 / 9) [frozenE 1 3]))
-      let full = maximum (0 : bar (16 / 9) [frozenE 1 4])
+      let full = maximum (0 : bar (16 / 9) [frozenE 1 100])
       assertBool "a bar" (full > 1)
-      -- the fill is the longest left over the freeze time
-      bar (16 / 9) [frozenE 1 2, frozenE 2 1] @?= [full, full / 2]
+      -- the fill is the longest left over the longer of the Power's freeze time and the
+      -- longest a Freeze Comet's can be (6 s with all its ranks, ticket 27)
+      bar (16 / 9) [frozenE 1 2, frozenE 2 1] @?= [full, full / 3]
       bar (16 / 9) [frozenE 1 100] @?= [full, full]
 
   , "the snowflake is one of the ice-blue row; double Points keeps the row below it and neither overlaps the other, the Charge or the edge" ~: do

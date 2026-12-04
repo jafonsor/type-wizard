@@ -224,8 +224,8 @@ switches = TestLabel "switches" $ TestList
 
   , "the switch word starts with a different character from every other word of the Hangar" ~: do
       let firsts = map (T.head . itemWord) hangarItems
-      length firsts @?= 10
-      length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] firsts) @?= 10
+      length firsts @?= 12
+      length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] firsts) @?= 12
 
   , "a switched-off Upgrade is drawn off, an owned one on, an unowned one 'Not owned'" ~: do
       let ss = strings (hangarOf (saveWith 0 [(MaxLife, 1, False), (GracePeriod, 1, True)]))

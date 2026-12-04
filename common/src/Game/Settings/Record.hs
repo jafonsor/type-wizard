@@ -116,6 +116,10 @@ data Settings = Settings
   , cometReach4 :: Double -- ^ at Level 4
   , shockwavePush :: Double -- ^ units a Shockwave Comet pushes each Enemy in reach away from the Player, with no ranks
   , shockwaveStep :: Double -- ^ the units each rank of Shockwave adds
+  , freezeCometSeconds :: Double -- ^ seconds a Freeze Comet stops each Enemy in reach, with no ranks
+  , freezeCometStep :: Double -- ^ the seconds each rank of Freeze adds
+  , jackpotSeconds :: Double -- ^ seconds a Jackpot Comet doubles what each Enemy in reach awards, with no ranks
+  , jackpotStep :: Double -- ^ the seconds each rank of Jackpot adds
   , cometRanks :: Int -- ^ the most ranks of a Comet kind a Round buys at the Trader Outpost
     -- Camera
   , worldHeight :: Double
