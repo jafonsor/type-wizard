@@ -70,6 +70,14 @@ data Settings = Settings
   , hangarPrice1 :: Int -- ^ the Bolts of the first Hangar rank of an Upgrade
   , hangarPrice2 :: Int -- ^ the Bolts of the second
   , hangarPrice3 :: Int -- ^ the Bolts of the third
+    -- Charge
+  , chargeLevelSize :: Double -- ^ a Charge Level holds this times the Stage's pace in letters
+  , chargeDrain1 :: Double -- ^ the drain in the lowest quarter, in Stage pace / 12 letters a second
+  , chargeDrain2 :: Double -- ^ in the second quarter
+  , chargeDrain3 :: Double -- ^ in the third
+  , chargeDrain4 :: Double -- ^ in the top quarter
+  , chargeHold :: Double -- ^ seconds the Sticky Fill holds once the fill is below it
+  , chargeSlide :: Double -- ^ how many Levels a second faster than the drain the Sticky Fill then slides down
     -- Camera
   , worldHeight :: Double
   , cameraTimeConstant :: Double

@@ -180,6 +180,7 @@ module Game.State
 import Data.Char (isAsciiLower, isAsciiUpper)
 import Data.Maybe (fromMaybe)
 
+import Game.Charge (chargeAdvance, chargeRules)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
 import Game.Enemy (Enemy (..), HullShape (..), Mini (..), Slide (..), Vec2 (..), advance, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, plainEnemy, shownWords, isSliding)
@@ -319,6 +320,7 @@ tick ws now st = case st.stageStatus of
       { lastTime = Just now
       , roundTime = st.roundTime + dt
       , stageClock = clock
+      , charge = chargeAdvance (chargeRules cfg st.currentStage) dt st.charge
       , sinceSpawn = st.sinceSpawn + waved + pastLength
       , enemies = map (advance cfg st.currentStage (slowFactor cfg (totalRanks SlowerEnemies st)) (st.roundTime + dt) dt st.playerPos) st.enemies
       }

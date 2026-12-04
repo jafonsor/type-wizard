@@ -15,6 +15,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf8)
 
+import Game.Charge (Charge (..), chargeLevel)
 import Game.Menu (MenuTyping (..))
 import Game.Save (Owned (..), Save (..), upgradeKey)
 import Game.State
@@ -64,6 +65,7 @@ stateSummary st = object
   , "boltsRemainder" .= (fromRational st.boltsRemainder :: Double)
   , "boltsAtStart" .= st.boltsAtStart
   , "boltPlan" .= st.boltPlan
+  , "charge" .= object [ "fill" .= st.charge.chFill, "sticky" .= st.charge.chSticky, "below" .= st.charge.chBelow, "level" .= chargeLevel st.charge ]
   , "graceActive" .= graceActive st
   , "graceRemaining" .= graceRemaining st
   , "paused" .= st.paused

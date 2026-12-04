@@ -309,13 +309,14 @@ cardRect :: Item -> Rect
 cardRect item = Rect ((fromIntegral (fromEnum item) - 2) * (cardWidth + cardGap)) cardRowY cardWidth cardHeight
 
 -- | The Lives line, the Points line, the Stage cleared message, its hint line
--- and the word @next@, under the ship in the Break.
+-- and the word @next@, under the ship in the Break; @next@ ends 0.1 above the
+-- Streak line of the HUD, which stands on the Charge at the bottom of the screen.
 breakLivesY, breakPointsY, breakMessageY, breakHintY, breakNextY :: Double
 breakLivesY = -3
 breakPointsY = -4.2
-breakMessageY = -6.6
-breakHintY = -8.2
-breakNextY = -10.2
+breakMessageY = -6.1
+breakHintY = -7.7
+breakNextY = -9.5
 
 -- | Where a word can be clicked: its text and a margin; an item of the Trader
 -- Outpost, all its card.

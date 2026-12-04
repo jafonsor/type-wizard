@@ -186,6 +186,7 @@ library
     exposed-modules:  Common
                       Common.Route
                       Game.Build
+                      Game.Charge
                       Game.Debug
                       Game.Layout
                       Game.Menu
@@ -250,6 +251,7 @@ test-suite common-test
                       BoltTests
                       BossTests
                       BuildTests
+                      ChargeTests
                       CameraTests
                       CapitalsTests
                       CursorTests

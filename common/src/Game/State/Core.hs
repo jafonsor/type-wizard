@@ -42,6 +42,7 @@ import Data.Text qualified as T
 import Data.Word (Word64)
 import System.Random.SplitMix (SMGen, mkSMGen, unseedSMGen)
 
+import Game.Charge (Charge, emptyCharge)
 import Game.Camera (CameraAnim, cameraCentreAt, restingCamera)
 import Game.Cursor (CursorAnim)
 import Game.Enemy (Enemy (..), Vec2 (..), shownWords)
@@ -122,6 +123,11 @@ data GameState = GameState
     -- each is due at and the letters of its Word; made when the Stage starts
     -- ("Game.State.Stage")
   , extrasSpawned :: IntMap Int -- ^ Extra Enemies spawned so far, per Stage
+  , charge :: Charge
+    -- ^ the Round's Charge (see "Game.Charge"): filled by each correct letter
+    -- typed on an Enemy and drained by the Ticks of a Stage in play; empty at
+    -- @Start@, held still in the second before a Break and in the Break, equally
+    -- full at a new Stage
   , boltPlan :: [Double]
     -- ^ the moments in the Stage's Wave time at which its Bolt Enemies still to
     -- come are due, soonest first; made when the Stage starts
@@ -259,6 +265,7 @@ initialState = GameState
   , extraPlan = []
   , extrasSpawned = IntMap.empty
   , boltPlan = []
+  , charge = emptyCharge
   , nextEnemyId = 0
   , currentStage = defaultSettings.startingStage
   , stageClock = 0

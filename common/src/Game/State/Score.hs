@@ -35,6 +35,7 @@ module Game.State.Score
 import Control.Applicative ((<|>))
 import Data.Maybe (fromMaybe)
 
+import Game.Charge (chargeAdd, chargeRules)
 import Game.Enemy (Enemy (..))
 import Game.KillAnim (newKillAnim)
 import Game.Meter (LabelView (..), MeterView (..), meterAfterKill, meterAfterTypo, meterShownAt)
@@ -166,9 +167,13 @@ progressChanged old new =
   new.phase /= Idle && (new.kills > old.kills || new.typos > old.typos || new.roundBolts > old.roundBolts
     || new.currentStage /= old.currentStage || new.phase /= old.phase)
 
--- | Counts a correct, or a wrong, Keystroke.
+-- | Counts a correct, or a wrong, Keystroke. A correct one also fills the
+-- Charge by a letter (spec section 11); a wrong one costs it nothing.
 correct, wrong :: GameState -> GameState
-correct st = (stamp st) { correctKeys = st.correctKeys + 1 }
+correct st = (stamp st)
+  { correctKeys = st.correctKeys + 1
+  , charge = chargeAdd (chargeRules st.liveSettings st.currentStage) st.charge
+  }
 wrong st = (stamp st) { wrongKeys = st.wrongKeys + 1 }
 
 -- | Notes the Round time of the first Keystroke.

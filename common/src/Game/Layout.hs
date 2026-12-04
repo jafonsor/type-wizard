@@ -29,6 +29,11 @@ module Game.Layout
   , pushTime
   , capitalsHintTime
   , capitalsLineGap
+  , chargeSquares
+  , chargePitch
+  , chargeSquare
+  , chargeLevelGap
+  , chargeStreakGap
   , wordCapHeight
   , glyphAdvance
   , wordTextSize
@@ -168,11 +173,25 @@ pushTime = 0.3
 
 -- | How long the "HOLD SHIFT FOR CAPITALS" line shows after a press (fixed,
 -- spec section 17), and how far above the Streak line (its centre to the
--- Streak line's) the capitals line sits: the place above the Charge, which a
--- later ticket brings, will take it.
+-- Streak line's) the capitals line sits, above the Streak line, which is above
+-- the Charge.
 capitalsHintTime, capitalsLineGap :: Double
 capitalsHintTime = 2
 capitalsLineGap = 1.4
+
+-- | The Charge bar of the HUD (spec section 16): this many squares, ten to each
+-- of the four Levels, each square 'chargeSquare' units wide and tall at a pitch
+-- of 'chargePitch' (the HUD's own pixel is 1/16), a gap of 'chargeLevelGap' more
+-- between two Levels, and 'chargeStreakGap' between the squares and the Streak
+-- line above them.
+chargeSquares :: Int
+chargeSquares = 40
+
+chargePitch, chargeSquare, chargeLevelGap, chargeStreakGap :: Double
+chargePitch = 0.5625
+chargeSquare = 0.4375
+chargeLevelGap = 0.25
+chargeStreakGap = 0.3
 
 -- | The Word's text height argument: one unit, 16 field game pixels, the
 -- bitmap font's height.

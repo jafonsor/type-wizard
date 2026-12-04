@@ -167,6 +167,11 @@ hangarKeys = ["hangarLifeRanks", "hangarGraceRanks", "hangarSlowerRanks", "hanga
 boltKeys :: [Text]
 boltKeys = ["boltEnemies", "savedBolts"]
 
+-- | The Charge's settings, read at every Tick and every correct letter
+-- ("ChargeTests"): nothing is made from them.
+chargeKeys :: [Text]
+chargeKeys = ["chargeLevelSize", "chargeDrain1", "chargeDrain2", "chargeDrain3", "chargeDrain4", "chargeHold", "chargeSlide"]
+
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.
 otherKeys :: [Text]
@@ -652,6 +657,6 @@ coverageRows :: Test
 coverageRows = TestLabel "coverage" $ TestList
   [ "every setting is in the list of one of the rules above" ~:
       sort (nub (map fst (movementChanges <> paintChanges <> cameraChanges <> cursorChanges <> killChanges)
-                   <> spawnKeys <> outpostKeys <> hangarKeys <> boltKeys <> otherKeys))
+                   <> spawnKeys <> outpostKeys <> hangarKeys <> boltKeys <> chargeKeys <> otherKeys))
         @?= sort (map (.fieldKey) fields)
   ]

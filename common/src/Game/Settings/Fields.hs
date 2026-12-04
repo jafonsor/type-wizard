@@ -21,7 +21,7 @@ import Data.Text qualified as T
 import Game.Settings.Record (Settings (..), stageCount, stageKey)
 
 -- | The reset groups, in page order.
-data Group = Rules | Spawning | Stages | MiniBosses | Upgrades | Prices | Camera | Animation | Timing | Colours | Testing
+data Group = Rules | Spawning | Stages | MiniBosses | Upgrades | Charge | Prices | Camera | Animation | Timing | Colours | Testing
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 groups :: [Group]
@@ -34,6 +34,7 @@ groupLabel = \case
   Stages -> "Stages"
   MiniBosses -> "Mini-bosses and Bosses"
   Upgrades -> "Upgrades"
+  Charge -> "Charge"
   Prices -> "Prices"
   Camera -> "Camera"
   Animation -> "Animation"
@@ -179,6 +180,27 @@ fieldTable defaults =
   , whole "hangarPointsRanks" "More Points ranks in the Hangar"
       "The most permanent ranks of More Points the Hangar sells; owned ranks above it are cut, with no refund."
       Upgrades (.hangarPointsRanks) (\v s -> s {hangarPointsRanks = v}) (const 0) (const 3)
+  , real "chargeLevelSize" "Charge Level size (x pace)"
+      "How many letters one of the Charge's four Levels holds, as a multiple of the Stage's pace in words a minute."
+      Charge (.chargeLevelSize) (\v s -> s {chargeLevelSize = v}) (const 0.01) (const 10)
+  , real "chargeDrain1" "Charge drain, Level 1 (x pace / 12)"
+      "How fast the lowest quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
+      Charge (.chargeDrain1) (\v s -> s {chargeDrain1 = v}) (const 0) (const 100)
+  , real "chargeDrain2" "Charge drain, Level 2 (x pace / 12)"
+      "How fast the second quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
+      Charge (.chargeDrain2) (\v s -> s {chargeDrain2 = v}) (const 0) (const 100)
+  , real "chargeDrain3" "Charge drain, Level 3 (x pace / 12)"
+      "How fast the third quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
+      Charge (.chargeDrain3) (\v s -> s {chargeDrain3 = v}) (const 0) (const 100)
+  , real "chargeDrain4" "Charge drain, Level 4 (x pace / 12)"
+      "How fast the top quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
+      Charge (.chargeDrain4) (\v s -> s {chargeDrain4 = v}) (const 0) (const 100)
+  , real "chargeHold" "Sticky Fill hold (s)"
+      "How many seconds the Sticky Fill stays put once the Charge has fallen below it, before it slides down."
+      Charge (.chargeHold) (\v s -> s {chargeHold = v}) (const 0) (const 60)
+  , real "chargeSlide" "Sticky Fill slide (Levels/s)"
+      "How fast the Sticky Fill closes on the Charge once its hold is over, in Levels a second beyond the drain; it eases in."
+      Charge (.chargeSlide) (\v s -> s {chargeSlide = v}) (const 0) (const 100)
   , whole "upgradeRankPrice" "Upgrade rank price (Points)"
       "What the first rank of an Upgrade costs at the Trader Outpost, in the Round's Points."
       Prices (.upgradeRankPrice) (\v s -> s {upgradeRankPrice = v}) (const 0) (const 1000000)

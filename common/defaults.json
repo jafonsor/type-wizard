@@ -159,6 +159,14 @@
   "hangarSlowerRanks": 3,
   "hangarPointsRanks": 3,
 
+  "chargeLevelSize": 0.3,
+  "chargeDrain1": 0.4,
+  "chargeDrain2": 0.65,
+  "chargeDrain3": 0.9,
+  "chargeDrain4": 1.15,
+  "chargeHold": 1,
+  "chargeSlide": 0.6,
+
   "upgradeRankPrice": 20,
   "upgradeRankStep": 10,
   "restorePrice": 20,

@@ -8,7 +8,9 @@
 -- colour, and under it one segment per Wave, lit from the Wave reached
 -- ('waveReached'), and under them a diamond mark for each Mini-boss of the Stage
 -- at its place along the Waves, lit once it has spawned. The strip ends, right of the
--- last segment, in a hexagon that lights when the Boss has spawned. Bottom-centre "Streak N", and above it, in red, the capitals line ("CAPS LOCK IS ON" or "HOLD SHIFT FOR CAPITALS", 'capsLineAt'; the Charge, when it comes, goes under it). The Lives and the Streak Meter are
+-- last segment, in a hexagon that lights when the Boss has spawned. Bottom-centre the Charge ('chargeNodes': 40 squares, ten to a Level, in
+-- the Level's colour, the Sticky Fill faded, "Charge" to its left), above it "Streak N", and above that, in red, the capitals line
+-- ("CAPS LOCK IS ON" or "HOLD SHIFT FOR CAPITALS", 'capsLineAt'). The Lives and the Streak Meter are
 -- drawn with the field ("Game.Scene.World").
 --
 -- The Menu control is drawn just right of the Stage's line ('menuGap' from its
@@ -22,6 +24,7 @@ module Game.Scene.Hud
 
 import Renderer
 
+import Game.Charge (Charge (..), chargeLevel, levelCount)
 import Game.Layout
 import Game.Scene.Hull (hexNut, hexagonMark)
 import Game.Scene.Menu (breakNodes, menuControlNodes)
@@ -42,12 +45,13 @@ hudNodes cfg frame st =
   <> [ Square (Transform (V2 (miniX i) (top - h - sg - 0.1 - markSize * 0.75)) (pi / 4) (V2 markSize markSize)) (if i < st.minisSpawned then stageCol else trackColour)
      | i <- [0 .. minis - 1] ]
   <> [ hexagonMark (V2 hexX (top - h - sg / 2 - 0.1)) hexSize (if st.bossSpawned then stageCol else trackColour) ]
-  <> [ line AnchorCentre 0 (negate halfH + m + h / 2) h ("Streak " <> show st.streak) ]
+  <> chargeNodes cfg frame st.charge
+  <> [ line AnchorCentre 0 streakY h ("Streak " <> show st.streak) ]
   <> [ hexNut (V2 (left + nutW / 2) boltY) nutW boltColour
      , line AnchorLeft (left + nutW + 0.4) boltY h (show (boltsCounter frame.time st)) ]
   <> menuControlNodes cfg
   <> (if st.stageStatus == InBreak && st.phase == Running then breakNodes cfg frame st else [])
-  <> [ Text (Transform (V2 0 (negate halfH + m + h / 2 + realToFrac capitalsLineGap)) 0 (V2 1 1)) AnchorCentre h [ (ch, red) | ch <- msg ]
+  <> [ Text (Transform (V2 0 (streakY + realToFrac capitalsLineGap)) 0 (V2 1 1)) AnchorCentre h [ (ch, red) | ch <- msg ]
      | Just msg <- [capsLineAt st frame.time] ]
   where
     halfH = realToFrac hudViewHeight / 2
@@ -58,6 +62,8 @@ hudNodes cfg frame st =
     top = halfH - m
     left = negate halfW + m
     red = Colour 1 0.2 0.2 1
+    -- the Streak line sits just above the Charge's squares
+    streakY = negate halfH + m + realToFrac (chargeSquare + chargeStreakGap) + h / 2
     -- the Bolt count, under the Points Counter: the hex nut and the number
     nutW = realToFrac nutSize :: Float
     boltY = top - h - pointsH - 0.35 - h / 2
@@ -84,6 +90,50 @@ hudNodes cfg frame st =
     line anchor x y ht str = Text (Transform (V2 x y) 0 (V2 1 1)) anchor ht [ (ch, hexColour cfg.letterDefaultColour) | ch <- str ]
     withColour (Text tr a ht cs) col = Text tr a ht [ (ch, col) | (ch, _) <- cs ]
     withColour n _ = n
+
+-- | The Charge at the bottom centre of the HUD: 'chargeSquares' squares, ten to
+-- each of the four Levels (a gap 'chargeLevelGap' between Levels), the fill in
+-- the colour of the Charge Level and the Sticky Fill, where it is above the
+-- fill, in the same colour faded; the rest dark. "Charge" is to its left. A
+-- narrow window shrinks the squares (the label keeps its size) so that both fit.
+chargeNodes :: Settings -> Frame -> Charge -> [Node]
+chargeNodes cfg frame c =
+  [ Text (Transform (V2 (negate barW / 2 - labelGap - labelW / 2) y) 0 (V2 1 1)) AnchorCentre h [ (ch, hexColour cfg.letterDefaultColour) | ch <- "Charge" ] ]
+  <> [ Square (at (V2 (x i) y) side side) (shade i) | i <- [0 .. chargeSquares - 1] ]
+  where
+    halfH = realToFrac hudViewHeight / 2
+    halfW = halfH * frame.viewport.aspect
+    m = realToFrac hudMargin
+    h = realToFrac hudTextHeight
+    labelW = 6 * realToFrac (glyphAdvance * hudTextHeight) :: Float
+    labelGap = 0.5 :: Float
+    pitch0 = realToFrac chargePitch :: Float
+    lvGap = realToFrac chargeLevelGap :: Float
+    perLevel = chargeSquares `div` levelCount
+    fullW = fromIntegral chargeSquares * pitch0 + fromIntegral (levelCount - 1) * lvGap
+    room = 2 * (halfW - m - labelW - labelGap)
+    k = max 0.2 (min 1 (room / fullW))
+    pitch = pitch0 * k
+    side = realToFrac chargeSquare * k
+    barW = fullW * k
+    y = negate halfH + m + realToFrac chargeSquare / 2
+    x i = negate barW / 2 + side / 2 + fromIntegral i * pitch + fromIntegral (i `div` perLevel) * lvGap * k
+    colour = chargeColour (chargeLevel c)
+    -- a square is lit when the middle of it is under the fill, in Levels
+    centre i = (fromIntegral i + 0.5) / fromIntegral perLevel :: Double
+    shade i
+      | centre i < c.chFill = colour
+      | centre i < c.chSticky = fade colour
+      | otherwise = trackColour
+    fade (Colour r g b _) = Colour r g b 0.35
+
+-- | The colour of a Charge Level, 1 to 4.
+chargeColour :: Int -> Colour
+chargeColour n = hexColour $ case n of
+  1 -> "#4aa3ff"
+  2 -> "#6fd68a"
+  3 -> "#f2b45a"
+  _ -> "#ff5c9d"
 
 -- | The Points Counter at time @t@ (the frame time), the number on the HUD's
 -- "Points" line: 'roundPoints' less the Points spent at the Trader Outpost and

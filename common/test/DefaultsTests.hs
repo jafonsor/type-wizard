@@ -253,6 +253,8 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("gracePerRank", (0, 60)), ("outpostGraceRanks", (0, 99)), ("slowerPerRank", (0, 100)), ("outpostSlowerRanks", (0, 99))
               , ("pointsPerRank", (0, 1000)), ("outpostPointsRanks", (0, 99))
               , ("hangarLifeRanks", (0, 3)), ("hangarGraceRanks", (0, 3)), ("hangarSlowerRanks", (0, 3)), ("hangarPointsRanks", (0, 3))
+              , ("chargeLevelSize", (0.01, 10)), ("chargeDrain1", (0, 100)), ("chargeDrain2", (0, 100)), ("chargeDrain3", (0, 100)), ("chargeDrain4", (0, 100))
+              , ("chargeHold", (0, 60)), ("chargeSlide", (0, 100))
               , ("upgradeRankPrice", (0, 1000000))
               , ("upgradeRankStep", (0, 1000000)), ("restorePrice", (0, 1000000)), ("restoreStep", (0, 1000000))
               , ("hangarPrice1", (0, 1000000)), ("hangarPrice2", (0, 1000000)), ("hangarPrice3", (0, 1000000)) ]
