@@ -43,7 +43,9 @@ import Data.Maybe (fromMaybe)
 import Game.Charge (chargeAdd, chargeLevel, chargeRules)
 import Data.List (minimumBy)
 import Data.Ord (comparing)
-import Game.Enemy (Enemy (..), Mini (..), Slide (..))
+import Game.Comet (Burst (..), cometReachAt, shockwavePushAt)
+import Game.Enemy (Comet (..), Enemy (..), Mini (..), Slide (..), Vec2 (..))
+import Data.Map.Strict qualified as Map
 import Game.KillAnim (newKillAnim)
 import Game.Meter (LabelView (..), MeterView (..), meterAfterKill, meterAfterTypo, meterShownAt)
 import Game.Outpost (pointsFactor)
@@ -55,9 +57,10 @@ import Game.State.Core
 
 -- | The Kill: the Enemy goes, the Kill count goes up and its Word is paid for
 -- ('payWord'); then a Power Enemy that still has its Power gives it
--- ('givePower'), so a double Points it fires never doubles its own Kill.
+-- ('givePower'), so a double Points it fires never doubles its own Kill, and a
+-- Comet that no Typo has spoiled fires its effect ('fireComet').
 onKill :: Enemy -> GameState -> GameState
-onKill e st = givePower e.enemyPower (payWord True e st)
+onKill e st = fireComet e $ givePower e.enemyPower (payWord True e st)
   { enemies = filter ((/= e.enemyId) . (.enemyId)) st.enemies
   , kills = st.kills + 1
   }
@@ -78,12 +81,37 @@ givePower (Just Freeze) st = st { enemies = map freeze st.enemies }
 givePower (Just PushBack) st = st { enemies = map push st.enemies }
   where
     push e
-      | inReach st e = e
-          { enemyPush = Just (Slide st.roundTime d (d + max 0 st.liveSettings.pushDistance))
-          , enemyMini = fmap (\m -> m { mbSlide = Nothing }) e.enemyMini
-          }
+      | inReach st e = pushAway st (max 0 st.liveSettings.pushDistance) e
       | otherwise = e
-      where d = distanceToPlayer st e
+
+-- | Sets an Enemy sliding this many units further from the Player, from where it
+-- is (a Mini-boss's own slide gives way to it): the push of a Push back Power and
+-- of a Shockwave Comet.
+pushAway :: GameState -> Double -> Enemy -> Enemy
+pushAway st units e = e
+  { enemyPush = Just (Slide st.roundTime d (d + units))
+  , enemyMini = fmap (\m -> m { mbSlide = Nothing }) e.enemyMini
+  }
+  where d = distanceToPlayer st e
+
+-- | A Comet's effect, fired at its Kill after its Word is paid (spec section 13):
+-- every Enemy whose centre is within the reach the Charge Level sets, round where
+-- the Comet died (the edge counts), is acted on; a burst there shows the reach. A
+-- Shockwave pushes each away from the Player (not from the blast) by its push and
+-- a push for each rank bought this Round. A Comet that a Typo spoiled does nothing.
+fireComet :: Enemy -> GameState -> GameState
+fireComet e st = case e.enemyComet of
+  Just (Comet kind False) -> burst kind (act kind)
+  _ -> st
+  where
+    cfg = st.liveSettings
+    radius = cometReachAt cfg (chargeLevel st.charge)
+    near x = let dx = x.enemyPos.vx - e.enemyPos.vx; dy = x.enemyPos.vy - e.enemyPos.vy in sqrt (dx * dx + dy * dy) <= radius
+    ranks = Map.findWithDefault 0 Save.Shockwave st.cometsBought
+    act = \case
+      Save.Shockwave -> st { enemies = [ if near x then pushAway st (shockwavePushAt cfg ranks) x else x | x <- st.enemies ] }
+      _ -> st
+    burst kind s = s { bursts = s.bursts <> [Burst (fromMaybe 0 st.lastTime) e.enemyPos radius kind] }
 
 -- | Is the Enemy's centre within the reach of the Charge Level now, round the
 -- Player? (The edge counts.) Whoever is there at the moment of the Kill is
@@ -151,7 +179,7 @@ payWord removed e st = st
 -- keeps the best run so far.
 onTypo :: Int -> Int -> GameState -> GameState
 onTypo i k st = (clearStreak st)
-  { enemies = [ if e.enemyId == i then e { enemyPower = Nothing } else e | e <- st.enemies ]
+  { enemies = [ if e.enemyId == i then e { enemyPower = Nothing, enemyComet = fmap (\c -> c { cometSpoiled = True }) e.enemyComet } else e | e <- st.enemies ]
   , focus = Locked i k
   , typos = st.typos + 1
   }

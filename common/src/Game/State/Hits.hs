@@ -10,7 +10,8 @@
 -- sum, so it never counts a pause). When Grace ends and an Enemy still touches, the next
 -- Hit comes at once and its Grace starts at the scheduled end of the last one
 -- (not at the Tick that noticed it), so a parked Enemy costs a Life every Grace
--- Period without drift. A Hit never touches the Streak and an Enemy is not
+-- Period without drift. A Comet that touches the Player is removed, in the Grace
+-- Period as well (it costs the Life only outside it). A Hit never touches the Streak and an ordinary Enemy is not
 -- removed by touching. At 0 Lives the Round ends
 -- ('Game.State.Round.endRound').
 --
@@ -34,7 +35,7 @@ module Game.State.Hits
   , liveHit
   ) where
 
-import Game.Enemy (Enemy (..), Mini (..), Slide (..), Vec2 (..), edgeDistance, enemyHitDistance, isFrozen, isSliding)
+import Game.Enemy (Enemy (..), Mini (..), Slide (..), Vec2 (..), edgeDistance, enemyHitDistance, isComet, isFrozen, isSliding)
 import Game.Layout (blinkDimAlpha, blinkPeriod, hitFlashAlpha, hitFlashTime)
 import Game.Outpost (graceExtra)
 import Game.Save (Upgrade (..))
@@ -62,11 +63,24 @@ graceRemaining st = case st.graceStart of
 -- | The Hit rule, once per Tick after movement: an ended Grace is cleared,
 -- then, with no Grace running, any touching Enemy is one Hit.
 resolveHit :: GameState -> GameState
-resolveHit st = case st.graceStart of
+resolveHit st = sweepComets (case st.graceStart of
   Just t0
     | graceActive st -> st
     | otherwise -> hitIfTouching (t0 + st.graceLength) st { graceStart = Nothing }
-  Nothing -> hitIfTouching st.roundTime st
+  Nothing -> hitIfTouching st.roundTime st)
+  where
+    -- A Comet that touches the Player is removed with no effect or reward (spec
+    -- section 4): it costs a Life like any touching Enemy, unless the Grace Period
+    -- runs, and goes either way. It drops the Focus if it had it.
+    gone = [ e.enemyId | e <- st.enemies, isComet e, touching st e ]
+    sweepComets s
+      | null gone = s
+      | otherwise = s
+          { enemies = filter ((`notElem` gone) . (.enemyId)) s.enemies
+          , focus = case focusInfo s.focus of
+              Just (i, _) | i `elem` gone -> NoFocus
+              _ -> s.focus
+          }
 
 -- | One Life lost (however many Enemies touch) and a Grace Period starting at
 -- the given Round time; the last Life ends the Round.

@@ -25,13 +25,14 @@ module Game.State.Menus
   ) where
 
 import Data.Char (isAsciiLower, isAsciiUpper)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 
 import Game.Hangar qualified as Hangar
 import Game.Heading (turnToward)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), canBuy, price)
-import Game.Save (Save (..), ownedRank)
+import Game.Save (CometKind (..), Save (..), ownedRank)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Round (leaveToStart)
@@ -82,6 +83,8 @@ stockOf st = Stock
   , stPointsRanks = st.pointsRanks
   , stBombs = st.bombs
   , stBombsBought = st.bombsBought
+  , stUnlocked = st.savedProgress.unlockedComets
+  , stComets = st.cometsBought
   }
 
 -- | The words of a menu that can be typed or clicked now: in the Break, an
@@ -98,6 +101,7 @@ menuItems kind st = case kind of
       Buy item -> canBuy st.liveSettings (stockOf st) item
       HangarBuy u -> Hangar.canBuy st.liveSettings sv u
       HangarSwitch u -> ownedRank u sv > 0
+      HangarUnlock k -> Hangar.canUnlock st.liveSettings sv k
       _ -> True
 
 -- | Buys an item the Round can afford: the price leaves the Points, and a hull
@@ -112,6 +116,7 @@ buyItem item st
       Loot -> spent { pointsRanks = st.pointsRanks + 1 }
       Repair -> spent { lives = min st.maxLives (st.lives + 1), restores = st.restores + 1 }
       Bomb -> spent { bombs = st.bombs + 1, bombsBought = st.bombsBought + 1 }
+      ShockwaveItem -> spent { cometsBought = Map.insertWith (\_ n -> n + 1) Shockwave 0 st.cometsBought }
   where
     cfg = st.liveSettings
     stock = stockOf st
@@ -130,7 +135,7 @@ hangarChanged edit st = st { savedProgress = edit st.savedProgress, hangarSeq = 
 -- changed it: the Hangar's ranks, switches and the Bolts they cost are the
 -- state's.
 hangarSaveEdit :: GameState -> Save -> Save
-hangarSaveEdit st sv = sv { hangar = st.savedProgress.hangar, bolts = st.savedProgress.bolts }
+hangarSaveEdit st sv = sv { hangar = st.savedProgress.hangar, bolts = st.savedProgress.bolts, unlockedComets = st.savedProgress.unlockedComets }
 
 -- | Cuts the saved ranks above the maximum in force, with no refund, and tells
 -- the page when it did. Run after every input, so lowering a maximum cuts at
@@ -160,6 +165,7 @@ finish st = \case
   HangarBack -> closeHangar st
   HangarBuy u -> hangarChanged (Hangar.buyRank st.liveSettings u) st
   HangarSwitch u -> hangarChanged (Hangar.switchUpgrade u) st
+  HangarUnlock k -> hangarChanged (Hangar.unlockComet st.liveSettings k) st
   a -> st { menuTyping = Nothing, menuRequest = Just a, menuSeq = st.menuSeq + 1 }
 
 -- | A press at these fractions of the window (from its left and its top) on

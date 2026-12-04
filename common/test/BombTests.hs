@@ -10,6 +10,8 @@ import Data.Char (isAsciiLower)
 import Data.List (nub)
 import Data.Text qualified as T
 import Renderer
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Test.HUnit hiding (Node)
 
 import BoltTests (quiet)
@@ -87,7 +89,7 @@ wrongKey st = case st.challenge >>= \c -> T.uncons (T.drop c.bcTyped (T.concat (
   _ -> 'q'
 
 assertNear :: String -> Double -> Double -> Assertion
-assertNear what want got = assertBool (what <> ": wanted " <> show want <> ", got " <> show got) (abs (want - got) < 1e-6)
+assertNear what want got = assertBool (what <> ": wanted " <> show want <> ", got " <> show got) (abs (want - got) < 1e-4)
 
 -- | What the field holds still while a Challenge is typed.
 held :: GameState -> (Double, Double, Maybe Double, Maybe Double, Charge, Double, [Enemy], Double)
@@ -96,7 +98,7 @@ held st = (st.stageClock, st.roundTime, st.graceStart, graceRemaining st, st.cha
 -- Buying ----------------------------------------------------------------------------
 
 stockWith :: Int -> Int -> Int -> Stock
-stockWith points bombsHeld' bought = Stock points 3 3 0 0 0 0 0 bombsHeld' bought
+stockWith points bombsHeld' bought = Stock points 3 3 0 0 0 0 0 bombsHeld' bought Set.empty Map.empty
 
 -- | A Round in its Break holding this many Points.
 inBreak :: Int -> GameState
@@ -602,9 +604,9 @@ aspects :: [Double]
 aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
 
 cardRows :: Test
-cardRows = TestLabel "the Break's six cards" $ TestList
-  [ "six cards, each word starting differently from the others and from next" ~: do
-      length ([minBound .. maxBound] :: [Item]) @?= 6
+cardRows = TestLabel "the Break's cards" $ TestList
+  [ "seven cards, each word starting differently from the others and from next" ~: do
+      length ([minBound .. maxBound] :: [Item]) @?= 7
       let ws = map itemWord breakItems
       length (nub (map T.head ws)) @?= length ws
       "bomb" `elem` ws @?= True

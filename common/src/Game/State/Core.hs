@@ -44,6 +44,7 @@ import Data.Word (Word64)
 import System.Random.SplitMix (SMGen, mkSMGen, unseedSMGen)
 
 import Game.Bomb (Blast, Challenge)
+import Game.Comet (Burst)
 import Game.Charge (Charge, emptyCharge)
 import Game.Camera (CameraAnim, cameraCentreAt, restingCamera)
 import Game.Cursor (CursorAnim)
@@ -55,7 +56,7 @@ import Game.Menu (MenuAction, MenuKind, MenuTyping)
 import Game.Meter (MeterAnim)
 import Game.Power (Power)
 import Game.Reach (Reach, emptyReach)
-import Game.Save (Save, Upgrade (..), emptySave)
+import Game.Save (CometKind, Save, Upgrade (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.Words (Bag, Words, drawWord, fullBag)
 
@@ -143,6 +144,18 @@ data GameState = GameState
   , powerBag :: [Power]
     -- ^ the kinds left of the shuffled set the next Power Enemy is drawn from
     -- (it runs on across Stages and starts again, full, when it is empty)
+  , cometPlan :: [(Double, CometKind)]
+    -- ^ the Comets still to come in the Stage, soonest first: the moment in its
+    -- Wave time each is due at and its kind; made when a Stage after the first
+    -- starts, from the kinds bought ("Game.State.Stage.planComets")
+  , cometBag :: [CometKind]
+    -- ^ the bought kinds left of the shuffled set the next Comet is drawn from
+    -- (it runs on across Stages)
+  , cometsBought :: Map CometKind Int
+    -- ^ the Comet kinds bought at the Trader Outpost this Round, each with the
+    -- ranks bought of it (0 once the kind is bought); a kind not in it is not bought
+  , bursts :: [Burst]
+    -- ^ the bursts of the Comet effects fired in the last moments, which the scene draws as rings
   , doubleLeft :: Double
     -- ^ seconds of double Points left (0 when none runs): every award is doubled
     -- while it is above 0; it runs down in the Ticks of a Stage in play and ends at the Break
@@ -294,6 +307,10 @@ initialState = GameState
   , charge = emptyCharge
   , powerPlan = []
   , powerBag = []
+  , cometPlan = []
+  , cometBag = []
+  , cometsBought = Map.empty
+  , bursts = []
   , doubleLeft = 0
   , reachCircles = emptyReach
   , nextEnemyId = 0

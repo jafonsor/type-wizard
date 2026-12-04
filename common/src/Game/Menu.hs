@@ -28,6 +28,7 @@ module Game.Menu
   , hangarItems
   , hangarBuyItem
   , hangarSwitchItem
+  , hangarUnlockItem
   , hangarBackItem
   , upgradeWord
   , switchWord
@@ -47,13 +48,22 @@ module Game.Menu
   , cardRowY
   , hangarCardRect
   , hangarSwitchRect
+  , hangarCometRect
   , hangarCardW
   , hangarCardH
   , hangarCardY
-  , hangarBoltsY
+  , hangarCometW
+  , hangarCometH
+  , hangarCometY
+  , hangarCometWordDy
+  , hangarUpperAnchor
+  , hangarLowerAnchor
+  , hangarUpperShift
+  , hangarLowerShift
+  , hangarBoltsX
+  , hangarBackX
   , hangarTitleY
   , hangarHintY
-  , hangarBackY
   , startHangarY
   , startBoltsY
   , summaryHangarY
@@ -101,8 +111,12 @@ import Data.Char (toUpper)
 import Data.Text (Text)
 import Data.Text qualified as T
 
+import Data.List (elemIndex)
+import Data.Maybe (fromMaybe)
+
+import Game.Comet (builtComets)
 import Game.Outpost (Item (..), upgradeItem)
-import Game.Save (Upgrade (..))
+import Game.Save (CometKind, Upgrade (..), cometKey)
 import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlWidth, menuGap, stageBlockWidth)
 
 -- | The menus on the canvas: the start page, the Break, the winning screen, the
@@ -115,12 +129,13 @@ data MenuKind = StartMenu | BreakMenu | WinningMenu | SummaryMenu | HangarMenu
 -- Trader Outpost, 'ShowSummary' opens the Round Summary and 'ToStart' leaves
 -- for the start page; the Hangar's are 'OpenHangar', 'HangarBack' (return to
 -- where it was opened from), 'HangarBuy' (the next permanent rank of an
--- Upgrade) and 'HangarSwitch' (an owned Upgrade off or on); the rest are for
+-- Upgrade), 'HangarSwitch' (an owned Upgrade off or on) and 'HangarUnlock' (a
+-- Comet kind); the rest are for
 -- the page (start a Round, play again, open the Settings page, clear the saved
 -- progress).
 data MenuAction
   = Play | PlayAgain | OpenSettings | Next | Buy Item | ShowSummary | ToStart | ResetProgress
-  | OpenHangar | HangarBack | HangarBuy Upgrade | HangarSwitch Upgrade
+  | OpenHangar | HangarBack | HangarBuy Upgrade | HangarSwitch Upgrade | HangarUnlock CometKind
   deriving stock (Eq, Show)
 
 -- | A word of a menu and where it stands, in the menu's own units.
@@ -174,6 +189,7 @@ cardWord = \case
   Loot -> "loot"
   Repair -> "repair"
   Bomb -> "bomb"
+  ShockwaveItem -> "shockwave"
 
 -- | The winning screen's word: @summary@.
 winningItems :: [MenuItem]
@@ -192,6 +208,7 @@ hangarItems :: [MenuItem]
 hangarItems =
   [ hangarSwitchItem u | u <- [minBound .. maxBound] ]
   <> [ hangarBuyItem u | u <- [minBound .. maxBound] ]
+  <> [ hangarUnlockItem k | k <- builtComets ]
   <> [ hangarBackItem ]
 
 -- | The word that buys the next rank of an Upgrade in the Hangar, at the top of its card.
@@ -204,8 +221,15 @@ hangarSwitchItem :: Upgrade -> MenuItem
 hangarSwitchItem u = MenuItem (switchWord u) (HangarSwitch u) (r.rectX - 1.3) r.rectY
   where r = hangarSwitchRect u
 
+-- | The word that unlocks a Comet kind, at the top of its card (the Trader
+-- Outpost's word for it).
+hangarUnlockItem :: CometKind -> MenuItem
+hangarUnlockItem k = MenuItem (cometKey k) (HangarUnlock k) r.rectX (r.rectY + hangarCometWordDy)
+  where r = hangarCometRect k
+
+-- | @back@ stands on the left of the title's row.
 hangarBackItem :: MenuItem
-hangarBackItem = MenuItem "back" HangarBack 0 hangarBackY
+hangarBackItem = MenuItem "back" HangarBack hangarBackX hangarTitleY
 
 -- | The word of an Upgrade (its Trader Outpost card's), and its capitalised
 -- form, which switches it.
@@ -232,7 +256,7 @@ hintLine StartMenu withSettings _
 hintLine BreakMenu _ stage = "Type a card's word to buy, or next for Stage " <> T.pack (show (stage + 1))
 hintLine WinningMenu _ _ = "Type summary to see how the Round went"
 hintLine SummaryMenu _ _ = "Type again for a new Round, hangar or start"
-hintLine HangarMenu _ _ = "Type a card's word to buy, its capitalised word to switch it, or back"
+hintLine HangarMenu _ _ = "Type a card's word to buy or unlock, its capital form to switch, or back"
 
 -- | A letter typed in a menu, given its words and the typing so far: the new
 -- typing and the action when the word is complete. With nothing typed, a
@@ -276,23 +300,56 @@ cardGap = 0.2
 cardRowY = 5.7
 cardWordDy = 3.0
 
--- | The Hangar's cards, in one row above the ship in the order of 'Upgrade' (the
--- Comets' cards of a later ticket go elsewhere): size, the height of the row's
--- centre, how far above a card's centre its word stands, and the rows under
--- the ship (Bolts, the title, the hint line and @back@).
-hangarCardW, hangarCardH, hangarCardY, hangarWordDy, hangarBoltsY, hangarTitleY, hangarHintY, hangarBackY :: Double
+-- | The Hangar's cards: four of the Upgrades in one row above the ship, in the
+-- order of 'Upgrade', and one of each Comet kind built in one row under it (the
+-- row is centred, 'hangarCometRect'). The Upgrades' cards: size, the height of
+-- the row's centre and how far above a card's centre its word stands.
+hangarCardW, hangarCardH, hangarCardY, hangarWordDy :: Double
 hangarCardW = 9
 hangarCardH = 10
-hangarCardY = 6.2
+hangarCardY = 6.5
 hangarWordDy = 3.7
-hangarBoltsY = -3.2
-hangarTitleY = -5.6
-hangarHintY = -8.2
-hangarBackY = -10.2
+
+-- | The Comet cards (under the ship): size, the height of the row's centre and
+-- how far above a card's centre its word stands.
+hangarCometW, hangarCometH, hangarCometY, hangarCometWordDy :: Double
+hangarCometW = 9
+hangarCometH = 6.8
+hangarCometY = -5.5
+hangarCometWordDy = 2.3
+
+-- | The title's row under the Comet cards, which holds @back@ on its left and
+-- the Bolts on its right, and the hint line under it.
+hangarBackX, hangarBoltsX, hangarTitleY, hangarHintY :: Double
+hangarBackX = -12
+hangarBoltsX = 12
+hangarTitleY = -10.4
+hangarHintY = -12.2
+
+-- | The Hangar draws its Upgrade cards and what is under the ship in two groups,
+-- each scaled by 'menuScale' about its own anchor (as the Break does, see
+-- 'cardsAnchor'), so that a window too narrow for the menu shrinks them without
+-- moving them into the ship, which the HUD draws unscaled: the bottom edge of the
+-- Upgrade cards stays 'hangarUpperAnchor' above the ship's middle and the top of
+-- the Comet cards 'hangarLowerAnchor' under it (HUD units).
+hangarUpperAnchor, hangarLowerAnchor :: Double
+hangarUpperAnchor = hangarCardY - hangarCardH / 2
+hangarLowerAnchor = hangarCometY + hangarCometH / 2
+
+-- | How far the two groups are moved from the middle at a scale (0 at full size).
+hangarUpperShift, hangarLowerShift :: Double -> Double
+hangarUpperShift s = hangarUpperAnchor * (1 - s)
+hangarLowerShift s = hangarLowerAnchor * (1 - s)
 
 -- | The place of an Upgrade's card in the Hangar.
 hangarCardRect :: Upgrade -> Rect
 hangarCardRect u = Rect ((fromIntegral (fromEnum u) - 1.5) * (hangarCardW + cardGap)) hangarCardY hangarCardW hangarCardH
+
+-- | The place of a Comet kind's card in the Hangar: the cards of the kinds built
+-- stand in a row centred under the ship.
+hangarCometRect :: CometKind -> Rect
+hangarCometRect k = Rect ((fromIntegral i - (fromIntegral (length builtComets) - 1) / 2) * (hangarCometW + cardGap)) hangarCometY hangarCometW hangarCometH
+  where i = fromMaybe 0 (elemIndex k builtComets)
 
 -- | The place of an Upgrade's switch, at the foot of its card: where a click
 -- switches it.
@@ -346,6 +403,7 @@ itemRect :: MenuItem -> Rect
 itemRect i | Buy it <- i.itemAction = cardRect it
 itemRect i | HangarBuy u <- i.itemAction = hangarCardRect u
 itemRect i | HangarSwitch u <- i.itemAction = hangarSwitchRect u
+itemRect i | HangarUnlock k <- i.itemAction = hangarCometRect k
 itemRect i = Rect i.itemX i.itemY (fromIntegral (T.length i.itemWord) * glyphAdvance * itemTextHeight + 1) (itemTextHeight + 0.6)
 
 -- | The item under a point of the menu's units, if any.
@@ -358,7 +416,8 @@ clickedItem items p = case [ i | i <- items, inRect (itemRect i) p ] of
 -- wide, in units, before the menu is drawn at full size.
 menuWidth :: MenuKind -> Double
 menuWidth StartMenu = 18
-menuWidth BreakMenu = 6 * cardWidth + 5 * cardGap
+menuWidth BreakMenu = cards * cardWidth + (cards - 1) * cardGap
+  where cards = fromIntegral (fromEnum (maxBound :: Item)) + 1
 menuWidth WinningMenu = 20
 menuWidth SummaryMenu = 22
 menuWidth HangarMenu = 38
@@ -380,6 +439,8 @@ toMenuUnits kind aspect (fx, fy) =
     shift = case kind of
       BreakMenu | hy >= 0 -> cardsShift s
       BreakMenu -> belowShift s
+      HangarMenu | hy >= 0 -> hangarUpperShift s
+      HangarMenu -> hangarLowerShift s
       _ -> 0
 
 -- | A press at these fractions of the window as a place in the HUD's units

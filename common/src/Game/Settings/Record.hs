@@ -37,6 +37,7 @@ data Settings = Settings
   , extraLettersMax :: Int -- ^ and the most
   , boltEnemies :: Int -- ^ the Bolt Enemies in each Stage, each in place of an ordinary spawn
   , powerEnemies :: Int -- ^ the Power Enemies in each Stage, each in place of an ordinary spawn that is not a Bolt Enemy
+  , cometsPerStage :: Int -- ^ the Comets in each Stage from the next one on (once a kind is bought), each in place of an ordinary spawn that is no Bolt or Power Enemy
     -- Stages: the 18 rows of the Stage table, one list per column, Stage 1 first
   , stagePaces :: [Double] -- ^ words per minute, averaged over the Stage
   , stageLengths :: [Double] -- ^ seconds: three Waves and two breathers
@@ -73,6 +74,10 @@ data Settings = Settings
   , hangarPrice3 :: Int -- ^ the Bolts of the third
   , bombPrice :: Int -- ^ the Points of the first Bomb of a Round
   , bombStep :: Int -- ^ what each Bomb already bought this Round adds to its price
+  , cometKindPrice :: Int -- ^ the Points of a Comet kind, once a Round
+  , cometRankPrice :: Int -- ^ the Points of the first rank of a Comet kind
+  , cometRankStep :: Int -- ^ what each rank of that kind already bought adds to its price
+  , cometUnlockPrice :: Int -- ^ the Bolts that unlock a Comet kind in the Hangar
     -- Bombs
   , bombsHeld :: Int -- ^ the most Bombs held at once
   , bombWords :: Int -- ^ the Words of a Bomb Challenge
@@ -101,6 +106,17 @@ data Settings = Settings
   , reach4 :: Double -- ^ at Level 4
   , freezeSeconds :: Double -- ^ seconds an Enemy within reach is frozen for
   , pushDistance :: Double -- ^ units an Enemy within reach is pushed away from the Player
+    -- Comets
+  , cometSpeed :: Double -- ^ a Comet's speed, as a multiple of its Stage's Enemy speed
+  , cometSymbolsMin :: Int -- ^ the fewest symbols of a Comet's Word
+  , cometSymbolsMax :: Int -- ^ the most symbols of a Comet's Word
+  , cometReach1 :: Double -- ^ units from where a Comet dies that its effect reaches, at Charge Level 1
+  , cometReach2 :: Double -- ^ at Level 2
+  , cometReach3 :: Double -- ^ at Level 3
+  , cometReach4 :: Double -- ^ at Level 4
+  , shockwavePush :: Double -- ^ units a Shockwave Comet pushes each Enemy in reach away from the Player, with no ranks
+  , shockwaveStep :: Double -- ^ the units each rank of Shockwave adds
+  , cometRanks :: Int -- ^ the most ranks of a Comet kind a Round buys at the Trader Outpost
     -- Camera
   , worldHeight :: Double
   , cameraTimeConstant :: Double

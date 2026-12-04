@@ -17,6 +17,7 @@ import Data.Text.Encoding (decodeUtf8)
 
 import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed)
 import Game.Charge (Charge (..), chargeLevel)
+import Game.Comet (Burst (..))
 import Game.Menu (MenuTyping (..))
 import Game.Reach (Reach (..))
 import Game.Save (Owned (..), Save (..), upgradeKey)
@@ -68,6 +69,9 @@ stateSummary st = object
   , "boltsAtStart" .= st.boltsAtStart
   , "boltPlan" .= st.boltPlan
   , "powerPlan" .= [ object ["at" .= t, "power" .= show p] | (t, p) <- st.powerPlan ]
+  , "cometPlan" .= [ object ["at" .= t, "kind" .= show k] | (t, k) <- st.cometPlan ]
+  , "cometsBought" .= [ object ["kind" .= show k, "ranks" .= n] | (k, n) <- Map.toList st.cometsBought ]
+  , "bursts" .= [ object ["start" .= b.buStart, "x" .= b.buCentre.vx, "y" .= b.buCentre.vy, "radius" .= b.buRadius, "kind" .= show b.buKind] | b <- st.bursts ]
   , "bombs" .= st.bombs
   , "bombsBought" .= st.bombsBought
   , "bombTime" .= st.bombTime
@@ -121,7 +125,7 @@ stateSummary st = object
   , "enemies" .=
       [ object
           [ "id" .= e.enemyId, "word" .= e.enemyWord, "stage" .= e.enemyStage
-          , "bolt" .= e.enemyBolt, "power" .= fmap show e.enemyPower, "frozen" .= e.enemyFrozen, "pushed" .= isSliding e, "x" .= e.enemyPos.vx, "y" .= e.enemyPos.vy, "distance" .= distanceToPlayer st e
+          , "bolt" .= e.enemyBolt, "power" .= fmap show e.enemyPower, "comet" .= fmap (show . cometKind) e.enemyComet, "spoiled" .= fmap cometSpoiled e.enemyComet, "frozen" .= e.enemyFrozen, "pushed" .= isSliding e, "x" .= e.enemyPos.vx, "y" .= e.enemyPos.vy, "distance" .= distanceToPlayer st e
           , "mini" .= fmap (\m -> object
               [ "words" .= shownWords e, "hidden" .= hiddenWords e, "done" .= m.mbDone, "total" .= m.mbTotal
               , "boss" .= m.mbBoss, "speed" .= m.mbSpeed, "sliding" .= maybe False (const True) m.mbSlide ]) e.enemyMini ]

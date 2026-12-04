@@ -2,7 +2,8 @@
 //
 // `TypeWizardKeys.attach(canvas, callback)` listens to `keydown` on `window`
 // for as long as `canvas` is attached to the document, and calls
-// `callback("a".."z")`, `callback("A".."Z")` or `callback("Tab")` once per
+// `callback("a".."z")`, `callback("A".."Z")`, `callback` of one of the thirteen
+// Comet symbols (``! % ( ) + , - . / : = ? _``) or `callback("Tab")` once per
 // Keystroke, and `callback("CapsOn")` or `callback("CapsOff")` when the Caps
 // Lock state (`getModifierState("CapsLock")` at a keydown) differs from the
 // one last reported (the first keydown reports it). It is the only
@@ -17,11 +18,12 @@
 //     still a Tab. Tab with ctrl/meta/alt is left to the browser (tab switch).
 //   - `/` and `'` (no ctrl/meta/alt): `preventDefault`, because Firefox opens
 //     its quick-find bar on them and the bar would then take the letters
-//     that follow. Still reported as "Other". With a modifier they are left
+//     that follow. `/` is a Comet symbol and is reported as such; `'` is "Other". With a modifier they are left
 //     to the browser. (Chrome has no such shortcut; checked there only for
 //     the event being cancelled.)
-//   - a to z (`event.key`, either case): reported as typed, a capital as a
-//     capital (the game matches the case). Not reported with ctrl, meta or alt
+//   - a to z (`event.key`, either case) and the thirteen Comet symbols: reported
+//     as typed, a capital as a capital (the game matches the case; the symbols
+//     are what the key gives, so a layout types them with or without Shift). Not reported with ctrl, meta or alt
 //     held (shortcuts such as Ctrl+C are not Keystrokes and keep working);
 //     Shift is fine (Caps Lock and Shift give capitals). Shift alone, a dead
 //     key ("Dead") and every other key are reported as "Other", which the game
@@ -113,7 +115,7 @@
       }
       if (e.key === "/" || e.key === "'") e.preventDefault();
       if (e.repeat) return;
-      if (typeof e.key === "string" && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
+      if (typeof e.key === "string" && e.key.length === 1 && /^[a-zA-Z!%()+,\-.\/:=?_]$/.test(e.key)) {
         stats.sent++;
         callback(e.key);
         return;

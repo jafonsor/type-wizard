@@ -19,16 +19,20 @@ module Game.Scene.Menu
   , goldColour
   ) where
 
+import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Renderer
 
-import Game.Layout (hudTextHeight, hudViewHeight)
+import Game.Comet (builtComets, shockwavePushAt)
+import Game.Layout (glyphAdvance, hudTextHeight, hudViewHeight)
 import Game.Menu
-import Game.Outpost (Item (..), Stock (..), ranksOf, rankLimit, price, verdict, WhyNot (..))
-import Game.Scene.Hull (bombIcon)
+import Game.Outpost (Item (..), Stock (..), cometOf, itemOfComet, ranksOf, rankLimit, price, verdict, WhyNot (..))
+import Game.Scene.Hull (bombIcon, powerIcon)
+import Game.Power (Power (PushBack))
 import Game.Hangar qualified as Hangar
 import Game.Outpost (upgradeItem)
-import Game.Save (Save (..), Upgrade (..), ownedRank, upgradeOn)
+import Data.Map.Strict qualified as Map
+import Game.Save (CometKind (..), Save (..), Upgrade (..), ownedRank, upgradeOn)
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State (GameState (..), RoundResult (..), capsLineAt, stockOf)
@@ -97,7 +101,7 @@ breakNodes cfg frame st =
 cardNodes :: Settings -> GameState -> Item -> [Node]
 cardNodes cfg st item =
   framed r (if buyable then plain else dim)
-  <> [ Text (Transform (V2 (f word.itemX) (f word.itemY)) 0 (V2 1 1)) AnchorCentre (f itemTextHeight) wordColours ]
+  <> [ Text (Transform (V2 (f word.itemX) (f word.itemY)) 0 (V2 1 1)) AnchorCentre (f (fitWordHeight itemTextHeight word.itemWord)) wordColours ]
   <> icon
   <> [ line (-0.5) (if buyable then plain else dim) name
      , line (-1.55) (if buyable then plain else dim) effect
@@ -131,16 +135,20 @@ cardNodes cfg st item =
       Just FullyRanked -> "All ranks bought"
       Just NoEmptyLife -> "No empty Life"
       Just HoldingMax -> "Holding the most"
-    (name, effect) = cardTexts cfgNow item
+      Just NotUnlocked -> "Unlock in Hangar"
+    (name, effect) = cardTexts cfgNow (ranksOf stock item) item
     ranks = case (item, rankLimit cfgNow item) of
       (Bomb, _) -> "Held " ++ show stock.stBombs ++ " of " ++ show cfgNow.bombsHeld
+      (_, Just limit) | Just k <- cometOf item -> if Map.member k stock.stComets then "Rank " ++ show (ranksOf stock item) ++ " of " ++ show limit else "Not bought"
       (_, Just limit) -> "Bought " ++ show (ranksOf stock item) ++ " of " ++ show limit
       _ -> "Bought " ++ show (ranksOf stock item)
     icon = cardIcon cfg item cx (cy + 0.7) buyable
 
--- | A card's name and its effect (the Trader Outpost's and the Hangar's).
-cardTexts :: Settings -> Item -> (String, String)
-cardTexts cfgNow = \case
+-- | A card's name and its effect, given the ranks of its kind bought (the Trader
+-- Outpost's and the Hangar's).
+cardTexts :: Settings -> Int -> Item -> (String, String)
+cardTexts cfgNow ranksNow = \case
+  ShockwaveItem -> ("Shockwave Comet", "Pushes " ++ shown (shockwavePushAt cfgNow ranksNow) ++ " units")
   Hull -> ("Maximum Life", "+" ++ show cfgNow.lifePerRank ++ " Life, empty")
   Ward -> ("Grace Period", "+" ++ shown cfgNow.gracePerRank ++ " s of Grace")
   Drag -> ("Slower Enemies", "-" ++ shown cfgNow.slowerPerRank ++ "% Enemy speed")
@@ -164,6 +172,7 @@ cardIcon cfg item cx iconY buyable = case item of
   Drag -> [ Sprite (at (V2 (f (cx - 0.9)) (f iconY)) 0.9 0.9) Dart (directionOf pi) (if buyable then lifeColour else dim)
           , textLine AnchorCentre (cx + 0.9) iconY hudTextHeight (if buyable then plain else dim) "<<" ]
   Bomb -> [ bombIcon True (V2 (f cx) (f iconY)) 0.125 (if buyable then bombColour else dim) ]
+  ShockwaveItem -> [ powerIcon PushBack (V2 (f cx) (f iconY)) 0.125 (if buyable then cometColour Shockwave else dim) ]
   Loot -> [ textLine AnchorCentre (cx - 1.5) iconY hudTextHeight (if buyable then goldColour else dim) "+1"
           , textLine AnchorCentre cx iconY hudTextHeight (if buyable then goldColour else dim) "+1"
           , textLine AnchorCentre (cx + 1.5) iconY hudTextHeight (if buyable then goldColour else dim) "+1" ]
@@ -227,16 +236,50 @@ summaryNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
 -- price in Bolts, or why not, and its switch when owned), the Bolts under the
 -- ship, and @back@ with the line saying what to type.
 hangarNodes :: Settings -> Frame -> GameState -> [Node]
-hangarNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
+hangarNodes cfg frame st =
+  [ Group (Transform (V2 0 (f (hangarUpperShift sd))) 0 (V2 s s)) upper
+  , Group (Transform (V2 0 (f (hangarLowerShift sd))) 0 (V2 s s)) lower ]
   where
-    s = realToFrac (menuScale HangarMenu (realToFrac frame.viewport.aspect))
+    sd = menuScale HangarMenu (realToFrac frame.viewport.aspect)
+    s = realToFrac sd
     plain = hexColour cfg.letterDefaultColour
-    nodes =
-      concatMap (hangarCard cfg st) [minBound .. maxBound]
-      <> [ textLine AnchorCentre 0 hangarBoltsY hudTextHeight goldColour ("Bolts " <> show st.savedProgress.bolts)
+    upper = concatMap (hangarCard cfg st) [minBound .. maxBound]
+    lower =
+      concatMap (hangarCometCard cfg st) builtComets
+      <> [ textLine AnchorCentre hangarBoltsX hangarTitleY hudTextHeight goldColour ("Bolts " <> show st.savedProgress.bolts)
          , textLine AnchorCentre 0 hangarTitleY itemTextHeight plain "Hangar"
          , textLine AnchorCentre 0 hangarHintY hudTextHeight muted (T.unpack (hintLine HangarMenu False 0)) ]
       <> itemNodes cfg st hangarBackItem
+
+-- | One Comet kind's card in the Hangar (spec section 10): its word, icon, name,
+-- effect and the price in Bolts, or "Unlocked", or why it cannot be unlocked yet.
+hangarCometCard :: Settings -> GameState -> CometKind -> [Node]
+hangarCometCard cfg st k =
+  framed r (if buyable || unlocked then plain else dim)
+  <> wordNodes cfg st word.itemWord word.itemX word.itemY itemTextHeight (if buyable then plain else dim)
+  <> cardIcon cfg item cx (cy + 0.4) (buyable || unlocked)
+  <> [ line (-0.75) (if buyable || unlocked then plain else dim) name
+     , line (-1.8) (if buyable || unlocked then plain else dim) effect
+     , line (-2.85) (if unlocked then dim else if buyable then goldColour else red) status ]
+  where
+    cfgNow = st.liveSettings
+    sv = st.savedProgress
+    item = fromMaybe ShockwaveItem (itemOfComet k)
+    r = hangarCometRect k
+    cx = r.rectX
+    cy = r.rectY
+    verdictNow = Hangar.unlockVerdict cfgNow sv k
+    unlocked = verdictNow == Just Hangar.AlreadyUnlocked
+    buyable = verdictNow == Nothing
+    word = hangarUnlockItem k
+    plain = hexColour cfg.letterDefaultColour
+    dim = hexColour "#7d8590"
+    line dy col str = textLine AnchorCentre cx (cy + dy) hudTextHeight col str
+    (name, effect) = cardTexts cfgNow 0 item
+    status = case verdictNow of
+      Nothing -> show cfgNow.cometUnlockPrice ++ " Bolts"
+      Just Hangar.NotEnoughBolts -> "Too few Bolts"
+      Just _ -> "Unlocked"
 
 -- | One Upgrade's card in the Hangar. A card whose next rank cannot be bought is
 -- dimmed and says why where the price stands. An owned Upgrade has its switch
@@ -267,12 +310,12 @@ hangarCard cfg st u =
     plain = hexColour cfg.letterDefaultColour
     dim = hexColour "#7d8590"
     line dy col str = textLine AnchorCentre cx (cy + dy) hudTextHeight col str
-    (name, effect0) = cardTexts cfgNow item
+    (name, effect0) = cardTexts cfgNow 0 item
     effect = if item == Hull then "+" ++ show cfgNow.lifePerRank ++ " Life, filled" else effect0
     priceText = case verdictNow of
       Nothing -> show (Hangar.rankPrice cfgNow owned) ++ " Bolts"
       Just Hangar.NotEnoughBolts -> "Too few Bolts"
-      Just Hangar.FullyRanked -> "All ranks bought"
+      Just _ -> "All ranks bought"
     on = upgradeOn u sv
     sw = hangarSwitchItem u
     swRect = hangarSwitchRect u
@@ -285,11 +328,18 @@ hangarCard cfg st u =
           <> [ Square (at (V2 (f (swRect.rectX + 1.7)) (f swRect.rectY)) 2.2 0.5) colour
              , Square (at (V2 (f (swRect.rectX + (if on then 2.5 else 0.9))) (f swRect.rectY)) 0.9 0.9) (if on then lifeColour else dim) ]
 
+-- | The height a card's word is drawn at: the one given, or less for a word too long
+-- for a 9 unit card, so that it is 8 units wide at most.
+fitWordHeight :: Double -> T.Text -> Double
+fitWordHeight h w = min h (8 / (glyphAdvance * fromIntegral (max 1 (T.length w))))
+
 -- | A word centred at a place, at this height, its letters coloured by the
--- typing (the typed ones and a locked one), the rest in the colour given.
+-- typing (the typed ones and a locked one), the rest in the colour given, fitted
+-- to a card ('fitWordHeight').
 wordNodes :: Settings -> GameState -> T.Text -> Double -> Double -> Double -> Colour -> [Node]
-wordNodes cfg st w x y h base = [ Text (Transform (V2 (f x) (f y)) 0 (V2 1 1)) AnchorCentre (f h) coloured ]
+wordNodes cfg st w x y h0 base = [ Text (Transform (V2 (f x) (f y)) 0 (V2 1 1)) AnchorCentre (f h) coloured ]
   where
+    h = fitWordHeight h0 w
     coloured = [ (c, colourOf k) | (k, c) <- zip [0 :: Int ..] (T.unpack w) ]
     typed = case st.menuTyping of
       Just t | t.mtWord == w -> Just t

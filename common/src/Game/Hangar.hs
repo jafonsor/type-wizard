@@ -12,6 +12,9 @@
 -- ranks that count ('activeRank') are those of an owned Upgrade whose switch is
 -- on, up to the maximum in force; they apply from the next Round and add to the
 -- ranks the Trader Outpost sells ("Game.Outpost"), whose prices ignore them.
+--
+-- /Comets./ A Comet kind is unlocked once for @cometUnlockPrice@ Bolts (40) and
+-- the Trader Outpost then sells it for the Round ('unlockComet').
 module Game.Hangar
   ( WhyNot (..)
   , maxRank
@@ -23,16 +26,21 @@ module Game.Hangar
   , activeRank
   , activeRanks
   , cutRanks
+  , unlockVerdict
+  , canUnlock
+  , unlockComet
   ) where
 
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 
-import Game.Save (Owned (..), Save (..), Upgrade (..), ownedRank, upgradeOn)
+import Data.Set qualified as Set
+
+import Game.Save (CometKind, Owned (..), Save (..), Upgrade (..), ownedRank, upgradeOn)
 import Game.Settings (Settings (..))
 
 -- | Why a rank cannot be bought.
-data WhyNot = NotEnoughBolts | FullyRanked
+data WhyNot = NotEnoughBolts | FullyRanked | AlreadyUnlocked
   deriving stock (Eq, Show)
 
 -- | The most Hangar ranks of an Upgrade (a setting).
@@ -87,6 +95,23 @@ activeRank cfg sv u
 -- | Every Upgrade whose Hangar ranks count, with them.
 activeRanks :: Settings -> Save -> Map Upgrade Int
 activeRanks cfg sv = Map.fromList [ (u, n) | u <- [minBound .. maxBound], let n = activeRank cfg sv u, n > 0 ]
+
+-- | 'Nothing' when the Comet kind can be unlocked now, else why not (spec section
+-- 10: @cometUnlockPrice@ Bolts, once, no refund).
+unlockVerdict :: Settings -> Save -> CometKind -> Maybe WhyNot
+unlockVerdict cfg sv k
+  | k `Set.member` sv.unlockedComets = Just AlreadyUnlocked
+  | sv.bolts < cfg.cometUnlockPrice = Just NotEnoughBolts
+  | otherwise = Nothing
+
+canUnlock :: Settings -> Save -> CometKind -> Bool
+canUnlock cfg sv k = unlockVerdict cfg sv k == Nothing
+
+-- | Unlocks the Comet kind if it can be: the price leaves the Bolts.
+unlockComet :: Settings -> CometKind -> Save -> Save
+unlockComet cfg k sv
+  | not (canUnlock cfg sv k) = sv
+  | otherwise = sv { bolts = sv.bolts - cfg.cometUnlockPrice, unlockedComets = Set.insert k sv.unlockedComets }
 
 -- | Ranks above the maximum in force are cut to it, with no refund; an Upgrade
 -- left with no rank is not owned, and its switch goes with it.

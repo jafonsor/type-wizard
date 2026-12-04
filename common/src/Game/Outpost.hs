@@ -3,14 +3,18 @@
 -- worth. The state ("Game.State.Menus") keeps what was bought; the menu
 -- ("Game.Menu", "Game.Scene.Menu") shows the answers.
 --
--- Six items so far. Four are ranks of an Upgrade, bought up to the Trader
+-- Seven items so far. Four are ranks of an Upgrade, bought up to the Trader
 -- Outpost's ranks for it at the Upgrade rank price plus a step for each rank of
 -- that Upgrade bought this Round: @hull@ (Maximum Life, its Lives arrive
 -- empty), @ward@ (a longer Grace Period), @drag@ (slower Enemies) and @loot@
 -- (more Points). @repair@ fills one empty Life, only while one is empty, at the
 -- restore price plus a step for each restore bought this Round. @bomb@ is one
 -- Bomb ("Game.Bomb"), at the Bomb price plus a step for each Bomb bought this
--- Round, only while fewer than @bombsHeld@ are held. Points spent leave the
+-- Round, only while fewer than @bombsHeld@ are held. @shockwave@ is a Comet kind
+-- (spec section 13): it needs the kind unlocked in the Hangar, costs @cometKindPrice@
+-- Points once a Round and then sells up to @cometRanks@ ranks at @cometRankPrice@
+-- plus @cometRankStep@ for each rank of that kind already bought; what a Comet
+-- does is "Game.Comet" and "Game.State.Score". Points spent leave the
 -- Round's Points; the ranks last the Round, and an unused Bomb ends with it.
 --
 -- /Worth./ Each rank of a kind adds its setting's value, and ranks add up:
@@ -30,13 +34,20 @@ module Game.Outpost
   , pointsFactor
   , upgradeItem
   , itemUpgrade
+  , cometOf
+  , itemOfComet
   ) where
 
-import Game.Save (Upgrade (..))
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Set (Set)
+import Data.Set qualified as Set
+
+import Game.Save (CometKind (..), Upgrade (..))
 import Game.Settings (Settings (..))
 
 -- | The items on sale.
-data Item = Hull | Ward | Drag | Loot | Repair | Bomb
+data Item = Hull | Ward | Drag | Loot | Repair | Bomb | ShockwaveItem
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | What the Round holds, as the Trader Outpost reads it.
@@ -51,11 +62,13 @@ data Stock = Stock
   , stPointsRanks :: Int -- ^ ranks of More Points bought this Round
   , stBombs :: Int -- ^ Bombs held now
   , stBombsBought :: Int -- ^ Bombs bought this Round
+  , stUnlocked :: Set CometKind -- ^ the Comet kinds unlocked in the Hangar
+  , stComets :: Map CometKind Int -- ^ the Comet kinds bought this Round, each with the ranks bought of it
   }
   deriving stock (Eq, Show)
 
 -- | Why an item cannot be bought.
-data WhyNot = NotEnoughPoints | FullyRanked | NoEmptyLife | HoldingMax
+data WhyNot = NotEnoughPoints | FullyRanked | NoEmptyLife | HoldingMax | NotUnlocked
   deriving stock (Eq, Show)
 
 -- | What the next one of an item costs now.
@@ -63,9 +76,13 @@ price :: Settings -> Stock -> Item -> Int
 price cfg st = \case
   Repair -> cfg.restorePrice + cfg.restoreStep * st.stRestores
   Bomb -> cfg.bombPrice + cfg.bombStep * st.stBombsBought
+  ShockwaveItem
+    | Map.member Shockwave st.stComets -> cfg.cometRankPrice + cfg.cometRankStep * ranksOf st ShockwaveItem
+    | otherwise -> cfg.cometKindPrice
   item -> cfg.upgradeRankPrice + cfg.upgradeRankStep * ranksOf st item
 
--- | How many of an item were bought this Round.
+-- | How many of an item were bought this Round (a Comet kind: its ranks, 0 when
+-- only the kind is bought or not even that).
 ranksOf :: Stock -> Item -> Int
 ranksOf st = \case
   Hull -> st.stLifeRanks
@@ -74,6 +91,7 @@ ranksOf st = \case
   Loot -> st.stPointsRanks
   Repair -> st.stRestores
   Bomb -> st.stBombsBought
+  ShockwaveItem -> Map.findWithDefault 0 Shockwave st.stComets
 
 -- | The most of an item a Round buys, if it has a limit (a restore is limited
 -- only by the empty Lives).
@@ -85,16 +103,23 @@ rankLimit cfg = \case
   Loot -> Just cfg.outpostPointsRanks
   Repair -> Nothing
   Bomb -> Nothing
+  ShockwaveItem -> Just cfg.cometRanks
 
 -- | 'Nothing' when the item can be bought now, else why not (the limit before
 -- the money, as the card says the thing that cannot change first).
 verdict :: Settings -> Stock -> Item -> Maybe WhyNot
 verdict cfg st item
-  | Just limit <- rankLimit cfg item, ranksOf st item >= limit = Just FullyRanked
+  | Just k <- cometOf item, k `Set.notMember` st.stUnlocked = Just NotUnlocked
+  | Just limit <- rankLimit cfg item, started st item, ranksOf st item >= limit = Just FullyRanked
   | item == Repair, st.stLives >= st.stMaxLives = Just NoEmptyLife
   | item == Bomb, st.stBombs >= cfg.bombsHeld = Just HoldingMax
   | st.stPoints < price cfg st item = Just NotEnoughPoints
   | otherwise = Nothing
+
+-- | Do the ranks of the item count yet? Always, but for a Comet kind not bought
+-- (its first purchase is the kind, which no limit on ranks stops).
+started :: Stock -> Item -> Bool
+started st item = maybe True (`Map.member` st.stComets) (cometOf item)
 
 canBuy :: Settings -> Stock -> Item -> Bool
 canBuy cfg st item = verdict cfg st item == Nothing
@@ -131,5 +156,16 @@ itemUpgrade = \case
   Ward -> Just GracePeriod
   Drag -> Just SlowerEnemies
   Loot -> Just MorePoints
-  Repair -> Nothing
-  Bomb -> Nothing
+  _ -> Nothing
+
+-- | The Comet kind an item sells; the other items are none.
+cometOf :: Item -> Maybe CometKind
+cometOf = \case
+  ShockwaveItem -> Just Shockwave
+  _ -> Nothing
+
+-- | The item of the Trader Outpost that sells a Comet kind, if it is built.
+itemOfComet :: CometKind -> Maybe Item
+itemOfComet = \case
+  Shockwave -> Just ShockwaveItem
+  _ -> Nothing

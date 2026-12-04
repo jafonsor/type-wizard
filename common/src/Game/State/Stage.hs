@@ -45,6 +45,12 @@
 -- Enemies and a Mini-boss to go first. The plan draws from its own split-off
 -- copy of the generator, apart from the Bolt Enemies', and leaves the Round's alone.
 --
+-- /Comets./ 'planComets' does the same for the Stage's Comets (@cometsPerStage@ of
+-- them, from the Stage after the first, once a kind is bought): the first ordinary
+-- paced spawn made after a moment is the Comet ('cometDue'), unless a Bolt Enemy
+-- or a Power Enemy takes that spawn, when the moment waits for the next ordinary
+-- one.
+--
 -- /Mini-bosses./ A Stage's Mini-bosses (a column of the table) are spread evenly
 -- through the Wave time: the i-th of n is due at @i / (n + 1)@ of it
 -- ('miniMoment'), and the first paced spawn made after that moment is the
@@ -81,12 +87,17 @@ module Game.State.Stage
   , boltDue
   , planPowers
   , powerDue
+  , planComets
+  , cometDue
   ) where
 
 import Data.List (sort, sortOn)
+import Data.Map.Strict qualified as Map
 import System.Random.SplitMix (SMGen, nextDouble, splitSMGen)
 
+import Game.Comet (builtComets, drawCometKinds)
 import Game.Power (Power, builtPowers)
+import Game.Save (CometKind)
 import Game.Reach (emptyReach)
 import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stageLettersAt, stageMinisAt, stagePaceAt)
 import Game.State.Core
@@ -219,7 +230,7 @@ miniDue st = st.minisSpawned < stageMinisAt cfg stage
 -- | The next Stage starts (the word @next@ in a Break), with its clock at 0 and its first
 -- Enemy due at once. There is none after Stage 18, which ends in a win.
 advanceStage :: GameState -> GameState
-advanceStage st = planPowers $ planBolts $ planExtras st
+advanceStage st = planComets $ planPowers $ planBolts $ planExtras st
   { currentStage = min stageCount (st.currentStage + 1)
   , stageClock = 0
   , sinceSpawn = 0
@@ -311,12 +322,35 @@ shuffle xs g0 = (map snd (sortOn fst keyed), g')
     (keys, g') = foldr (\_ (acc, g) -> let (u, g1) = nextDouble g in (u : acc, g1)) ([], g0) xs
     keyed = zip keys xs
 
+-- | Plans the Stage's Comets (see /Comets/): from the Stage after the Round's
+-- first, and only once a kind is bought, @cometsPerStage@ moments, soonest first,
+-- each with the next kind of the bought ones in shuffled sets ('cometBag' runs on
+-- across Stages). They stop nine spawn gaps short of the end of the Waves, which
+-- leaves room for the Bolt and Power Enemies to go first. The plan draws from its
+-- own split-off copy of the generator, apart from theirs, and leaves the Round's alone.
+planComets :: GameState -> GameState
+planComets st = st { cometPlan = zip moments kinds, cometBag = bag }
+  where
+    bought = [ k | k <- builtComets, Map.member k st.cometsBought ]
+    n = if null bought then 0 else max 0 (min 1000 st.liveSettings.cometsPerStage)
+    (gMoments, gKinds) = splitSMGen (fst (splitSMGen (fst (splitSMGen (fst (splitSMGen (unRng st.rng)))))))
+    moments = sort (take n (draws (momentLimit st 9) gMoments))
+    (kinds, bag) = drawCometKinds bought n st.cometBag gKinds
+
 -- | Is the paced spawn about to be made a Bolt Enemy: a moment of the plan has
 -- passed in the Stage's Wave time? (Asked only of an ordinary spawn.)
 boltDue :: GameState -> Bool
 boltDue st = case st.boltPlan of
   t : _ -> waveTimeAt st.liveSettings st.currentStage st.stageClock >= t
   [] -> False
+
+-- | The kind of the Comet the paced spawn about to be made is: a moment of the
+-- plan has passed in the Stage's Wave time. (Asked only of an ordinary spawn that
+-- is neither a Bolt Enemy nor a Power Enemy.)
+cometDue :: GameState -> Maybe CometKind
+cometDue st = case st.cometPlan of
+  (t, k) : _ | waveTimeAt st.liveSettings st.currentStage st.stageClock >= t -> Just k
+  _ -> Nothing
 
 -- | The Power the paced spawn about to be made carries: a moment of the plan
 -- has passed in the Stage's Wave time. (Asked only of an ordinary spawn that is

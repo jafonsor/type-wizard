@@ -16,7 +16,9 @@
 -- first ordinary spawn made once a moment of the Stage's @boltPlan@ has passed
 -- ("Game.State.Stage.boltDue"); a Mini-boss, a Boss or an Extra Enemy never is.
 -- A Power Enemy is the same with the Stage's @powerPlan@ ('powerDue'), on an
--- ordinary spawn that is not a Bolt Enemy.
+-- ordinary spawn that is not a Bolt Enemy, and a Comet with the @cometPlan@
+-- ('cometDue'), on one that is neither: its Word is symbols, drawn by the start-letter
+-- rules of "Game.Comet" and not from the bags.
 --
 -- A spawn that falls due when no Word can be drawn (the start letters rule of
 -- "Game.Words", which reads every Enemy's Word, Visible or not, the closest
@@ -42,12 +44,14 @@ import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
 import System.Random.SplitMix (SMGen, nextDouble)
 
-import Game.Enemy (Enemy (..), Mini (..), Vec2 (..))
+import Game.Comet (drawCometWord)
+import Game.Enemy (Comet (..), Enemy (..), Mini (..), Vec2 (..), plainEnemy)
 import Game.Layout (bossHullHeight, bossHullWidth, bossWordOffset, enemySize, miniHullHeight, miniHullWidth, miniShownWords, miniWordOffset, wordOffset, wordTextSize)
 import Game.Settings (Settings (..), stageBossWordsAt, stageLettersAt, stagePaceAt, stageSpeedAt)
 import Game.State.Core
-import Game.State.Stage (NextSpawn (..), boltDue, lengthOver, nextSpawn, powerDue, waitAfter, waveTimeAt)
+import Game.State.Stage (NextSpawn (..), boltDue, cometDue, lengthOver, nextSpawn, powerDue, waitAfter, waveTimeAt)
 import Game.Power (Power)
+import Game.Save (CometKind)
 import Game.Words (Words, drawWord, fullBag)
 
 -- | Spawns every Enemy that is due: several in one Tick when the waits are
@@ -149,6 +153,7 @@ place ws st bolt power letters = do
         , enemyPower = power
         , enemyFrozen = 0
         , enemyPush = Nothing
+        , enemyComet = Nothing
         }
   pure st
     { enemies = st.enemies <> [enemy]
@@ -156,6 +161,19 @@ place ws st bolt power letters = do
     , bags = IntMap.insert letters bag' st.bags
     , rng = Rng g2
     }
+
+-- | A Comet of this kind in place of the paced spawn: a Word of symbols and an
+-- angle, drawn from the generator; 'Nothing' when no symbol can start a Word.
+placeComet :: GameState -> CometKind -> Maybe GameState
+placeComet st kind = do
+  let cfg = st.liveSettings
+  (word, g1) <- drawCometWord cfg (carriedWords st) (unRng st.rng)
+  let (u, g2) = nextDouble g1
+      angle = 2 * pi * u
+      r = spawnDistance cfg st.viewAspect angle (T.length word)
+      enemy = (plainEnemy st.nextEnemyId (Vec2 (st.playerPos.vx + r * cos angle) (st.playerPos.vy + r * sin angle)) word st.currentStage)
+        { enemyComet = Just (Comet kind False) }
+  pure st { enemies = st.enemies <> [enemy], nextEnemyId = st.nextEnemyId + 1, rng = Rng g2 }
 
 -- | A paced spawn of this kind: 'place' with the Stage's letters, or a
 -- Mini-boss or Boss, counted in its Stage, and the wait for the next set.
@@ -169,19 +187,21 @@ spawnOne ws kind st = do
     _ -> do
       let bolt = boltDue st
           power = if bolt then Nothing else powerDue st
-      p <- place ws st bolt power (stageLettersAt cfg stage)
-      pure (spent bolt power p, maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse p.enemies)))
+          comet = if bolt || power /= Nothing then Nothing else cometDue st
+      p <- maybe (place ws st bolt power (stageLettersAt cfg stage)) (placeComet st) comet
+      pure (spent bolt power (comet /= Nothing) p, maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse p.enemies)))
   pure placed
     { spawnCounts = IntMap.insert stage (spawnedIn st stage + 1) st.spawnCounts
     , spawnWait = waitAfter cfg stage (waveTimeAt cfg stage st.stageClock) characters
     }
 
--- | The plans after an ordinary spawn: the moment a Bolt Enemy or a Power Enemy
--- took is dropped.
-spent :: Bool -> Maybe Power -> GameState -> GameState
-spent bolt power st = st
+-- | The plans after an ordinary spawn: the moment a Bolt Enemy, a Power Enemy or
+-- a Comet took is dropped.
+spent :: Bool -> Maybe Power -> Bool -> GameState -> GameState
+spent bolt power comet st = st
   { boltPlan = if bolt then drop 1 st.boltPlan else st.boltPlan
   , powerPlan = maybe st.powerPlan (const (drop 1 st.powerPlan)) power
+  , cometPlan = if comet then drop 1 st.cometPlan else st.cometPlan
   }
 
 -- | Enemies spawned so far in a Stage.
@@ -229,6 +249,7 @@ placeBig ws boss st = do
         , enemyPower = Nothing
         , enemyFrozen = 0
         , enemyPush = Nothing
+        , enemyComet = Nothing
         , enemyMini = Just Mini
             { mbLater = drop 1 drawn, mbToShow = toShow, mbDone = 0, mbTotal = length lengths
             , mbSpeed = speed, mbSlide = Nothing, mbBoss = boss }

@@ -243,7 +243,7 @@ defaultsTests = TestLabel "defaults" $ TestList
         [ (f.fieldKey, fieldBounds n d) | f <- fields, Num n <- [f.fieldSpec] ]
           @?= [ ("startingLives", (1, 1000)), ("gracePeriod", (0, 3600)), ("streakGroupSize", (1, 10000))
               , ("breather", (0, 60)), ("wavePaceStart", (1, 1000)), ("wavePaceEnd", (1, 1000)), ("hitDistance", (0.1, 2)), ("miniHitDistance", (0.1, 10)), ("bossHitDistance", (0.1, 10))
-              , ("extraLettersMin", (3, 14)), ("extraLettersMax", (3, 14)), ("boltEnemies", (0, 100)), ("powerEnemies", (0, 100)) ]
+              , ("extraLettersMin", (3, 14)), ("extraLettersMax", (3, 14)), ("boltEnemies", (0, 100)), ("powerEnemies", (0, 100)), ("cometsPerStage", (0, 100)) ]
             <> concat [ [ (cell n "Pace", (1, 2000)), (cell n "Length", (1, 3600))
                         , (cell n "Letters", (3, 14)), (cell n "Minis", (0, 100)), (cell n "Boss", (1, 50)), (cell n "Speed", (0.01, 100)), (cell n "Extra", (0, 1000)) ]
                       | n <- [1 .. 18 :: Int] ]
@@ -257,11 +257,15 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("chargeHold", (0, 60)), ("chargeSlide", (0, 100))
               , ("doubleSeconds1", (0, 600)), ("doubleSeconds2", (0, 600)), ("doubleSeconds3", (0, 600)), ("doubleSeconds4", (0, 600))
               , ("reach1", (0, 100)), ("reach2", (0, 100)), ("reach3", (0, 100)), ("reach4", (0, 100)), ("freezeSeconds", (0, 600)), ("pushDistance", (0, 1000))
+              , ("cometSpeed", (0, 20)), ("cometSymbolsMin", (1, 20)), ("cometSymbolsMax", (1, 20))
+              , ("cometReach1", (0, 100)), ("cometReach2", (0, 100)), ("cometReach3", (0, 100)), ("cometReach4", (0, 100))
+              , ("shockwavePush", (0, 1000)), ("shockwaveStep", (0, 1000)), ("cometRanks", (0, 9))
               , ("bombsHeld", (0, 9)), ("bombWords", (1, 40)), ("bombLettersMin", (3, 14)), ("bombLettersMax", (3, 14))
               , ("bombRadiusMin", (0, 200)), ("bombRadiusMax", (0, 200)), ("bombSpeedMin", (0, 10000)), ("bombSpeedMax", (0, 10000))
               , ("upgradeRankPrice", (0, 1000000))
               , ("upgradeRankStep", (0, 1000000)), ("restorePrice", (0, 1000000)), ("restoreStep", (0, 1000000))
               , ("bombPrice", (0, 1000000)), ("bombStep", (0, 1000000))
+              , ("cometKindPrice", (0, 1000000)), ("cometRankPrice", (0, 1000000)), ("cometRankStep", (0, 1000000)), ("cometUnlockPrice", (0, 1000000))
               , ("hangarPrice1", (0, 1000000)), ("hangarPrice2", (0, 1000000)), ("hangarPrice3", (0, 1000000)) ]
             <> [ ("worldHeight", (4, 200)), ("cameraTimeConstant", (0, 60)), ("cameraInset", (0, 100))
               , ("playerMargin", (0, 100)), ("cameraFollow", (0, 2))

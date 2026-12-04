@@ -33,13 +33,14 @@ import Renderer
 
 import Game.Layout
 import Game.Bomb (Blast (..), blastRadius, blastShown, blastTime, challengeSpeed)
+import Game.Comet (Burst (..), burstShown, burstTime)
 import Game.Reach (Reach (..))
-import Game.Scene.Hull (frozenHexagon, hexNut, hullNodes, powerIcon, powerRing)
+import Game.Scene.Hull (cometNodes, frozenHexagon, hexNut, hullNodes, powerIcon, powerRing)
 import Game.Scene.Paint
 import Game.Power (Power, reachAt)
 import Game.Settings (Settings (..))
 import Game.State
-  ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), Phase (..), PlusSign (..), StageStatus (..), Vec2 (..)
+  ( CursorAnim (..), Comet (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), Phase (..), PlusSign (..), StageStatus (..), Vec2 (..)
   , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, enemyBodySize, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 -- | The world's nodes at the frame time, back to front, under a Camera with
@@ -54,13 +55,13 @@ worldNodes cfg frame centre worldH st =
     <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
     <> concatMap (killNodes cfg frame.time) st.killAnims
-    <> challengeNodes' <> blastNodes frame.time st
+    <> challengeNodes' <> blastNodes frame.time st <> burstNodes frame.time st
   where
     -- the field under a Bomb Challenge is dimmed, with the range circle on top
     challengeNodes' = case st.challenge of
       Just ch ->
         Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (Colour 0.02 0.025 0.04 0.62)
-          : [ rangeRing st.playerPos (blastRadius cfg st.currentStage (challengeSpeed ch)) 1 1 1 ]
+          : [ rangeRing bombColour st.playerPos (blastRadius cfg st.currentStage (challengeSpeed ch)) 1 1 1 ]
       Nothing -> []
 
 -- | The stars: one 'Group' of 'Square's. The world is cut into cells of
@@ -125,10 +126,9 @@ reachNodes cfg st
 -- and with its area tinted by as much as the second share (0 to 1), its squares
 -- the given times the field pixel pair wide: the Bomb Challenge's range circle
 -- and, drawn growing and thicker, its blast.
-rangeRing :: Vec2 -> Double -> Double -> Double -> Float -> Node
-rangeRing centre radius alpha tint thick = Group (at (v2 centre) 1 1) (area <> ring)
+rangeRing :: Colour -> Vec2 -> Double -> Double -> Double -> Float -> Node
+rangeRing (Colour r g b _) centre radius alpha tint thick = Group (at (v2 centre) 1 1) (area <> ring)
   where
-    Colour r g b _ = bombColour
     side = realToFrac (2 * fieldPixel) * thick :: Float
     rad = realToFrac radius :: Float
     count = max 12 (ceiling (2 * pi * rad / (side * 3.2))) :: Int
@@ -148,8 +148,19 @@ blastNodes t st = case st.blast of
   Just b | blastShown t b ->
     let p = max 0 (min 1 ((t - b.blStart) / blastTime))
         grow = 1 - (1 - min 1 (p * 3)) ^ (2 :: Int)
-    in [ rangeRing st.playerPos (b.blRadius * grow) (1 - p * p) (1 - p) 2 ]
+    in [ rangeRing bombColour st.playerPos (b.blRadius * grow) (1 - p * p) (1 - p) 2 ]
   _ -> []
+
+-- | The bursts of the Comet effects fired lately (spec section 13: the reach is
+-- shown only by a burst after the Kill): a ring in the Comet kind's colour round
+-- where the Comet died, which grows to its reach in the first third of 'burstTime'
+-- and fades as the time runs out.
+burstNodes :: Double -> GameState -> [Node]
+burstNodes t st =
+  [ rangeRing (cometColour b.buKind) b.buCentre (b.buRadius * grow) (1 - p * p) (1 - p) 2
+  | b <- st.bursts, burstShown t b, t >= b.buStart
+  , let p = max 0 (min 1 ((t - b.buStart) / burstTime))
+        grow = 1 - (1 - min 1 (p * 3)) ^ (2 :: Int) ]
 
 -- | The Player: the hull (the Player colour, with the Hit blink's alpha) and the
 -- blue engine over it, both facing the heading at time @t@.
@@ -326,6 +337,8 @@ bodyOf :: Settings -> Double -> Vec2 -> Enemy -> Node
 bodyOf cfg t _ e | Just m <- e.enemyMini =
   Group (Transform (v2 e.enemyPos) 0 (V2 1 1))
     (hullNodes (hullShape e) (stageColour cfg e.enemyStage) m.mbTotal m.mbDone (Just (fromIntegral (m.mbTotal - m.mbDone) / fromIntegral (max 1 m.mbTotal))) (pulseAt t))
+bodyOf cfg _ player e | Just c <- e.enemyComet =
+  cometNodes c.cometKind (v2 e.enemyPos) (realToFrac (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx))) (if c.cometSpoiled then cometSpoiledColour else cometColour c.cometKind) (not c.cometSpoiled) (hexColour cfg.backgroundColour)
 bodyOf cfg t player e = withPower t e.enemyPower (v2 e.enemyPos) $ withNut e.enemyBolt (v2 e.enemyPos) (dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx))))
 
 -- | A dart in a ring of its Power's colour, with the Power's icon above, when it

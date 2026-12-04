@@ -21,7 +21,7 @@ import Data.Text qualified as T
 import Game.Settings.Record (Settings (..), stageCount, stageKey)
 
 -- | The reset groups, in page order.
-data Group = Rules | Spawning | Stages | MiniBosses | Upgrades | Charge | Powers | Bombs | Prices | Camera | Animation | Timing | Colours | Testing
+data Group = Rules | Spawning | Stages | MiniBosses | Upgrades | Charge | Powers | Comets | Bombs | Prices | Camera | Animation | Timing | Colours | Testing
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 groups :: [Group]
@@ -36,6 +36,7 @@ groupLabel = \case
   Upgrades -> "Upgrades"
   Charge -> "Charge"
   Powers -> "Powers"
+  Comets -> "Comets"
   Bombs -> "Bombs"
   Prices -> "Prices"
   Camera -> "Camera"
@@ -131,7 +132,9 @@ fieldTable defaults =
   , whole "powerEnemies" "Power Enemies per Stage"
       "How many Enemies of each Stage carry a Power, each in place of an ordinary spawn that is not a Bolt Enemy."
       Spawning (.powerEnemies) (\v s -> s {powerEnemies = v}) (const 0) (const 100)
-
+  , whole "cometsPerStage" "Comets per Stage"
+      "How many Enemies of each Stage after a Comet kind is bought are Comets, each taking an ordinary spawn not marked otherwise."
+      Spawning (.cometsPerStage) (\v s -> s {cometsPerStage = v}) (const 0) (const 100)
   ] <> stageFields <>
   [ whole "miniBossWords" "Mini-boss Words"
       "How many Words a Mini-boss carries, typed in order; each one typed pays like a Kill."
@@ -236,6 +239,36 @@ fieldTable defaults =
   , real "pushDistance" "Push back distance (units)"
       "How many units a Push back Power Enemy slides each Enemy within its reach away from the Player, over a third of a second."
       Powers (.pushDistance) (\v s -> s {pushDistance = v}) (const 0) (const 1000)
+  , real "cometSpeed" "Comet speed (times the Stage's)"
+      "How fast a Comet flies at the Player, as a multiple of the Stage's Enemy speed; slower-movement ranks apply to it as well."
+      Comets (.cometSpeed) (\v s -> s {cometSpeed = v}) (const 0) (const 20)
+  , whole "cometSymbolsMin" "Comet Word symbols, fewest"
+      "The fewest symbols a Comet's Word can have; each Comet has a random number of symbols from this to the most."
+      Comets (.cometSymbolsMin) (\v s -> s {cometSymbolsMin = v}) (const 1) (const 20)
+  , whole "cometSymbolsMax" "Comet Word symbols, most"
+      "The most symbols a Comet's Word can have; set below the fewest, the two swap places."
+      Comets (.cometSymbolsMax) (\v s -> s {cometSymbolsMax = v}) (const 1) (const 20)
+  , real "cometReach1" "Comet reach, Charge Level 1 (units)"
+      "How far from where a Comet is killed at Charge Level 1 its effect reaches, centre to centre."
+      Comets (.cometReach1) (\v s -> s {cometReach1 = v}) (const 0) (const 100)
+  , real "cometReach2" "Comet reach, Charge Level 2 (units)"
+      "How far from where a Comet is killed at Charge Level 2 its effect reaches."
+      Comets (.cometReach2) (\v s -> s {cometReach2 = v}) (const 0) (const 100)
+  , real "cometReach3" "Comet reach, Charge Level 3 (units)"
+      "How far from where a Comet is killed at Charge Level 3 its effect reaches."
+      Comets (.cometReach3) (\v s -> s {cometReach3 = v}) (const 0) (const 100)
+  , real "cometReach4" "Comet reach, Charge Level 4 (units)"
+      "How far from where a Comet is killed at Charge Level 4 its effect reaches."
+      Comets (.cometReach4) (\v s -> s {cometReach4 = v}) (const 0) (const 100)
+  , real "shockwavePush" "Shockwave push (units)"
+      "How many units a Shockwave Comet slides each Enemy in its reach away from the Player, with no ranks bought."
+      Comets (.shockwavePush) (\v s -> s {shockwavePush = v}) (const 0) (const 1000)
+  , real "shockwaveStep" "Shockwave push per rank (units)"
+      "How many more units each rank of Shockwave bought this Round adds to the push."
+      Comets (.shockwaveStep) (\v s -> s {shockwaveStep = v}) (const 0) (const 1000)
+  , whole "cometRanks" "Comet ranks at the Trader Outpost"
+      "The most ranks of a Comet kind a Round buys at the Trader Outpost, once the kind itself is bought."
+      Comets (.cometRanks) (\v s -> s {cometRanks = v}) (const 0) (const 9)
   , whole "bombsHeld" "Bombs held"
       "The most Bombs you can hold at once; the Trader Outpost sells no more while you hold that many."
       Bombs (.bombsHeld) (\v s -> s {bombsHeld = v}) (const 0) (const 9)
@@ -278,6 +311,18 @@ fieldTable defaults =
   , whole "bombStep" "Bomb price step (Points)"
       "What each Bomb already bought this Round adds to the price of the next one."
       Prices (.bombStep) (\v s -> s {bombStep = v}) (const 0) (const 1000000)
+  , whole "cometKindPrice" "Comet kind price (Points)"
+      "What a Comet kind costs at the Trader Outpost, in the Round's Points, once a Round, after it is unlocked in the Hangar."
+      Prices (.cometKindPrice) (\v s -> s {cometKindPrice = v}) (const 0) (const 1000000)
+  , whole "cometRankPrice" "Comet rank price (Points)"
+      "What the first rank of a Comet kind costs at the Trader Outpost, in the Round's Points."
+      Prices (.cometRankPrice) (\v s -> s {cometRankPrice = v}) (const 0) (const 1000000)
+  , whole "cometRankStep" "Comet rank price step (Points)"
+      "What each rank of that Comet kind already bought this Round adds to the price of the next one."
+      Prices (.cometRankStep) (\v s -> s {cometRankStep = v}) (const 0) (const 1000000)
+  , whole "cometUnlockPrice" "Comet unlock price (Bolts)"
+      "What unlocking a Comet kind costs in the Hangar, in Bolts."
+      Prices (.cometUnlockPrice) (\v s -> s {cometUnlockPrice = v}) (const 0) (const 1000000)
   , whole "hangarPrice1" "Hangar rank 1 price (Bolts)"
       "What the first permanent rank of any Upgrade costs in the Hangar, in Bolts."
       Prices (.hangarPrice1) (\v s -> s {hangarPrice1 = v}) (const 0) (const 1000000)

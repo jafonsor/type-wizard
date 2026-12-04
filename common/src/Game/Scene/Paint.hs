@@ -11,6 +11,8 @@ module Game.Scene.Paint
   , lifeOutlineColour
   , boltColour
   , powerColour
+  , cometColour
+  , cometSpoiledColour
   , iceColour
   , bombColour
   , v2
@@ -23,6 +25,8 @@ import Numeric (readHex)
 import Renderer
 
 import Game.Power (Power (..))
+import Game.Save (CometKind)
+import Game.Save qualified as Save
 import Game.Settings (Settings (..))
 import Game.State (Vec2 (..))
 
@@ -56,6 +60,19 @@ powerColour = \case
   Freeze -> iceColour
   PushBack -> hexColour "#b98cff"
   DoublePoints -> hexColour "#8cf060"
+
+-- | A Comet kind's colour: its head, trail, icon and burst (spec section 15;
+-- fixed, not a setting). Shockwave is violet (the Push back Power's), Freeze ice
+-- blue and Jackpot gold.
+cometColour :: CometKind -> Colour
+cometColour = \case
+  Save.Shockwave -> powerColour PushBack
+  Save.Freeze -> iceColour
+  Save.Jackpot -> boltColour
+
+-- | A Comet after a Typo: grey, with no icon.
+cometSpoiledColour :: Colour
+cometSpoiledColour = hexColour "#7d8590"
 
 -- | A Bomb: orange, the Bomb places of the HUD, the Trader Outpost's card, the
 -- range circle and the blast (fixed, not a setting).

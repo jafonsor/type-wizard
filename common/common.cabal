@@ -188,6 +188,7 @@ library
                       Game.Bomb
                       Game.Build
                       Game.Charge
+                      Game.Comet
                       Game.Debug
                       Game.Layout
                       Game.Menu
@@ -258,6 +259,7 @@ test-suite common-test
                       BossTests
                       BuildTests
                       ChargeTests
+                      CometTests
                       CameraTests
                       CapitalsTests
                       CursorTests

@@ -21,12 +21,15 @@ module Game.Scene.Hull
   , powerIcon
   , bombIcon
   , frozenHexagon
+  , cometNodes
   ) where
 
 import Renderer
 
 import Game.Enemy (HullShape (..))
 import Game.Power (Power (..))
+import Game.Save (CometKind)
+import Game.Save qualified as Save
 import Game.Layout (bossHullHeight, bossHullWidth, fieldPixel, miniHullHeight, miniHullWidth)
 
 -- | The hull's nodes, centred on the origin: its shape, the Stage's colour, the
@@ -229,3 +232,31 @@ hullPlateAt plates x y
     f = (if turn < 0 then turn + 2 * pi else turn) / (2 * pi) * fromIntegral plates
     radius = sqrt (x * x + y * y)
     gap = abs (f - fromIntegral (round f :: Int)) * (2 * pi / fromIntegral plates) * radius < 0.6
+
+-- | A Comet (spec section 15): a round head in its kind's colour (a disc of
+-- rows of squares a field pixel tall) with the kind's icon on it in the colour
+-- given (the field's own, so it reads as cut out), and behind it, away from where
+-- it flies, a trail of squares that shrink and fade. @dir@ is the angle it flies
+-- along, in radians. A spoiled Comet (no icon) is the same in grey. Still: nothing
+-- moves or spins but the Comet itself.
+cometNodes :: CometKind -> V2 -> Float -> Colour -> Bool -> Colour -> Node
+cometNodes kind (V2 cx cy) dir (Colour r g b _) withIcon cut = Group (Transform (V2 0 0) 0 (V2 1 1)) (trail <> disc <> icon)
+  where
+    px = realToFrac fieldPixel :: Float
+    radius = 0.65 :: Float
+    rows = [ fromIntegral j + 0.5 | j <- [negate (ceiling (radius / px)) .. ceiling (radius / px) - 1 :: Int] ] :: [Float]
+    disc =
+      [ Square (Transform (V2 cx (cy + y * px)) 0 (V2 (2 * w) px)) (Colour r g b 1)
+      | y <- rows
+      , let h = abs y * px
+      , h < radius
+      , let w = sqrt (radius * radius - h * h) ]
+    steps = 8 :: Int
+    trail =
+      [ Square (Transform (V2 (cx - cos dir * d) (cy - sin dir * d)) 0 (V2 side side)) (Colour r g b (0.6 * (1 - k)))
+      | i <- [1 .. steps]
+      , let k = fromIntegral i / fromIntegral (steps + 1) :: Float
+            d = 0.5 + fromIntegral i * 0.42
+            side = radius * 1.6 * (1 - k) ]
+    -- the icons Powers and Comets share (spec section 15)
+    icon = [ powerIcon (case kind of { Save.Shockwave -> PushBack; Save.Freeze -> Freeze; Save.Jackpot -> DoublePoints }) (V2 cx cy) (1.5 * px) cut | withIcon ]

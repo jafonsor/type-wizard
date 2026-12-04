@@ -107,7 +107,7 @@ opening = TestLabel "opening and closing" $ TestList
           atSummary st = pressAt SummaryMenu st (0, summaryHangarY)
       menuKind (atStart (startPage emptySave)) @?= Just HangarMenu
       menuKind (atSummary (summaryOf emptySave)) @?= Just HangarMenu
-      menuKind (clickAt (hangarOf emptySave) (0, hangarBackY)) @?= Just StartMenu
+      menuKind (clickAt (hangarOf emptySave) (hangarBackX, hangarTitleY)) @?= Just StartMenu
 
   , "the winning screen has no hangar word; the start page's words still start with different letters" ~: do
       map itemWord winningItems @?= ["summary"]
@@ -224,8 +224,8 @@ switches = TestLabel "switches" $ TestList
 
   , "the switch word starts with a different character from every other word of the Hangar" ~: do
       let firsts = map (T.head . itemWord) hangarItems
-      length firsts @?= 9
-      length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] firsts) @?= 9
+      length firsts @?= 10
+      length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] firsts) @?= 10
 
   , "a switched-off Upgrade is drawn off, an owned one on, an unowned one 'Not owned'" ~: do
       let ss = strings (hangarOf (saveWith 0 [(MaxLife, 1, False), (GracePeriod, 1, True)]))

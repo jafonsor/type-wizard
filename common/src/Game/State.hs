@@ -87,7 +87,9 @@ module Game.State
   , Enemy (..)
   , Mini (..)
   , Slide (..)
+  , Comet (..)
   , plainEnemy
+  , isComet
   , isMini
   , isBoss
   , HullShape (..)
@@ -119,6 +121,7 @@ module Game.State
   , hangarSaveEdit
   , totalRanks
   , leaveToStart
+  , planComets
   , waveTimeAt
   , waveReached
   , inBreather
@@ -182,11 +185,12 @@ import Data.Char (isAsciiLower, isAsciiUpper)
 import Data.Maybe (fromMaybe)
 
 import Game.Bomb (blastShown)
+import Game.Comet (burstShown, isKeystroke)
 import Game.Charge (chargeAdvance, chargeLevel, chargeRules)
 import Game.Reach (reachAdvance)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
-import Game.Enemy (Enemy (..), HullShape (..), Mini (..), Slide (..), Vec2 (..), advance, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, plainEnemy, shownWords, isFrozen, isSliding)
+import Game.Enemy (Comet (..), Enemy (..), HullShape (..), Mini (..), Slide (..), Vec2 (..), advance, isComet, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, plainEnemy, shownWords, isFrozen, isSliding)
 import Game.Heading (HeadingAnim (..), headingAt, turnToward)
 import Game.Layout (breakDelay, capitalsHintTime)
 import Game.KillAnim (Dying (..), KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
@@ -201,7 +205,7 @@ import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdi
 import Game.State.Round (leaveToStart, roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, reachCue, streakBonus, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
-import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planBolts, planExtras, planPowers, stageCleared, waveReached, waveTimeAt)
+import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planBolts, planComets, planExtras, planPowers, stageCleared, waveReached, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 
@@ -282,7 +286,7 @@ stepRules settings ws input st = case input of
   Tab | st.phase == Idle || st.phase == Over -> menuDrop st
   Key c | st.phase == Running, st.stageStatus == InBreak -> menuKey c st
   Tab | st.phase == Running, st.stageStatus == InBreak -> menuDrop st
-  Key c | st.phase == Running, st.stageStatus == Fighting, isAsciiLower c || isAsciiUpper c -> keystroke ws c st
+  Key c | st.phase == Running, st.stageStatus == Fighting, isKeystroke c -> keystroke ws c st
   Tab | st.phase == Running, st.stageStatus == Fighting -> st { focus = NoFocus }
   Blur | st.phase == Running -> st { paused = True, windowFocused = False }
   Focus -> st { windowFocused = True }
@@ -351,6 +355,7 @@ expire now st = st
   , blast = case st.blast of
       Just b | blastShown now b -> Just b
       _ -> Nothing
+  , bursts = filter (burstShown now) st.bursts
   }
 
 -- | The red line to show at a time, if any: "CAPS LOCK IS ON" while Caps Lock

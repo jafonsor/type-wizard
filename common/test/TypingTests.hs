@@ -211,7 +211,7 @@ phaseRows = TestLabel "phase" $ TestList
       press (Key '1') catDog @?= catDog
       press (Key ' ') catDog @?= catDog
       let focused = keys "c" catDog
-      press (Key '-') focused @?= focused
+      press (Key '5') focused @?= focused
 
   , "Start resets Focus and the counters" ~: do
       let st = step tinyCfg testWords (Start 2 emptySave) (keys "cx" catDog)

@@ -7,6 +7,7 @@ import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Renderer
+import Data.Set qualified as Set
 import Test.HUnit hiding (Node)
 
 import Game.Layout (hudViewHeight)
@@ -127,7 +128,7 @@ cards = TestLabel "cards" $ TestList
       assertBool "in the order of the items, left to right" (and (zipWith (\a b -> a.rectX < b.rectX) rects (drop 1 rects)))
       assertBool "no two cards touch" (and (zipWith (\a b -> a.rectX + half a < b.rectX - half b) rects (drop 1 rects)))
       assertBool "all in the menu's width" (all (\r -> abs r.rectX + half r <= menuWidth BreakMenu / 2) rects)
-      assertBool "the row is centred over the ship" (sum (map (.rectX) rects) == 0)
+      assertBool "the row is centred over the ship" (abs (sum (map (.rectX) rects)) < 1e-9)
       assertBool "no card over the ship" (all (\r -> r.rectY - r.rectH / 2 > 1.3) rects)
       assertBool "no card above the window" (all (\r -> r.rectY + r.rectH / 2 < hudViewHeight / 2) rects)
       let ts = texts (overlay (breakWith 40 2))
@@ -212,7 +213,7 @@ hullRules = TestLabel "hull" $ TestList
       (b.maxLives, b.lives) @?= (4, 3)
 
   , "costs 20 Points plus 10 per rank bought" ~: do
-      let prices = [ price cfg (Stock 0 3 3 n 0 0 0 0 0 0) Hull | n <- [0 .. 2] ]
+      let prices = [ price cfg (Stock 0 3 3 n 0 0 0 0 0 0 Set.empty Map.empty) Hull | n <- [0 .. 2] ]
       prices @?= ([20, 30, 40] :: [Int])
       let spent = [ (typeWord "hull" st).pointsSpent - st.pointsSpent | n <- [0 .. 2], let st = (breakWith 500 3) { lifeRanks = n } ]
       spent @?= ([20, 30, 40] :: [Int])
@@ -220,19 +221,19 @@ hullRules = TestLabel "hull" $ TestList
   , "stops at the Trader Outpost maximum, however rich" ~: do
       let st = iterate (typeWord "hull") (breakWith 10000 3) !! 6
       (st.lifeRanks, st.maxLives, st.pointsSpent) @?= (3, 6, 20 + 30 + 40)
-      verdict cfg (Stock 10000 3 6 3 0 0 0 0 0 0) Hull @?= Just FullyRanked
+      verdict cfg (Stock 10000 3 6 3 0 0 0 0 0 0 Set.empty Map.empty) Hull @?= Just FullyRanked
 
   , "needs the whole price" ~: do
-      verdict cfg (Stock 19 3 3 0 0 0 0 0 0 0) Hull @?= Just NotEnoughPoints
-      verdict cfg (Stock 20 3 3 0 0 0 0 0 0 0) Hull @?= Nothing
+      verdict cfg (Stock 19 3 3 0 0 0 0 0 0 0 Set.empty Map.empty) Hull @?= Just NotEnoughPoints
+      verdict cfg (Stock 20 3 3 0 0 0 0 0 0 0 Set.empty Map.empty) Hull @?= Nothing
       let exact = typeWord "hull" (breakWith 20 3)
       (exact.pointsSpent, exact.maxLives) @?= (20, 4)
       let short = breakWith 19 3
       sameState "typeWord 'hull' short" (typeWord "hull" short) short
 
   , "is on offer when the Lives are full or not" ~: do
-      verdict cfg (Stock 100 1 3 0 0 0 0 0 0 0) Hull @?= Nothing
-      verdict cfg (Stock 100 3 3 0 0 0 0 0 0 0) Hull @?= Nothing
+      verdict cfg (Stock 100 1 3 0 0 0 0 0 0 0 Set.empty Map.empty) Hull @?= Nothing
+      verdict cfg (Stock 100 3 3 0 0 0 0 0 0 0 Set.empty Map.empty) Hull @?= Nothing
   ]
 
 -- repair ---------------------------------------------------------------------------
@@ -244,14 +245,14 @@ repairRules = TestLabel "repair" $ TestList
       (b.lives, b.maxLives, b.restores) @?= (2, 3, 1)
 
   , "is offered only while one is empty" ~: do
-      verdict cfg (Stock 100 3 3 0 0 0 0 0 0 0) Repair @?= Just NoEmptyLife
-      verdict cfg (Stock 100 2 3 0 0 0 0 0 0 0) Repair @?= Nothing
+      verdict cfg (Stock 100 3 3 0 0 0 0 0 0 0 Set.empty Map.empty) Repair @?= Just NoEmptyLife
+      verdict cfg (Stock 100 2 3 0 0 0 0 0 0 0 Set.empty Map.empty) Repair @?= Nothing
       let two = typeWord "repair" (typeWord "repair" (breakWith 1000 1))
       (two.lives, two.restores) @?= (3, 2)
       typeWord "repair" two @?= two
 
   , "costs 20 Points plus 10 per restore bought" ~: do
-      [ price cfg (Stock 0 0 3 0 n 0 0 0 0 0) Repair | n <- [0 .. 3] ] @?= ([20, 30, 40, 50] :: [Int])
+      [ price cfg (Stock 0 0 3 0 n 0 0 0 0 0 Set.empty Map.empty) Repair | n <- [0 .. 3] ] @?= ([20, 30, 40, 50] :: [Int])
       let two = typeWord "repair" (typeWord "repair" (breakWith 1000 0))
       two.pointsSpent @?= 20 + 30
 

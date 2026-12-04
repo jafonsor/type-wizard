@@ -10,7 +10,9 @@ module Game.Enemy
   , Enemy (..)
   , Mini (..)
   , Slide (..)
+  , Comet (..)
   , plainEnemy
+  , isComet
   , isMini
   , isBoss
   , HullShape (..)
@@ -30,6 +32,7 @@ import Data.Text (Text)
 
 import Game.Layout (bossHullHeight, bossHullWidth, bossWordOffset, enemySize, miniHullHeight, miniHullWidth, miniWordOffset, pushTime, wordOffset)
 import Game.Power (Power)
+import Game.Save (CometKind)
 import Game.Settings (Settings (..), stageSpeedAt)
 
 data Vec2 = Vec2 { vx :: Double, vy :: Double }
@@ -47,6 +50,15 @@ data Enemy = Enemy
   , enemyPower :: Maybe Power -- ^ a Power Enemy (spec section 12) that still has its Power: only an ordinary paced Enemy, never a Bolt Enemy; a Typo clears it
   , enemyFrozen :: Double -- ^ seconds it is still frozen for (spec section 12): it neither moves nor Hits while above 0
   , enemyPush :: Maybe Slide -- ^ the slide a Push back Power set going, from where it is, away from the Player
+  , enemyComet :: Maybe Comet -- ^ a Comet (spec section 13): an ordinary Enemy whose Word is symbols and that flies faster; never a Power or Bolt Enemy
+  }
+  deriving stock (Eq, Show)
+
+-- | What a Comet is beyond an Enemy: its kind, and whether a Typo has spoiled it
+-- (spec section 13: a spoiled Comet has no effect and no icon, and is drawn grey).
+data Comet = Comet
+  { cometKind :: CometKind
+  , cometSpoiled :: Bool
   }
   deriving stock (Eq, Show)
 
@@ -73,7 +85,11 @@ data Slide = Slide
 
 -- | An ordinary Enemy (not a Bolt Enemy).
 plainEnemy :: Int -> Vec2 -> Text -> Int -> Enemy
-plainEnemy i p w stage = Enemy i p w stage Nothing False Nothing 0 Nothing
+plainEnemy i p w stage = Enemy i p w stage Nothing False Nothing 0 Nothing Nothing
+
+-- | A Comet (a flying Enemy whose Word is symbols).
+isComet :: Enemy -> Bool
+isComet = maybe False (const True) . (.enemyComet)
 
 -- | A Mini-boss or a Boss: an Enemy with a list of Words.
 isMini :: Enemy -> Bool
@@ -136,7 +152,8 @@ isFrozen e = e.enemyFrozen > 0
 -- at its Hit distance (an Enemy at or inside it stays put). A Mini-boss in a
 -- slide does that instead, for 'pushTime' from where the slide began, the
 -- @now@ being the Round time at the end of the step; so does an Enemy that a
--- Push back Power set sliding ('enemyPush'), whatever its kind. A frozen Enemy
+-- Push back Power or a Comet set sliding ('enemyPush'), whatever its kind. A Comet
+-- approaches at 'cometSpeed' times the Stage's speed. A frozen Enemy
 -- ('enemyFrozen') does not approach (a slide still goes on), and its time runs
 -- down by @dt@.
 advance :: Settings -> Int -> Double -> Double -> Double -> Vec2 -> Enemy -> Enemy
@@ -144,6 +161,7 @@ advance cfg stage slow now dt player e = thaw $ case (e.enemyPush, e.enemyMini) 
   (Just sl, _) -> slide sl (\x -> x { enemyPush = Nothing })
   (_, Just m) | Just sl <- m.mbSlide -> slide sl (\x -> x { enemyMini = Just m { mbSlide = Nothing } })
   (_, Just m) -> approach (m.mbSpeed * slow)
+  _ | isComet e -> approach (stageSpeedAt cfg stage * cfg.cometSpeed * slow)
   _ -> approach (stageSpeedAt cfg stage * slow)
   where
     dx = e.enemyPos.vx - player.vx
