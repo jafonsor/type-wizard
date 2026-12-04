@@ -35,6 +35,16 @@
 -- the same with or without it, draws from a split-off copy of the generator and
 -- leaves the Round's own alone.
 --
+-- /Power Enemies./ 'planPowers' does the same for the Stage's Power Enemies
+-- (@powerEnemies@ of them, each with a Power drawn from shuffled sets of the kinds
+-- built, 'powerBag' running on across Stages): the first ordinary paced spawn
+-- made after a moment is the Power Enemy ('powerDue'), unless a Bolt Enemy takes
+-- that spawn, when the moment waits for the next ordinary one. So no Enemy is
+-- both, and neither is a Mini-boss, a Boss or an Extra Enemy. The moments stop six
+-- spawn gaps short of the end of the Waves, which leaves room for the Bolt
+-- Enemies and a Mini-boss to go first. The plan draws from its own split-off
+-- copy of the generator, apart from the Bolt Enemies', and leaves the Round's alone.
+--
 -- /Mini-bosses./ A Stage's Mini-bosses (a column of the table) are spread evenly
 -- through the Wave time: the i-th of n is due at @i / (n + 1)@ of it
 -- ('miniMoment'), and the first paced spawn made after that moment is the
@@ -69,11 +79,14 @@ module Game.State.Stage
   , planExtras
   , planBolts
   , boltDue
+  , planPowers
+  , powerDue
   ) where
 
 import Data.List (sort, sortOn)
 import System.Random.SplitMix (SMGen, nextDouble, splitSMGen)
 
+import Game.Power (Power, builtPowers)
 import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stageLettersAt, stageMinisAt, stagePaceAt)
 import Game.State.Core
 import Game.State.Round (winRound)
@@ -181,10 +194,10 @@ clearField st
   | st.currentStage >= stageCount = winRound st
   | otherwise = st { stageStatus = Cleared 0 }
 
--- | The Break opens: Focus and the Grace Period end (Lives, Points and the
--- Streak carry over).
+-- | The Break opens: Focus, the Grace Period and what is left of double Points
+-- end (Lives, Points and the Streak carry over).
 openBreak :: GameState -> GameState
-openBreak st = st { stageStatus = InBreak, focus = NoFocus, graceStart = Nothing, cursor = Nothing, menuTyping = Nothing }
+openBreak st = st { stageStatus = InBreak, doubleLeft = 0, focus = NoFocus, graceStart = Nothing, cursor = Nothing, menuTyping = Nothing }
 
 -- | The Wave time the i-th Mini-boss (from 0) of a Stage comes due at: the i-th
 -- of n spread evenly, at @(i + 1) / (n + 1)@ of the Wave time (spec section 4).
@@ -205,7 +218,7 @@ miniDue st = st.minisSpawned < stageMinisAt cfg stage
 -- | The next Stage starts (the word @next@ in a Break), with its clock at 0 and its first
 -- Enemy due at once. There is none after Stage 18, which ends in a win.
 advanceStage :: GameState -> GameState
-advanceStage st = planBolts $ planExtras st
+advanceStage st = planPowers $ planBolts $ planExtras st
   { currentStage = min stageCount (st.currentStage + 1)
   , stageClock = 0
   , sinceSpawn = 0
@@ -255,15 +268,47 @@ planExtras st
 -- Waves, for the Stage's Word letters), soonest first. The Round's generator is
 -- not moved.
 planBolts :: GameState -> GameState
-planBolts st = st { boltPlan = sort (take n (draws (snd (splitSMGen (unRng st.rng))))) }
+planBolts st = st { boltPlan = sort (take n (draws (momentLimit st 3) (snd (splitSMGen (unRng st.rng))))) }
+  where n = max 0 (min 1000 st.liveSettings.boltEnemies)
+
+-- | The latest Wave time a planned moment can have: the Waves' length less this
+-- many spawn gaps (the gap at the end of the Waves, for the Stage's Word letters).
+momentLimit :: GameState -> Double -> Double
+momentLimit st gaps = max 0 (3 * wl - gaps * gap)
   where
     cfg = st.liveSettings
     stage = st.currentStage
     (_, _, wl) = shape cfg stage
-    n = max 0 (min 1000 cfg.boltEnemies)
     gap = 12 * fromIntegral (stageLettersAt cfg stage) / paceInForce cfg stage (3 * wl)
-    limit = max 0 (3 * wl - 3 * gap)
-    draws g = let (u, g') = nextDouble g in limit * u : draws g'
+
+-- | Moments uniform from 0 to the limit, without end.
+draws :: Double -> SMGen -> [Double]
+draws limit g = let (u, g') = nextDouble g in limit * u : draws limit g'
+
+-- | Plans the Stage's Power Enemies (see /Power Enemies/): @powerEnemies@
+-- moments, soonest first, each with the next Power of the shuffled sets.
+planPowers :: GameState -> GameState
+planPowers st = st { powerPlan = zip moments kinds, powerBag = bag }
+  where
+    n = if null builtPowers then 0 else max 0 (min 1000 st.liveSettings.powerEnemies)
+    (gMoments, gKinds) = splitSMGen (fst (splitSMGen (unRng st.rng)))
+    moments = sort (take n (draws (momentLimit st 6) gMoments))
+    (kinds, bag) = drawKinds n st.powerBag gKinds
+
+-- | The next Powers of the shuffled sets, and what is left of the set in use.
+drawKinds :: Int -> [Power] -> SMGen -> ([Power], [Power])
+drawKinds k bag g
+  | k <= 0 = ([], bag)
+  | otherwise = case bag of
+      [] -> let (set, g') = shuffle builtPowers g in drawKinds k set g'
+      p : rest -> let (more, bag') = drawKinds (k - 1) rest g in (p : more, bag')
+
+-- | The items in a random order.
+shuffle :: [a] -> SMGen -> ([a], SMGen)
+shuffle xs g0 = (map snd (sortOn fst keyed), g')
+  where
+    (keys, g') = foldr (\_ (acc, g) -> let (u, g1) = nextDouble g in (u : acc, g1)) ([], g0) xs
+    keyed = zip keys xs
 
 -- | Is the paced spawn about to be made a Bolt Enemy: a moment of the plan has
 -- passed in the Stage's Wave time? (Asked only of an ordinary spawn.)
@@ -271,3 +316,11 @@ boltDue :: GameState -> Bool
 boltDue st = case st.boltPlan of
   t : _ -> waveTimeAt st.liveSettings st.currentStage st.stageClock >= t
   [] -> False
+
+-- | The Power the paced spawn about to be made carries: a moment of the plan
+-- has passed in the Stage's Wave time. (Asked only of an ordinary spawn that is
+-- not a Bolt Enemy.)
+powerDue :: GameState -> Maybe Power
+powerDue st = case st.powerPlan of
+  (t, p) : _ | waveTimeAt st.liveSettings st.currentStage st.stageClock >= t -> Just p
+  _ -> Nothing

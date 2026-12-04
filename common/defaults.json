@@ -12,6 +12,7 @@
   "extraLettersMin": 3,
   "extraLettersMax": 12,
   "boltEnemies": 4,
+  "powerEnemies": 2,
 
   "stage1Pace": 20,
   "stage1Length": 35,
@@ -166,6 +167,11 @@
   "chargeDrain4": 1.15,
   "chargeHold": 1,
   "chargeSlide": 0.6,
+
+  "doubleSeconds1": 4,
+  "doubleSeconds2": 7,
+  "doubleSeconds3": 9,
+  "doubleSeconds4": 12,
 
   "upgradeRankPrice": 20,
   "upgradeRankStep": 10,

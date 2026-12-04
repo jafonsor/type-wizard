@@ -26,7 +26,8 @@ import Renderer
 
 import Game.Charge (Charge (..), chargeLevel, levelCount)
 import Game.Layout
-import Game.Scene.Hull (hexNut, hexagonMark)
+import Game.Power (Power (..), doubleLongest)
+import Game.Scene.Hull (hexNut, hexagonMark, powerIcon)
 import Game.Scene.Menu (breakNodes, menuControlNodes)
 import Game.Scene.Paint
 import Game.Settings (Settings (..), stageMinisAt)
@@ -46,6 +47,7 @@ hudNodes cfg frame st =
      | i <- [0 .. minis - 1] ]
   <> [ hexagonMark (V2 hexX (top - h - sg / 2 - 0.1)) hexSize (if st.bossSpawned then stageCol else trackColour) ]
   <> chargeNodes cfg frame st.charge
+  <> timerNodes cfg frame st
   <> [ line AnchorCentre 0 streakY h ("Streak " <> show st.streak) ]
   <> [ hexNut (V2 (left + nutW / 2) boltY) nutW boltColour
      , line AnchorLeft (left + nutW + 0.4) boltY h (show (boltsCounter frame.time st)) ]
@@ -102,20 +104,17 @@ chargeNodes cfg frame c =
   <> [ Square (at (V2 (x i) y) side side) (shade i) | i <- [0 .. chargeSquares - 1] ]
   where
     halfH = realToFrac hudViewHeight / 2
-    halfW = halfH * frame.viewport.aspect
     m = realToFrac hudMargin
     h = realToFrac hudTextHeight
-    labelW = 6 * realToFrac (glyphAdvance * hudTextHeight) :: Float
-    labelGap = 0.5 :: Float
+    labelW = chargeLabelWidth
+    labelGap = chargeLabelGap
     pitch0 = realToFrac chargePitch :: Float
     lvGap = realToFrac chargeLevelGap :: Float
     perLevel = chargeSquares `div` levelCount
-    fullW = fromIntegral chargeSquares * pitch0 + fromIntegral (levelCount - 1) * lvGap
-    room = 2 * (halfW - m - labelW - labelGap)
-    k = max 0.2 (min 1 (room / fullW))
+    k = chargeShrink frame
     pitch = pitch0 * k
     side = realToFrac chargeSquare * k
-    barW = fullW * k
+    barW = chargeBarWidth frame
     y = negate halfH + m + realToFrac chargeSquare / 2
     x i = negate barW / 2 + side / 2 + fromIntegral i * pitch + fromIntegral (i `div` perLevel) * lvGap * k
     colour = chargeColour (chargeLevel c)
@@ -126,6 +125,54 @@ chargeNodes cfg frame c =
       | centre i < c.chSticky = fade colour
       | otherwise = trackColour
     fade (Colour r g b _) = Colour r g b 0.35
+
+-- | The width of the "Charge" label and the gap between it and the squares.
+chargeLabelWidth, chargeLabelGap :: Float
+chargeLabelWidth = 6 * realToFrac (glyphAdvance * hudTextHeight)
+chargeLabelGap = 0.5
+
+-- | How much a narrow window shrinks the Charge's squares (1 at full size, at
+-- least 0.2): the bar and its label must fit.
+chargeShrink :: Frame -> Float
+chargeShrink frame = max 0.2 (min 1 (room / fullW))
+  where
+    halfW = realToFrac hudViewHeight / 2 * frame.viewport.aspect
+    room = 2 * (halfW - realToFrac hudMargin - chargeLabelWidth - chargeLabelGap)
+    fullW = chargeFullWidth
+
+-- | The bar's width at full size, and as the window leaves it.
+chargeFullWidth :: Float
+chargeFullWidth = fromIntegral chargeSquares * realToFrac chargePitch + fromIntegral (levelCount - 1) * realToFrac chargeLevelGap
+
+chargeBarWidth :: Frame -> Float
+chargeBarWidth frame = chargeFullWidth * chargeShrink frame
+
+-- | The running timers at the bottom right (spec section 16): an icon and a bar
+-- that shrinks as the time runs out, one row each, the Charge's row first. Only
+-- double Points so far. The bar is the time left over the longest time a Charge
+-- Level can give (at most full), and a narrow window shortens it so that it
+-- keeps clear of the Charge.
+timerNodes :: Settings -> Frame -> GameState -> [Node]
+timerNodes cfg frame st
+  | st.doubleLeft <= 0 || barMax <= 0 = []
+  | otherwise =
+  [ powerIcon DoublePoints (V2 (right - iconW / 2) y) px (powerColour DoublePoints)
+  , Square (Transform (V2 (right - iconW - gap - barMax / 2) y) 0 (V2 barMax thickness)) trackColour
+  , Square (Transform (V2 (right - iconW - gap - barMax + fill / 2) y) 0 (V2 fill thickness)) (powerColour DoublePoints) ]
+  where
+    halfH = realToFrac hudViewHeight / 2
+    halfW = halfH * frame.viewport.aspect
+    right = halfW - realToFrac hudMargin
+    y = negate halfH + realToFrac hudMargin + realToFrac chargeSquare / 2
+    px = realToFrac (2 * fieldPixel) :: Float
+    iconW = 9 * px
+    gap = 0.3 :: Float
+    thickness = 0.25 :: Float
+    -- from the Charge's right end (and its gap) to the icon
+    free = right - iconW - gap - (chargeBarWidth frame / 2 + gap)
+    barMax = max 0 (min 2.2 free)
+    share = max 0 (min 1 (st.doubleLeft / max 0.001 (doubleLongest cfg)))
+    fill = barMax * realToFrac share
 
 -- | The colour of a Charge Level, 1 to 4.
 chargeColour :: Int -> Colour

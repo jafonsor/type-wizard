@@ -21,7 +21,7 @@ import Data.Text qualified as T
 import Game.Settings.Record (Settings (..), stageCount, stageKey)
 
 -- | The reset groups, in page order.
-data Group = Rules | Spawning | Stages | MiniBosses | Upgrades | Charge | Prices | Camera | Animation | Timing | Colours | Testing
+data Group = Rules | Spawning | Stages | MiniBosses | Upgrades | Charge | Powers | Prices | Camera | Animation | Timing | Colours | Testing
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 groups :: [Group]
@@ -35,6 +35,7 @@ groupLabel = \case
   MiniBosses -> "Mini-bosses and Bosses"
   Upgrades -> "Upgrades"
   Charge -> "Charge"
+  Powers -> "Powers"
   Prices -> "Prices"
   Camera -> "Camera"
   Animation -> "Animation"
@@ -126,6 +127,9 @@ fieldTable defaults =
   , whole "boltEnemies" "Bolt Enemies per Stage"
       "How many Enemies of each Stage award Bolts instead of Points, each in place of an ordinary spawn at a random moment."
       Spawning (.boltEnemies) (\v s -> s {boltEnemies = v}) (const 0) (const 100)
+  , whole "powerEnemies" "Power Enemies per Stage"
+      "How many Enemies of each Stage carry a Power, each in place of an ordinary spawn that is not a Bolt Enemy."
+      Spawning (.powerEnemies) (\v s -> s {powerEnemies = v}) (const 0) (const 100)
 
   ] <> stageFields <>
   [ whole "miniBossWords" "Mini-boss Words"
@@ -201,6 +205,18 @@ fieldTable defaults =
   , real "chargeSlide" "Sticky Fill slide (Levels/s)"
       "How fast the Sticky Fill closes on the Charge once its hold is over, in Levels a second beyond the drain; it eases in."
       Charge (.chargeSlide) (\v s -> s {chargeSlide = v}) (const 0) (const 100)
+  , real "doubleSeconds1" "Double Points, Charge Level 1 (s)"
+      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 1; more time adds to what is left."
+      Powers (.doubleSeconds1) (\v s -> s {doubleSeconds1 = v}) (const 0) (const 600)
+  , real "doubleSeconds2" "Double Points, Charge Level 2 (s)"
+      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 2."
+      Powers (.doubleSeconds2) (\v s -> s {doubleSeconds2 = v}) (const 0) (const 600)
+  , real "doubleSeconds3" "Double Points, Charge Level 3 (s)"
+      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 3."
+      Powers (.doubleSeconds3) (\v s -> s {doubleSeconds3 = v}) (const 0) (const 600)
+  , real "doubleSeconds4" "Double Points, Charge Level 4 (s)"
+      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 4."
+      Powers (.doubleSeconds4) (\v s -> s {doubleSeconds4 = v}) (const 0) (const 600)
   , whole "upgradeRankPrice" "Upgrade rank price (Points)"
       "What the first rank of an Upgrade costs at the Trader Outpost, in the Round's Points."
       Prices (.upgradeRankPrice) (\v s -> s {upgradeRankPrice = v}) (const 0) (const 1000000)

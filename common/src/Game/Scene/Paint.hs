@@ -10,6 +10,7 @@ module Game.Scene.Paint
   , lifeColour
   , lifeOutlineColour
   , boltColour
+  , powerColour
   , v2
   , at
   ) where
@@ -19,6 +20,7 @@ import Data.Text qualified as T
 import Numeric (readHex)
 import Renderer
 
+import Game.Power (Power (..))
 import Game.Settings (Settings (..))
 import Game.State (Vec2 (..))
 
@@ -42,6 +44,14 @@ lifeOutlineColour = hexColour "#7d8590"
 -- nuts that fly to the Player (fixed, not a setting).
 boltColour :: Colour
 boltColour = Colour 1 0.82 0.25 1
+
+-- | A Power's colour: the ring of its Enemy and its icon, on the HUD too (fixed,
+-- not a setting). Restore is red, double Points a light green, clear of the
+-- Bolts' gold.
+powerColour :: Power -> Colour
+powerColour = \case
+  Restore -> hexColour "#ff5c7a"
+  DoublePoints -> hexColour "#8cf060"
 
 -- | The Shot colour for a Streak (spec section 9): the ramp has 11 stops, one
 -- per completed group of the Streak, from the settings' start colour at 0 to

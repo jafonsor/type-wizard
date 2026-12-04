@@ -17,11 +17,14 @@ module Game.Scene.Hull
   ( hullNodes
   , hexagonMark
   , hexNut
+  , powerRing
+  , powerIcon
   ) where
 
 import Renderer
 
 import Game.Enemy (HullShape (..))
+import Game.Power (Power (..))
 import Game.Layout (bossHullHeight, bossHullWidth, fieldPixel, miniHullHeight, miniHullWidth)
 
 -- | The hull's nodes, centred on the origin: its shape, the Stage's colour, the
@@ -101,6 +104,42 @@ hexNut place size c = Group (Transform place 0 (V2 1 1)) (concatMap row (zip [2,
       | otherwise =
           [ Square (Transform (V2 (sx * (size * w + hole) / 4) y) 0 (V2 ((size * w - hole) / 2) h)) c | sx <- [-1, 1] ]
       where y = fromIntegral k * h
+
+-- | The ring round a Power Enemy, centred on a place: a ring of squares in the
+-- Power's colour, @radius@ from the centre, at an opacity (0 to 1) that the
+-- caller fades in and out.
+powerRing :: V2 -> Float -> Colour -> Float -> Node
+powerRing place radius (Colour r g b _) alpha = Group (Transform place 0 (V2 1 1))
+  [ Square (Transform (V2 (radius * cos a) (radius * sin a)) 0 (V2 side side)) (Colour r g b alpha)
+  | k <- [0 .. ringSquares - 1]
+  , let a = 2 * pi * fromIntegral k / fromIntegral ringSquares :: Float ]
+  where
+    side = realToFrac (2 * fieldPixel) :: Float
+    ringSquares = 28 :: Int
+
+-- | A Power's icon, drawn in square pixels @px@ wide, centred on a place: a
+-- heart for restoring a Life, "x2" for double Points (spec section 15).
+powerIcon :: Power -> V2 -> Float -> Colour -> Node
+powerIcon power (V2 cx cy) px c = Group (Transform (V2 0 0) 0 (V2 1 1))
+  [ Square (Transform (V2 (cx + (fromIntegral x + 0.5 - w / 2) * px) (cy + (h / 2 - fromIntegral y - 0.5) * px)) 0 (V2 px px)) c
+  | (y, row) <- zip [0 :: Int ..] rows, (x, '#') <- zip [0 :: Int ..] row ]
+  where
+    rows = case power of
+      Restore ->
+        [ ".##.##."
+        , "#######"
+        , "#######"
+        , ".#####."
+        , "..###.."
+        , "...#..." ]
+      DoublePoints ->
+        [ "#...#.###"
+        , ".#.#....#"
+        , "..#...###"
+        , ".#.#..#.."
+        , "#...#.###" ]
+    w = fromIntegral (maximum (map length rows)) :: Float
+    h = fromIntegral (length rows) :: Float
 
 -- | Runs of equal plates among consecutive cells, as @(start, end, plate)@.
 merged :: [(Int, Int)] -> [(Int, Int, Int)]

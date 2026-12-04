@@ -35,23 +35,34 @@ module Game.State.Score
 import Control.Applicative ((<|>))
 import Data.Maybe (fromMaybe)
 
-import Game.Charge (chargeAdd, chargeRules)
+import Game.Charge (chargeAdd, chargeLevel, chargeRules)
 import Game.Enemy (Enemy (..))
 import Game.KillAnim (newKillAnim)
 import Game.Meter (LabelView (..), MeterView (..), meterAfterKill, meterAfterTypo, meterShownAt)
 import Game.Outpost (pointsFactor)
+import Game.Power (Power (..), doubleSeconds)
 import Game.Save (Save (..), Upgrade (..))
 import Game.Save qualified as Save
 import Game.Settings (Settings (..))
 import Game.State.Core
 
 -- | The Kill: the Enemy goes, the Kill count goes up and its Word is paid for
--- ('payWord').
+-- ('payWord'); then a Power Enemy that still has its Power gives it
+-- ('givePower'), so a double Points it fires never doubles its own Kill.
 onKill :: Enemy -> GameState -> GameState
-onKill e st = (payWord True e st)
+onKill e st = givePower e.enemyPower (payWord True e st)
   { enemies = filter ((/= e.enemyId) . (.enemyId)) st.enemies
   , kills = st.kills + 1
   }
+
+-- | A Power Enemy's Power, given at its Kill (spec section 12): restoring fills
+-- one empty Life, or is wasted when none is empty; double Points adds the time
+-- of the Charge Level read now, its last letter included ('correct' came
+-- first), to what is left.
+givePower :: Maybe Power -> GameState -> GameState
+givePower Nothing st = st
+givePower (Just Restore) st = st { lives = if st.lives < st.maxLives then st.lives + 1 else st.lives }
+givePower (Just DoublePoints) st = st { doubleLeft = st.doubleLeft + doubleSeconds st.liveSettings (chargeLevel st.charge) }
 
 -- | A Word of a Mini-boss's list that is not its last: it is paid for like a
 -- Kill's ('payWord'), the Kill count stays and the Mini-boss stays, replaced
@@ -64,7 +75,8 @@ onListWord next old st = (payWord False old st)
 -- | What a completed Word does, whether it removes its Enemy or not: the Focus
 -- drops, the Streak goes up by one and /then/ the Word awards @(1 + floor (new
 -- Streak / group size)) x (1 + 0.2 x ranks of More Points)@ Points, or, from a
--- Bolt Enemy ('enemyBolt'), that many Bolts instead, a Typo having left its mark
+-- Bolt Enemy ('enemyBolt'), that many Bolts instead, and twice that while double
+-- Points runs ('doubleLeft', spec section 7), a Typo having left its mark
 -- as it was. The Round pays the whole part of the award plus what it carried and
 -- carries the rest ('pointsRemainder', or 'boltsRemainder' for Bolts, exact), so
 -- there is one Plus Sign per whole Point (one hex nut per whole Bolt). The
@@ -90,6 +102,7 @@ payWord removed e st = st
     size = groupSize st
     streak' = st.streak + 1
     award = fromIntegral (1 + streak' `div` size) * pointsFactor st.liveSettings (totalRanks MorePoints st)
+      * (if st.doubleLeft > 0 then 2 else 1)
     -- a Bolt Enemy's award goes to Bolts, with the Round's other remainder
     owed = (if e.enemyBolt then st.boltsRemainder else st.pointsRemainder) + award
     paid = floor owed :: Int
@@ -98,11 +111,13 @@ payWord removed e st = st
     (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e removed streak' paid (unRng st.animRng)
 
 -- | A Typo at letter k of Enemy i: the Word locks, expecting the same letter,
--- and the Streak (so the Bonus and the meter) clears at once. @longestStreak@
+-- and the Streak (so the Bonus and the meter) clears at once, and the Enemy
+-- loses its Power, if it had one (a Bolt Enemy keeps its mark). @longestStreak@
 -- keeps the best run so far.
 onTypo :: Int -> Int -> GameState -> GameState
 onTypo i k st = st
-  { focus = Locked i k
+  { enemies = [ if e.enemyId == i then e { enemyPower = Nothing } else e | e <- st.enemies ]
+  , focus = Locked i k
   , typos = st.typos + 1
   , streak = 0
   , runKills = 0

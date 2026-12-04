@@ -25,6 +25,8 @@ module Game.Layout
   , bossCursorBarHeight
   , bossCursorRestHalfGap
   , bossPulsePeriod
+  , powerRingRadius
+  , powerPulsePeriod
   , breakDelay
   , pushTime
   , capitalsHintTime
@@ -344,6 +346,12 @@ shotWidth = 0.3
 -- and scales with it.
 nutSize :: Double
 nutSize = 0.9
+
+-- | A Power Enemy's ring is this far from its centre; it fades in and out in
+-- 'powerPulsePeriod' seconds for the round (spec section 15: about every 3 s).
+powerRingRadius, powerPulsePeriod :: Double
+powerRingRadius = 0.85
+powerPulsePeriod = 3
 
 -- | A Plus Sign is this big (both bars' length) and each bar is this thick,
 -- as a fraction of that size.

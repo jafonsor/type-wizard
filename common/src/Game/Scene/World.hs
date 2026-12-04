@@ -32,8 +32,9 @@ import Data.Text qualified as T
 import Renderer
 
 import Game.Layout
-import Game.Scene.Hull (hexNut, hullNodes)
+import Game.Scene.Hull (hexNut, hullNodes, powerIcon, powerRing)
 import Game.Scene.Paint
+import Game.Power (Power)
 import Game.Settings (Settings (..))
 import Game.State
   ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), PlusSign (..), Vec2 (..)
@@ -252,7 +253,17 @@ enemyBody :: Settings -> Double -> Vec2 -> Enemy -> Node
 enemyBody cfg t _ e | Just m <- e.enemyMini =
   Group (Transform (v2 e.enemyPos) 0 (V2 1 1))
     (hullNodes (hullShape e) (stageColour cfg e.enemyStage) m.mbTotal m.mbDone (Just (fromIntegral (m.mbTotal - m.mbDone) / fromIntegral (max 1 m.mbTotal))) (pulseAt t))
-enemyBody cfg _ player e = withNut e.enemyBolt (v2 e.enemyPos) (dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx))))
+enemyBody cfg t player e = withPower t e.enemyPower (v2 e.enemyPos) $ withNut e.enemyBolt (v2 e.enemyPos) (dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx))))
+
+-- | A dart in a ring of its Power's colour, with the Power's icon above, when it
+-- is a Power Enemy's that still has its Power (spec section 15). The ring fades
+-- in and out, 'powerPulsePeriod' seconds for the round.
+withPower :: Double -> Maybe Power -> V2 -> Node -> Node
+withPower _ Nothing _ dart = dart
+withPower t (Just p) (V2 x y) dart = Group (Transform (V2 0 0) 0 (V2 1 1))
+  [ dart
+  , powerRing (V2 x y) (realToFrac powerRingRadius) (powerColour p) (realToFrac (0.45 + 0.55 * (0.5 - 0.5 * cos (2 * pi * t / powerPulsePeriod))))
+  , powerIcon p (V2 x (y + realToFrac (powerRingRadius + 0.7))) (realToFrac (2 * fieldPixel)) (powerColour p) ]
 
 -- | A dart with a hex nut above it when it is a Bolt Enemy's (spec section 15).
 withNut :: Bool -> V2 -> Node -> Node

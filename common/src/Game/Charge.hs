@@ -1,6 +1,6 @@
 -- | The Charge (spec section 11): one bar per Round that each correct letter
 -- fills and the passing of time drains, and the four Charge Levels read from
--- its Sticky Fill. Pure; nothing reads the Charge Level yet (ticket 23 will).
+-- its Sticky Fill. Pure; the Power Enemies of "Game.Power" read the Charge Level.
 --
 -- /Units./ The bar is kept in Levels, 0 to 4 (the four quarters are one Level
 -- each), so a new Stage, whose pace changes what a Level is in letters, leaves

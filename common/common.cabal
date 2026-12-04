@@ -192,6 +192,7 @@ library
                       Game.Menu
                       Game.Hangar
                       Game.Outpost
+                      Game.Power
                       Game.Save
                       Game.Scene
                       Game.Settings
@@ -265,6 +266,7 @@ test-suite common-test
                       MiniBossTests
                       HangarTests
                       OutpostTests
+                      PowerTests
                       SaveTests
                       SceneTests
                       StageTests

@@ -1,6 +1,6 @@
 -- | Bolt Enemies (spec sections 4, 7 and 18, ticket 20): the Stage's marked
 -- Enemies, what they award, how the Bolts are kept and shown.
-module BoltTests (boltTests) where
+module BoltTests (boltTests, cfg, start, rounds, spawnedIn', stageOf, quiet, type', lose) where
 
 import Data.List (nub, sort)
 import Data.Text qualified as T

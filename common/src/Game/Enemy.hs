@@ -28,6 +28,7 @@ module Game.Enemy
 import Data.Text (Text)
 
 import Game.Layout (bossHullHeight, bossHullWidth, bossWordOffset, enemySize, miniHullHeight, miniHullWidth, miniWordOffset, pushTime, wordOffset)
+import Game.Power (Power)
 import Game.Settings (Settings (..), stageSpeedAt)
 
 data Vec2 = Vec2 { vx :: Double, vy :: Double }
@@ -42,6 +43,7 @@ data Enemy = Enemy
   , enemyStage :: Int -- ^ the Stage it spawned in
   , enemyMini :: Maybe Mini -- ^ the rest of a Mini-boss; 'Nothing' for an ordinary Enemy
   , enemyBolt :: Bool -- ^ a Bolt Enemy (spec section 4): it awards Bolts instead of Points; only an ordinary paced Enemy is one
+  , enemyPower :: Maybe Power -- ^ a Power Enemy (spec section 12) that still has its Power: only an ordinary paced Enemy, never a Bolt Enemy; a Typo clears it
   }
   deriving stock (Eq, Show)
 
@@ -68,7 +70,7 @@ data Slide = Slide
 
 -- | An ordinary Enemy (not a Bolt Enemy).
 plainEnemy :: Int -> Vec2 -> Text -> Int -> Enemy
-plainEnemy i p w stage = Enemy i p w stage Nothing False
+plainEnemy i p w stage = Enemy i p w stage Nothing False Nothing
 
 -- | A Mini-boss or a Boss: an Enemy with a list of Words.
 isMini :: Enemy -> Bool

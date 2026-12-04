@@ -243,7 +243,7 @@ defaultsTests = TestLabel "defaults" $ TestList
         [ (f.fieldKey, fieldBounds n d) | f <- fields, Num n <- [f.fieldSpec] ]
           @?= [ ("startingLives", (1, 1000)), ("gracePeriod", (0, 3600)), ("streakGroupSize", (1, 10000))
               , ("breather", (0, 60)), ("wavePaceStart", (1, 1000)), ("wavePaceEnd", (1, 1000)), ("hitDistance", (0.1, 2)), ("miniHitDistance", (0.1, 10)), ("bossHitDistance", (0.1, 10))
-              , ("extraLettersMin", (3, 14)), ("extraLettersMax", (3, 14)), ("boltEnemies", (0, 100)) ]
+              , ("extraLettersMin", (3, 14)), ("extraLettersMax", (3, 14)), ("boltEnemies", (0, 100)), ("powerEnemies", (0, 100)) ]
             <> concat [ [ (cell n "Pace", (1, 2000)), (cell n "Length", (1, 3600))
                         , (cell n "Letters", (3, 14)), (cell n "Minis", (0, 100)), (cell n "Boss", (1, 50)), (cell n "Speed", (0.01, 100)), (cell n "Extra", (0, 1000)) ]
                       | n <- [1 .. 18 :: Int] ]
@@ -255,6 +255,7 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("hangarLifeRanks", (0, 3)), ("hangarGraceRanks", (0, 3)), ("hangarSlowerRanks", (0, 3)), ("hangarPointsRanks", (0, 3))
               , ("chargeLevelSize", (0.01, 10)), ("chargeDrain1", (0, 100)), ("chargeDrain2", (0, 100)), ("chargeDrain3", (0, 100)), ("chargeDrain4", (0, 100))
               , ("chargeHold", (0, 60)), ("chargeSlide", (0, 100))
+              , ("doubleSeconds1", (0, 600)), ("doubleSeconds2", (0, 600)), ("doubleSeconds3", (0, 600)), ("doubleSeconds4", (0, 600))
               , ("upgradeRankPrice", (0, 1000000))
               , ("upgradeRankStep", (0, 1000000)), ("restorePrice", (0, 1000000)), ("restoreStep", (0, 1000000))
               , ("hangarPrice1", (0, 1000000)), ("hangarPrice2", (0, 1000000)), ("hangarPrice3", (0, 1000000)) ]

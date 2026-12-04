@@ -197,7 +197,7 @@ import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdi
 import Game.State.Round (leaveToStart, roundEnded, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, streakBonus, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
-import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planBolts, planExtras, stageCleared, waveReached, waveTimeAt)
+import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planBolts, planExtras, planPowers, stageCleared, waveReached, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
 import Game.Words (Words)
 
@@ -247,7 +247,7 @@ step settings ws input st = cutSavedRanks (followCursor (turnShip st (retarget s
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of
-  Start seed carried -> planBolts (planExtras (startRound settings seed carried st))
+  Start seed carried -> planPowers (planBolts (planExtras (startRound settings seed carried st)))
   SettingsPanel open -> st { panelOpen = open, paused = st.paused || (open && st.phase == Running) }
   Tick now | st.phase == Running, st.paused -> expire now st { lastTime = Just now }
   Tick now | st.phase == Running -> expire now (tick ws now st)
@@ -321,6 +321,7 @@ tick ws now st = case st.stageStatus of
       , roundTime = st.roundTime + dt
       , stageClock = clock
       , charge = chargeAdvance (chargeRules cfg st.currentStage) dt st.charge
+      , doubleLeft = max 0 (st.doubleLeft - dt)
       , sinceSpawn = st.sinceSpawn + waved + pastLength
       , enemies = map (advance cfg st.currentStage (slowFactor cfg (totalRanks SlowerEnemies st)) (st.roundTime + dt) dt st.playerPos) st.enemies
       }

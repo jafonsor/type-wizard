@@ -36,6 +36,7 @@ data Settings = Settings
   , extraLettersMin :: Int -- ^ the fewest letters of an Extra Enemy's Word
   , extraLettersMax :: Int -- ^ and the most
   , boltEnemies :: Int -- ^ the Bolt Enemies in each Stage, each in place of an ordinary spawn
+  , powerEnemies :: Int -- ^ the Power Enemies in each Stage, each in place of an ordinary spawn that is not a Bolt Enemy
     -- Stages: the 18 rows of the Stage table, one list per column, Stage 1 first
   , stagePaces :: [Double] -- ^ words per minute, averaged over the Stage
   , stageLengths :: [Double] -- ^ seconds: three Waves and two breathers
@@ -78,6 +79,11 @@ data Settings = Settings
   , chargeDrain4 :: Double -- ^ in the top quarter
   , chargeHold :: Double -- ^ seconds the Sticky Fill holds once the fill is below it
   , chargeSlide :: Double -- ^ how many Levels a second faster than the drain the Sticky Fill then slides down
+    -- Powers
+  , doubleSeconds1 :: Double -- ^ seconds of double Points at Charge Level 1
+  , doubleSeconds2 :: Double -- ^ at Level 2
+  , doubleSeconds3 :: Double -- ^ at Level 3
+  , doubleSeconds4 :: Double -- ^ at Level 4
     -- Camera
   , worldHeight :: Double
   , cameraTimeConstant :: Double

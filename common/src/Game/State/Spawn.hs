@@ -15,6 +15,8 @@
 -- 'spawnExtras'. A Bolt Enemy is an ordinary paced Enemy that is marked: the
 -- first ordinary spawn made once a moment of the Stage's @boltPlan@ has passed
 -- ("Game.State.Stage.boltDue"); a Mini-boss, a Boss or an Extra Enemy never is.
+-- A Power Enemy is the same with the Stage's @powerPlan@ ('powerDue'), on an
+-- ordinary spawn that is not a Bolt Enemy.
 --
 -- A spawn that falls due when no Word can be drawn (the start letters rule of
 -- "Game.Words", which reads every Enemy's Word, Visible or not, the closest
@@ -44,7 +46,8 @@ import Game.Enemy (Enemy (..), Mini (..), Vec2 (..))
 import Game.Layout (bossHullHeight, bossHullWidth, bossWordOffset, enemySize, miniHullHeight, miniHullWidth, miniShownWords, miniWordOffset, wordOffset, wordTextSize)
 import Game.Settings (Settings (..), stageBossWordsAt, stageLettersAt, stagePaceAt, stageSpeedAt)
 import Game.State.Core
-import Game.State.Stage (NextSpawn (..), boltDue, lengthOver, nextSpawn, waitAfter, waveTimeAt)
+import Game.State.Stage (NextSpawn (..), boltDue, lengthOver, nextSpawn, powerDue, waitAfter, waveTimeAt)
+import Game.Power (Power)
 import Game.Words (Words, drawWord, fullBag)
 
 -- | Spawns every Enemy that is due: several in one Tick when the waits are
@@ -85,7 +88,7 @@ spawnExtras ws st
     waveTime = waveTimeAt st.liveSettings st.currentStage st.stageClock
     (due, notDue) = span ((<= waveTime) . fst) st.extraPlan
     (settled, failed) = foldl' try (st, []) due
-    try (s, left) item@(_, letters) = case place ws s False letters of
+    try (s, left) item@(_, letters) = case place ws s False Nothing letters of
       Nothing -> (s, item : left)
       Just s' -> (s' { extrasSpawned = IntMap.insertWith (+) st.currentStage 1 s'.extrasSpawned }, left)
 
@@ -125,10 +128,10 @@ spawnClearance cfg aspect angle body offset letters =
         pastTopOrBottom = (halfH + h / 2 - (if up > 0 then dy else negate dy)) / abs up
 
 -- | Draws a Word of this many letters and an angle and adds the Enemy (a Bolt
--- Enemy when asked), with the Word bag and the generator moved on; 'Nothing'
+-- Enemy or a Power Enemy when asked), with the Word bag and the generator moved on; 'Nothing'
 -- when no Word can be drawn.
-place :: Words -> GameState -> Bool -> Int -> Maybe GameState
-place ws st bolt letters = do
+place :: Words -> GameState -> Bool -> Maybe Power -> Int -> Maybe GameState
+place ws st bolt power letters = do
   let cfg = st.liveSettings
       carried = carriedWords st
       bag = IntMap.findWithDefault fullBag letters st.bags
@@ -143,6 +146,7 @@ place ws st bolt letters = do
         , enemyStage = st.currentStage
         , enemyMini = Nothing
         , enemyBolt = bolt
+        , enemyPower = power
         }
   pure st
     { enemies = st.enemies <> [enemy]
@@ -162,12 +166,21 @@ spawnOne ws kind st = do
     NextBoss -> placeBig ws True st
     _ -> do
       let bolt = boltDue st
-      p <- place ws st bolt (stageLettersAt cfg stage)
-      pure (if bolt then p { boltPlan = drop 1 p.boltPlan } else p, maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse p.enemies)))
+          power = if bolt then Nothing else powerDue st
+      p <- place ws st bolt power (stageLettersAt cfg stage)
+      pure (spent bolt power p, maybe 0 (T.length . (.enemyWord)) (listToMaybe (reverse p.enemies)))
   pure placed
     { spawnCounts = IntMap.insert stage (spawnedIn st stage + 1) st.spawnCounts
     , spawnWait = waitAfter cfg stage (waveTimeAt cfg stage st.stageClock) characters
     }
+
+-- | The plans after an ordinary spawn: the moment a Bolt Enemy or a Power Enemy
+-- took is dropped.
+spent :: Bool -> Maybe Power -> GameState -> GameState
+spent bolt power st = st
+  { boltPlan = if bolt then drop 1 st.boltPlan else st.boltPlan
+  , powerPlan = maybe st.powerPlan (const (drop 1 st.powerPlan)) power
+  }
 
 -- | Enemies spawned so far in a Stage.
 spawnedIn :: GameState -> Int -> Int
@@ -211,6 +224,7 @@ placeBig ws boss st = do
         , enemyWord = top
         , enemyStage = stage
         , enemyBolt = False
+        , enemyPower = Nothing
         , enemyMini = Just Mini
             { mbLater = drop 1 drawn, mbToShow = toShow, mbDone = 0, mbTotal = length lengths
             , mbSpeed = speed, mbSlide = Nothing, mbBoss = boss }

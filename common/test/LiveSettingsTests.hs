@@ -172,6 +172,11 @@ boltKeys = ["boltEnemies", "savedBolts"]
 chargeKeys :: [Text]
 chargeKeys = ["chargeLevelSize", "chargeDrain1", "chargeDrain2", "chargeDrain3", "chargeDrain4", "chargeHold", "chargeSlide"]
 
+-- | The Power Enemies' settings ("PowerTests"): the number is read when a Stage
+-- starts, the times at the Kill.
+powerKeys :: [Text]
+powerKeys = ["powerEnemies", "doubleSeconds1", "doubleSeconds2", "doubleSeconds3", "doubleSeconds4"]
+
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.
 otherKeys :: [Text]
@@ -657,6 +662,6 @@ coverageRows :: Test
 coverageRows = TestLabel "coverage" $ TestList
   [ "every setting is in the list of one of the rules above" ~:
       sort (nub (map fst (movementChanges <> paintChanges <> cameraChanges <> cursorChanges <> killChanges)
-                   <> spawnKeys <> outpostKeys <> hangarKeys <> boltKeys <> chargeKeys <> otherKeys))
+                   <> spawnKeys <> outpostKeys <> hangarKeys <> boltKeys <> powerKeys <> chargeKeys <> otherKeys))
         @?= sort (map (.fieldKey) fields)
   ]

@@ -51,6 +51,7 @@ import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
 import Game.Layout (defaultAspect)
 import Game.Menu (MenuAction, MenuKind, MenuTyping)
 import Game.Meter (MeterAnim)
+import Game.Power (Power)
 import Game.Save (Save, Upgrade (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.Words (Bag, Words, drawWord, fullBag)
@@ -132,6 +133,16 @@ data GameState = GameState
     -- ^ the moments in the Stage's Wave time at which its Bolt Enemies still to
     -- come are due, soonest first; made when the Stage starts
     -- ("Game.State.Stage.planBolts")
+  , powerPlan :: [(Double, Power)]
+    -- ^ the Power Enemies still to come in the Stage, soonest first: the moment
+    -- in its Wave time each is due at and its Power; made when the Stage starts
+    -- ("Game.State.Stage.planPowers")
+  , powerBag :: [Power]
+    -- ^ the kinds left of the shuffled set the next Power Enemy is drawn from
+    -- (it runs on across Stages and starts again, full, when it is empty)
+  , doubleLeft :: Double
+    -- ^ seconds of double Points left (0 when none runs): every award is doubled
+    -- while it is above 0; it runs down in the Ticks of a Stage in play and ends at the Break
   , nextEnemyId :: Int
   , currentStage :: Int
   , stageClock :: Double
@@ -266,6 +277,9 @@ initialState = GameState
   , extrasSpawned = IntMap.empty
   , boltPlan = []
   , charge = emptyCharge
+  , powerPlan = []
+  , powerBag = []
+  , doubleLeft = 0
   , nextEnemyId = 0
   , currentStage = defaultSettings.startingStage
   , stageClock = 0
