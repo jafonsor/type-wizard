@@ -427,7 +427,9 @@ scene = TestLabel "scene" $ TestList
   , "a menu is drawn at full size in a wide window and shrinks only in a narrow one" ~: do
       menuGroupScale (sceneAt (16 / 9) (startPage True emptySave)).sceneOverlay @?= 1
       menuGroupScale (sceneAt 1 (startPage True emptySave)).sceneOverlay @?= 1
-      menuGroupScale (sceneAt (16 / 9) breakPage).sceneOverlay @?= 1
+      -- the Break holds six 9-wide cards, which the 16:9 window is too narrow for
+      menuGroupScale (sceneAt (16 / 9) breakPage).sceneOverlay @?= realToFrac (menuScale BreakMenu (16 / 9))
+      menuGroupScale (sceneAt 3 breakPage { viewAspect = 3 }).sceneOverlay @?= 1
       let narrow = realToFrac (menuScale StartMenu 0.5) :: Float
       assertBool "shrinks" (narrow < 1)
       menuGroupScale (sceneAt 0.5 (startPage True emptySave)).sceneOverlay @?= narrow

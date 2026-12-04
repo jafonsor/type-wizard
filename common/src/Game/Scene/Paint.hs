@@ -12,6 +12,7 @@ module Game.Scene.Paint
   , boltColour
   , powerColour
   , iceColour
+  , bombColour
   , v2
   , at
   ) where
@@ -55,6 +56,11 @@ powerColour = \case
   Freeze -> iceColour
   PushBack -> hexColour "#b98cff"
   DoublePoints -> hexColour "#8cf060"
+
+-- | A Bomb: orange, the Bomb places of the HUD, the Trader Outpost's card, the
+-- range circle and the blast (fixed, not a setting).
+bombColour :: Colour
+bombColour = hexColour "#ff9a3c"
 
 -- | Ice blue: the frozen Enemy's hexagon, the Freeze Power's ring, icon and
 -- reach circles (fixed, not a setting).

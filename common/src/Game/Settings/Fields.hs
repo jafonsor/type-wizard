@@ -21,7 +21,7 @@ import Data.Text qualified as T
 import Game.Settings.Record (Settings (..), stageCount, stageKey)
 
 -- | The reset groups, in page order.
-data Group = Rules | Spawning | Stages | MiniBosses | Upgrades | Charge | Powers | Prices | Camera | Animation | Timing | Colours | Testing
+data Group = Rules | Spawning | Stages | MiniBosses | Upgrades | Charge | Powers | Bombs | Prices | Camera | Animation | Timing | Colours | Testing
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 groups :: [Group]
@@ -36,6 +36,7 @@ groupLabel = \case
   Upgrades -> "Upgrades"
   Charge -> "Charge"
   Powers -> "Powers"
+  Bombs -> "Bombs"
   Prices -> "Prices"
   Camera -> "Camera"
   Animation -> "Animation"
@@ -235,6 +236,30 @@ fieldTable defaults =
   , real "pushDistance" "Push back distance (units)"
       "How many units a Push back Power Enemy slides each Enemy within its reach away from the Player, over a third of a second."
       Powers (.pushDistance) (\v s -> s {pushDistance = v}) (const 0) (const 1000)
+  , whole "bombsHeld" "Bombs held"
+      "The most Bombs you can hold at once; the Trader Outpost sells no more while you hold that many."
+      Bombs (.bombsHeld) (\v s -> s {bombsHeld = v}) (const 0) (const 9)
+  , whole "bombWords" "Bomb Challenge Words"
+      "How many Words a Bomb Challenge has, none twice; each completed Word adds 1 to the Streak and pays no Points."
+      Bombs (.bombWords) (\v s -> s {bombWords = v}) (const 1) (const 40)
+  , whole "bombLettersMin" "Challenge Word letters, fewest"
+      "The fewest letters a Bomb Challenge Word can have; each Word has a random number of letters from this to the most."
+      Bombs (.bombLettersMin) (\v s -> s {bombLettersMin = v}) (const 3) (const 14)
+  , whole "bombLettersMax" "Challenge Word letters, most"
+      "The most letters a Bomb Challenge Word can have; set below the fewest, the two swap places."
+      Bombs (.bombLettersMax) (\v s -> s {bombLettersMax = v}) (const 3) (const 14)
+  , real "bombRadiusMin" "Blast radius, lowest (units)"
+      "How far from the Player a Bomb reaches when the challenge was typed at the lowest speed or with a Typo."
+      Bombs (.bombRadiusMin) (\v s -> s {bombRadiusMin = v}) (const 0) (const 200)
+  , real "bombRadiusMax" "Blast radius, highest (units)"
+      "How far from the Player a Bomb reaches when the challenge was typed at the highest speed; the radius grows evenly between."
+      Bombs (.bombRadiusMax) (\v s -> s {bombRadiusMax = v}) (const 0) (const 200)
+  , real "bombSpeedMin" "Challenge speed, lowest (% of pace)"
+      "The challenge speed, in percent of the Stage's pace, at or below which the Bomb has its lowest radius."
+      Bombs (.bombSpeedMin) (\v s -> s {bombSpeedMin = v}) (const 0) (const 10000)
+  , real "bombSpeedMax" "Challenge speed, highest (% of pace)"
+      "The challenge speed, in percent of the Stage's pace, at or above which the Bomb has its highest radius."
+      Bombs (.bombSpeedMax) (\v s -> s {bombSpeedMax = v}) (const 0) (const 10000)
   , whole "upgradeRankPrice" "Upgrade rank price (Points)"
       "What the first rank of an Upgrade costs at the Trader Outpost, in the Round's Points."
       Prices (.upgradeRankPrice) (\v s -> s {upgradeRankPrice = v}) (const 0) (const 1000000)
@@ -247,6 +272,12 @@ fieldTable defaults =
   , whole "restoreStep" "Restore price step (Points)"
       "What each restore already bought this Round adds to the price of the next one."
       Prices (.restoreStep) (\v s -> s {restoreStep = v}) (const 0) (const 1000000)
+  , whole "bombPrice" "Bomb price (Points)"
+      "What the first Bomb of a Round costs at the Trader Outpost, in the Round's Points."
+      Prices (.bombPrice) (\v s -> s {bombPrice = v}) (const 0) (const 1000000)
+  , whole "bombStep" "Bomb price step (Points)"
+      "What each Bomb already bought this Round adds to the price of the next one."
+      Prices (.bombStep) (\v s -> s {bombStep = v}) (const 0) (const 1000000)
   , whole "hangarPrice1" "Hangar rank 1 price (Bolts)"
       "What the first permanent rank of any Upgrade costs in the Hangar, in Bolts."
       Prices (.hangarPrice1) (\v s -> s {hangarPrice1 = v}) (const 0) (const 1000000)

@@ -24,6 +24,7 @@ module Game.Scene
 import Renderer
 
 import Game.Layout (hudViewHeight)
+import Game.Scene.Challenge (challengeNodes)
 import Game.Scene.Hud (hudNodes)
 import Game.Scene.Menu (goldColour, hangarNodes, pausedNodes, startNodes, summaryNodes, winningNodes)
 import Game.Scene.Paint
@@ -45,6 +46,7 @@ buildScene cfg frame st = Scene
       (Idle, _) -> startNodes cfg frame st
       (Over, WinningScreen) -> winningNodes cfg frame st
       (Over, SummaryScreen) -> summaryNodes cfg frame st
+      _ | Just ch <- st.challenge -> challengeNodes cfg frame st ch <> [ n | st.paused, not st.panelOpen, n <- pausedNodes frame ]
       _ -> hudNodes cfg frame st <> [ n | st.paused, not st.panelOpen, n <- pausedNodes frame ]
 
 -- | The red full-screen Hit overlay: a screen-fixed square, red at the

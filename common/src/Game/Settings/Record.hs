@@ -71,6 +71,17 @@ data Settings = Settings
   , hangarPrice1 :: Int -- ^ the Bolts of the first Hangar rank of an Upgrade
   , hangarPrice2 :: Int -- ^ the Bolts of the second
   , hangarPrice3 :: Int -- ^ the Bolts of the third
+  , bombPrice :: Int -- ^ the Points of the first Bomb of a Round
+  , bombStep :: Int -- ^ what each Bomb already bought this Round adds to its price
+    -- Bombs
+  , bombsHeld :: Int -- ^ the most Bombs held at once
+  , bombWords :: Int -- ^ the Words of a Bomb Challenge
+  , bombLettersMin :: Int -- ^ the fewest letters of a Challenge Word
+  , bombLettersMax :: Int -- ^ the most letters of a Challenge Word
+  , bombRadiusMin :: Double -- ^ the blast's radius at the lowest challenge speed, and after a Typo (units)
+  , bombRadiusMax :: Double -- ^ the radius at the highest speed (units)
+  , bombSpeedMin :: Double -- ^ the challenge speed, in percent of the Stage's pace, at or below which the radius is the lowest
+  , bombSpeedMax :: Double -- ^ the speed, in percent, at or above which the radius is the highest
     -- Charge
   , chargeLevelSize :: Double -- ^ a Charge Level holds this times the Stage's pace in letters
   , chargeDrain1 :: Double -- ^ the drain in the lowest quarter, in Stage pace / 12 letters a second

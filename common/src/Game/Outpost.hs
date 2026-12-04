@@ -3,13 +3,15 @@
 -- worth. The state ("Game.State.Menus") keeps what was bought; the menu
 -- ("Game.Menu", "Game.Scene.Menu") shows the answers.
 --
--- Five items so far. Four are ranks of an Upgrade, bought up to the Trader
+-- Six items so far. Four are ranks of an Upgrade, bought up to the Trader
 -- Outpost's ranks for it at the Upgrade rank price plus a step for each rank of
 -- that Upgrade bought this Round: @hull@ (Maximum Life, its Lives arrive
 -- empty), @ward@ (a longer Grace Period), @drag@ (slower Enemies) and @loot@
 -- (more Points). @repair@ fills one empty Life, only while one is empty, at the
--- restore price plus a step for each restore bought this Round. Points spent
--- leave the Round's Points; the ranks last the Round.
+-- restore price plus a step for each restore bought this Round. @bomb@ is one
+-- Bomb ("Game.Bomb"), at the Bomb price plus a step for each Bomb bought this
+-- Round, only while fewer than @bombsHeld@ are held. Points spent leave the
+-- Round's Points; the ranks last the Round, and an unused Bomb ends with it.
 --
 -- /Worth./ Each rank of a kind adds its setting's value, and ranks add up:
 -- 'graceExtra' seconds, 'slowFactor' of every Enemy's speed, 'pointsFactor' of
@@ -34,7 +36,7 @@ import Game.Save (Upgrade (..))
 import Game.Settings (Settings (..))
 
 -- | The items on sale.
-data Item = Hull | Ward | Drag | Loot | Repair
+data Item = Hull | Ward | Drag | Loot | Repair | Bomb
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | What the Round holds, as the Trader Outpost reads it.
@@ -47,17 +49,20 @@ data Stock = Stock
   , stGraceRanks :: Int -- ^ ranks of Grace Period bought this Round
   , stSlowRanks :: Int -- ^ ranks of slower Enemy movement bought this Round
   , stPointsRanks :: Int -- ^ ranks of More Points bought this Round
+  , stBombs :: Int -- ^ Bombs held now
+  , stBombsBought :: Int -- ^ Bombs bought this Round
   }
   deriving stock (Eq, Show)
 
 -- | Why an item cannot be bought.
-data WhyNot = NotEnoughPoints | FullyRanked | NoEmptyLife
+data WhyNot = NotEnoughPoints | FullyRanked | NoEmptyLife | HoldingMax
   deriving stock (Eq, Show)
 
 -- | What the next one of an item costs now.
 price :: Settings -> Stock -> Item -> Int
 price cfg st = \case
   Repair -> cfg.restorePrice + cfg.restoreStep * st.stRestores
+  Bomb -> cfg.bombPrice + cfg.bombStep * st.stBombsBought
   item -> cfg.upgradeRankPrice + cfg.upgradeRankStep * ranksOf st item
 
 -- | How many of an item were bought this Round.
@@ -68,6 +73,7 @@ ranksOf st = \case
   Drag -> st.stSlowRanks
   Loot -> st.stPointsRanks
   Repair -> st.stRestores
+  Bomb -> st.stBombsBought
 
 -- | The most of an item a Round buys, if it has a limit (a restore is limited
 -- only by the empty Lives).
@@ -78,6 +84,7 @@ rankLimit cfg = \case
   Drag -> Just cfg.outpostSlowerRanks
   Loot -> Just cfg.outpostPointsRanks
   Repair -> Nothing
+  Bomb -> Nothing
 
 -- | 'Nothing' when the item can be bought now, else why not (the limit before
 -- the money, as the card says the thing that cannot change first).
@@ -85,6 +92,7 @@ verdict :: Settings -> Stock -> Item -> Maybe WhyNot
 verdict cfg st item
   | Just limit <- rankLimit cfg item, ranksOf st item >= limit = Just FullyRanked
   | item == Repair, st.stLives >= st.stMaxLives = Just NoEmptyLife
+  | item == Bomb, st.stBombs >= cfg.bombsHeld = Just HoldingMax
   | st.stPoints < price cfg st item = Just NotEnoughPoints
   | otherwise = Nothing
 
@@ -116,7 +124,7 @@ upgradeItem = \case
   SlowerEnemies -> Drag
   MorePoints -> Loot
 
--- | The Upgrade an item sells ranks of; a restore is none.
+-- | The Upgrade an item sells ranks of; a restore and a Bomb are none.
 itemUpgrade :: Item -> Maybe Upgrade
 itemUpgrade = \case
   Hull -> Just MaxLife
@@ -124,3 +132,4 @@ itemUpgrade = \case
   Drag -> Just SlowerEnemies
   Loot -> Just MorePoints
   Repair -> Nothing
+  Bomb -> Nothing

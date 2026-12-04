@@ -18,7 +18,11 @@ module Game.State.Score
   ( onKill
   , onListWord
   , onTypo
+  , bombWord
+  , bombTypo
+  , payBombed
   , correct
+  , correctBomb
   , wrong
     -- * The Streak and what follows from it
   , streakBonus
@@ -146,17 +150,71 @@ payWord removed e st = st
 -- loses its Power, if it had one (a Bolt Enemy keeps its mark). @longestStreak@
 -- keeps the best run so far.
 onTypo :: Int -> Int -> GameState -> GameState
-onTypo i k st = st
+onTypo i k st = (clearStreak st)
   { enemies = [ if e.enemyId == i then e { enemyPower = Nothing } else e | e <- st.enemies ]
   , focus = Locked i k
   , typos = st.typos + 1
-  , streak = 0
+  }
+
+-- | The Streak (so the Bonus and the meter) clears at once, and its animation starts.
+clearStreak :: GameState -> GameState
+clearStreak st = st
+  { streak = 0
   , runKills = 0
   , groupCompletedAt = Nothing
   , meterAnim = meterAfterTypo t0 (groupSize st) (meterViewAt st t0)
   }
   where
     t0 = fromMaybe 0 st.lastTime
+
+-- | A wrong key in a Bomb Challenge (spec section 14): a Typo like any other
+-- (it counts for Accuracy and clears the Streak) with no Enemy to lock. The
+-- state's Bomb rules then set the Bomb off.
+bombTypo :: GameState -> GameState
+bombTypo st = (clearStreak (wrong st)) { typos = st.typos + 1 }
+
+-- | A completed Word of a Bomb Challenge: the Streak, the Longest Streak and the
+-- meter go up by one, as for any completed Word, but nothing is paid, no Shot
+-- flies and there is no Kill ("Game.State.Bombs").
+bombWord :: GameState -> GameState
+bombWord st = st
+  { streak = streak'
+  , runKills = run
+  , longestStreak = max st.longestStreak run
+  , groupCompletedAt = if streak' `mod` size == 0 then Just st.roundTime else st.groupCompletedAt
+  , meterAnim = Just (meterAfterKill t0 size (meterViewAt st t0) streak')
+  }
+  where
+    t0 = fromMaybe 0 st.lastTime
+    size = groupSize st
+    streak' = st.streak + 1
+    run = st.runKills + 1
+
+-- | A bombed Enemy (spec sections 7 and 14): it goes and pays @(1 + Bonus) x
+-- (1 + 0.2 x ranks of More Points)@ Points, twice that while double Points runs,
+-- with the Round's remainder, as a Kill would, but it is not a Kill, adds
+-- nothing to the Streak, drops no Focus and gives no Power. A Bolt Enemy
+-- gives nothing. The Bonus is that of the Streak as it stands, which the
+-- Challenge's Words have already raised. The Shot and the Plus Signs fly as
+-- for a Kill.
+payBombed :: Enemy -> GameState -> GameState
+payBombed e st = st
+  { enemies = filter ((/= e.enemyId) . (.enemyId)) st.enemies
+  , roundPoints = st.roundPoints + paid
+  , pointsRemainder = remainder
+  , killAnims = st.killAnims <> [anim]
+  , animRng = Rng g'
+  }
+  where
+    t0 = fromMaybe 0 st.lastTime
+    award
+      | e.enemyBolt = 0
+      | otherwise = fromIntegral (1 + st.streak `div` groupSize st) * pointsFactor st.liveSettings (totalRanks MorePoints st)
+          * (if st.doubleLeft > 0 then 2 else 1)
+    owed = st.pointsRemainder + award
+    paid = floor owed :: Int
+    remainder = owed - fromIntegral paid
+    (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e True st.streak paid (unRng st.animRng)
 
 -- | The group size in force (at least 1, so a hand-made state cannot divide by 0).
 groupSize :: GameState -> Int
@@ -210,7 +268,7 @@ progressSave st sv = sv
 -- end (a win)? Leaving for the start page (the state is Idle again) changes none of it. The page stores 'progressSave' the moment this is true.
 progressChanged :: GameState -> GameState -> Bool
 progressChanged old new =
-  new.phase /= Idle && (new.kills > old.kills || new.typos > old.typos || new.roundBolts > old.roundBolts
+  new.phase /= Idle && (new.kills > old.kills || new.typos > old.typos || new.streak /= old.streak || new.roundBolts > old.roundBolts
     || new.currentStage /= old.currentStage || new.phase /= old.phase)
 
 -- | Counts a correct, or a wrong, Keystroke. A correct one also fills the
@@ -222,9 +280,14 @@ correct st = (stamp st)
   }
 wrong st = (stamp st) { wrongKeys = st.wrongKeys + 1 }
 
--- | Notes the Round time of the first Keystroke.
+-- | A correct key of a Bomb Challenge: it counts for Accuracy and words per
+-- minute, and fills no Charge.
+correctBomb :: GameState -> GameState
+correctBomb st = (stamp st) { correctKeys = st.correctKeys + 1 }
+
+-- | Notes the typing time of the first Keystroke.
 stamp :: GameState -> GameState
-stamp st = st { firstKeyAt = st.firstKeyAt <|> Just st.roundTime }
+stamp st = st { firstKeyAt = st.firstKeyAt <|> Just (typingTime st) }
 
 -- | Accuracy in percent: correct / (correct + wrong) Keystrokes, 100 when
 -- there are none.
@@ -244,5 +307,5 @@ correctChars = (.correctKeys)
 -- advances an Over state). 0 before there is any time to divide by.
 wpm :: GameState -> Double
 wpm st = case st.firstKeyAt of
-  Just t0 | st.roundTime > t0 -> (fromIntegral (correctChars st) / 5) / ((st.roundTime - t0) / 60)
+  Just t0 | typingTime st > t0 -> (fromIntegral (correctChars st) / 5) / ((typingTime st - t0) / 60)
   _ -> 0

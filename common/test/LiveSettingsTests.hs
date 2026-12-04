@@ -155,7 +155,7 @@ miniKeys =
 
 -- | The Trader Outpost's settings, read at the purchase ("OutpostTests").
 outpostKeys :: [Text]
-outpostKeys = ["lifePerRank", "outpostLifeRanks", "gracePerRank", "outpostGraceRanks", "slowerPerRank", "outpostSlowerRanks", "pointsPerRank", "outpostPointsRanks", "upgradeRankPrice", "upgradeRankStep", "restorePrice", "restoreStep"]
+outpostKeys = ["lifePerRank", "outpostLifeRanks", "gracePerRank", "outpostGraceRanks", "slowerPerRank", "outpostSlowerRanks", "pointsPerRank", "outpostPointsRanks", "upgradeRankPrice", "upgradeRankStep", "restorePrice", "restoreStep", "bombPrice", "bombStep"]
 
 -- | The Hangar's settings, read at the purchase, and the maximum also at each input
 -- (a lowered maximum cuts the saved ranks) and at @Start@ (the ranks that count) ("HangarTests").
@@ -176,6 +176,11 @@ chargeKeys = ["chargeLevelSize", "chargeDrain1", "chargeDrain2", "chargeDrain3",
 -- starts, the times, reaches and distance at the Kill.
 powerKeys :: [Text]
 powerKeys = ["powerEnemies", "doubleSeconds1", "doubleSeconds2", "doubleSeconds3", "doubleSeconds4", "reach1", "reach2", "reach3", "reach4", "freezeSeconds", "pushDistance"]
+
+-- | The Bombs' settings, read at the purchase (the price, the number held), at the
+-- firing (the Words) and at the blast (the radius and the speeds) ("BombTests").
+bombKeys :: [Text]
+bombKeys = ["bombsHeld", "bombWords", "bombLettersMin", "bombLettersMax", "bombRadiusMin", "bombRadiusMax", "bombSpeedMin", "bombSpeedMax"]
 
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.
@@ -662,6 +667,6 @@ coverageRows :: Test
 coverageRows = TestLabel "coverage" $ TestList
   [ "every setting is in the list of one of the rules above" ~:
       sort (nub (map fst (movementChanges <> paintChanges <> cameraChanges <> cursorChanges <> killChanges)
-                   <> spawnKeys <> outpostKeys <> hangarKeys <> boltKeys <> powerKeys <> chargeKeys <> otherKeys))
+                   <> spawnKeys <> outpostKeys <> hangarKeys <> boltKeys <> powerKeys <> bombKeys <> chargeKeys <> otherKeys))
         @?= sort (map (.fieldKey) fields)
   ]

@@ -19,6 +19,7 @@ module Game.Scene.Hull
   , hexNut
   , powerRing
   , powerIcon
+  , bombIcon
   , frozenHexagon
   ) where
 
@@ -156,6 +157,39 @@ powerIcon power (V2 cx cy) px c = Group (Transform (V2 0 0) 0 (V2 1 1))
         , ".#.#..#.."
         , "#...#.###" ]
     w = fromIntegral (maximum (map length rows)) :: Float
+    h = fromIntegral (length rows) :: Float
+
+-- | A Bomb, drawn in square pixels @px@ wide, centred on a place: a round body
+-- with a fuse and a spark (spec section 16: the Bomb places of the HUD and the
+-- Trader Outpost's card). With @lit@ False only the outline of the body is drawn
+-- (an empty place), without the fuse's spark.
+bombIcon :: Bool -> V2 -> Float -> Colour -> Node
+bombIcon lit (V2 cx cy) px c = Group (Transform (V2 0 0) 0 (V2 1 1))
+  [ Square (Transform (V2 (cx + (fromIntegral x + 0.5 - w / 2) * px) (cy + (h / 2 - fromIntegral y - 0.5) * px)) 0 (V2 px px)) c
+  | (y, row) <- zip [0 :: Int ..] rows, (x, ch) <- zip [0 :: Int ..] row, ch == '#' || (lit && ch == '*') ]
+  where
+    rows = if lit
+      then
+        [ "......*."
+        , ".....#.*"
+        , "..####.."
+        , ".######."
+        , "########"
+        , "########"
+        , "########"
+        , ".######."
+        , "..####.." ]
+      else
+        [ "......*."
+        , ".....#.*"
+        , "..####.."
+        , ".#....#."
+        , "#......#"
+        , "#......#"
+        , "#......#"
+        , ".#....#."
+        , "..####.." ]
+    w = 8 :: Float
     h = fromIntegral (length rows) :: Float
 
 -- | The ice-blue hexagon round a frozen Enemy (spec section 15), centred on a

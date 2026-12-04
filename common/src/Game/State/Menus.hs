@@ -80,6 +80,8 @@ stockOf st = Stock
   , stGraceRanks = st.graceRanks
   , stSlowRanks = st.slowRanks
   , stPointsRanks = st.pointsRanks
+  , stBombs = st.bombs
+  , stBombsBought = st.bombsBought
   }
 
 -- | The words of a menu that can be typed or clicked now: in the Break, an
@@ -109,6 +111,7 @@ buyItem item st
       Drag -> spent { slowRanks = st.slowRanks + 1 }
       Loot -> spent { pointsRanks = st.pointsRanks + 1 }
       Repair -> spent { lives = min st.maxLives (st.lives + 1), restores = st.restores + 1 }
+      Bomb -> spent { bombs = st.bombs + 1, bombsBought = st.bombsBought + 1 }
   where
     cfg = st.liveSettings
     stock = stockOf st

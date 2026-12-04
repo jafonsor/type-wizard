@@ -181,6 +181,7 @@ module Game.State
 import Data.Char (isAsciiLower, isAsciiUpper)
 import Data.Maybe (fromMaybe)
 
+import Game.Bomb (blastShown)
 import Game.Charge (chargeAdvance, chargeLevel, chargeRules)
 import Game.Reach (reachAdvance)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
@@ -193,6 +194,7 @@ import Game.Meter (LabelView (..), MeterAnim (..), MeterKind (..), MeterView (..
 import Game.Save (Save, Upgrade (..))
 import Game.Outpost (slowFactor)
 import Game.Settings (Settings (..))
+import Game.State.Bombs (bombKey, bombTick, canFire, fireBomb)
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
 import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
@@ -252,6 +254,7 @@ stepRules settings ws input st = case input of
   Start seed carried -> planPowers (planBolts (planExtras (startRound settings seed carried st)))
   SettingsPanel open -> st { panelOpen = open, paused = st.paused || (open && st.phase == Running) }
   Tick now | st.phase == Running, st.paused -> expire now st { lastTime = Just now }
+  Tick now | st.phase == Running, st.challenge /= Nothing -> expire now (bombTick now st)
   Tick now | st.phase == Running -> expire now (tick ws now st)
   Tick now | st.phase == Idle -> expire now st { lastTime = Just now } -- the start page: time for the ship's turns
   Tick now | st.phase == Over -> expire now (overTick now st) -- finish the animations behind the screens, time the winning screen
@@ -260,6 +263,11 @@ stepRules settings ws input st = case input of
   Tab | st.phase == Running, st.paused -> wake st
   Click | st.phase == Running, st.paused -> wake st
   Press _ _ | st.phase == Running, st.paused -> wake st
+  Key c | st.phase == Running, st.challenge /= Nothing -> if isAsciiLower c || isAsciiUpper c then bombKey c st else st
+  Tab | st.phase == Running, st.challenge /= Nothing -> st
+  Enter | st.phase == Running, st.challenge /= Nothing -> st
+  Press _ _ | st.phase == Running, st.challenge /= Nothing -> st
+  Enter | canFire st -> fireBomb ws st
   Saved sv -> st { savedProgress = sv }
   SettingsWord b -> st { settingsWord = b }
   CapsLock on -> st { capsLock = on }
@@ -339,6 +347,9 @@ expire now st = st
       _ -> Nothing
   , meterAnim = case st.meterAnim of
       Just a | now < meterAnimEnd a -> Just a
+      _ -> Nothing
+  , blast = case st.blast of
+      Just b | blastShown now b -> Just b
       _ -> Nothing
   }
 

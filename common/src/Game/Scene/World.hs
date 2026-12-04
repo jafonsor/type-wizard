@@ -32,6 +32,7 @@ import Data.Text qualified as T
 import Renderer
 
 import Game.Layout
+import Game.Bomb (Blast (..), blastRadius, blastShown, blastTime, challengeSpeed)
 import Game.Reach (Reach (..))
 import Game.Scene.Hull (frozenHexagon, hexNut, hullNodes, powerIcon, powerRing)
 import Game.Scene.Paint
@@ -53,7 +54,14 @@ worldNodes cfg frame centre worldH st =
     <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
     <> concatMap (killNodes cfg frame.time) st.killAnims
+    <> challengeNodes' <> blastNodes frame.time st
   where
+    -- the field under a Bomb Challenge is dimmed, with the range circle on top
+    challengeNodes' = case st.challenge of
+      Just ch ->
+        Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (Colour 0.02 0.025 0.04 0.62)
+          : [ rangeRing st.playerPos (blastRadius cfg st.currentStage (challengeSpeed ch)) 1 1 1 ]
+      Nothing -> []
 
 -- | The stars: one 'Group' of 'Square's. The world is cut into cells of
 -- 'starCell'; each cell holds one star, its place in the cell, size (one in
@@ -112,6 +120,36 @@ reachNodes cfg st
                | n <- [0 .. floor (radius / rowH) :: Int]
                , sy <- [1, -1], n > 0 || sy > 0
                , let y = sy * (fromIntegral n * rowH) ]
+
+-- | A ring of squares round a place, @radius@ units out, at an opacity (0 to 1)
+-- and with its area tinted by as much as the second share (0 to 1), its squares
+-- the given times the field pixel pair wide: the Bomb Challenge's range circle
+-- and, drawn growing and thicker, its blast.
+rangeRing :: Vec2 -> Double -> Double -> Double -> Float -> Node
+rangeRing centre radius alpha tint thick = Group (at (v2 centre) 1 1) (area <> ring)
+  where
+    Colour r g b _ = bombColour
+    side = realToFrac (2 * fieldPixel) * thick :: Float
+    rad = realToFrac radius :: Float
+    count = max 12 (ceiling (2 * pi * rad / (side * 3.2))) :: Int
+    rowH = 0.5 :: Float
+    ring = [ Square (at (V2 (rad * cos a) (rad * sin a)) side side) (Colour r g b (realToFrac alpha * 0.9))
+           | k <- [0 .. count - 1], let a = 2 * pi * fromIntegral k / fromIntegral count ]
+    area = [ Square (at (V2 0 y) (2 * w) rowH) (Colour r g b (realToFrac (0.07 * tint * alpha)))
+           | tint > 0.01
+           , n <- [0 .. floor (rad / rowH) :: Int], sy <- [1, -1], n > 0 || sy > 0
+           , let y = sy * fromIntegral n * rowH
+                 w = sqrt (max 0 (rad * rad - y * y)) ]
+
+-- | The blast ring after a Bomb: it grows to the radius it reached in the first
+-- third of 'blastTime' and fades as the time runs out.
+blastNodes :: Double -> GameState -> [Node]
+blastNodes t st = case st.blast of
+  Just b | blastShown t b ->
+    let p = max 0 (min 1 ((t - b.blStart) / blastTime))
+        grow = 1 - (1 - min 1 (p * 3)) ^ (2 :: Int)
+    in [ rangeRing st.playerPos (b.blRadius * grow) (1 - p * p) (1 - p) 2 ]
+  _ -> []
 
 -- | The Player: the hull (the Player colour, with the Hit blink's alpha) and the
 -- blue engine over it, both facing the heading at time @t@.

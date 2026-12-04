@@ -4,7 +4,10 @@
 --
 -- Top-left the Points, large ("Points" above the Points Counter: this Round's
 -- Points less the Plus Signs that have not reached the Player yet, see
--- 'pointsCounter'). Top-centre the Stage's line, "Stage N" in the Stage's
+-- 'pointsCounter'), under them the Bolt count with its hex nut, and under that
+-- one Bomb place for each Bomb that can be held (a Bomb in each that is full) and
+-- "Enter" while one is held. A Break draws its cards over that corner, so it
+-- leaves the Points, the Bolts and the Bomb places out. Top-centre the Stage's line, "Stage N" in the Stage's
 -- colour, and under it one segment per Wave, lit from the Wave reached
 -- ('waveReached'), and under them a diamond mark for each Mini-boss of the Stage
 -- at its place along the Waves, lit once it has spawned. The strip ends, right of the
@@ -27,7 +30,7 @@ import Renderer
 import Game.Charge (Charge (..), chargeLevel, levelCount)
 import Game.Layout
 import Game.Power (Power (..), doubleLongest)
-import Game.Scene.Hull (hexNut, hexagonMark, powerIcon)
+import Game.Scene.Hull (bombIcon, hexNut, hexagonMark, powerIcon)
 import Game.Scene.Menu (breakNodes, menuControlNodes)
 import Game.Scene.Paint
 import Game.Settings (Settings (..), stageMinisAt)
@@ -36,10 +39,8 @@ import Game.State (Enemy (..), GameState (..), KillAnim (..), Phase (..), StageS
 -- | The HUD: Points, the Stage's line and its Waves, the Streak.
 hudNodes :: Settings -> Frame -> GameState -> [Node]
 hudNodes cfg frame st =
-  [ line AnchorLeft left (top - h / 2) h "Points"
-  , line AnchorLeft left (top - h - pointsH / 2) pointsH points
-  , line AnchorCentre 0 (top - h / 2) h ("Stage " <> show st.currentStage) `withColour` stageColour cfg st.currentStage
-  ]
+  pointsLines
+  <> [ line AnchorCentre 0 (top - h / 2) h ("Stage " <> show st.currentStage) `withColour` stageColour cfg st.currentStage ]
   <> [ Square (at (V2 x (top - h - sg / 2 - 0.1)) (realToFrac waveSegmentSize) sg) (if i < waveReached st.liveSettings st.currentStage st.stageClock then stageCol else trackColour)
      | i <- [0 .. 2 :: Int]
      , let x = (fromIntegral i - 1) * realToFrac (waveSegmentSize + waveSegmentGap) ]
@@ -49,8 +50,7 @@ hudNodes cfg frame st =
   <> chargeNodes cfg frame st.charge
   <> timerNodes cfg frame st
   <> [ line AnchorCentre 0 streakY h ("Streak " <> show st.streak) ]
-  <> [ hexNut (V2 (left + nutW / 2) boltY) nutW boltColour
-     , line AnchorLeft (left + nutW + 0.4) boltY h (show (boltsCounter frame.time st)) ]
+  <> boltsAndBombs
   <> menuControlNodes cfg
   <> (if st.stageStatus == InBreak && st.phase == Running then breakNodes cfg frame st else [])
   <> [ Text (Transform (V2 0 (streakY + realToFrac capitalsLineGap)) 0 (V2 1 1)) AnchorCentre h [ (ch, red) | ch <- msg ]
@@ -84,6 +84,29 @@ hudNodes cfg frame st =
         k = min 2 (floor along) :: Int
         frac = along - fromIntegral k
     points = show (pointsCounter frame.time st)
+    -- Points, Bolts and the Bomb places, top left; a Break covers that corner
+    -- with its cards (it says the Points and the Bombs held itself), so they leave it
+    coveredByBreak = st.stageStatus == InBreak && st.phase == Running
+    pointsLines
+      | coveredByBreak = []
+      | otherwise =
+          [ line AnchorLeft left (top - h / 2) h "Points"
+          , line AnchorLeft left (top - h - pointsH / 2) pointsH points ]
+    boltsAndBombs
+      | coveredByBreak = []
+      | otherwise =
+          [ hexNut (V2 (left + nutW / 2) boltY) nutW boltColour
+          , line AnchorLeft (left + nutW + 0.4) boltY h (show (boltsCounter frame.time st)) ]
+          <> bombPlaces
+    -- the Bomb places under the Bolt count: one for each Bomb that can be held, a
+    -- Bomb in the places that are full, "Enter" while one is held
+    placeCount = max 0 (min 9 st.liveSettings.bombsHeld)
+    bombY = boltY - 1.45
+    placeX i = left + 0.55 + fromIntegral i * bombPitch
+    bombPlaces =
+      [ bombIcon (i < st.bombs) (V2 (placeX i) bombY) bombPixel (if i < st.bombs then bombColour else lifeOutlineColour)
+      | i <- [0 .. placeCount - 1] ]
+      <> [ line AnchorLeft (placeX placeCount - 0.2) bombY h "Enter" | st.bombs > 0 ]
     -- the room between the left margin and the Stage's line, less a margin
     room = halfW - realToFrac (stageBlockWidth / 2) - 2 * m
     pointsH
@@ -92,6 +115,11 @@ hudNodes cfg frame st =
     line anchor x y ht str = Text (Transform (V2 x y) 0 (V2 1 1)) anchor ht [ (ch, hexColour cfg.letterDefaultColour) | ch <- str ]
     withColour (Text tr a ht cs) col = Text tr a ht [ (ch, col) | (ch, _) <- cs ]
     withColour n _ = n
+
+-- | The Bomb places' pixel and the distance between two places.
+bombPixel, bombPitch :: Float
+bombPixel = 0.125
+bombPitch = 1.4
 
 -- | The Charge at the bottom centre of the HUD: 'chargeSquares' squares, ten to
 -- each of the four Levels (a gap 'chargeLevelGap' between Levels), the fill in

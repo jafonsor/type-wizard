@@ -15,6 +15,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf8)
 
+import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed)
 import Game.Charge (Charge (..), chargeLevel)
 import Game.Menu (MenuTyping (..))
 import Game.Reach (Reach (..))
@@ -67,6 +68,14 @@ stateSummary st = object
   , "boltsAtStart" .= st.boltsAtStart
   , "boltPlan" .= st.boltPlan
   , "powerPlan" .= [ object ["at" .= t, "power" .= show p] | (t, p) <- st.powerPlan ]
+  , "bombs" .= st.bombs
+  , "bombsBought" .= st.bombsBought
+  , "bombTime" .= st.bombTime
+  , "challenge" .= fmap (\c -> object
+      [ "words" .= c.bcWords, "done" .= c.bcDone, "typed" .= c.bcTyped, "chars" .= c.bcChars
+      , "started" .= c.bcStarted, "elapsed" .= c.bcElapsed, "speed" .= challengeSpeed c
+      , "radius" .= blastRadius st.liveSettings st.currentStage (challengeSpeed c) ]) st.challenge
+  , "blast" .= fmap (\b -> object ["start" .= b.blStart, "radius" .= b.blRadius]) st.blast
   , "doubleLeft" .= st.doubleLeft
   , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "levels" .= st.reachCircles.rcLevels, "power" .= show st.reachCircles.rcPower ]
   , "charge" .= object [ "fill" .= st.charge.chFill, "sticky" .= st.charge.chSticky, "below" .= st.charge.chBelow, "level" .= chargeLevel st.charge ]

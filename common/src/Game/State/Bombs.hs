@@ -1,0 +1,102 @@
+-- | Bombs in the state (spec section 14, "Game.Bomb"): firing one, the paused
+-- field while its Challenge is typed, and the blast.
+--
+-- /Firing./ Enter, in a Stage in play, with a Bomb held and any Enemy on the
+-- field. The Bomb is spent, Focus ends as with Tab (no Typo) and a Challenge is
+-- drawn ('newChallenge', from the animation generator, so the Words of the
+-- field's bags and its spawns are the ones a seed always gave).
+--
+-- /The pause./ While there is a 'challenge' a Tick moves only the clock the
+-- scene reads ('lastTime') and the Challenge's own: nothing moves or spawns,
+-- and the Stage's clock, the Round's, the Grace Period, the Charge and every
+-- Power timer hold. Tab, Enter and a press do nothing; Escape leaves the Round;
+-- a window that lost focus holds the Challenge and its clock like any pause (the
+-- next key only wakes it). The clock runs from the first key and its time joins
+-- the Round's for words per minute ('typingTime').
+--
+-- /Typing./ A letter is a Keystroke: right, it counts for Accuracy and words per
+-- minute but fills no Charge; at a Word's last letter the Word is done and the
+-- next one is on (a Streak step, no Points, no Kill); wrong, it is a Typo, which
+-- clears the Streak and sets the Bomb off at once at the lowest radius.
+--
+-- /The blast./ After the last Word, at the radius the speed earned
+-- ('blastRadius'), or after a Typo at the lowest: every ordinary Enemy whose
+-- centre is within the radius (the edge counts), on screen or not, is removed
+-- and paid ('payBombed'). Mini-bosses and Bosses stay. Play goes on at once.
+module Game.State.Bombs
+  ( fireBomb
+  , canFire
+  , bombKey
+  , bombTick
+  ) where
+
+import Data.List (partition)
+import Data.Maybe (fromMaybe)
+import Data.Text qualified as T
+
+import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed, challengeWord, newChallenge)
+import Game.Enemy (isMini)
+import Game.Settings (Settings (..))
+import Game.State.Core
+import Game.State.Score (bombTypo, bombWord, correctBomb, payBombed)
+import Game.Words (Words)
+
+-- | May Enter fire a Bomb now?
+canFire :: GameState -> Bool
+canFire st =
+  st.phase == Running && st.stageStatus == Fighting && not st.paused
+    && st.challenge == Nothing && st.bombs > 0 && not (null st.enemies)
+
+-- | Fires a Bomb: it is spent, Focus ends and the Challenge begins.
+fireBomb :: Words -> GameState -> GameState
+fireBomb ws st
+  | not (canFire st) = st
+  | null c.bcWords = blastAt (blastRadius cfg st.currentStage 0) fired
+  | otherwise = fired { challenge = Just c }
+  where
+    cfg = st.liveSettings
+    (c, g) = newChallenge cfg ws (unRng st.animRng)
+    fired = st { bombs = st.bombs - 1, focus = NoFocus, animRng = Rng g, capsHintAt = Nothing }
+
+-- | A letter typed in the Challenge.
+bombKey :: Char -> GameState -> GameState
+bombKey k st = case st.challenge of
+  Nothing -> st
+  Just ch -> case challengeWord ch of
+    Nothing -> st
+    Just w
+      | T.index w ch.bcTyped == k -> right ch w
+      | otherwise -> blastAt lowest (bombTypo st) { challenge = Nothing }
+  where
+    cfg = st.liveSettings
+    lowest = cfg.bombRadiusMin
+    right ch w
+      | ch'.bcTyped < T.length w = (correctBomb st) { challenge = Just ch' }
+      | ch'.bcDone + 1 >= length ch'.bcWords = blastAt (blastRadius cfg st.currentStage (challengeSpeed done)) (bombWord (correctBomb st)) { challenge = Nothing }
+      | otherwise = (bombWord (correctBomb st)) { challenge = Just done }
+      where
+        ch' = ch { bcStarted = True, bcTyped = ch.bcTyped + 1, bcChars = ch.bcChars + 1 }
+        done = ch' { bcDone = ch'.bcDone + 1, bcTyped = 0 }
+
+-- | A Tick while a Challenge is on: the scene's clock moves on and the
+-- Challenge's own clock runs (by the clamped step) once its first key is typed.
+bombTick :: Double -> GameState -> GameState
+bombTick now st = st
+  { lastTime = Just now
+  , challenge = (\c -> if c.bcStarted then c { bcElapsed = c.bcElapsed + dt } else c) <$> st.challenge
+  , bombTime = st.bombTime + (if maybe False (.bcStarted) st.challenge then dt else 0)
+  }
+  where
+    dt = case st.lastTime of
+      Nothing -> 0
+      Just prev -> max 0 (min st.liveSettings.maxTickDt (now - prev))
+
+-- | The Bomb goes off with this radius: every ordinary Enemy whose centre is
+-- within it is removed and paid; a Mini-boss or Boss stays.
+blastAt :: Double -> GameState -> GameState
+blastAt radius st = (foldl' (flip payBombed) st hit)
+  { challenge = Nothing
+  , blast = Just (Blast (fromMaybe 0 st.lastTime) radius)
+  }
+  where
+    (hit, _) = partition (\e -> not (isMini e) && distanceToPlayer st e <= radius) st.enemies

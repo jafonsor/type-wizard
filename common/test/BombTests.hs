@@ -1,0 +1,700 @@
+{-# LANGUAGE NoOverloadedLists #-}
+{-# LANGUAGE NoMonadComprehensions #-}
+-- | Bombs (spec sections 7, 9, 14, 16 and 17, ticket 25): buying at the Trader
+-- Outpost, firing with Enter, the paused field and the Challenge, what a Typo
+-- does, how the Challenge counts, the range circle and the blast, what a blast
+-- pays, the HUD's Bomb places, the Break's six cards and the settings.
+module BombTests (bombTests) where
+
+import Data.Char (isAsciiLower)
+import Data.List (nub)
+import Data.Text qualified as T
+import Renderer
+import Test.HUnit hiding (Node)
+
+import BoltTests (quiet)
+import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed, newChallenge)
+import Game.Charge (Charge (..))
+import Game.Layout (hudViewHeight)
+import Game.Menu
+import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, verdict)
+import Game.Power (Power (..))
+import Game.Save (emptySave)
+import Game.Scene
+import Game.Settings (Settings (..), defaultSettings)
+import Game.State
+import ScoringTests (scoredRound)
+import StateTests (testWords)
+import System.Random.SplitMix (mkSMGen)
+import Data.Text (Text)
+import Game.Words (Words, mkWords)
+import TypingTests (enemyAt)
+
+bombTests :: Test
+bombTests = TestLabel "bombs" $ TestList [buyRows, fireRows, holdRows, typoRows, countRows, rangeRows, blastRows, hudRows, cardRows, settingRows]
+
+-- Setup ----------------------------------------------------------------------------
+
+-- | Stage 1 in which nothing spawns, 20 words per minute of pace (so 50% of it is
+-- 10 and 150% is 30), a long longest Tick, and Challenge Words of 3 or 4 letters.
+cfg :: Settings
+cfg = quiet { maxTickDt = 60, startingLives = 3, gracePeriod = 2, bombLettersMin = 3, bombLettersMax = 4 }
+
+-- | A list with 25 Words of each length from 3 to 8.
+richWords :: Words
+richWords = mkWords
+  [ T.pack (take n (cycle [a, b])) | n <- [3 .. 8], a <- ['a' .. 'e'], b <- ['f' .. 'j'] ]
+
+-- | The first of a list that has one.
+top :: [a] -> a
+top (x : _) = x
+top [] = error "top: empty"
+
+wordsOf :: Words
+wordsOf = testWords
+
+step' :: Input -> GameState -> GameState
+step' = step cfg wordsOf
+
+tick :: Double -> GameState -> GameState
+tick t = step' (Tick t)
+
+-- | A Round holding these Enemies and these Bombs, after a first Tick (the clock at 100).
+armed :: Int -> [Enemy] -> GameState
+armed n es = tick 100 (scoredRound cfg emptySave es) { bombs = n }
+
+-- | An Enemy on the Player's right at this distance, with a Word of its own.
+foe :: Int -> Double -> Enemy
+foe i d = enemyAt i (d, 0) (T.pack ((["cat", "dog", "dig", "dug", "dag", "dgg", "dhh"] ++ repeat "dkk") !! i))
+
+-- | The Words of the Challenge on.
+wordsNow :: GameState -> [Text]
+wordsNow st = maybe [] (.bcWords) st.challenge
+
+-- | Types every letter of every Word of the Challenge, a Tick of @gap@ seconds
+-- before each (the first does not count: the clock starts at the first key), so
+-- the speed is 12 / gap words per minute.
+typeAll :: Double -> GameState -> GameState
+typeAll gap st0 = go (100 :: Double) st0 (concatMap T.unpack (wordsNow st0))
+  where
+    go _ st [] = st
+    go t st (c : cs) = go (t + gap) (step' (Key c) (tick (t + gap) st)) cs
+
+-- | A letter that is not the one the Challenge expects.
+wrongKey :: GameState -> Char
+wrongKey st = case st.challenge >>= \c -> T.uncons (T.drop c.bcTyped (T.concat (drop c.bcDone c.bcWords))) of
+  Just (c, _) | c == 'q' -> 'w'
+  _ -> 'q'
+
+assertNear :: String -> Double -> Double -> Assertion
+assertNear what want got = assertBool (what <> ": wanted " <> show want <> ", got " <> show got) (abs (want - got) < 1e-6)
+
+-- | What the field holds still while a Challenge is typed.
+held :: GameState -> (Double, Double, Maybe Double, Maybe Double, Charge, Double, [Enemy], Double)
+held st = (st.stageClock, st.roundTime, st.graceStart, graceRemaining st, st.charge, st.doubleLeft, st.enemies, st.sinceSpawn)
+
+-- Buying ----------------------------------------------------------------------------
+
+stockWith :: Int -> Int -> Int -> Stock
+stockWith points bombsHeld' bought = Stock points 3 3 0 0 0 0 0 bombsHeld' bought
+
+-- | A Round in its Break holding this many Points.
+inBreak :: Int -> GameState
+inBreak pts = (armed 0 []) { stageStatus = InBreak, currentStage = 3, roundPoints = pts }
+
+typeWord :: String -> GameState -> GameState
+typeWord cs st = foldl' (flip step') st (map Key cs)
+
+buyRows :: Test
+buyRows = TestLabel "buying" $ TestList
+  [ "a Bomb costs 25 Points plus 15 for each one bought this Round" ~: do
+      [ price cfg (stockWith 0 0 n) Bomb | n <- [0 .. 3] ] @?= [25, 40, 55, 70]
+
+  , "at most two are held: the card says so and the word does nothing" ~: do
+      verdict cfg (stockWith 100 1 1) Bomb @?= Nothing
+      verdict cfg (stockWith 100 2 2) Bomb @?= Just HoldingMax
+      verdict cfg (stockWith 10 0 0) Bomb @?= Just NotEnoughPoints
+      let st = typeWord "bomb" (typeWord "bomb" (inBreak 200))
+      (st.bombs, st.pointsSpent, st.bombsBought) @?= (2, 65, 2)
+      let again = typeWord "bomb" st
+      (again.bombs, again.pointsSpent) @?= (2, 65)
+      assertBool "Holding the most" ("Holding the most" `elem` strings (overlay st))
+
+  , "the price follows the Bombs bought, not the Bombs held: a fired Bomb leaves room, and the next costs more" ~: do
+      let st = typeWord "bomb" ((inBreak 200) { bombs = 0, bombsBought = 1, pointsSpent = 25 })
+      (st.bombs, st.pointsSpent) @?= (1, 25 + 40)
+
+  , "a click anywhere on the Bomb card buys it" ~: do
+      let r = cardRect Bomb
+          s = menuScale BreakMenu 1.6
+          fx = 0.5 + (r.rectX + 1) * s / (hudViewHeight * 1.6)
+          fy = 0.5 - (cardsShift s + (r.rectY - 2) * s) / hudViewHeight
+          st = step' (Press fx fy) (inBreak 100) { viewAspect = 1.6 }
+      (st.bombs, st.pointsSpent) @?= (1, 25)
+
+  , "the unused Bombs end with the Round" ~: do
+      let st = (armed 2 [foe 0 6]) { bombsBought = 2 }
+      (step' (Start 3 emptySave) st).bombs @?= 0
+      (step' Escape st).bombs @?= 0
+      (step' (Start 3 emptySave) st).bombsBought @?= 0
+
+  , "the card shows the Bombs held and the price" ~: do
+      let ss = strings (overlay (inBreak 100))
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["bomb", "Bomb", "Held 0 of 2", "25 Points"]
+      assertBool "held" ("Held 1 of 2" `elem` strings (overlay (typeWord "bomb" (inBreak 100))))
+  ]
+
+-- Firing ----------------------------------------------------------------------------
+
+fireRows :: Test
+fireRows = TestLabel "firing" $ TestList
+  [ "Enter with a Bomb held and an Enemy on the field spends the Bomb and starts a Challenge" ~: do
+      let st = step' Enter (armed 2 [foe 0 6])
+      st.bombs @?= 1
+      assertBool "a Challenge" (st.challenge /= Nothing)
+
+  , "no Bomb, or no Enemy, or not in a Stage in play: Enter does nothing" ~: do
+      let noBomb = armed 0 [foe 0 6]
+          noEnemy = armed 2 []
+          breaking = (armed 2 [foe 0 6]) { stageStatus = InBreak }
+          cleared = (armed 2 [foe 0 6]) { stageStatus = Cleared 0.5 }
+      mapM_ (\s -> step' Enter s @?= s) ([noBomb, noEnemy, breaking, cleared] :: [GameState])
+      let idle = step' Escape (armed 2 [foe 0 6])
+      step' Enter idle @?= idle
+
+  , "Focus ends as with Tab, with no Typo" ~: do
+      let typing = step' (Key 'c') (armed 1 [foe 0 6])
+          fired = step' Enter typing
+      assertBool "was focused" (typing.focus /= NoFocus)
+      fired.focus @?= NoFocus
+      (fired.typos, fired.wrongKeys, fired.streak) @?= (typing.typos, typing.wrongKeys, typing.streak)
+
+  , "the Challenge has 10 lowercase Words of 3 to 4 letters here, none twice" ~: do
+      let ws = wordsNow (step' Enter (armed 1 [foe 0 6]))
+      length ws @?= 10
+      length (nub ws) @?= 10
+      assertBool "lowercase letters" (all (T.all isAsciiLower) ws)
+      assertBool "lengths" (all (\w -> T.length w `elem` [3, 4]) ws)
+
+  , "with the default letters Words are 3 to 8 letters, and every length turns up" ~: do
+      let c cf seed = fst (newChallenge cf richWords (mkSMGen seed))
+          lens = concat [ map T.length (c defaultSettings s).bcWords | s <- [1 .. 20] ]
+      assertBool "within" (all (\n -> n >= 3 && n <= 8) lens)
+      length (nub lens) @?= 6
+      -- 10 Words, none twice, whatever the seed
+      assertBool "none twice" (and [ length (nub (c defaultSettings s).bcWords) == 10 | s <- [1 .. 20] ])
+      -- and different seeds give different sets
+      assertBool "not always the same" (length (nub [ (c defaultSettings s).bcWords | s <- [1 .. 20] ]) > 15)
+
+  , "the Words of the Challenge take nothing from the bags or the generator of the spawns" ~: do
+      let before = armed 1 [foe 0 6]
+          after = typeAll 1 (step' Enter before)
+      (after.bags, after.rng) @?= (before.bags, before.rng)
+
+  , "a Challenge Word shows no start-letter rule: two may share a first letter" ~: do
+      let seeds = [ wordsNow (step' Enter ((armed 1 [foe 0 6]) { animRng = Rng (mkSMGen s) })) | s <- [1 .. 20] ]
+          letters ws = map T.head ws
+      assertBool "some repeat" (any (\ws -> length (nub (letters ws)) < length ws) seeds)
+  ]
+
+-- The pause -------------------------------------------------------------------------
+
+holdRows :: Test
+holdRows = TestLabel "the paused field" $ TestList
+  [ "movement, spawning, the Stage's clock, the Round's, the Grace Period, the Charge and every timer hold" ~: do
+      let base = (armed 1 [ (foe 0 9) { enemyFrozen = 5 }, foe 1 12 ])
+                   { graceStart = Just 0, graceLength = 5, doubleLeft = 7, charge = Charge 1.5 1.6 0, stageClock = 10 }
+          fired = step' Enter base
+          later = tick 160 (tick 130 fired)
+      held later @?= held fired
+      later.lastTime @?= Just 160
+      assertBool "the Grace Period is still running" (graceActive later)
+
+  , "Tab and Enter do nothing, and nor does a press on the Menu control" ~: do
+      let fired = step' Enter (armed 2 [foe 0 6])
+          control = (0.5 + menuControlRect.rectX / (hudViewHeight * fired.viewAspect), 0.5 - menuControlRect.rectY / hudViewHeight)
+      step' Tab fired @?= fired
+      step' Enter fired @?= fired
+      step' (uncurry Press control) fired @?= fired
+      step' Click fired @?= fired
+
+  , "Escape leaves the Round" ~: do
+      let fired = step' Enter (armed 2 [foe 0 6])
+          out = step' Escape fired
+      (out.phase, out.challenge) @?= (Idle, Nothing)
+
+  , "losing window focus holds the Challenge and its clock; the next key only resumes" ~: do
+      let fired = step' Enter (armed 1 [foe 0 6])
+          c0 = case wordsNow fired of w : _ -> T.head w; [] -> 'x'
+          started = tick 101 (step' (Key c0) (tick 100 fired))
+          elapsed s = maybe (-1) (.bcElapsed) s.challenge
+      assertNear "one second" 1 (elapsed started)
+      let away = tick 200 (tick 150 (step' Blur started))
+      away.paused @?= True
+      assertNear "held" 1 (elapsed away)
+      let back = step' (Key 'q') (step' Focus away)
+      back.paused @?= False
+      (back.challenge, back.wrongKeys, back.typos) @?= (away.challenge, away.wrongKeys, away.typos)
+      assertNear "runs again" 2 (elapsed (tick 201 back))
+  ]
+
+-- A Typo ----------------------------------------------------------------------------
+
+-- | Enemies at 4.9, 5 and 5.1 units, with the Round's Streak at 7.
+typoRound :: GameState
+typoRound = step' Enter (armed 1 [foe 0 4.9, foe 1 5, foe 2 5.1]) { streak = 7 }
+
+typoRows :: Test
+typoRows = TestLabel "a Typo" $ TestList
+  [ "a wrong first key sets the Bomb off at once at the lowest range" ~: do
+      let st = step' (Key (wrongKey typoRound)) typoRound
+      st.challenge @?= Nothing
+      fmap (.blRadius) st.blast @?= Just 5
+      map (.enemyId) st.enemies @?= [2]
+
+  , "a wrong key in the middle does the same, and the Words typed before it kept their Streak steps until it clears the Streak" ~: do
+      let first = T.unpack (top (wordsNow typoRound))
+          mid = foldl' (flip step') typoRound (map Key first)
+          st = step' (Key (wrongKey mid)) mid
+      mid.streak @?= 8
+      (st.streak, st.typos, st.wrongKeys) @?= (0, 1, 1)
+      st.challenge @?= Nothing
+      fmap (.blRadius) st.blast @?= Just 5
+
+  , "the Typo counts for Accuracy and clears the Streak, Bonus and run first" ~: do
+      let st = step' (Key (wrongKey typoRound)) ((typoRound) { streak = 25, runKills = 25, longestStreak = 25 })
+      (st.streak, streakBonus st, st.runKills, st.longestStreak) @?= (0, 0, 0, 25)
+      assertBool "accuracy below 100" (accuracy st < 100)
+      -- the Enemies it removed pay the Bonus of the cleared Streak: 1 Point each
+      st.roundPoints @?= 2
+
+  , "a capital letter is a Typo, a key that is no letter is ignored" ~: do
+      let c = case wordsNow typoRound of w : _ -> T.head w; [] -> 'x'
+          cap = step' (Key (succ' c)) typoRound
+          succ' x = if x == 'a' then 'A' else toEnum (fromEnum x - 32)
+      cap.challenge @?= Nothing
+      step' (Key '!') typoRound @?= typoRound
+  ]
+
+-- Counting --------------------------------------------------------------------------
+
+-- | A Challenge typed through, with its Enemies out of range (at 40 units).
+clean :: Double -> GameState
+clean gap = typeAll gap (step' Enter ((armed 1 [foe 0 40]) { streak = 5, charge = Charge 1.5 1.5 0 }))
+
+countRows :: Test
+countRows = TestLabel "counting" $ TestList
+  [ "each completed Word adds 1 to the Streak, the Longest Streak and the meter; no Points, no Kill, no Charge" ~: do
+      let start = (armed 1 [foe 0 40]) { streak = 5, charge = Charge 1.5 1.5 0 }
+          fired = step' Enter start
+          firstWord = T.unpack (top (wordsNow fired))
+          one = foldl' (flip step') fired (map Key firstWord)
+      (one.streak, one.runKills, one.longestStreak) @?= (6, 1, 1)
+      let st = clean 1
+      (st.streak, st.runKills, st.longestStreak) @?= (15, 10, 10)
+      (st.roundPoints, st.kills, st.charge, st.roundBolts) @?= (0, 0, Charge 1.5 1.5 0, 0)
+      streakBonus st @?= 1
+      assertBool "the meter's animation started" (st.meterAnim /= Nothing)
+      st.challenge @?= Nothing
+
+  , "the Words count for Accuracy and words per minute, and the clock of the Round holds" ~: do
+      let fired = step' Enter ((armed 1 [foe 0 40]) { roundTime = 30, firstKeyAt = Just 0, correctKeys = 10, wrongKeys = 10 })
+          chars = length (concatMap T.unpack (wordsNow fired))
+          st = typeAll 0.5 fired
+      st.correctKeys @?= 10 + chars
+      st.wrongKeys @?= 10
+      st.roundTime @?= 30
+      assertNear "the time the Challenge took" (0.5 * fromIntegral (chars - 1)) st.bombTime
+      assertNear "words per minute count the Challenge's time" (fromIntegral (10 + chars) / 5 / ((30 + st.bombTime) / 60)) (wpm st)
+
+  , "the first Keystroke of a Round may be a Challenge letter: the time counts from it" ~: do
+      let st = clean 0.6
+          chars = length (concatMap T.unpack (wordsNow (step' Enter (armed 1 [foe 0 40]))))
+      assertNear "wpm" (fromIntegral chars / 5 / (st.bombTime / 60)) (wpm st)
+      assertBool "above 0" (wpm st > 0)
+
+  , "the Streak is saved when a Challenge changes it" ~: do
+      let old = step' Enter (armed 1 [foe 0 40])
+          new = foldl' (flip step') old (map Key (T.unpack (top (wordsNow old))))
+      progressChanged old new @?= True
+      progressChanged old old @?= False
+  ]
+
+-- The range -------------------------------------------------------------------------
+
+-- | A cleaned Challenge's blast at a speed (words per minute), in Stage 1 (pace 20).
+radiusAt :: Double -> Double
+radiusAt speed = blastRadius cfg 1 speed
+
+rangeRows :: Test
+rangeRows = TestLabel "the range" $ TestList
+  [ "the radius is 5 units at 50% of the Stage's pace or below, 26.5 at 150% or above, linear between" ~: do
+      mapM_ (\(sp, r) -> assertNear (show sp) r (radiusAt sp))
+        ([(0, 5), (5, 5), (10, 5), (15, 5 + 21.5 / 4), (20, 15.75), (25, 5 + 21.5 * 0.75), (30, 26.5), (45, 26.5), (1000, 26.5)] :: [(Double, Double)])
+
+  , "it follows the Stage's pace: the same speed earns less in a later Stage" ~: do
+      let c = cfg { stagePaces = replicate 18 40 }
+      assertNear "Stage 1 at 20 wpm of 40" 5 (blastRadius c 1 20)
+      assertNear "at 40 wpm" 15.75 (blastRadius c 1 40)
+
+  , "the blast has the radius the typing speed earned: 50%, 100% and 150% of the pace" ~: do
+      let radius gap = maybe (-1) (.blRadius) (clean gap).blast
+      assertNear "slow (gap 1.2: 10 wpm)" 5 (radius 1.2)
+      assertNear "100% (gap 0.6: 20 wpm)" 15.75 (radius 0.6)
+      assertNear "fast (gap 0.4: 30 wpm)" 26.5 (radius 0.4)
+      assertNear "faster still" 26.5 (radius 0.1)
+      assertNear "slower still" 5 (radius 5)
+
+  , "the speed so far counts the characters after the first over the time from the first key" ~: do
+      let fired = step' Enter (armed 1 [foe 0 40])
+          w = T.unpack (top (wordsNow fired))
+          at' = foldl' (\s (t, c) -> step' (Key c) (tick t s)) fired (zip [101, 102 ..] (take 3 w ++ []))
+      -- keys at 101, 102 and 103: the clock runs from the first (101): 2 s, 2 characters after the first, as 3 are typed
+      case at'.challenge of
+        Just c -> do
+          c.bcChars @?= 3
+          assertNear "speed" (2 / 5 / (2 / 60)) (challengeSpeed c)
+        Nothing -> assertFailure "no Challenge"
+
+  , "the range circle is drawn on the paused field, round the Player, at the radius the speed so far earns" ~: do
+      let fired = step' Enter (armed 1 [foe 0 40])
+          w = T.unpack (top (wordsNow fired))
+          typed gap = foldl' (\s (t, c) -> step' (Key c) (tick t s)) fired (zip [100 + gap, 100 + 2 * gap ..] w)
+          ring st = [ realToFrac (sqrt (x * x + y * y)) :: Double | (V2 x y, _, c) <- worldSquares st, isRing c ]
+          ringAt gap = case ring (typed gap) of
+            [] -> -1
+            rs -> sum rs / fromIntegral (length rs)
+      -- before any key: the lowest range
+      assertBool "ring" (not (null (ring fired)))
+      assertNear "lowest" 5 (top (ring fired))
+      assertBool "all round the Player at one radius" (all (\r -> abs (r - top (ring fired)) < 1e-3) (ring fired))
+      let slow = ringAt 1.2
+          quick = ringAt 0.4
+      assertBool ("grows with the speed: " <> show (slow, quick)) (quick > slow + 5)
+      let st = typed 0.6
+      assertNear "matches the blast" (blastRadius cfg 1 (maybe 0 challengeSpeed st.challenge)) (ringAt 0.6)
+
+  , "no circle without a Challenge" ~: do
+      assertBool "none" (null [ () | (_, _, c) <- worldSquares (armed 1 [foe 0 6]), isRing c ])
+  ]
+
+-- | Is this the colour of the range circle's squares (the Bomb orange, opaque: the tint under it is faint)?
+isRing :: Colour -> Bool
+isRing (Colour r g b a) = let Colour r0 g0 b0 _ = hexColour "#ff9a3c" in (r, g, b) == (r0, g0, b0) && a > 0.5
+
+-- | The world's squares at the frame, with the offsets of groups at scale 1 added.
+worldSquares :: GameState -> [(V2, V2, Colour)]
+worldSquares st = concatMap (go (V2 0 0)) (buildScene defaultSettings frame st).sceneWorld
+  where
+    go (V2 ox oy) n = case n of
+      Group (Transform (V2 gx gy) _ _) ns -> concatMap (go (V2 (ox + gx) (oy + gy))) ns
+      Square (Transform (V2 x y) _ sz) c -> [(V2 (ox + x) (oy + y), sz, c)]
+      _ -> []
+
+frame :: Frame
+frame = Frame (Viewport 1600 900 (16 / 9)) 20
+
+overlay :: GameState -> [Node]
+overlay = (.sceneOverlay) . buildScene defaultSettings frame
+
+texts :: [Node] -> [(String, V2)]
+texts = concatMap go
+  where
+    go (Group _ ns) = texts ns
+    go (Text (Transform p _ _) _ _ cs) = [(map fst cs, p)]
+    go _ = []
+
+strings :: [Node] -> [String]
+strings = map fst . texts
+
+-- The blast -------------------------------------------------------------------------
+
+-- | Fires and types through at a speed, with these Enemies and the Round's Streak at 5.
+blasted :: Double -> [Enemy] -> GameState
+blasted gap es = typeAll gap (step' Enter ((armed 1 es) { streak = 5 }))
+
+blastRows :: Test
+blastRows = TestLabel "the blast" $ TestList
+  [ "it removes every ordinary Enemy whose centre is within the radius, the edge counting, on screen or not" ~: do
+      -- at a Typo the radius is 5
+      let es = [foe 0 4.99, foe 1 5, foe 2 5.01, enemyAt 3 (0, -24) "off"]
+          st = step' (Key (wrongKey typoRound')) typoRound'
+          typoRound' = step' Enter (armed 1 es)
+      map (.enemyId) st.enemies @?= [2, 3]
+      -- at the largest radius: 24 units below is off the screen (17.5 high) and still reached
+      let big = blasted 0.1 [foe 0 20, enemyAt 1 (0, -24) "off", foe 2 27]
+      map (.enemyId) big.enemies @?= [2]
+
+  , "a bombed Enemy pays 1 plus the Bonus read after the Challenge raised the Streak, and is not a Kill" ~: do
+      let st = blasted 0.1 [foe 0 6, foe 1 7, foe 2 8]
+      st.streak @?= 15
+      st.roundPoints @?= 6
+      (st.kills, st.longestStreak, st.runKills) @?= (0, 10, 10)
+      st.enemies @?= []
+      -- no Streak step for the blast itself
+      let none = blasted 0.1 [foe 0 50]
+      none.streak @?= 15
+      map (.enemyId) none.enemies @?= [0]
+
+  , "it pays like a Kill otherwise: More Points ranks, double Points and the fractions carried" ~: do
+      let go = typeAll 0.1 . step' Enter
+          ranked = go ((armed 1 [foe 0 6, foe 1 7, foe 2 8, foe 3 9, foe 4 10]) { streak = 5, pointsRanks = 1 })
+      -- the Bonus is 1, so each pays 2 x 1.2 = 2.4: five pay 12
+      (ranked.roundPoints, ranked.pointsRemainder) @?= (12, 0)
+      let doubled = go ((armed 1 [foe 0 6]) { streak = 5, doubleLeft = 5 })
+      doubled.roundPoints @?= 4
+      let partial = go ((armed 1 [foe 0 6, foe 1 7]) { streak = 5, pointsRanks = 1 })
+      -- 2.4 then 2.4 more: 2 Points and 0.4 kept, then 2 more and 0.8 kept
+      (partial.roundPoints, partial.pointsRemainder) @?= (4, 4 / 5)
+
+  , "the Plus Signs fly for each whole Point" ~: do
+      let st = blasted 0.1 [foe 0 6, foe 1 7]
+      length st.killAnims @?= 2
+      sum (map (.kaPoints) st.killAnims) @?= 4
+
+  , "a Bolt Enemy gives nothing, a Power Enemy no Power" ~: do
+      let bolt = (foe 0 6) { enemyBolt = True }
+          st = blasted 0.1 [bolt]
+      (st.roundPoints, st.roundBolts, st.boltsRemainder, st.enemies) @?= (0, 0, 0, [])
+      let power p = (foe 0 6) { enemyPower = Just p }
+          dbl = blasted 0.1 [power DoublePoints]
+      dbl.doubleLeft @?= 0
+      let hurt = (armed 1 [power Restore]) { lives = 1, maxLives = 3, streak = 5 }
+      (typeAll 0.1 (step' Enter hurt)).lives @?= 1
+      let frozen = typeAll 0.1 (step' Enter ((armed 1 [power Freeze, foe 1 3]) { streak = 5 }))
+      frozen.enemies @?= []
+
+  , "Mini-bosses and Bosses survive, however near" ~: do
+      let mini i d = (foe i d) { enemyMini = Just Mini { mbLater = ["uvw"], mbToShow = [], mbDone = 0, mbTotal = 2, mbSpeed = 1, mbSlide = Nothing, mbBoss = False } }
+          boss i d = (mini i d) { enemyMini = fmap (\m -> m { mbBoss = True }) (mini i d).enemyMini }
+          st = blasted 0.1 [mini 0 3, boss 1 4, foe 2 5]
+      map (.enemyId) st.enemies @?= [0, 1]
+      st.roundPoints @?= 2
+
+  , "play resumes at once: the next Tick moves what is left" ~: do
+      let st = blasted 0.1 [foe 0 6, foe 1 30, enemyAt 2 (0, 40) "dig"]
+          now = maybe 0 id st.lastTime
+          later = tick (now + 1) st
+          xOf s = [ e.enemyPos.vx | e <- s.enemies, e.enemyId == 1 ]
+      st.challenge @?= Nothing
+      map (.enemyId) st.enemies @?= [1, 2]
+      xOf st @?= [30]
+      xOf later @?= [29]
+      assertBool "the clocks run" (later.stageClock > st.stageClock)
+
+  , "the blast is a ring that grows and goes" ~: do
+      let st = blasted 0.1 [foe 0 6]
+          t0 = maybe 0 (.blStart) st.blast
+          ringsAt dt = length [ () | (_, _, c) <- worldSquaresAt (t0 + dt) st, isOrange c ]
+          isOrange (Colour r g b _) = let Colour r0 g0 b0 _ = hexColour "#ff9a3c" in (r, g, b) == (r0, g0, b0)
+      assertBool "shown" (ringsAt 0.1 > 0)
+      ringsAt 5 @?= 0
+      (tick (t0 + 5) st).blast @?= Nothing
+  ]
+
+worldSquaresAt :: Double -> GameState -> [(V2, V2, Colour)]
+worldSquaresAt t st = concatMap (go (V2 0 0)) (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) t) st).sceneWorld
+  where
+    go (V2 ox oy) n = case n of
+      Group (Transform (V2 gx gy) _ _) ns -> concatMap (go (V2 (ox + gx) (oy + gy))) ns
+      Square (Transform (V2 x y) _ sz) c -> [(V2 (ox + x) (oy + y), sz, c)]
+      _ -> []
+
+-- The HUD and the screen ------------------------------------------------------------
+
+hudRows :: Test
+hudRows = TestLabel "the HUD and the Challenge screen" $ TestList
+  [ "the Bomb places are at the top left with \"Enter\" while one is held" ~: do
+      let none = overlay (armed 0 [foe 0 6])
+          one = overlay (armed 1 [foe 0 6])
+          two = overlay (armed 2 [foe 0 6])
+          orange sc = length [ () | (_, _, c) <- sqs sc, c == hexColour "#ff9a3c" ]
+          sqs = concatMap go
+          go (Group _ ns) = sqs ns
+          go (Square (Transform p _ sz) c) = [(p, sz, c)]
+          go _ = []
+      assertBool "no Enter without a Bomb" ("Enter" `notElem` strings none)
+      assertBool "Enter with one" ("Enter" `elem` strings one)
+      orange none @?= 0
+      assertBool "a Bomb drawn" (orange one > 0)
+      orange two @?= 2 * orange one
+      -- under the Bolt count, at the top left
+      let place = [ p | ("Enter", p) <- texts one ]
+          bolts = [ p | ("0", p) <- texts one ]
+      case (place, bolts) of
+        (V2 px py : _, V2 bx bY : _) -> assertBool "top left, under the Bolt count" (px < 0 && py < bY && bx < 0)
+        _ -> assertFailure "no Enter or Bolts"
+
+  , "there is a place for each Bomb that can be held, an outline where it is empty" ~: do
+      let outline sc = length [ () | (_, _, c) <- squaresOf sc, c == hexColour "#7d8590" ]
+          withCfg c n = (buildScene c frame ((armed n [foe 0 6]) { liveSettings = c })).sceneOverlay
+          -- the Menu control's frame has the same grey, so count from the full row
+          full = outline (overlay (armed 2 [foe 0 6]))
+          empty n = outline (overlay (armed n [foe 0 6])) - full
+      assertBool "an empty place drawn" (empty 1 > 0)
+      empty 0 @?= 2 * empty 1
+      outline (withCfg cfg { bombsHeld = 1 } 1) @?= full
+      outline (withCfg cfg { bombsHeld = 3 } 1) - full @?= 2 * empty 1
+
+  , "a Break leaves the Points, the Bolts and the Bomb places out" ~: do
+      let ss = strings (overlay (inBreak 50))
+      assertBool "no Points label" ("Points" `notElem` ss)
+      assertBool "Points under the ship" ("Points 50" `elem` ss)
+
+  , "during a Challenge the HUD gives way to its screen: the title, the Words in two rows, a Typo note" ~: do
+      let st = step' Enter (armed 1 [foe 0 6])
+          ss = strings (overlay st)
+          ws = map T.unpack (wordsNow st)
+      mapM_ (\w -> assertBool w (w `elem` ss)) (["Bomb Challenge", "A Typo sets it off at the lowest range", "0 wpm"] <> ws)
+      assertBool "no Points" ("Points" `notElem` ss)
+      assertBool "no Menu control" ("Menu" `notElem` ss)
+      let ys = nub [ y | (t, V2 _ y) <- texts (overlay st), t `elem` ws ]
+      length ys @?= 2
+      assertBool "above the Player" (all (> 2) ys)
+      let perRow = [ length [ () | (t, V2 _ y') <- texts (overlay st), t `elem` ws, y' == y ] | y <- ys ]
+      perRow @?= [5, 5]
+
+  , "the current Word is marked and its typed letters take the typed colour" ~: do
+      let st = step' Enter (armed 1 [foe 0 6])
+          w = T.unpack (top (wordsNow st))
+          typed = step' (Key (top w)) st
+          coloursOf s = [ map snd cs | Text _ _ _ cs <- flatten' (overlay s), map fst cs == w ]
+          flatten' = concatMap (\n -> case n of Group _ ns -> flatten' ns; x -> [x])
+      case (coloursOf st, coloursOf typed) of
+        (c0 : _, c1 : _) -> do
+          assertBool "the first letter changes" (top c0 /= top c1)
+          assertBool "the rest do not" (drop 1 c0 == drop 1 c1)
+        _ -> assertFailure "no current Word"
+      -- a Word done is drawn dimmer
+      let done = foldl' (flip step') st (map Key w)
+      assertBool "done differs" (coloursOf done /= coloursOf typed)
+
+  , "the words per minute and the range show under the Player" ~: do
+      let fired = step' Enter (armed 1 [foe 0 40])
+          st = foldl' (\s (t, c) -> step' (Key c) (tick t s)) fired (zip [100.4, 100.8 ..] (take 4 (T.unpack (top (wordsNow fired)))))
+          ss = strings (overlay st)
+      assertBool ("wpm in " <> show ss) (any (\s -> " wpm" `isSuffix` s && s /= "0 wpm") ss)
+  ]
+  where isSuffix a b = reverse a == take (length a) (reverse b)
+
+-- The cards -------------------------------------------------------------------------
+
+squaresOf :: [Node] -> [(V2, V2, Colour)]
+squaresOf = concatMap go
+  where
+    go (Group _ ns) = squaresOf ns
+    go (Square (Transform p _ sz) c) = [(p, sz, c)]
+    go _ = []
+
+-- | A card as the Break draws it at an aspect: its place on the screen, in HUD units.
+placed :: Double -> Rect -> Rect
+placed asp r = Rect (s * r.rectX) (cardsShift s + s * r.rectY) (s * r.rectW) (s * r.rectH)
+  where s = menuScale BreakMenu asp
+
+-- | The ship, its Streak Meter, the Bonus label and the Lives, which the HUD does not scale (HUD units).
+shipFootprint :: Rect
+shipFootprint = Rect 0.75 (-0.25) 8.5 3.3
+
+overlaps :: Rect -> Rect -> Bool
+overlaps a b = abs (a.rectX - b.rectX) < (a.rectW + b.rectW) / 2 && abs (a.rectY - b.rectY) < (a.rectH + b.rectH) / 2
+
+aspects :: [Double]
+aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
+
+cardRows :: Test
+cardRows = TestLabel "the Break's six cards" $ TestList
+  [ "six cards, each word starting differently from the others and from next" ~: do
+      length ([minBound .. maxBound] :: [Item]) @?= 6
+      let ws = map itemWord breakItems
+      length (nub (map T.head ws)) @?= length ws
+      "bomb" `elem` ws @?= True
+
+  , "no two cards touch and none touches the ship, at the default and narrow windows" ~: do
+      sequence_
+        [ do
+            let rs = map (placed asp . cardRect) [minBound .. maxBound]
+            assertBool ("cards overlap at " <> show asp) (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] rs, (j, b) <- zip [0 ..] rs, i < j ])
+            assertBool ("a card touches the ship at " <> show asp) (not (any (overlaps shipFootprint) rs))
+            -- inside the window, and under the Stage line and Menu control at the top
+            let halfW = asp * hudViewHeight / 2
+            assertBool ("inside at " <> show asp) (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9) rs)
+            assertBool ("under the Stage line at " <> show asp) (all (\r -> r.rectY + r.rectH / 2 <= 10.1) rs)
+        | asp <- aspects ]
+
+  , "what the Break writes under the ship stays clear of the ship too" ~: do
+      sequence_
+        [ do
+            let s = menuScale BreakMenu asp
+                topEdge = belowShift s + s * (breakLivesY + 0.5)
+            assertBool ("under the ship at " <> show asp) (topEdge <= shipFootprint.rectY - shipFootprint.rectH / 2 + 1e-9)
+        | asp <- aspects ]
+
+  , "the cards are drawn where the geometry says: the word of each card on its place" ~: do
+      sequence_
+        [ do
+            let st = (inBreak 100) { viewAspect = asp }
+                sc = buildScene defaultSettings (Frame (Viewport 1600 900 (realToFrac asp)) 20) st
+                ts = textsAt (V2 0 0) (V2 1 1) sc.sceneOverlay
+                s = menuScale BreakMenu asp
+            sequence_
+              [ case [ p | (t, p) <- ts, t == T.unpack (cardWord item) ] of
+                  V2 x y : _ -> do
+                    assertNear ("x of " <> show item) (s * (cardRect item).rectX) (realToFrac x)
+                    assertNear ("y of " <> show item) (cardsShift s + s * ((cardItem item).itemY)) (realToFrac y)
+                  [] -> assertFailure ("no word " <> show item)
+              | item <- [minBound .. maxBound] ]
+        | asp <- [16 / 9, 0.5] ]
+
+  , "a click on each card's screen place buys it, at the default and a narrow window" ~: do
+      sequence_
+        [ do
+            let st = (inBreak 100) { viewAspect = asp }
+                r = placed asp (cardRect Bomb)
+                st' = step' (Press (0.5 + r.rectX / (hudViewHeight * asp)) (0.5 - r.rectY / hudViewHeight)) st
+            (asp, st'.bombs) @?= (asp, 1)
+        | asp <- aspects ]
+  ]
+
+-- | Every text of the nodes with its place on the screen, groups' offsets and scales applied.
+textsAt :: V2 -> V2 -> [Node] -> [(String, V2)]
+textsAt (V2 ox oy) (V2 sx sy) = concatMap go
+  where
+    go (Group (Transform (V2 gx gy) _ (V2 kx ky)) ns) = textsAt (V2 (ox + sx * gx) (oy + sy * gy)) (V2 (sx * kx) (sy * ky)) ns
+    go (Text (Transform (V2 x y) _ _) _ _ cs) = [(map fst cs, V2 (ox + sx * x) (oy + sy * y))]
+    go _ = []
+
+-- Settings --------------------------------------------------------------------------
+
+settingRows :: Test
+settingRows = TestLabel "settings" $ TestList
+  [ "the defaults are those of spec section 17" ~: do
+      (defaultSettings.bombsHeld, defaultSettings.bombWords, defaultSettings.bombLettersMin, defaultSettings.bombLettersMax)
+        @?= (2, 10, 3, 8)
+      (defaultSettings.bombRadiusMin, defaultSettings.bombRadiusMax, defaultSettings.bombSpeedMin, defaultSettings.bombSpeedMax)
+        @?= (5, 26.5, 50, 150)
+      (defaultSettings.bombPrice, defaultSettings.bombStep) @?= (25, 15)
+
+  , "the price and the number held are read at the purchase" ~: do
+      let c = cfg { bombPrice = 7, bombStep = 3, bombsHeld = 3 }
+          step2 = step c wordsOf
+          buy = foldl' (flip step2) ((inBreak 100) { liveSettings = c }) (map Key "bomb")
+          buy3 = foldl' (\s _ -> foldl' (flip step2) s (map Key "bomb")) ((inBreak 100) { liveSettings = c }) ([1 .. 4] :: [Int])
+      (buy.bombs, buy.pointsSpent) @?= (1, 7)
+      (buy3.bombs, buy3.pointsSpent) @?= (3, 7 + 10 + 13)
+
+  , "the number of Words and their letters are read when the Bomb is fired" ~: do
+      let c = cfg { bombWords = 4, bombLettersMin = 5, bombLettersMax = 5 }
+          ws = wordsNow (step c wordsOf Enter (armed 1 [foe 0 6]))
+      length ws @?= 4
+      assertBool "five letters" (all ((== 5) . T.length) ws)
+      -- the two ends swap when set the wrong way round
+      let swapped = wordsNow (step cfg { bombLettersMin = 4, bombLettersMax = 3 } wordsOf Enter (armed 1 [foe 0 6]))
+      assertBool "within" (all (\w -> T.length w `elem` [3, 4]) swapped)
+
+  , "the radius and speed ends are read at the blast" ~: do
+      let c = cfg { bombRadiusMin = 2, bombRadiusMax = 40, bombSpeedMin = 100, bombSpeedMax = 200 }
+      assertNear "lowest" 2 (blastRadius c 1 20)
+      assertNear "middle (150%)" 21 (blastRadius c 1 30)
+      assertNear "highest" 40 (blastRadius c 1 40)
+      assertNear "a Typo uses the lowest" 2 (maybe 0 (.blRadius) (step c wordsOf (Key (wrongKey typoRound)) typoRound).blast)
+  ]

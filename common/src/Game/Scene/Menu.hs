@@ -24,7 +24,8 @@ import Renderer
 
 import Game.Layout (hudTextHeight, hudViewHeight)
 import Game.Menu
-import Game.Outpost (Item (..), ranksOf, rankLimit, price, verdict, WhyNot (..))
+import Game.Outpost (Item (..), Stock (..), ranksOf, rankLimit, price, verdict, WhyNot (..))
+import Game.Scene.Hull (bombIcon)
 import Game.Hangar qualified as Hangar
 import Game.Outpost (upgradeItem)
 import Game.Save (Save (..), Upgrade (..), ownedRank, upgradeOn)
@@ -76,14 +77,17 @@ startNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
 -- @next@ and the line saying what to type. The ship, the Lives marks and the
 -- rest of the HUD are drawn under it.
 breakNodes :: Settings -> Frame -> GameState -> [Node]
-breakNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
+breakNodes cfg frame st =
+  [ Group (Transform (V2 0 (realToFrac (cardsShift sd))) 0 (V2 s s)) upper
+  , Group (Transform (V2 0 (realToFrac (belowShift sd))) 0 (V2 s s)) lower ]
   where
-    s = realToFrac (menuScale BreakMenu (realToFrac frame.viewport.aspect))
+    sd = menuScale BreakMenu (realToFrac frame.viewport.aspect)
+    s = realToFrac sd
     plain = hexColour cfg.letterDefaultColour
-    nodes =
+    upper = concatMap (cardNodes cfg st) [minBound .. maxBound]
+    lower =
       [ textLine AnchorCentre 0 breakMessageY itemTextHeight (stageColour cfg st.currentStage) ("Stage " <> show st.currentStage <> " cleared")
       , textLine AnchorCentre 0 breakHintY hudTextHeight muted (T.unpack (hintLine BreakMenu False st.currentStage)) ]
-      <> concatMap (cardNodes cfg st) [minBound .. maxBound]
       <> [ textLine AnchorCentre 0 breakLivesY hudTextHeight plain ("Lives " <> show st.lives <> " of " <> show st.maxLives)
          , textLine AnchorCentre 0 breakPointsY hudTextHeight plain ("Points " <> show (st.roundPoints - st.pointsSpent)) ]
       <> concatMap (itemNodes cfg st) [ i | i <- breakItems, i.itemAction == Next ]
@@ -126,10 +130,12 @@ cardNodes cfg st item =
       Just NotEnoughPoints -> "Too few Points"
       Just FullyRanked -> "All ranks bought"
       Just NoEmptyLife -> "No empty Life"
+      Just HoldingMax -> "Holding the most"
     (name, effect) = cardTexts cfgNow item
-    ranks = case rankLimit cfgNow item of
-      Just limit -> "Bought " ++ show (ranksOf stock item) ++ " of " ++ show limit
-      Nothing -> "Bought " ++ show (ranksOf stock item)
+    ranks = case (item, rankLimit cfgNow item) of
+      (Bomb, _) -> "Held " ++ show stock.stBombs ++ " of " ++ show cfgNow.bombsHeld
+      (_, Just limit) -> "Bought " ++ show (ranksOf stock item) ++ " of " ++ show limit
+      _ -> "Bought " ++ show (ranksOf stock item)
     icon = cardIcon cfg item cx (cy + 0.7) buyable
 
 -- | A card's name and its effect (the Trader Outpost's and the Hangar's).
@@ -140,6 +146,7 @@ cardTexts cfgNow = \case
   Drag -> ("Slower Enemies", "-" ++ shown cfgNow.slowerPerRank ++ "% Enemy speed")
   Loot -> ("More Points", "+" ++ shown cfgNow.pointsPerRank ++ "% Points")
   Repair -> ("Repair", "Fills one Life")
+  Bomb -> ("Bomb", "Blasts a circle")
   where
     shown :: Double -> String
     shown v = let n = fromIntegral (round (v * 100) :: Int) / 100 :: Double
@@ -156,6 +163,7 @@ cardIcon cfg item cx iconY buyable = case item of
   -- a dart with the arrows of its slowing
   Drag -> [ Sprite (at (V2 (f (cx - 0.9)) (f iconY)) 0.9 0.9) Dart (directionOf pi) (if buyable then lifeColour else dim)
           , textLine AnchorCentre (cx + 0.9) iconY hudTextHeight (if buyable then plain else dim) "<<" ]
+  Bomb -> [ bombIcon True (V2 (f cx) (f iconY)) 0.125 (if buyable then bombColour else dim) ]
   Loot -> [ textLine AnchorCentre (cx - 1.5) iconY hudTextHeight (if buyable then goldColour else dim) "+1"
           , textLine AnchorCentre cx iconY hudTextHeight (if buyable then goldColour else dim) "+1"
           , textLine AnchorCentre (cx + 1.5) iconY hudTextHeight (if buyable then goldColour else dim) "+1" ]

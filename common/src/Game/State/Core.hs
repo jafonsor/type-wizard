@@ -14,6 +14,7 @@ module Game.State.Core
   , RoundResult (..)
   , initialState
   , totalRanks
+  , typingTime
     -- * Enemies
   , findEnemy
   , focusedEnemy
@@ -42,6 +43,7 @@ import Data.Text qualified as T
 import Data.Word (Word64)
 import System.Random.SplitMix (SMGen, mkSMGen, unseedSMGen)
 
+import Game.Bomb (Blast, Challenge)
 import Game.Charge (Charge, emptyCharge)
 import Game.Camera (CameraAnim, cameraCentreAt, restingCamera)
 import Game.Cursor (CursorAnim)
@@ -184,6 +186,15 @@ data GameState = GameState
   , graceRanks :: Int -- ^ ranks of Grace Period bought at the Trader Outpost this Round
   , slowRanks :: Int -- ^ ranks of slower Enemy movement bought at the Trader Outpost this Round
   , pointsRanks :: Int -- ^ ranks of More Points bought at the Trader Outpost this Round
+  , bombs :: Int -- ^ Bombs held (bought at the Trader Outpost; the unused ones end with the Round)
+  , bombsBought :: Int -- ^ Bombs bought at the Trader Outpost this Round
+  , challenge :: Maybe Challenge
+    -- ^ the Bomb Challenge being typed (spec section 14): while there is one the
+    -- field is held ("Game.State.Bombs")
+  , bombTime :: Double
+    -- ^ seconds the Challenges have been typed on, from each first key: they
+    -- count for words per minute with 'roundTime' ('typingTime')
+  , blast :: Maybe Blast -- ^ the latest blast, which the scene draws as a ring for a moment
   , pointsRemainder :: Rational -- ^ the part of a Point not yet paid, carried within the Round: always at least 0 and less than 1 (exact, so five awards of 1.2 pay 6)
   , roundBolts :: Int -- ^ Bolts earned this Round (a Bolt Enemy's awards, in whole Bolts)
   , boltsRemainder :: Rational -- ^ the same for the part of a Bolt not yet paid
@@ -314,6 +325,11 @@ initialState = GameState
   , graceRanks = 0
   , slowRanks = 0
   , pointsRanks = 0
+  , bombs = 0
+  , bombsBought = 0
+  , challenge = Nothing
+  , bombTime = 0
+  , blast = Nothing
   , pointsRemainder = 0
   , roundBolts = 0
   , boltsRemainder = 0
@@ -354,6 +370,12 @@ totalRanks u st = Map.findWithDefault 0 u st.hangarRanks + case u of
   GracePeriod -> st.graceRanks
   SlowerEnemies -> st.slowRanks
   MorePoints -> st.pointsRanks
+
+-- | The clock words per minute is measured on: the Round's time and the time
+-- the Bomb Challenges were typed on (spec section 16: "includes Bomb
+-- Challenges"; the field's own clocks hold during one).
+typingTime :: GameState -> Double
+typingTime st = st.roundTime + st.bombTime
 
 -- | The Enemy being typed, if any.
 focusedEnemy :: GameState -> Maybe Enemy

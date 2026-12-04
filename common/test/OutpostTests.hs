@@ -44,8 +44,9 @@ breakWith pts lv =
 
 -- | A press at a place of the Break's menu (its own units).
 clickAt :: GameState -> (Double, Double) -> GameState
-clickAt st (x, y) = press cfg (Press (0.5 + x * s / (hudViewHeight * a)) (0.5 - y * s / hudViewHeight)) st
+clickAt st (x, y) = press cfg (Press (0.5 + x * s / (hudViewHeight * a)) (0.5 - (shift + y * s) / hudViewHeight)) st
   where
+    shift = if y >= 0 then cardsShift s else belowShift s
     a = st.viewAspect
     s = menuScale BreakMenu a
 
@@ -126,7 +127,7 @@ cards = TestLabel "cards" $ TestList
       assertBool "in the order of the items, left to right" (and (zipWith (\a b -> a.rectX < b.rectX) rects (drop 1 rects)))
       assertBool "no two cards touch" (and (zipWith (\a b -> a.rectX + half a < b.rectX - half b) rects (drop 1 rects)))
       assertBool "all in the menu's width" (all (\r -> abs r.rectX + half r <= menuWidth BreakMenu / 2) rects)
-      assertBool "the middle card is over the ship" ((cardRect Drag).rectX == 0)
+      assertBool "the row is centred over the ship" (sum (map (.rectX) rects) == 0)
       assertBool "no card over the ship" (all (\r -> r.rectY - r.rectH / 2 > 1.3) rects)
       assertBool "no card above the window" (all (\r -> r.rectY + r.rectH / 2 < hudViewHeight / 2) rects)
       let ts = texts (overlay (breakWith 40 2))
@@ -211,7 +212,7 @@ hullRules = TestLabel "hull" $ TestList
       (b.maxLives, b.lives) @?= (4, 3)
 
   , "costs 20 Points plus 10 per rank bought" ~: do
-      let prices = [ price cfg (Stock 0 3 3 n 0 0 0 0) Hull | n <- [0 .. 2] ]
+      let prices = [ price cfg (Stock 0 3 3 n 0 0 0 0 0 0) Hull | n <- [0 .. 2] ]
       prices @?= ([20, 30, 40] :: [Int])
       let spent = [ (typeWord "hull" st).pointsSpent - st.pointsSpent | n <- [0 .. 2], let st = (breakWith 500 3) { lifeRanks = n } ]
       spent @?= ([20, 30, 40] :: [Int])
@@ -219,19 +220,19 @@ hullRules = TestLabel "hull" $ TestList
   , "stops at the Trader Outpost maximum, however rich" ~: do
       let st = iterate (typeWord "hull") (breakWith 10000 3) !! 6
       (st.lifeRanks, st.maxLives, st.pointsSpent) @?= (3, 6, 20 + 30 + 40)
-      verdict cfg (Stock 10000 3 6 3 0 0 0 0) Hull @?= Just FullyRanked
+      verdict cfg (Stock 10000 3 6 3 0 0 0 0 0 0) Hull @?= Just FullyRanked
 
   , "needs the whole price" ~: do
-      verdict cfg (Stock 19 3 3 0 0 0 0 0) Hull @?= Just NotEnoughPoints
-      verdict cfg (Stock 20 3 3 0 0 0 0 0) Hull @?= Nothing
+      verdict cfg (Stock 19 3 3 0 0 0 0 0 0 0) Hull @?= Just NotEnoughPoints
+      verdict cfg (Stock 20 3 3 0 0 0 0 0 0 0) Hull @?= Nothing
       let exact = typeWord "hull" (breakWith 20 3)
       (exact.pointsSpent, exact.maxLives) @?= (20, 4)
       let short = breakWith 19 3
       sameState "typeWord 'hull' short" (typeWord "hull" short) short
 
   , "is on offer when the Lives are full or not" ~: do
-      verdict cfg (Stock 100 1 3 0 0 0 0 0) Hull @?= Nothing
-      verdict cfg (Stock 100 3 3 0 0 0 0 0) Hull @?= Nothing
+      verdict cfg (Stock 100 1 3 0 0 0 0 0 0 0) Hull @?= Nothing
+      verdict cfg (Stock 100 3 3 0 0 0 0 0 0 0) Hull @?= Nothing
   ]
 
 -- repair ---------------------------------------------------------------------------
@@ -243,14 +244,14 @@ repairRules = TestLabel "repair" $ TestList
       (b.lives, b.maxLives, b.restores) @?= (2, 3, 1)
 
   , "is offered only while one is empty" ~: do
-      verdict cfg (Stock 100 3 3 0 0 0 0 0) Repair @?= Just NoEmptyLife
-      verdict cfg (Stock 100 2 3 0 0 0 0 0) Repair @?= Nothing
+      verdict cfg (Stock 100 3 3 0 0 0 0 0 0 0) Repair @?= Just NoEmptyLife
+      verdict cfg (Stock 100 2 3 0 0 0 0 0 0 0) Repair @?= Nothing
       let two = typeWord "repair" (typeWord "repair" (breakWith 1000 1))
       (two.lives, two.restores) @?= (3, 2)
       typeWord "repair" two @?= two
 
   , "costs 20 Points plus 10 per restore bought" ~: do
-      [ price cfg (Stock 0 0 3 0 n 0 0 0) Repair | n <- [0 .. 3] ] @?= ([20, 30, 40, 50] :: [Int])
+      [ price cfg (Stock 0 0 3 0 n 0 0 0 0 0) Repair | n <- [0 .. 3] ] @?= ([20, 30, 40, 50] :: [Int])
       let two = typeWord "repair" (typeWord "repair" (breakWith 1000 0))
       two.pointsSpent @?= 20 + 30
 
@@ -441,7 +442,8 @@ points :: Test
 points = TestLabel "points" $ TestList
   [ "spent Points leave the HUD count, which shows the Points less the Points spent" ~: do
       let st = breakWith 100 3
-          shown s = [ t | (t, _) <- texts (overlay s), t `elem` ["100", "80", "50"] ]
+          -- the Break covers the HUD's Points, so read it back in the Stage
+          shown s = [ t | (t, _) <- texts (overlay s { stageStatus = Fighting }), t `elem` ["100", "80", "50"] ]
       shown st @?= (["100"] :: [String])
       shown (typeWord "hull" st) @?= (["80"] :: [String])
       shown (typeWord "hull" (typeWord "hull" st)) @?= (["50"] :: [String])

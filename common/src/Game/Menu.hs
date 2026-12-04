@@ -40,6 +40,10 @@ module Game.Menu
   , cardWidth
   , cardHeight
   , cardWordDy
+  , cardsAnchor
+  , belowAnchor
+  , cardsShift
+  , belowShift
   , cardRowY
   , hangarCardRect
   , hangarSwitchRect
@@ -169,6 +173,7 @@ cardWord = \case
   Drag -> "drag"
   Loot -> "loot"
   Repair -> "repair"
+  Bomb -> "bomb"
 
 -- | The winning screen's word: @summary@.
 winningItems :: [MenuItem]
@@ -303,10 +308,27 @@ startBoltsY = 3.0
 summaryHangarY = 3.2
 
 -- | The place of an item's card: the cards stand in one row above the ship, in
--- the order of 'Item' (the four Upgrades, then @repair@), the middle one right
--- over the ship.
+-- the order of 'Item' (the four Upgrades, @repair@, then @bomb@), the row
+-- centred over the ship.
 cardRect :: Item -> Rect
-cardRect item = Rect ((fromIntegral (fromEnum item) - 2) * (cardWidth + cardGap)) cardRowY cardWidth cardHeight
+cardRect item = Rect ((fromIntegral (fromEnum item) - fromIntegral (fromEnum (maxBound :: Item)) / 2) * (cardWidth + cardGap)) cardRowY cardWidth cardHeight
+
+-- | The Break draws the cards in one group and the texts under the ship in
+-- another, each scaled by 'menuScale' about its own anchor, so that a window
+-- too narrow for the menu shrinks them without moving them into the ship (which
+-- the HUD draws unscaled): the bottom edge of the cards stays 'cardsAnchor'
+-- above the ship's middle and the top of the first text 'belowAnchor' under it
+-- (HUD units). The ship, its Streak Meter and Lives fit between the two.
+cardsAnchor, belowAnchor :: Double
+cardsAnchor = cardRowY - cardHeight / 2
+belowAnchor = breakLivesY + 0.5
+
+-- | How far the Break's cards, and its texts under the ship, are moved up or
+-- down from the middle at a scale (0 at full size): what keeps their edge at
+-- its anchor as the scale shrinks about the middle.
+cardsShift, belowShift :: Double -> Double
+cardsShift s = cardsAnchor * (1 - s)
+belowShift s = belowAnchor * (1 - s)
 
 -- | The Lives line, the Points line, the Stage cleared message, its hint line
 -- and the word @next@, under the ship in the Break; @next@ ends 0.1 above the
@@ -336,7 +358,7 @@ clickedItem items p = case [ i | i <- items, inRect (itemRect i) p ] of
 -- wide, in units, before the menu is drawn at full size.
 menuWidth :: MenuKind -> Double
 menuWidth StartMenu = 18
-menuWidth BreakMenu = 46
+menuWidth BreakMenu = 6 * cardWidth + 5 * cardGap
 menuWidth WinningMenu = 20
 menuWidth SummaryMenu = 22
 menuWidth HangarMenu = 38
@@ -350,8 +372,15 @@ menuScale kind aspect = max 0.01 (min 1 (aspect * hudViewHeight / menuWidth kind
 -- as a place in a menu's own units.
 toMenuUnits :: MenuKind -> Double -> (Double, Double) -> (Double, Double)
 toMenuUnits kind aspect (fx, fy) =
-  ((fx - 0.5) * hudViewHeight * aspect / s, (0.5 - fy) * hudViewHeight / s)
-  where s = menuScale kind aspect
+  ((fx - 0.5) * hudViewHeight * aspect / s, (hy - shift) / s)
+  where
+    s = menuScale kind aspect
+    hy = (0.5 - fy) * hudViewHeight
+    -- the Break moves its cards and its lower texts as 'cardsShift' says
+    shift = case kind of
+      BreakMenu | hy >= 0 -> cardsShift s
+      BreakMenu -> belowShift s
+      _ -> 0
 
 -- | A press at these fractions of the window as a place in the HUD's units
 -- (the HUD is never scaled).
