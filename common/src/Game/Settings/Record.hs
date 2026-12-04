@@ -84,6 +84,12 @@ data Settings = Settings
   , doubleSeconds2 :: Double -- ^ at Level 2
   , doubleSeconds3 :: Double -- ^ at Level 3
   , doubleSeconds4 :: Double -- ^ at Level 4
+  , reach1 :: Double -- ^ units from the Player that Freeze and Push back reach at Charge Level 1
+  , reach2 :: Double -- ^ at Level 2
+  , reach3 :: Double -- ^ at Level 3
+  , reach4 :: Double -- ^ at Level 4
+  , freezeSeconds :: Double -- ^ seconds an Enemy within reach is frozen for
+  , pushDistance :: Double -- ^ units an Enemy within reach is pushed away from the Player
     -- Camera
   , worldHeight :: Double
   , cameraTimeConstant :: Double

@@ -23,6 +23,7 @@ import CursorTests (cursorTests)
 import DefaultsTests (defaultsTests)
 import ExtraTests (extraTests)
 import FeedbackTests (feedbackTests)
+import FreezeTests (freezeTests)
 import FurthestTests (furthestTests)
 import HitTests (hitTests)
 import LiveSettingsTests (liveSettingsTests)
@@ -42,7 +43,7 @@ import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests, miniBossTests, capitalsTests, bossTests, menuTests, outpostTests, hangarTests, boltTests, chargeTests, powerTests])
+  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests, miniBossTests, capitalsTests, bossTests, menuTests, outpostTests, hangarTests, boltTests, chargeTests, powerTests, freezeTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field
@@ -70,9 +71,9 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 18 numbers of the Stage table in seven columns, 67 other numbers and 14 colours" ~: do
+  , "there are 18 numbers of the Stage table in seven columns, 73 other numbers and 14 colours" ~: do
       let nums = [ f | f <- fields, Num _ <- [f.fieldSpec] ]
-      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (126, 67)
+      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (126, 73)
       length [ () | f <- fields, Colour _ <- [f.fieldSpec] ] @?= 14
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "every field has a description (ADR 0005)" ~:

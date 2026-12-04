@@ -19,6 +19,7 @@ module Game.Scene.Hull
   , hexNut
   , powerRing
   , powerIcon
+  , frozenHexagon
   ) where
 
 import Renderer
@@ -132,6 +133,22 @@ powerIcon power (V2 cx cy) px c = Group (Transform (V2 0 0) 0 (V2 1 1))
         , ".#####."
         , "..###.."
         , "...#..." ]
+      Freeze ->
+        [ "...#..."
+        , ".#.#.#."
+        , "..###.."
+        , "#######"
+        , "..###.."
+        , ".#.#.#."
+        , "...#..." ]
+      PushBack ->
+        [ "###.###"
+        , "##...##"
+        , "#.#.#.#"
+        , "...#..."
+        , "#.#.#.#"
+        , "##...##"
+        , "###.###" ]
       DoublePoints ->
         [ "#...#.###"
         , ".#.#....#"
@@ -140,6 +157,23 @@ powerIcon power (V2 cx cy) px c = Group (Transform (V2 0 0) 0 (V2 1 1))
         , "#...#.###" ]
     w = fromIntegral (maximum (map length rows)) :: Float
     h = fromIntegral (length rows) :: Float
+
+-- | The ice-blue hexagon round a frozen Enemy (spec section 15), centred on a
+-- place: an outline of squares, flat top and bottom and points left and right
+-- like a Boss's hull, @radius@ from the centre to a point.
+frozenHexagon :: V2 -> Float -> Colour -> Node
+frozenHexagon place radius c = Group (Transform place 0 (V2 1 1))
+  [ Square (Transform (V2 (ax + (bx - ax) * f) (ay + (bz - ay) * f)) 0 (V2 side side)) c
+  | k <- [0 .. 5 :: Int]
+  , let (ax, ay) = vertex k
+        (bx, bz) = vertex (k + 1)
+  , j <- [0 .. steps - 1]
+  , let f = fromIntegral j / fromIntegral steps ]
+  where
+    side = realToFrac (2 * fieldPixel) :: Float
+    vertex k = let a = pi / 3 * fromIntegral k :: Float in (radius * cos a, radius * sin a)
+    -- one square about every 0.7 of its width along the edge, which is as long as the radius
+    steps = max 2 (ceiling (radius / (side * 0.7))) :: Int
 
 -- | Runs of equal plates among consecutive cells, as @(start, end, plate)@.
 merged :: [(Int, Int)] -> [(Int, Int, Int)]

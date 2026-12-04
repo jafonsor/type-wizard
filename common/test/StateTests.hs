@@ -907,8 +907,9 @@ determinismTests = TestLabel "determinism" $ TestList
             assertNear ("y of Enemy " <> show i) 1e-9 y e.enemyPos.vy
         | ((i, x, y), e) <- zip recordedLeft final.enemies ]
       -- the Stage reached, Kills, Points and Lives
-      -- (126 Points since the Power Enemies of ticket 23: double Points doubles awards while it runs)
-      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 50, 126, 100)
+      -- (more than the plain 90 since the Power Enemies of ticket 23: double Points doubles awards while it
+      -- runs; 103 since ticket 24, with all four kinds drawn the Round meets fewer of double Points)
+      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 50, 103, 100)
 
   , "another seed gives another game" ~: do
       let a = runTicks tinyCfg testWords 1 0.05 1500

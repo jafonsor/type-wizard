@@ -92,19 +92,21 @@ markRows = TestLabel "which Enemies carry a Power" $ TestList
       (start cfg 9).rng @?= (start cfg { powerEnemies = 0 } 9).rng
       (start cfg 9).boltPlan @?= (start cfg { powerEnemies = 0 } 9).boltPlan
 
-  , "the kinds are drawn in shuffled sets of the kinds built: each set has each kind once, and the sets differ" ~: do
+  , "the kinds are drawn in shuffled sets of four: each set has each kind once, and the sets differ" ~: do
       let kinds seed = map snd (start cfg { powerEnemies = 8 } seed).powerPlan
-          pairs xs = case xs of { a : b : rest -> sort [a, b] : pairs rest; _ -> [] }
-      sequence_ [ pairs (kinds seed) @?= replicate 4 (sort builtPowers) | seed <- [1 .. 6] ]
+          n = length builtPowers
+          sets xs = if length xs >= n then sort (take n xs) : sets (drop n xs) else []
+      sort builtPowers @?= [Restore, Freeze, PushBack, DoublePoints]
+      sequence_ [ sets (kinds seed) @?= replicate 2 (sort builtPowers) | seed <- [1 .. 6] ]
       assertBool "in different orders" (length (nub [ kinds seed | seed <- [1 .. 12] ]) > 1)
 
-  , "the set runs on across Stages: one a Stage still deals each kind once in two Stages" ~: do
-      let c = cfg { powerEnemies = 1, maxTickDt = 60 }
+  , "the set runs on across Stages: two a Stage still deal each of the four kinds once in two Stages" ~: do
+      let c = cfg { powerEnemies = 2, maxTickDt = 60 }
           first = start c 3
           over = typeNext c testWords (step c testWords (Tick 102) (step c testWords (Tick 100.5) (first { enemies = [], stageClock = 1000, bossSpawned = True })))
       over.currentStage @?= 12
       sort (map snd (first.powerPlan <> over.powerPlan)) @?= sort builtPowers
-      length over.powerPlan @?= 1
+      length over.powerPlan @?= 2
   ]
 
 typoRows :: Test

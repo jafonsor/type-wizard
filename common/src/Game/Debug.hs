@@ -17,6 +17,7 @@ import Data.Text.Encoding (decodeUtf8)
 
 import Game.Charge (Charge (..), chargeLevel)
 import Game.Menu (MenuTyping (..))
+import Game.Reach (Reach (..))
 import Game.Save (Owned (..), Save (..), upgradeKey)
 import Game.State
 
@@ -67,6 +68,7 @@ stateSummary st = object
   , "boltPlan" .= st.boltPlan
   , "powerPlan" .= [ object ["at" .= t, "power" .= show p] | (t, p) <- st.powerPlan ]
   , "doubleLeft" .= st.doubleLeft
+  , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "levels" .= st.reachCircles.rcLevels, "power" .= show st.reachCircles.rcPower ]
   , "charge" .= object [ "fill" .= st.charge.chFill, "sticky" .= st.charge.chSticky, "below" .= st.charge.chBelow, "level" .= chargeLevel st.charge ]
   , "graceActive" .= graceActive st
   , "graceRemaining" .= graceRemaining st
@@ -110,7 +112,7 @@ stateSummary st = object
   , "enemies" .=
       [ object
           [ "id" .= e.enemyId, "word" .= e.enemyWord, "stage" .= e.enemyStage
-          , "bolt" .= e.enemyBolt, "power" .= fmap show e.enemyPower, "x" .= e.enemyPos.vx, "y" .= e.enemyPos.vy, "distance" .= distanceToPlayer st e
+          , "bolt" .= e.enemyBolt, "power" .= fmap show e.enemyPower, "frozen" .= e.enemyFrozen, "pushed" .= isSliding e, "x" .= e.enemyPos.vx, "y" .= e.enemyPos.vy, "distance" .= distanceToPlayer st e
           , "mini" .= fmap (\m -> object
               [ "words" .= shownWords e, "hidden" .= hiddenWords e, "done" .= m.mbDone, "total" .= m.mbTotal
               , "boss" .= m.mbBoss, "speed" .= m.mbSpeed, "sliding" .= maybe False (const True) m.mbSlide ]) e.enemyMini ]

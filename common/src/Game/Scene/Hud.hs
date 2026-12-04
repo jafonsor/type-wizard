@@ -31,7 +31,7 @@ import Game.Scene.Hull (hexNut, hexagonMark, powerIcon)
 import Game.Scene.Menu (breakNodes, menuControlNodes)
 import Game.Scene.Paint
 import Game.Settings (Settings (..), stageMinisAt)
-import Game.State (GameState (..), KillAnim (..), Phase (..), StageStatus (..), capsLineAt, signEnd, waveReached)
+import Game.State (Enemy (..), GameState (..), KillAnim (..), Phase (..), StageStatus (..), capsLineAt, signEnd, waveReached)
 
 -- | The HUD: Points, the Stage's line and its Waves, the Streak.
 hudNodes :: Settings -> Frame -> GameState -> [Node]
@@ -148,30 +148,46 @@ chargeBarWidth :: Frame -> Float
 chargeBarWidth frame = chargeFullWidth * chargeShrink frame
 
 -- | The running timers at the bottom right (spec section 16): an icon and a bar
--- that shrinks as the time runs out, one row each, the Charge's row first. Only
--- double Points so far. The bar is the time left over the longest time a Charge
--- Level can give (at most full), and a narrow window shortens it so that it
--- keeps clear of the Charge.
+-- that shrinks as the time runs out, one row each. Row 0, level with the Charge,
+-- is double Points; row 1, above it, is the snowflake with the longest freeze
+-- left of any Enemy. Each row keeps its place whether or not the other runs. A
+-- bar is the time left over the longest time that row can show (double Points:
+-- the longest of the four Charge Level times; freeze: the freeze time), at most
+-- full and at most 2.2 units long, and a narrow window shortens it so that it
+-- keeps clear of what is to its left: the Charge for row 0, the Streak line for
+-- row 1.
 timerNodes :: Settings -> Frame -> GameState -> [Node]
-timerNodes cfg frame st
-  | st.doubleLeft <= 0 || barMax <= 0 = []
+timerNodes cfg frame st =
+  timerRow frame DoublePoints 0 (chargeBarWidth frame / 2) st.doubleLeft (doubleLongest cfg)
+  <> timerRow frame Freeze 1 streakHalf (maximum (0 : map (.enemyFrozen) st.enemies)) cfg.freezeSeconds
+  where
+    -- half the width of the Streak line, which is centred
+    streakHalf = fromIntegral (length ("Streak " <> show st.streak)) * realToFrac (glyphAdvance * hudTextHeight) / 2
+
+-- | One timer row: the Power's icon at the right edge, the track and the fill
+-- left of it, @row@ rows above the Charge's. The bar stops @gap@ short of
+-- @obstacle@, the distance from the centre of what is to its left.
+timerRow :: Frame -> Power -> Int -> Float -> Double -> Double -> [Node]
+timerRow frame power row obstacle left total
+  | left <= 0 || barMax <= 0 = []
   | otherwise =
-  [ powerIcon DoublePoints (V2 (right - iconW / 2) y) px (powerColour DoublePoints)
+  [ powerIcon power (V2 (right - iconW / 2) y) px (powerColour power)
   , Square (Transform (V2 (right - iconW - gap - barMax / 2) y) 0 (V2 barMax thickness)) trackColour
-  , Square (Transform (V2 (right - iconW - gap - barMax + fill / 2) y) 0 (V2 fill thickness)) (powerColour DoublePoints) ]
+  , Square (Transform (V2 (right - iconW - gap - barMax + fill / 2) y) 0 (V2 fill thickness)) (powerColour power) ]
   where
     halfH = realToFrac hudViewHeight / 2
     halfW = halfH * frame.viewport.aspect
     right = halfW - realToFrac hudMargin
-    y = negate halfH + realToFrac hudMargin + realToFrac chargeSquare / 2
+    y = negate halfH + realToFrac hudMargin + realToFrac chargeSquare / 2 + fromIntegral row * rowPitch
+    rowPitch = 1.0
     px = realToFrac (2 * fieldPixel) :: Float
     iconW = 9 * px
     gap = 0.3 :: Float
     thickness = 0.25 :: Float
-    -- from the Charge's right end (and its gap) to the icon
-    free = right - iconW - gap - (chargeBarWidth frame / 2 + gap)
+    -- from the end of what is to its left (and its gap) to the icon
+    free = right - iconW - gap - (obstacle + gap)
     barMax = max 0 (min 2.2 free)
-    share = max 0 (min 1 (st.doubleLeft / max 0.001 (doubleLongest cfg)))
+    share = max 0 (min 1 (left / max 0.001 total))
     fill = barMax * realToFrac share
 
 -- | The colour of a Charge Level, 1 to 4.

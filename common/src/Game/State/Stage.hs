@@ -87,6 +87,7 @@ import Data.List (sort, sortOn)
 import System.Random.SplitMix (SMGen, nextDouble, splitSMGen)
 
 import Game.Power (Power, builtPowers)
+import Game.Reach (emptyReach)
 import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stageLettersAt, stageMinisAt, stagePaceAt)
 import Game.State.Core
 import Game.State.Round (winRound)
@@ -194,10 +195,10 @@ clearField st
   | st.currentStage >= stageCount = winRound st
   | otherwise = st { stageStatus = Cleared 0 }
 
--- | The Break opens: Focus, the Grace Period and what is left of double Points
--- end (Lives, Points and the Streak carry over).
+-- | The Break opens: Focus, the Grace Period, the reach circles and what is left of
+-- double Points end (Lives, Points and the Streak carry over).
 openBreak :: GameState -> GameState
-openBreak st = st { stageStatus = InBreak, doubleLeft = 0, focus = NoFocus, graceStart = Nothing, cursor = Nothing, menuTyping = Nothing }
+openBreak st = st { stageStatus = InBreak, doubleLeft = 0, reachCircles = emptyReach, focus = NoFocus, graceStart = Nothing, cursor = Nothing, menuTyping = Nothing }
 
 -- | The Wave time the i-th Mini-boss (from 0) of a Stage comes due at: the i-th
 -- of n spread evenly, at @(i + 1) / (n + 1)@ of the Wave time (spec section 4).

@@ -256,6 +256,7 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("chargeLevelSize", (0.01, 10)), ("chargeDrain1", (0, 100)), ("chargeDrain2", (0, 100)), ("chargeDrain3", (0, 100)), ("chargeDrain4", (0, 100))
               , ("chargeHold", (0, 60)), ("chargeSlide", (0, 100))
               , ("doubleSeconds1", (0, 600)), ("doubleSeconds2", (0, 600)), ("doubleSeconds3", (0, 600)), ("doubleSeconds4", (0, 600))
+              , ("reach1", (0, 100)), ("reach2", (0, 100)), ("reach3", (0, 100)), ("reach4", (0, 100)), ("freezeSeconds", (0, 600)), ("pushDistance", (0, 1000))
               , ("upgradeRankPrice", (0, 1000000))
               , ("upgradeRankStep", (0, 1000000)), ("restorePrice", (0, 1000000)), ("restoreStep", (0, 1000000))
               , ("hangarPrice1", (0, 1000000)), ("hangarPrice2", (0, 1000000)), ("hangarPrice3", (0, 1000000)) ]

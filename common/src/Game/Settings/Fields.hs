@@ -217,6 +217,24 @@ fieldTable defaults =
   , real "doubleSeconds4" "Double Points, Charge Level 4 (s)"
       "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 4."
       Powers (.doubleSeconds4) (\v s -> s {doubleSeconds4 = v}) (const 0) (const 600)
+  , real "reach1" "Reach, Charge Level 1 (units)"
+      "How far from the Player, centre to centre, a Freeze or Push back Power Enemy killed at Charge Level 1 reaches."
+      Powers (.reach1) (\v s -> s {reach1 = v}) (const 0) (const 100)
+  , real "reach2" "Reach, Charge Level 2 (units)"
+      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Level 2 reaches."
+      Powers (.reach2) (\v s -> s {reach2 = v}) (const 0) (const 100)
+  , real "reach3" "Reach, Charge Level 3 (units)"
+      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Level 3 reaches."
+      Powers (.reach3) (\v s -> s {reach3 = v}) (const 0) (const 100)
+  , real "reach4" "Reach, Charge Level 4 (units)"
+      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Level 4 reaches."
+      Powers (.reach4) (\v s -> s {reach4 = v}) (const 0) (const 100)
+  , real "freezeSeconds" "Freeze time (s)"
+      "How many seconds a Freeze Power Enemy stops each Enemy within its reach; freezing it again adds time."
+      Powers (.freezeSeconds) (\v s -> s {freezeSeconds = v}) (const 0) (const 600)
+  , real "pushDistance" "Push back distance (units)"
+      "How many units a Push back Power Enemy slides each Enemy within its reach away from the Player, over a third of a second."
+      Powers (.pushDistance) (\v s -> s {pushDistance = v}) (const 0) (const 1000)
   , whole "upgradeRankPrice" "Upgrade rank price (Points)"
       "What the first rank of an Upgrade costs at the Trader Outpost, in the Round's Points."
       Prices (.upgradeRankPrice) (\v s -> s {upgradeRankPrice = v}) (const 0) (const 1000000)

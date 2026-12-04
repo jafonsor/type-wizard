@@ -11,6 +11,7 @@ module Game.Scene.Paint
   , lifeOutlineColour
   , boltColour
   , powerColour
+  , iceColour
   , v2
   , at
   ) where
@@ -47,11 +48,18 @@ boltColour = Colour 1 0.82 0.25 1
 
 -- | A Power's colour: the ring of its Enemy and its icon, on the HUD too (fixed,
 -- not a setting). Restore is red, double Points a light green, clear of the
--- Bolts' gold.
+-- Bolts' gold, freeze the ice blue of a frozen Enemy and push back a violet.
 powerColour :: Power -> Colour
 powerColour = \case
   Restore -> hexColour "#ff5c7a"
+  Freeze -> iceColour
+  PushBack -> hexColour "#b98cff"
   DoublePoints -> hexColour "#8cf060"
+
+-- | Ice blue: the frozen Enemy's hexagon, the Freeze Power's ring, icon and
+-- reach circles (fixed, not a setting).
+iceColour :: Colour
+iceColour = hexColour "#7fd4ff"
 
 -- | The Shot colour for a Streak (spec section 9): the ramp has 11 stops, one
 -- per completed group of the Streak, from the settings' start colour at 0 to

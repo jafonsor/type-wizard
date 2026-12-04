@@ -30,17 +30,20 @@ module Game.State.Score
   , accuracy
   , correctChars
   , wpm
+  , reachCue
   ) where
 
 import Control.Applicative ((<|>))
 import Data.Maybe (fromMaybe)
 
 import Game.Charge (chargeAdd, chargeLevel, chargeRules)
-import Game.Enemy (Enemy (..))
+import Data.List (minimumBy)
+import Data.Ord (comparing)
+import Game.Enemy (Enemy (..), Mini (..), Slide (..))
 import Game.KillAnim (newKillAnim)
 import Game.Meter (LabelView (..), MeterView (..), meterAfterKill, meterAfterTypo, meterShownAt)
 import Game.Outpost (pointsFactor)
-import Game.Power (Power (..), doubleSeconds)
+import Game.Power (Power (..), doubleSeconds, reachAt)
 import Game.Save (Save (..), Upgrade (..))
 import Game.Save qualified as Save
 import Game.Settings (Settings (..))
@@ -63,6 +66,34 @@ givePower :: Maybe Power -> GameState -> GameState
 givePower Nothing st = st
 givePower (Just Restore) st = st { lives = if st.lives < st.maxLives then st.lives + 1 else st.lives }
 givePower (Just DoublePoints) st = st { doubleLeft = st.doubleLeft + doubleSeconds st.liveSettings (chargeLevel st.charge) }
+givePower (Just Freeze) st = st { enemies = map freeze st.enemies }
+  where
+    freeze e
+      | inReach st e = e { enemyFrozen = e.enemyFrozen + max 0 st.liveSettings.freezeSeconds }
+      | otherwise = e
+givePower (Just PushBack) st = st { enemies = map push st.enemies }
+  where
+    push e
+      | inReach st e = e
+          { enemyPush = Just (Slide st.roundTime d (d + max 0 st.liveSettings.pushDistance))
+          , enemyMini = fmap (\m -> m { mbSlide = Nothing }) e.enemyMini
+          }
+      | otherwise = e
+      where d = distanceToPlayer st e
+
+-- | Is the Enemy's centre within the reach of the Charge Level now, round the
+-- Player? (The edge counts.) Whoever is there at the moment of the Kill is
+-- reached; Enemies that arrive later are not.
+inReach :: GameState -> Enemy -> Bool
+inReach st e = distanceToPlayer st e <= reachAt st.liveSettings (chargeLevel st.charge)
+
+-- | The Power of the Freeze or Push back Power Enemy nearest the Player that
+-- lives and still has its Power: the reach circles show while there is one and
+-- take its colour ('Game.Reach').
+reachCue :: GameState -> Maybe Power
+reachCue st = case [ (distanceToPlayer st e, p) | e <- st.enemies, Just p <- [e.enemyPower], p == Freeze || p == PushBack ] of
+  [] -> Nothing
+  ps -> Just (snd (minimumBy (comparing fst) ps))
 
 -- | A Word of a Mini-boss's list that is not its last: it is paid for like a
 -- Kill's ('payWord'), the Kill count stays and the Mini-boss stays, replaced

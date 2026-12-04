@@ -172,6 +172,12 @@
   "doubleSeconds2": 7,
   "doubleSeconds3": 9,
   "doubleSeconds4": 12,
+  "reach1": 4,
+  "reach2": 7,
+  "reach3": 10,
+  "reach4": 12.5,
+  "freezeSeconds": 4,
+  "pushDistance": 6,
 
   "upgradeRankPrice": 20,
   "upgradeRankStep": 10,

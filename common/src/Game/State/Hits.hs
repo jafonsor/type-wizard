@@ -34,7 +34,7 @@ module Game.State.Hits
   , liveHit
   ) where
 
-import Game.Enemy (Enemy (..), Mini (..), Slide (..), Vec2 (..), edgeDistance, enemyHitDistance, isSliding)
+import Game.Enemy (Enemy (..), Mini (..), Slide (..), Vec2 (..), edgeDistance, enemyHitDistance, isFrozen, isSliding)
 import Game.Layout (blinkDimAlpha, blinkPeriod, hitFlashAlpha, hitFlashTime)
 import Game.Outpost (graceExtra)
 import Game.Save (Upgrade (..))
@@ -42,10 +42,10 @@ import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Round (endRound)
 
--- | Is an Enemy touching the Player? (Parked Enemies sit at @hitDistance@ up
+-- | Is an Enemy touching the Player? A frozen one never is (spec section 4). (Parked Enemies sit at @hitDistance@ up
 -- to rounding.)
 touching :: GameState -> Enemy -> Bool
-touching st e = not (isSliding e) && distanceToPlayer st e <= enemyHitDistance st.liveSettings e + 1e-6
+touching st e = not (isSliding e) && not (isFrozen e) && distanceToPlayer st e <= enemyHitDistance st.liveSettings e + 1e-6
 
 -- | The Grace Period is running.
 graceActive :: GameState -> Bool

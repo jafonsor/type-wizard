@@ -52,6 +52,7 @@ import Game.Layout (defaultAspect)
 import Game.Menu (MenuAction, MenuKind, MenuTyping)
 import Game.Meter (MeterAnim)
 import Game.Power (Power)
+import Game.Reach (Reach, emptyReach)
 import Game.Save (Save, Upgrade (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.Words (Bag, Words, drawWord, fullBag)
@@ -143,6 +144,9 @@ data GameState = GameState
   , doubleLeft :: Double
     -- ^ seconds of double Points left (0 when none runs): every award is doubled
     -- while it is above 0; it runs down in the Ticks of a Stage in play and ends at the Break
+  , reachCircles :: Reach
+    -- ^ the reach circles' fade (see "Game.Reach"): moved on in each Tick of a Stage
+    -- in play, and put out at the Break
   , nextEnemyId :: Int
   , currentStage :: Int
   , stageClock :: Double
@@ -280,6 +284,7 @@ initialState = GameState
   , powerPlan = []
   , powerBag = []
   , doubleLeft = 0
+  , reachCircles = emptyReach
   , nextEnemyId = 0
   , currentStage = defaultSettings.startingStage
   , stageClock = 0

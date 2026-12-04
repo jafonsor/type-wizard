@@ -173,9 +173,9 @@ chargeKeys :: [Text]
 chargeKeys = ["chargeLevelSize", "chargeDrain1", "chargeDrain2", "chargeDrain3", "chargeDrain4", "chargeHold", "chargeSlide"]
 
 -- | The Power Enemies' settings ("PowerTests"): the number is read when a Stage
--- starts, the times at the Kill.
+-- starts, the times, reaches and distance at the Kill.
 powerKeys :: [Text]
-powerKeys = ["powerEnemies", "doubleSeconds1", "doubleSeconds2", "doubleSeconds3", "doubleSeconds4"]
+powerKeys = ["powerEnemies", "doubleSeconds1", "doubleSeconds2", "doubleSeconds3", "doubleSeconds4", "reach1", "reach2", "reach3", "reach4", "freezeSeconds", "pushDistance"]
 
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.

@@ -32,13 +32,14 @@ import Data.Text qualified as T
 import Renderer
 
 import Game.Layout
-import Game.Scene.Hull (hexNut, hullNodes, powerIcon, powerRing)
+import Game.Reach (Reach (..))
+import Game.Scene.Hull (frozenHexagon, hexNut, hullNodes, powerIcon, powerRing)
 import Game.Scene.Paint
-import Game.Power (Power)
+import Game.Power (Power, reachAt)
 import Game.Settings (Settings (..))
 import Game.State
-  ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), PlusSign (..), Vec2 (..)
-  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
+  ( CursorAnim (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), Phase (..), PlusSign (..), StageStatus (..), Vec2 (..)
+  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, enemyBodySize, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 -- | The world's nodes at the frame time, back to front, under a Camera with
 -- this centre and world height.
@@ -47,7 +48,7 @@ worldNodes cfg frame centre worldH st =
   [ Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (hexColour cfg.backgroundColour)
   , starNodes cfg centre worldH frame.viewport.aspect
   , playerNodes cfg frame.time st
-  ] <> [ meterNodes cfg frame.time st | hudShown st ]
+  ] <> reachNodes cfg st <> [ meterNodes cfg frame.time st | hudShown st ]
     <> map (enemyBody cfg frame.time st.playerPos) st.enemies
     <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
@@ -84,6 +85,33 @@ cellHash i j k = fromIntegral (mix3 `shiftR` 40) / 16777216
                  x2 = (x1 `xor` (x1 `shiftR` 33)) * 0xc4ceb9fe1a85ec53
              in x2 `xor` (x2 `shiftR` 33)
     mix3 = mix (mix (mix (fromIntegral i) + fromIntegral j * 0x9e3779b97f4a7c15) + fromIntegral k * 0xbf58476d1ce4e5b9)
+
+-- | The reach circles (spec section 12) round the Player: all four reaches as
+-- faint rings of squares, each Charge Level's own brightening and its area
+-- tinted by as much as 'Reach' says it is shown, in the colour of the nearer
+-- Freeze or Push back Power. Only in a Stage in play, and nothing when none shows.
+reachNodes :: Settings -> GameState -> [Node]
+reachNodes cfg st
+  | st.phase /= Running || st.stageStatus /= Fighting || st.reachCircles.rcShown <= 0.001 = []
+  | otherwise = [Group (at (v2 st.playerPos) 1 1) (concatMap level (zip [1 ..] st.reachCircles.rcLevels))]
+  where
+    Colour r g b _ = powerColour st.reachCircles.rcPower
+    shown = realToFrac st.reachCircles.rcShown :: Float
+    side = realToFrac (2 * fieldPixel) :: Float
+    level :: (Int, Double) -> [Node]
+    level (i, glow) =
+      [ Square (at (V2 0 y) (2 * w) rowH) (Colour r g b (0.1 * gl * shown)) | gl > 0.01, (y, w) <- rows ]
+      <> [ Square (at (V2 (radius * cos a) (radius * sin a)) side side) (Colour r g b (shown * (0.14 + 0.7 * gl)))
+         | k <- [0 .. count - 1], let a = 2 * pi * fromIntegral k / fromIntegral count ]
+      where
+        gl = realToFrac glow :: Float
+        radius = realToFrac (reachAt cfg i) :: Float
+        count = max 12 (ceiling (2 * pi * radius / (side * 3.2))) :: Int
+        rowH = 0.25 :: Float
+        rows = [ (y, sqrt (radius * radius - y * y))
+               | n <- [0 .. floor (radius / rowH) :: Int]
+               , sy <- [1, -1], n > 0 || sy > 0
+               , let y = sy * (fromIntegral n * rowH) ]
 
 -- | The Player: the hull (the Player colour, with the Hit blink's alpha) and the
 -- blue engine over it, both facing the heading at time @t@.
@@ -250,10 +278,17 @@ livesNodes st = concatMap life [0 .. total - 1]
 -- done are dimmed and whose core shrinks with the Words left. A Boss's core
 -- pulses with the frame time.
 enemyBody :: Settings -> Double -> Vec2 -> Enemy -> Node
-enemyBody cfg t _ e | Just m <- e.enemyMini =
+enemyBody cfg t player e
+  | e.enemyFrozen > 0 = Group (Transform (V2 0 0) 0 (V2 1 1))
+      [ bodyOf cfg t player e
+      , frozenHexagon (v2 e.enemyPos) (realToFrac (fst (enemyBodySize e) / 2 + 0.6)) iceColour ]
+  | otherwise = bodyOf cfg t player e
+
+bodyOf :: Settings -> Double -> Vec2 -> Enemy -> Node
+bodyOf cfg t _ e | Just m <- e.enemyMini =
   Group (Transform (v2 e.enemyPos) 0 (V2 1 1))
     (hullNodes (hullShape e) (stageColour cfg e.enemyStage) m.mbTotal m.mbDone (Just (fromIntegral (m.mbTotal - m.mbDone) / fromIntegral (max 1 m.mbTotal))) (pulseAt t))
-enemyBody cfg t player e = withPower t e.enemyPower (v2 e.enemyPos) $ withNut e.enemyBolt (v2 e.enemyPos) (dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx))))
+bodyOf cfg t player e = withPower t e.enemyPower (v2 e.enemyPos) $ withNut e.enemyBolt (v2 e.enemyPos) (dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx))))
 
 -- | A dart in a ring of its Power's colour, with the Power's icon above, when it
 -- is a Power Enemy's that still has its Power (spec section 15). The ring fades

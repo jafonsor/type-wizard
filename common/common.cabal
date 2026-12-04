@@ -193,6 +193,7 @@ library
                       Game.Hangar
                       Game.Outpost
                       Game.Power
+                      Game.Reach
                       Game.Save
                       Game.Scene
                       Game.Settings
@@ -259,6 +260,7 @@ test-suite common-test
                       DefaultsTests
                       ExtraTests
                       FeedbackTests
+                      FreezeTests
                       FurthestTests
                       HitTests
                       LiveSettingsTests

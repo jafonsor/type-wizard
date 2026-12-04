@@ -21,6 +21,7 @@ module Game.Enemy
   , enemyWordOffset
   , enemyBodySize
   , isSliding
+  , isFrozen
   , advance
   , edgeDistance
   ) where
@@ -44,6 +45,8 @@ data Enemy = Enemy
   , enemyMini :: Maybe Mini -- ^ the rest of a Mini-boss; 'Nothing' for an ordinary Enemy
   , enemyBolt :: Bool -- ^ a Bolt Enemy (spec section 4): it awards Bolts instead of Points; only an ordinary paced Enemy is one
   , enemyPower :: Maybe Power -- ^ a Power Enemy (spec section 12) that still has its Power: only an ordinary paced Enemy, never a Bolt Enemy; a Typo clears it
+  , enemyFrozen :: Double -- ^ seconds it is still frozen for (spec section 12): it neither moves nor Hits while above 0
+  , enemyPush :: Maybe Slide -- ^ the slide a Push back Power set going, from where it is, away from the Player
   }
   deriving stock (Eq, Show)
 
@@ -70,7 +73,7 @@ data Slide = Slide
 
 -- | An ordinary Enemy (not a Bolt Enemy).
 plainEnemy :: Int -> Vec2 -> Text -> Int -> Enemy
-plainEnemy i p w stage = Enemy i p w stage Nothing False Nothing
+plainEnemy i p w stage = Enemy i p w stage Nothing False Nothing 0 Nothing
 
 -- | A Mini-boss or a Boss: an Enemy with a list of Words.
 isMini :: Enemy -> Bool
@@ -118,34 +121,46 @@ enemyBodySize e
   | isMini e = (miniHullWidth, miniHullHeight)
   | otherwise = (enemySize, enemySize)
 
--- | Is the Enemy in the middle of a slide?
+-- | Is the Enemy in the middle of a slide (a Hit's push of a Mini-boss or Boss, or
+-- a Push back Power's)? It cannot Hit then.
 isSliding :: Enemy -> Bool
-isSliding e = maybe False (\m -> maybe False (const True) m.mbSlide) e.enemyMini
+isSliding e = maybe False (const True) e.enemyPush || maybe False (\m -> maybe False (const True) m.mbSlide) e.enemyMini
+
+-- | Is the Enemy frozen? It neither moves nor Hits.
+isFrozen :: Enemy -> Bool
+isFrozen e = e.enemyFrozen > 0
 
 -- | Moves an Enemy toward the Player by the speed of the Stage it is moved in
 -- (a column of the Stage table; a Mini-boss has its own) times @slow@ (what the
 -- ranks of slower movement leave of it, 1 with none) times @dt@, stopping
 -- at its Hit distance (an Enemy at or inside it stays put). A Mini-boss in a
 -- slide does that instead, for 'pushTime' from where the slide began, the
--- @now@ being the Round time at the end of the step.
+-- @now@ being the Round time at the end of the step; so does an Enemy that a
+-- Push back Power set sliding ('enemyPush'), whatever its kind. A frozen Enemy
+-- ('enemyFrozen') does not approach (a slide still goes on), and its time runs
+-- down by @dt@.
 advance :: Settings -> Int -> Double -> Double -> Double -> Vec2 -> Enemy -> Enemy
-advance cfg stage slow now dt player e = case e.enemyMini of
-  Just m | Just sl <- m.mbSlide -> slide m sl
-  Just m -> approach (m.mbSpeed * slow)
-  Nothing -> approach (stageSpeedAt cfg stage * slow)
+advance cfg stage slow now dt player e = thaw $ case (e.enemyPush, e.enemyMini) of
+  (Just sl, _) -> slide sl (\x -> x { enemyPush = Nothing })
+  (_, Just m) | Just sl <- m.mbSlide -> slide sl (\x -> x { enemyMini = Just m { mbSlide = Nothing } })
+  (_, Just m) -> approach (m.mbSpeed * slow)
+  _ -> approach (stageSpeedAt cfg stage * slow)
   where
     dx = e.enemyPos.vx - player.vx
     dy = e.enemyPos.vy - player.vy
     d = sqrt (dx * dx + dy * dy)
     at' dist = if d <= 0 then e.enemyPos else Vec2 (player.vx + dx * dist / d) (player.vy + dy * dist / d)
     hitD = enemyHitDistance cfg e
+    -- a frozen Enemy stays put (a slide still goes on)
     approach speed
+      | isFrozen e = e
       | d <= hitD = e
       | otherwise = e { enemyPos = at' (max hitD (d - speed * dt)) }
-    slide m sl
-      | p >= 1 = e { enemyPos = at' sl.slTo, enemyMini = Just m { mbSlide = Nothing } }
+    slide sl done
+      | p >= 1 = done e { enemyPos = at' sl.slTo }
       | otherwise = e { enemyPos = at' (sl.slFrom + (sl.slTo - sl.slFrom) * (1 - (1 - p) * (1 - p))) }
       where p = max 0 (min 1 ((now - sl.slStart) / pushTime))
+    thaw x = x { enemyFrozen = max 0 (x.enemyFrozen - dt) }
 
 -- | How far from the Player the edge of the default view lies along a
 -- direction (the view centred on the Player, this high, this aspect): where a

@@ -147,6 +147,8 @@ place ws st bolt power letters = do
         , enemyMini = Nothing
         , enemyBolt = bolt
         , enemyPower = power
+        , enemyFrozen = 0
+        , enemyPush = Nothing
         }
   pure st
     { enemies = st.enemies <> [enemy]
@@ -225,6 +227,8 @@ placeBig ws boss st = do
         , enemyStage = stage
         , enemyBolt = False
         , enemyPower = Nothing
+        , enemyFrozen = 0
+        , enemyPush = Nothing
         , enemyMini = Just Mini
             { mbLater = drop 1 drawn, mbToShow = toShow, mbDone = 0, mbTotal = length lengths
             , mbSpeed = speed, mbSlide = Nothing, mbBoss = boss }
