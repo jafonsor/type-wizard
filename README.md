@@ -147,7 +147,7 @@ While iterating, run `tools/check.sh` (a few seconds when little changed; add `-
 
 ### Mutation checks
 
-`tools/mutate.sh <mutants-file> [name]` shows whether the pure tests notice a broken rule. For each mutant (an exact text replacement, format in the script header) it edits the source, builds and runs only `common-test` at `-O0` in `check.sh`'s build directory, restores the file from a copy taken before the edit, and prints `KILLED` (a test went red, with its name), `SURVIVED` (none did: the test is too weak, or the mutant is equivalent) or `BUILD-ERROR` (proves nothing, fix the mutant). It first checks that the unmutated tests are green. Results go to `$MUTATE_OUT/<name>/results.txt` (default `$TMPDIR/type-wizard-mutate`), ending with `DONE`.
+`tools/mutate.sh <mutants-file> [name]` shows whether the pure tests notice a broken rule. For each mutant (an exact text replacement, format in the script header) it edits the source, builds and runs only `common-test` at `-O1` in `check.sh`'s build directory, restores the file from a copy taken before the edit, and prints `KILLED` (a test went red, with its name), `SURVIVED` (none did: the test is too weak, or the mutant is equivalent) or `BUILD-ERROR` (proves nothing, fix the mutant). It first checks that the unmutated tests are green. Results go to `$MUTATE_OUT/<name>/results.txt` (default `$TMPDIR/type-wizard-mutate`), ending with `DONE`.
 
 - Mutate the decisive rule of each acceptance criterion, not every line: about one mutant per criterion, written down before the run and sent as one batch. After a `SURVIVED`, strengthen the test and re-run only that mutant.
 - It edits the working tree: never run it beside the gates, a nix build or another agent that edits.

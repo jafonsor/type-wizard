@@ -1,5 +1,20 @@
 # Hot reload with state replay on the jsaddle dev build: prototype report
 
+> **Deprecated numbers.** The timings below were measured when the dev loop and the gates
+> were slower, and are kept as a record of the prototype. Use these commands now, they are
+> faster:
+>
+> | Need | Command | Time |
+> |---|---|---|
+> | See a change, state kept | `direnv exec . tools/dev.sh <log-file>`, page http://localhost:3003/?hook | about 1 s per edit (this report) |
+> | Compile (incremental, keeps the `.o` files) | `tools/check.sh` | a few seconds when little changed |
+> | Compile and run the pure tests (the gate) | `tools/check.sh --test`, or `tools/gates.sh <name>` | 25 to 35 s warm (was 10 min with the nix gates; `-O1` tests run in 14 s, 108 s at `-O0`) |
+> | Browser smoke check | `node tools/smoke.mjs [url]` | about 25 s |
+>
+> The "`ob-run` about 25 s", "fresh Chrome about 3.1 s" and "gates" comparisons below describe the
+> old loop; `ob-run` is still the way to look at the wasm build, and the nix builds now run only in
+> the GitHub Action.
+
 Throwaway. Run: `direnv exec . tools/dev.sh $TMPDIR/dev.log`, open http://localhost:3003/?hook.
 Driver: `node .scratch/hot-reload/swap.mjs N [play]` (env `WAIT` ms of play before editing, `MARK=1` makes a real edit to common/Game/Debug.hs).
 
