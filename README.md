@@ -87,15 +87,14 @@ The local build is the cabal flag `local-settings` of `frontend` (`default.nix` 
 
 Use `--cores 4`: all cores can run the machine out of memory.
 
-### Dev loop (Obelisk commands, not `nix build`)
+### Dev loop (cabal in the dev shell, never `nix build`)
 
-Iterate with the dev shell's Obelisk commands; `nix build` is for the gates only. Run them through `direnv exec . <command>` (the cached shell, see "Gates"). Measured on this machine:
+Iterate with cabal in the dev shell: the Obelisk commands, `tools/dev.sh`, `tools/check.sh` and the gates (`tools/gates.sh`) all run cabal and keep their `.o` files, so a rebuild compiles only what changed. `nix build` is not part of the loop (it rebuilds a whole package from scratch each time); the GitHub Action runs it. Run them through `direnv exec . <command>` (the cached shell, see "Gates"). Measured on this machine:
 
 | Need | Command | Time |
 |---|---|---|
 | Type errors and warnings on save | `ob-watch` (ghcid over `cabal repl lib:backend lib:common lib:frontend`, `-O0`, native, no server) | 23 s to first result, then about 1 s per save |
 | The page, rebuilt on save | `ob-run` (`cabal run backend` at `-O0`, wasm frontend cross-built, serves http://localhost:8000/) | 33 s cold start, then about 25 s from a save to the new page |
-| A change on screen through nix | `nix build .#haskell-nix --cores 4 -L` | 144 s for a CSS-only change (most of it nix evaluation), more when Haskell changed |
 
 - Start `ob-watch` and `ob-run` once per session, in the background, with their output in files, and leave them running; they work side by side. A second `ob-run` fails on port 8000.
 - `ob-run` restarts only when a `.hs`, `.cabal` or `.project` file under `backend`, `common` or `frontend` changes. A CSS, JSON (`common/defaults.json`) or other non-Haskell edit changes nothing until you `touch frontend/src/Frontend.hs`. The wait is for the log line `Listening on http://0.0.0.0:8000`, or for the served file to show the change (`curl -s http://localhost:8000/ghcjs/frontend.wasm | grep -a -c <text>`), polled in a capped loop.
@@ -121,6 +120,8 @@ For an agent that implements a feature and looks at it: an edit reaches the **op
 ## Tests
 
 The pure tests (`common/test`, `renderer/test` and `frontend/test`, HUnit) run as flake checks (`common-test` covers settings, the defaults file, both builds' storage, save, words, `step` (spawning, the typing table, scoring, Hits, Round end, settings changed during a Round and the panel's pause) and `buildScene`; `renderer-test` the renderer's pure layer; `frontend-test` the page's two builds, below):
+
+The same tests as nix checks, which the GitHub Action runs (not part of the agents' loop; the gates run them with cabal, see "Gates"):
 
 ```
 nix build .#checks.aarch64-darwin.common-test --cores 4 -L    # use your own system in place of aarch64-darwin
