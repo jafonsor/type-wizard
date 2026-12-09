@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Native check: builds common, renderer and frontend at -O1 in a build
-# directory of its own (dist-newstyle/fast), which keeps the .o files, so a run
-# recompiles only what changed since the last one (the agent's iterations and
-# the gate, tools/gates.sh, share it). -O1 because the pure tests run in 14 s
-# built at -O1 and in 108 s at -O0; the first compile costs about 2 minutes. With --test it also runs the pure
-# tests (common-test takes about 30 s to run, so it is opt-in).
+# Native check: builds common, renderer and frontend at -O1 in a build directory
+# of its own (dist-newstyle/fast), which keeps the .o files, so a run recompiles
+# only what changed since the last one (the agent's iterations and the gate,
+# tools/gates.sh, share it). -O1 because the pure tests run in 14 s built at -O1
+# and in 108 s at -O0; the first compile takes about 3.5 minutes. With --test it
+# also runs the pure tests of common, renderer and frontend, and the frontend's
+# once more as the local build (flag local-settings, dist-newstyle/fast-local).
 #
 # It covers the native side only. Code compiled out natively (the wasm FFI,
-# frontend/wasm) and the optimised wasm build are checked by tools/gates.sh.
+# frontend/wasm) and the optimised wasm build are checked by ob-run (-O0 wasm)
+# and by the GitHub Action (nix, both optimised builds), not by the gates.
 #
 # Warnings: cabal prints a module's warnings only when it compiles that module,
 # so this script keeps them in dist-newstyle/fast/warnings.txt and reports them

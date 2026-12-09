@@ -66,7 +66,7 @@ The dev shell is the flake's default (`direnv allow` with nix-direnv, or `nix de
 
 ## Run
 
-Nix flake builds only see git-tracked files. After adding a file, run `git add -N <file>` before building.
+Nix flake builds (the Action's, or a by-hand `nix build`) only see git-tracked files. After adding a file, run `git add -N <file>` before a nix build. `tools/check.sh` and the gates use cabal and see every file on disk, so they need no `git add`.
 
 There are two builds of the game (ADR 0007), each the wasm frontend plus the server:
 
