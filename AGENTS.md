@@ -37,4 +37,6 @@ Before the first ticket, start `ob-watch` and `ob-run` (see "Builds"). Implement
 
 Keep the git flow simple. The implementer works directly on the integration branch in the main checkout and commits there: no worktrees, no per-ticket branches, no merger subagent, no merging between branches. This overrides the worktree, branch and merge steps of `/implement-spec`. (A fresh worktree cannot build anyway: `deps/obelisk` is an empty submodule and the gitignored `flake.lock` is missing.)
 
+Each implementer checks its decisive tests with one batch of mutants (`tools/mutate.sh`, README "Mutation checks": about one per acceptance criterion) before the gates, and puts the results table in its report. The orchestrator re-runs only the two or three mutants it doubts, not the batch. This overrides the review step of `/implement-spec` that breaks the rules again.
+
 Each implementer runs `tools/gates.sh` once, when its ticket is done. After the last ticket, run it once on the integration branch, before and after the code-review fixes.
