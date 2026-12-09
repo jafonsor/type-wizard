@@ -38,6 +38,16 @@ import Foreign.C.String (CString)
 import GHC.Foreign (withCStringLen)
 import GHC.Wasm.Prim (JSVal)
 import GHC.IO.Encoding (utf8)
+#else
+import Control.Monad (void)
+import Control.Monad.IO.Class (liftIO)
+import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import Foreign.Marshal.Array (peekArray)
+import Data.Text qualified as T
+import Language.Javascript.JSaddle (JSContextRef, askJSM, asyncFunction, runJSM)
+import Text.Read (readMaybe)
+import Renderer.Internal (headerFloats, instanceFloats)
+import System.IO.Unsafe (unsafePerformIO)
 #endif
 
 -- | Sets up GL on the canvas. 'Left' carries the message to show.
@@ -89,13 +99,37 @@ logError msg = withCStringLen utf8 (T.unpack msg) (uncurry jsConsoleError)
 
 #else
 
+-- Native (the jsaddle-warp dev build). There is no shared memory, so JS drives
+-- rAF and calls back through a jsaddle function (paced: JS waits for the draw
+-- before the next callback), and the packed floats cross as a JS array.
+-- 'draw' and 'logError' are IO, as on wasm, so the JSM context is kept here.
+{-# NOINLINE ctxRef #-}
+ctxRef :: IORef (Maybe JSContextRef)
+ctxRef = unsafePerformIO (newIORef Nothing)
+
 startFrames :: Int -> (Double -> Double -> Double -> IO ()) -> JSM ()
-startFrames _ _ = pure ()
+startFrames h cb = do
+  ctx <- askJSM
+  liftIO (writeIORef ctxRef (Just ctx))
+  -- One argument ("time,width,height"): each value read back from JS is a
+  -- round trip, so the three numbers cross as one string.
+  f <- asyncFunction \_ _ args -> case args of
+    [a] -> do
+      txt <- valToText a
+      case map (readMaybe . T.unpack) (T.splitOn "," txt) of
+        [Just t, Just w, Just ht] -> liftIO (cb t w ht)
+        _ -> pure ()
+    _ -> pure ()
+  void (jsg ("TypeWizardRenderer" :: Text) # ("start" :: Text) $ (h, f, True))
 
 draw :: Int -> Ptr Float -> Int -> IO ()
-draw _ _ _ = pure ()
+draw h p n = readIORef ctxRef >>= \case
+  Nothing -> pure ()
+  Just ctx -> do
+    floats <- peekArray (headerFloats + n * instanceFloats) p
+    runJSM (void (jsg ("TypeWizardRenderer" :: Text) # ("drawArray" :: Text) $ (h, map realToFrac floats :: [Double], n))) ctx
 
 logError :: Text -> IO ()
-logError _ = pure ()
+logError msg = readIORef ctxRef >>= mapM_ (runJSM (void (jsg ("console" :: Text) # ("error" :: Text) $ [msg])))
 
 #endif

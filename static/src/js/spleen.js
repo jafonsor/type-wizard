@@ -4,7 +4,7 @@
 //
 // One entry per printable ASCII character from '!' (33) to '~' (126): 16 rows,
 // top to bottom, each a hex byte whose bit 7 is the leftmost pixel.
-window.TypeWizardFont = {
+window.TypeWizardFont = window.TypeWizardFont || {
   width: 8,
   height: 16,
   first: 33,

@@ -58,6 +58,7 @@
 // Test hook: `TypeWizardKeys.stats` counts attaches, detaches, letters and
 // Tabs sent (`sent`) and the other events sent (`events`).
 (function () {
+  if (window.TypeWizardKeys) return; // loaded twice in the dev build, see renderer.js
   "use strict";
 
   var WAIT_FRAMES = 120; // frames a canvas may take to be attached before the shim gives up

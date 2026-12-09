@@ -62,6 +62,13 @@ flag local-settings
   default: False
   manual: True
 
+-- The hot reload hooks of the dev build (tools/dev.sh): input log and replay in
+-- "Frontend.DevHook", and the frontend-dev executable. Off for every shipped build.
+flag hot-reload
+  description: Compile the hot reload hooks in (dev build only)
+  default: False
+  manual: True
+
 common common
   default-language: GHC2024
 
@@ -191,6 +198,7 @@ library
     -- Modules exported by the library.
     exposed-modules:  Frontend
                       Frontend.Bench
+                      Frontend.DevHook
                       Frontend.Game
                       Frontend.Page
                       Frontend.Storage
@@ -229,6 +237,10 @@ library
     if arch(wasm32)
       build-depends:  ghc-experimental
 
+    if flag(hot-reload)
+      cpp-options:    -DHOT_RELOAD
+      build-depends:  foreign-store
+
     hs-source-dirs:   src
 
 executable frontend
@@ -258,3 +270,35 @@ executable frontend
 
     if arch(wasm32)
       ghc-options: -no-hs-main -optl-mexec-model=reactor "-optl-Wl,--export=hs_start"
+
+-- The dev build (tools/dev.sh): the frontend run natively under jsaddle-warp.
+-- Not built for wasm.
+executable frontend-dev
+    import:           common
+
+    main-is:          Dev.hs
+
+    if arch(wasm32) || !flag(hot-reload)
+      buildable:      False
+
+    build-depends:    base
+                      --
+                    , common
+                    , frontend
+                      --
+                    , bytestring
+                    , directory
+                    , filepath
+                    , foreign-store
+                    , stm
+                    , time
+                    , http-types
+                    , jsaddle
+                    , jsaddle-warp
+                    , obelisk-frontend
+                    , text
+                    , wai
+                    , warp
+                    , websockets
+
+    hs-source-dirs:   dev

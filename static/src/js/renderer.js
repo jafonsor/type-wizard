@@ -19,6 +19,9 @@
 // spent inside the frame callback).
 (function () {
   "use strict";
+  // The dev build (jsaddle) loads this file from its own page and again from
+  // the page head Haskell builds; the second run must not replace the first.
+  if (window.TypeWizardRenderer) return;
 
   var HEADER_FLOATS = 18;
   var INSTANCE_FLOATS = 13;
@@ -333,10 +336,12 @@
   // later, so the loop can start before the canvas is in the document. A
   // canvas that has not been connected yet is given WAIT_FRAMES frames to
   // arrive; one that never does is dropped like one that left.
-  function start(handle, cb) {
+  function start(handle, cb, paced) {
     var s = states[handle];
     if (s.running) return;
-    s.cb = cb;
+    s.paced = !!paced;
+    s.cb = paced ? function (t, w, h) { cb(t + "," + w + "," + h); } : cb; // dev build over jsaddle: one callback in flight at a time
+    s.inflight = false;
     s.running = true;
     s.seenConnected = false;
     s.waited = 0;
@@ -363,6 +368,11 @@
           s.cssH = r.height;
         }
         syncSize(s);
+        if (s.paced) {
+          if (s.inflight && ts - s.inflightAt < 250) return;
+          s.inflight = true;
+          s.inflightAt = ts;
+        }
         var t0 = bench ? performance.now() : 0;
         s.cb(ts / 1000, s.cssW, s.cssH);
         if (bench) stats.callbackMs += performance.now() - t0;
@@ -378,10 +388,19 @@
   // it is passed fresh on every call because growing memory detaches the old
   // one.
   function draw(handle, memory, ptr, count) {
+    drawFloats(handle, new Float32Array(memory, ptr, HEADER_FLOATS + count * INSTANCE_FLOATS), count);
+  }
+
+  // The dev build's entry: the same buffer as a plain array, from jsaddle.
+  function drawArray(handle, arr, count) {
+    states[handle].inflight = false;
+    drawFloats(handle, new Float32Array(arr), count);
+  }
+
+  function drawFloats(handle, floats, count) {
     var s = states[handle];
     var t0 = bench ? performance.now() : 0;
     var gl = s.gl;
-    var floats = new Float32Array(memory, ptr, HEADER_FLOATS + count * INSTANCE_FLOATS);
     gl.viewport(0, 0, s.canvas.width, s.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -416,7 +435,7 @@
   }
 
   window.TypeWizardRenderer = {
-    create: create, viewport: viewport, start: start, draw: draw, stats: stats
+    create: create, viewport: viewport, start: start, draw: draw, drawArray: drawArray, stats: stats
   };
 
   // Dev-only game state hook for the browser check. With `?hook` in the page

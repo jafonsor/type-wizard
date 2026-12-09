@@ -80,12 +80,13 @@ import Language.Javascript.JSaddle (JSM, function, jsg, liftJSM, toJSVal, valToN
 import Reflex.Dom.Core
 
 import Frontend.Bench (runBench)
+import Frontend.DevHook (startState, watch)
 import Game.Debug (stateSummaryText)
 import Game.Menu (MenuAction (..))
 import Game.Save (Save)
 import Game.Scene (buildScene)
 import Game.Settings (Settings)
-import Game.State (GameState (..), initialState, step)
+import Game.State (GameState (..), step)
 import Game.State qualified as S
 import Game.Words (Words)
 import Renderer
@@ -145,7 +146,11 @@ gameCanvas' ws settings save panelShown hasSettings = prerender (pure (GameOut n
         , pure . keyInput <$> keyE
         , pure . S.SettingsPanel <$> updated panelShown
         ]
-  gameState <- foldDyn (\(s, is) st -> foldl' (flip (step s ws)) st is) initialState
+  -- Hot reload hooks (flag hot-reload; no-ops otherwise, see Frontend.DevHook).
+  s0 <- sample (current settings)
+  start0 <- liftIO (startState s0 ws)
+  watch inputs
+  gameState <- foldDyn (\(s, is) st -> foldl' (flip (step s ws)) st is) start0
     (attachWith (,) (current settings) inputs)
 
   -- What the menus ask for: each request of the state, once (its count rises).
