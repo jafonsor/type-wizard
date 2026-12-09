@@ -511,7 +511,7 @@ The game build runs neither and needs no network. To exclude a word, add it to `
 
 ## Deploy (GitHub Pages sub-path)
 
-The site is served from `https://<owner>.github.io/<repo>/`. `.github/workflows/deploy.yml` (on push to `main`, or manually) builds the deployed page and the local one (`.#local`, never published), runs `tools/check-builds.sh result result-local` and the four test checks, and only then:
+The site is served from `https://<owner>.github.io/<repo>/`. `.github/workflows/deploy.yml` (on push to `main`, or manually) builds the deployed page and the local one (`.#local`, never published), runs `tools/check-builds.sh result result-local` and the four test checks, and only then (a pull request to `main` runs the same checks and stops before publishing):
 
 ```
 tools/export-site.sh result site "/<repo>/"

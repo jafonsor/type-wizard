@@ -6,11 +6,15 @@
 # This is where the slow checks live, so that agents' gates (tools/gates.sh:
 # the tests only, no wasm) stay short: both optimised wasm builds, the check
 # that the deployed build holds nothing of the Settings page, and the tests
-# again. Nothing is published unless all of them pass.
+# again. Nothing is published unless all of them pass, and a pull request
+# never publishes.
 name: Deploy
 
 on:
   push:
+    branches: [main]
+  # A pull request builds and checks everything, and publishes nothing.
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -19,7 +23,7 @@ permissions:
   actions: write # the Nix store cache purges its own old entries
 
 concurrency:
-  group: deploy
+  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: true
 
 jobs:
@@ -90,6 +94,7 @@ jobs:
           fi
 
       - name: Publish to gh-pages
+        if: github.event_name != 'pull_request'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
