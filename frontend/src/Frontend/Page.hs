@@ -12,6 +12,8 @@
 -- build's 'Settings' are always the defaults.
 module Frontend.Page
   ( Page (..)
+  , pages
+  , hasSettingsPage
   , pageSwitch
   ) where
 
@@ -36,6 +38,14 @@ data Page
   | Settings
 #endif
   deriving stock (Eq, Show)
+
+-- | The pages this build has (the Settings page is the local build's alone).
+pages :: [Page]
+#if defined(LOCAL_SETTINGS)
+pages = [Game, Settings]
+#else
+pages = [Game]
+#endif
 
 -- | What a page hands back to the switch: a page to go to, and edits to the
 -- state above it.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# README gates with a warning check. Usage: gates.sh <name> [extra flake packages...]
+# The gates (tests only) with a warning check. Usage: gates.sh <name> [extra flake packages...]
 #
 # Builds the targets, prints the test counts, then lists the warnings in our own
 # modules. Nix writes a compile log whenever it builds a derivation locally, so
@@ -24,7 +24,10 @@ if [ -n "$untracked" ]; then
   touch "$out/DONE"; exit 1
 fi
 sys=aarch64-darwin
-targets=(.#haskell-nix .#local .#checks.$sys.common-test .#checks.$sys.renderer-test)
+# Tests only (no wasm, no optimised builds): the pure tests of common and renderer,
+# and the page's two builds (frontend-test, and frontend-test-local with the
+# Settings page). The wasm builds are not a gate: see README "Gates".
+targets=(.#checks.$sys.common-test .#checks.$sys.renderer-test .#checks.$sys.frontend-test .#checks.$sys.frontend-test-local)
 
 # Extra flake packages (such as a local build) as further arguments.
 shift
@@ -33,7 +36,7 @@ targets+=("$@")
 nix build "${targets[@]}" --cores 4 -L --accept-flake-config -o "$out/result" >"$out/build.log" 2>&1
 echo "build exit=$?"
 [ -e "$out/result" ] || { tail -40 "$out/build.log"; touch "$out/DONE"; exit 1; }
-for c in common-test renderer-test; do
+for c in common-test renderer-test frontend-test frontend-test-local; do
   echo -n "$c: "
   nix log ".#checks.$sys.$c" 2>/dev/null | tr '\r' '\n' | grep -E 'Cases:' | tail -1
 done

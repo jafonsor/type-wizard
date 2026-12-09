@@ -14,6 +14,7 @@ module Frontend.Storage
   , storeSave
   , loadSettings
   , storeSettings
+  , thisBuild
   ) where
 
 import Control.Exception (SomeException)

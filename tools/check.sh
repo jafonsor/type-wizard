@@ -33,7 +33,9 @@ run() { "$@" >>"$log" 2>&1 || { status=1; tr '\r' '\n' <"$log" | tail -40; retur
 
 run cabal build lib:common lib:renderer lib:frontend --builddir="$B" --ghc-options=-O0 -j4
 if [ "${1:-}" = "--test" ] && [ $status -eq 0 ]; then
-  run cabal test common renderer --builddir="$B" --ghc-options=-O0 -j4
+  run cabal test common renderer frontend --builddir="$B" --ghc-options=-O0 -j4
+  # The page's other build, with the Settings page (ADR 0007).
+  run cabal test frontend --flags=local-settings --builddir="$B-local" --ghc-options=-O0 -j4
 fi
 
 # cabal rewrites this tracked file on every build; README: never commit it.

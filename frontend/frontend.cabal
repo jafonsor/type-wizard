@@ -302,3 +302,22 @@ executable frontend-dev
                     , websockets
 
     hs-source-dirs:   dev
+
+-- The pure checks of the page's two builds (run with the flag local-settings off
+-- and on). Native only.
+test-suite frontend-test
+    import:           common
+    type:             exitcode-stdio-1.0
+    main-is:          Main.hs
+    hs-source-dirs:   test
+
+    if arch(wasm32)
+      buildable:      False
+
+    if flag(local-settings)
+      cpp-options:    -DLOCAL_SETTINGS
+
+    build-depends:    base
+                    , HUnit
+                    , common
+                    , frontend

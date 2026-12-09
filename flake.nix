@@ -30,12 +30,17 @@
           nixpkgs = project.nixpkgs.serverExe.js;
         });
 
-      # The pure tests: `nix build .#checks.<system>.common-test` and `.renderer-test`.
+      # The pure tests: `nix build .#checks.<system>.common-test`, `.renderer-test`, `.frontend-test` and `.frontend-test-local`.
       checks = eachSystem (system:
         let project = import ./default.nix { inherit system inputs; };
+            localProject = import ./default.nix { inherit system inputs; localSettings = true; };
         in {
           common-test = project.haskell-nix.hsPkgs.common.checks.common-test;
           renderer-test = project.haskell-nix.hsPkgs.renderer.checks.renderer-test;
+          # The page's two builds (ADR 0007), native: the deployed one and the
+          # one with the Settings page.
+          frontend-test = project.haskell-nix.hsPkgs.frontend.checks.frontend-test;
+          frontend-test-local = localProject.haskell-nix.hsPkgs.frontend.checks.frontend-test;
         });
 
       devShells = eachSystem (system:

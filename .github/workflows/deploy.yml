@@ -2,6 +2,11 @@
 # (https://<owner>.github.io/<repo>/). The base path is the repository name,
 # taken from the workflow context, so a renamed or forked repository still
 # deploys under its own sub-path.
+#
+# This is where the slow checks live, so that agents' gates (tools/gates.sh:
+# the tests only, no wasm) stay short: both optimised wasm builds, the check
+# that the deployed build holds nothing of the Settings page, and the tests
+# again. Nothing is published unless all of them pass.
 name: Deploy
 
 on:
@@ -54,8 +59,24 @@ jobs:
           purge-last-accessed: P7D
           purge-primary-key: never
 
-      - name: Build
+      - name: Build the deployed page
         run: nix build -L
+
+      # The local build (with the Settings page) is never published; it is built
+      # so that a break in it, and a Settings page leaking into the deployed
+      # build, fail here (docs/adr/0007).
+      - name: Build the local page
+        run: nix build .#local -L -o result-local
+
+      - name: The deployed build holds nothing of the Settings page
+        run: tools/check-builds.sh result result-local
+
+      - name: Tests
+        run: |
+          sys=$(nix eval --impure --raw --expr builtins.currentSystem)
+          nix build -L --no-link \
+            ".#checks.$sys.common-test" ".#checks.$sys.renderer-test" \
+            ".#checks.$sys.frontend-test" ".#checks.$sys.frontend-test-local"
 
       - name: Export the site
         run: tools/export-site.sh result site "/${GITHUB_REPOSITORY#*/}/"
