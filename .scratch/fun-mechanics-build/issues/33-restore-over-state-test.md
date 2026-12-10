@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** none
 
 # Restore the test: an Over state yields no second result
@@ -11,4 +11,4 @@ From the review ticket "Saved progress and the Testing shortcuts" (`.scratch/fun
 
 ## Acceptance criteria
 
-- [ ] The test exists and fails (checked with a mutant) when the guard is removed.
+- [x] The test exists and fails (checked with a mutant) when the guard is removed.

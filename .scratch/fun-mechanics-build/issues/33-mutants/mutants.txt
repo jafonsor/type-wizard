@@ -1,0 +1,22 @@
+@@ M1 an Over state is ticked as a Running Round
+common/src/Game/State.hs
+<<<<
+  Tick now | st.phase == Over -> expire now (overTick now st)
+====
+  Tick now | st.phase == Over -> expire now (tick ws now st)
+>>>>
+@@ M2 a re-emitted Over state counts as changed progress
+common/src/Game/State/Score.hs
+<<<<
+|| new.phase /= old.phase)
+====
+|| new.phase /= old.phase || new.phase == Over)
+>>>>
+@@ M3 an Over state takes typed keys as Keystrokes
+common/src/Game/State.hs
+<<<<
+  Key c | st.phase == Idle || st.phase == Over -> menuKey c st
+====
+  Key c | st.phase == Over, isKeystroke c -> keystroke ws c st
+  Key c | st.phase == Idle || st.phase == Over -> menuKey c st
+>>>>

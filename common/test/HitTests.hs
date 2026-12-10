@@ -282,6 +282,20 @@ bankRows = TestLabel "nothing banked" $ TestList
           over = step cfg { startingLives = 1 } testWords (Tick 101) (typeKeys cfg "cat" start) { enemies = [touch 1] }
           again = [over, step cfg testWords (Tick 102) over, press cfg (Key 'a') over, over]
       map (`progressSave` sv 3) again @?= replicate 4 (progressSave over (sv 3))
+
+  , "an Over state met by more Ticks and keys pays no Points and records no second result" ~: do
+      let c = cfg { startingLives = 1 }
+          start = roundOf c (sv 3) [enemyAt 0 (6, 0) "cat"]
+          over = step c testWords (Tick 101) (typeKeys c "cat" start) { enemies = [touch 1] }
+          -- an Enemy back on the field (one touching, one to type) would pay or end the Round again
+          haunted = over { enemies = [touch 2, enemyAt 3 (6, 0) "dog"] }
+          later = foldl' (\st i -> step c testWords i st) haunted [Tick 102, Tick 150, Key 'd', Key 'o', Key 'g', Tick 200]
+      over.phase @?= Over
+      over.roundPoints @?= 1
+      later.roundResult @?= over.roundResult
+      (later.phase, later.roundPoints, later.kills, later.roundBolts, later.lives) @?= (Over, over.roundPoints, over.kills, over.roundBolts, over.lives)
+      progressChanged over later @?= False
+      progressChanged over (step c testWords (Tick 102) over) @?= False
   ]
 
 blurRows :: Test
