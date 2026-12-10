@@ -42,6 +42,7 @@ ws.onmessage = (m) => {
   if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
   else if (d.method === "Runtime.exceptionThrown") errors.push("exception: " + (d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text));
   else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errors.push("console.error: " + d.params.args.map((a) => a.value ?? a.description).join(" "));
+  else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "warning" && d.params.args.some((a) => String(a.value ?? "").startsWith("[WASI stderr]"))) errors.push("wasm stderr: " + d.params.args.map((a) => a.value ?? a.description).join(" "));
 };
 const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pend.set(i, (d) => (d.error ? rej(new Error(JSON.stringify(d.error))) : res(d.result))); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async (e) => (await send("Runtime.evaluate", { expression: e, returnByValue: true })).result?.value;

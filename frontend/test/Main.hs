@@ -13,6 +13,7 @@ import Data.Maybe (maybeToList)
 import System.Exit (exitFailure)
 import Test.HUnit
 
+import GameCoreTests qualified
 import Frontend.Page (Page (Game), hasSettingsPage, pages)
 import Frontend.Storage (thisBuild)
 import Game.Build
@@ -31,7 +32,8 @@ other = if expected == Local then Deployed else Local
 main :: IO ()
 main = do
   c <- runTestTT $ TestList
-    [ "the page is the build the flag chooses" ~: thisBuild @?= expected
+    [ GameCoreTests.tests
+    , "the page is the build the flag chooses" ~: thisBuild @?= expected
     , "only the local build offers the word settings" ~: hasSettingsPage @?= (expected == Local)
     , "only the local build has a second page (Settings)" ~:
         length pages @?= (if expected == Local then 2 else 1)

@@ -81,6 +81,7 @@ import Reflex.Dom.Core
 
 import Frontend.Bench (runBench)
 import Frontend.DevHook (startState, watch)
+import Frontend.GameCore (CoreIn (..), CoreOut (..), gameCore)
 import Game.Clock (Clock, advance, newClock, setSpeed, speedFromSearch)
 import Game.Comet (otherKey)
 import Game.Debug (stateSummaryText)
@@ -89,7 +90,7 @@ import Game.Save (Save)
 import Game.Scene (buildScene)
 import Game.Settings (Settings)
 import Game.Staged (parseStaged, stagedState)
-import Game.State (GameState (..), step)
+import Game.State (GameState (..))
 import Game.State qualified as S
 import Game.Words (Words)
 import Renderer
@@ -134,24 +135,6 @@ gameCanvas' ws settings save newer panelShown hasSettings = prerender (pure (Gam
   hookOn <- liftIO (newIORef False)
   lastAspect <- liftIO (newIORef Nothing)
 
-  -- Inputs of one batch are merged, never dropped: Start, Aspect and Tick
-  -- are different events and may fire together. They apply in this order, so
-  -- a Tick that spawns has the aspect of its frame.
-  seedE <- performEvent (liftJSM clockSeed <$ playAsked)
-  -- The Save changes because of the state (a Kill saves the Streak), so the
-  -- state hears of a change a propagation later, as it hears of a request for
-  -- a Round: the same propagation would be a causality loop.
-  savedLater <- delay 0 (updated save)
-  let inputs = mergeWith (<>)
-        [ pure <$> attachWith (\sv sd -> S.Start sd sv) (current save) seedE
-        , pure (S.SettingsWord hasSettings) <$ pb
-        , pure . S.SaveNewer <$> leftmost [tag (current newer) pb, updated newer]
-        , pure . S.Saved <$> ffilter (const (not staged)) (leftmost [tag (current save) pb, savedLater])
-        , pure . S.Aspect <$> aspectE
-        , map S.Tick <$> tickE
-        , pure . keyInput <$> keyE
-        , pure . S.SettingsPanel <$> updated panelShown
-        ]
   -- Hot reload hooks (flag hot-reload; no-ops otherwise, see Frontend.DevHook).
   s0 <- sample (current settings)
   -- A staged URL (local build only): the state starts where the parameters say,
@@ -161,30 +144,15 @@ gameCanvas' ws settings save newer panelShown hasSettings = prerender (pure (Gam
       staged = not (null params)
   stagedSeed <- liftJSM clockSeed
   start0 <- if staged then pure (stagedState s0 ws stagedSeed params) else liftIO (startState s0 ws)
-  watch inputs
-  gameState <- foldDyn (\(s, is) st -> foldl' (flip (step s ws)) st is) start0
-    (attachWith (,) (current settings) inputs)
-
-  -- What the menus ask for: each request of the state, once (its count rises).
-  let asked = attachWithMaybe
-        (\old new -> if new.menuSeq /= old.menuSeq then new.menuRequest else Nothing)
-        (current gameState) (updated gameState)
-  -- The Round starts a propagation later: the state's own update must not feed
-  -- the inputs that make it.
-  playAsked <- delay 0 (() <$ ffilter (\a -> a == Play || a == PlayAgain) asked)
-
-  -- A Kill, a Typo, a Stage reached or the Round's end just happened: persist
-  -- the Streak (and its Bonus), the Furthest Stage and a win.
-  let progress = attachWithMaybe
-        (\old new -> if S.progressChanged old new then Just (S.progressSave new) else Nothing)
-        (current gameState) (updated gameState)
-
-  -- The Hangar bought a rank, switched an Upgrade or cut ranks above a lowered
-  -- maximum: persist its ranks, switches and the Bolts they cost the moment it
-  -- happens (the page's save keeps everything else as it is).
-  let hangarEdits = attachWithMaybe
-        (\old new -> if new.hangarSeq /= old.hangarSeq then Just (S.hangarSaveEdit new) else Nothing)
-        (current gameState) (updated gameState)
+  -- The network itself is "Frontend.GameCore" (tested headless).
+  core <- gameCore CoreIn
+    { ciWords = ws, ciSettings = settings, ciSave = save, ciNewer = newer
+    , ciPanelShown = panelShown, ciHasSettings = hasSettings, ciStaged = staged
+    , ciStart = start0, ciPostBuild = pb, ciTick = tickE, ciAspect = aspectE
+    , ciKey = keyInput <$> keyE, ciSeed = liftJSM clockSeed }
+  watch (coInputs core)
+  let gameState = coState core
+      asked = coAsked core
 
   -- The only writer of the handoff cell.
   performEvent_ $ ffor (updated gameState) \st -> do
@@ -224,7 +192,7 @@ gameCanvas' ws settings save newer panelShown hasSettings = prerender (pure (Gam
     Nothing -> blank
     Just err -> elAttr "p" ("class" =: "game-error" <> "data-error" =: "renderer") (text err)
   pure GameOut
-    { goSave = if staged then never else leftmost [progress, hangarEdits]
+    { goSave = coSaveEdits core
     , goSettings = () <$ ffilter (== OpenSettings) asked
     , goReset = () <$ ffilter (== ResetProgress) asked
     }
