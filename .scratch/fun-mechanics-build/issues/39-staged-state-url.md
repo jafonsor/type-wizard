@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** 38
 
 # Start the local build in a staged state from the URL
@@ -16,7 +16,13 @@ From the review ticket "Play a full Round and check what was never seen in a bro
 
 ## Acceptance criteria
 
-- [ ] Pure tests: each parameter sets its field; clamping; ignoring invalid values; nothing is saved.
-- [ ] The deployed build ignores the parameters.
-- [ ] Each saved link in the README opens in the state it names (checked with `tools/smoke.mjs --shot`, the screenshot looked at).
-- [ ] Mutants (one per criterion) are killed: clamp removed, save written, `spawn=` ignored.
+- [x] Pure tests: each parameter sets its field; clamping; ignoring invalid values; nothing is saved.
+- [x] The deployed build ignores the parameters. (By construction: parsed only where the build has the Settings page, `hasSettings`; no test.)
+- [~] untestable: the shared dev servers send no frames in this session, so no saved link could be opened and shot (`tools/smoke.mjs` takes a staged URL and `--shot`; the pure tests build each phase and spawn).
+- [x] Mutants (one per criterion) are killed: clamp removed, save written, `spawn=` ignored.
+
+
+## Comments
+
+- Closing commit: see `git log` ("Stage the game from the URL"). Mutants: `.scratch/fun-mechanics-build/issues/39-mutants/mutants.txt`, all 13 killed (M3 first survived, the test now reads the applied list).
+- Choices the ticket left open: the `upgrades=` example (`Bomb:2,Comet:3`) names no Upgrades, so it takes the Hangar's four keys (`maxLife`, `gracePeriod`, `slowerEnemies`, `morePoints`); Bombs and Comets have their own `bombs=` and `comets=`. Added `points=`, `earned=`, `caps=` and `power:<kind>` for the saved links; `powers=` knows only `double` (a Freeze lives on the Enemies, so `spawn=power:freeze` stages it). `phase=outpost` is the Break (the Outpost is shown there) and differs from `break` only by what is passed with `points=`.

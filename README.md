@@ -196,6 +196,38 @@ The scripted version used a Chrome DevTools Protocol client (resize with `Emulat
 
 Dev hook (both builds): open the Game page with `?hook` (for example `http://localhost:8765/type-wizard/?hook`) and read `window.TypeWizardGame.state()` for a JSON summary of the state (phase, stage, spawned counts per Stage, Enemies with word, stage, x, y, distance, and for typing: `focus` (`{enemy, k}` or `null`), `locked`, `correct`, `wrong`, `typos`, `kills`, `accuracy` in percent, `wpm`; for scoring: `streak`, `bonus`, `roundPoints`, `longestStreak`, `meter` (0 to under 1), `groupCompletedAt` (Round time of the latest group-completing Kill, or `null`); for Hits and Round end: `lives`, `maxLives` (the Lives the Round started with and those bought), `graceActive`, `graceRemaining` (seconds, or `null`), `paused`, `panelOpen`, `windowFocused`, `roundTime`, `stageClock` (seconds since the Stage began, breathers included), `sinceSpawn` (seconds of Wave time waited for the next spawn), `spawnWait` (how long it waits), `pointsSpent`, `lifeRanks`, `restores`, `bossSpawned` and `stageStatus` (`fighting`, `cleared <seconds>` or `break`), `overScreen` (`winWait <t>`, `winning` or `summary`), `capsLock` and `capsHintAt` (the Tick clock of the latest capitals hint, or `null`), and `roundResult` (`null` until Over, then `{points, bolts, wpm, accuracy, kills, longestStreak, streak, won, stage}`)). Without `?hook` nothing is written. To make a quick run, use the local build and set `localStorage['typewizard.local.settings']` (for example `{"startingStage":17,"stage17Length":9,"stage18Length":9}` to start at Stage 17 with short Stages; only the values to change, see "Settings and saved progress") before the page loads, with saved progress in `typewizard.local.save`. The deployed build ignores stored settings: to run it with other values, change `common/defaults.json` and rebuild. In the local build, `window.TypeWizardGame.setSpeed(n)` sets the game clock's speed live (see "Game clock and speed").
 
+### Staged URL (local build only)
+
+`Game.Staged` (`common/test/StagedTests.hs`). The local build reads plain query parameters and starts at once in that state, with no `play` typed; the deployed build ignores every one (`hasSettings`, as `speed=`). They add to `speed=` and `?hook`. Nothing is written to the saved progress or the Furthest Stage while the URL is staged (the page drops its `Saved` inputs and its save edits); `Escape` and `play` still work, `play` carrying the page's own save. An unknown or invalid parameter (not a number, a name not in the list, a seed below 0) is ignored, every value is clamped (Stage 1 to 18, Lives to the Lives the Round has, ranks to the Hangar maxima, Bombs to `bombsHeld`, Comet ranks to `cometRanks`, counts to the save's ceiling), and `?hook`'s state JSON says what was applied in `staged` (a list of `key=value`, after clamping). Hot reload does not replay a staged state (reload the URL).
+
+| Parameter | Sets |
+| --- | --- |
+| `stage=N` | the Stage the Round starts in |
+| `lives=N` | the Lives now (1 to the Lives the Round has) |
+| `bolts=N` | the saved Bolts (the Hangar's, and the HUD's start count) |
+| `seed=N` | the seed (default: the clock's) |
+| `streak=N`, `bonus=N` | the Streak; `bonus` alone is the Streak that makes it |
+| `upgrades=maxLife:2,gracePeriod:1,slowerEnemies:1,morePoints:3` | Hangar ranks owned (switched on) |
+| `bombs=N` | Bombs held |
+| `comets=shockwave,freeze:2,jackpot` | Comet kinds unlocked and bought this Round, with ranks (default 0) |
+| `powers=double` | double Points running (full length) |
+| `points=N`, `earned=N` | the Round's Points and Bolts so far (Outpost money; the winning screen's Bolts) |
+| `caps=on` | the Caps Lock line, until the key shim reports otherwise |
+| `phase=round\|break\|outpost\|hangar\|over\|won` | where it starts: in play (default); the Break (`outpost` is the same Break, for use with `points=`); the Hangar over the start page; the Round Summary after a loss; the winning screen |
+| `spawn=boss\|power\|power:freeze` | that Enemy first in the Stage (`power:` names `restore`, `freeze`, `pushback` or `doublepoints`) |
+
+Check: `node tools/smoke.mjs '<url>' --shot file.png` with a staged URL (no play, no Kill: it waits for the state, prints what was applied, shoots and fails on console errors). Saved links, one for each item of review ticket 12 (served at `http://localhost:3003`, `tools/dev.sh`; add `&speed=20` to get there faster):
+
+| Item | Link |
+| --- | --- |
+| Boss hexagon | `/?stage=3&spawn=boss` |
+| Power Enemy | `/?stage=2&spawn=power:freeze` |
+| Comet push | `/?stage=5&comets=shockwave,freeze,jackpot&speed=10` (a Comet comes within the Stage; killing it pushes) |
+| Both timers (double Points and a freeze) | `/?stage=3&powers=double&spawn=power:freeze` (kill the Power Enemy, whose Word is the first Enemy) |
+| Lowered Hangar maximum | `/?phase=hangar&upgrades=maxLife:3,gracePeriod:3&bolts=60`, then lower `hangarLifeRanks` in the Settings panel: the ranks above it are cut at once. (A URL cannot stage ranks above the maximum, it clamps them.) |
+| Caps Lock over the Streak line | `/?streak=12&caps=on` |
+| Winning screen with Bolts | `/?phase=won&earned=14&streak=30` |
+
 ### Spawning
 
 **Stages.** A Round climbs through 18 Stages (ADR 0006), always from Stage 1 (the local build's Starting Stage setting is a testing shortcut, kept out of the defaults file, so the deployed build cannot start late). The Stages are one table of settings, a row to a Stage and a column to each of pace (words a minute), length (seconds), Word letters, Mini-bosses, Boss Words, Enemy speed and extra letters (a percent), at the values of spec section 4 of `.scratch/fun-mechanics/spec.md`; In `common/defaults.json` and in storage a cell is one key, `stage<n>Pace`, `stage<n>Length`, `stage<n>Letters`, `stage<n>Minis`, `stage<n>Boss`, `stage<n>Speed`, `stage<n>Extra`; in the `Settings` record a column is a list (`stagePaces`, `stageLengths`, `stageWordLetters`, `stageMinis`, `stageBossWords`, `stageSpeeds`, `stageExtraLetters`, read with `stagePaceAt`, `stageLengthAt`, `stageLettersAt`, `stageMinisAt`, `stageBossWordsAt`, `stageSpeedAt`, `stageExtraAt`), and the Settings page shows each column's one description under every cell (ADR 0005). A Stage's Words have its Word letters (3 to 12; the word list goes up to 14). An Enemy keeps the Stage it spawned in, which colours it: each of the six colour settings `stage1Colour` to `stage6Colour` ("Stages 1 to 3" and so on) covers three Stages in order. An Enemy moves at its Round's current Stage's speed and parks at the `hitDistance` setting ("Hit distance", 1.1, 0.1 to 2), where it is a Hit; a Mini-boss has its own speed and `miniHitDistance`, and a Boss its own speed and `bossHitDistance` (see "Mini-bosses" and "Bosses and Breaks").

@@ -2,6 +2,10 @@
 // Opens <base-url>/?hook in headless Chrome, checks the renderer draws, types
 // `play`, waits for an Enemy in view, types its Word and checks the Kill, and
 // fails on any console error or page exception. Exit 0 = pass, 1 = fail.
+// A staged URL (README "Staged URL", local build only) as the base-url, such as
+// 'http://localhost:3003/?stage=3&spawn=boss', opens at that state instead:
+// nothing is typed, it waits for the state hook, lets a second pass, prints the
+// applied parameters and the phase, takes the --shot and checks for errors.
 // Default base-url http://localhost:3003 (tools/dev.sh); the wasm page that
 // ob-run serves is http://localhost:8000. About 25 s of game time at most.
 import { spawn } from "node:child_process";
@@ -47,8 +51,18 @@ const state = async () => JSON.parse(await ev("JSON.stringify(window.TypeWizardG
 
 await send("Page.enable"); await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-await send("Page.navigate", { url: base + "/?hook" });
+const staged = base.includes("?");
+const url = staged ? (/[?&]hook\b/.test(base) ? base : base + "&hook") : base + "/?hook";
+await send("Page.navigate", { url });
 await until("the first frame", "window.TypeWizardRenderer && window.TypeWizardRenderer.stats.draws > 0");
+if (staged) {
+  await until("the state hook", "window.TypeWizardGame && window.TypeWizardGame.state() && window.TypeWizardGame.state().enemies !== undefined");
+  await sleep(1500);
+  const st = await state();
+  if (shotAt) writeFileSync(shotAt, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+  if (errors.length) done(1, "FAIL:\n" + errors.slice(0, 10).join("\n"));
+  done(0, `PASS: staged ${JSON.stringify(st.staged)} phase ${st.phase} stage ${st.stage} lives ${st.lives} enemies ${st.enemyCount}`);
+}
 for (const c of "play") await press(c);
 await until("a Round (the state hook)", "window.TypeWizardGame && window.TypeWizardGame.state() && window.TypeWizardGame.state().enemies !== undefined");
 await until("an Enemy in view", "window.TypeWizardGame.state().enemies.some((e) => e.distance < 9.5)", 45000);

@@ -88,6 +88,7 @@ import Game.Menu (MenuAction (..))
 import Game.Save (Save)
 import Game.Scene (buildScene)
 import Game.Settings (Settings)
+import Game.Staged (parseStaged, stagedState)
 import Game.State (GameState (..), step)
 import Game.State qualified as S
 import Game.Words (Words)
@@ -145,7 +146,7 @@ gameCanvas' ws settings save newer panelShown hasSettings = prerender (pure (Gam
         [ pure <$> attachWith (\sv sd -> S.Start sd sv) (current save) seedE
         , pure (S.SettingsWord hasSettings) <$ pb
         , pure . S.SaveNewer <$> leftmost [tag (current newer) pb, updated newer]
-        , pure . S.Saved <$> leftmost [tag (current save) pb, savedLater]
+        , pure . S.Saved <$> ffilter (const (not staged)) (leftmost [tag (current save) pb, savedLater])
         , pure . S.Aspect <$> aspectE
         , map S.Tick <$> tickE
         , pure . keyInput <$> keyE
@@ -153,7 +154,13 @@ gameCanvas' ws settings save newer panelShown hasSettings = prerender (pure (Gam
         ]
   -- Hot reload hooks (flag hot-reload; no-ops otherwise, see Frontend.DevHook).
   s0 <- sample (current settings)
-  start0 <- liftIO (startState s0 ws)
+  -- A staged URL (local build only): the state starts where the parameters say,
+  -- and nothing is written to the saved progress while it is staged.
+  search0 <- liftJSM (jsg ("location" :: Text) >>= (! ("search" :: Text)) >>= valToText)
+  let params = if hasSettings then parseStaged s0 search0 else []
+      staged = not (null params)
+  stagedSeed <- liftJSM clockSeed
+  start0 <- if staged then pure (stagedState s0 ws stagedSeed params) else liftIO (startState s0 ws)
   watch inputs
   gameState <- foldDyn (\(s, is) st -> foldl' (flip (step s ws)) st is) start0
     (attachWith (,) (current settings) inputs)
@@ -217,7 +224,7 @@ gameCanvas' ws settings save newer panelShown hasSettings = prerender (pure (Gam
     Nothing -> blank
     Just err -> elAttr "p" ("class" =: "game-error" <> "data-error" =: "renderer") (text err)
   pure GameOut
-    { goSave = leftmost [progress, hangarEdits]
+    { goSave = if staged then never else leftmost [progress, hangarEdits]
     , goSettings = () <$ ffilter (== OpenSettings) asked
     , goReset = () <$ ffilter (== ResetProgress) asked
     }

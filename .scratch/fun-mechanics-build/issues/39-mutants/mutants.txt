@@ -1,0 +1,92 @@
+@@ M1 clamp removed: Stage not clamped to the table
+common/src/Game/Staged.hs
+<<<<
+[ PStage (max 1 (min stageCount n)) | Just n <- [num v] ]
+====
+[ PStage n | Just n <- [num v] ]
+>>>>
+@@ M2 clamp removed: Lives not clamped to the Round's Lives
+common/src/Game/Staged.hs
+<<<<
+Just n -> max 1 (min started.maxLives n)
+====
+Just n -> n
+>>>>
+@@ M3 clamp removed: upgrade rank not clamped to the Hangar maximum
+common/src/Game/Staged.hs
+<<<<
+Just (PUpgrade u (max 0 (min (maxRank cfg u) n)))
+====
+Just (PUpgrade u (max 0 n))
+>>>>
+@@ M4 clamp removed: Bombs not clamped
+common/src/Game/Staged.hs
+<<<<
+"bombs" -> [ PBombs n | Just n <- [count cfg.bombsHeld v] ]
+====
+"bombs" -> [ PBombs n | Just n <- [num v] ]
+>>>>
+@@ M5 invalid accepted: lives=0 kept
+common/src/Game/Staged.hs
+<<<<
+[ PLives n | Just n <- [num v], n >= 1 ]
+====
+[ PLives n | Just n <- [num v] ]
+>>>>
+@@ M6 invalid accepted: unknown phase falls back to a phase
+common/src/Game/Staged.hs
+<<<<
+"phase" -> [ PPhase t | Just t <- [lookup (T.unpack (T.toLower v)) targets] ]
+====
+"phase" -> [ PPhase (fromMaybe ToBreak (lookup (T.unpack (T.toLower v)) targets)) ]
+>>>>
+@@ M7 invalid accepted: negative seed wraps
+common/src/Game/Staged.hs
+<<<<
+n >= 0, n <= toInteger (maxBound :: Word64) ]
+====
+n <= toInteger (maxBound :: Word64) ]
+>>>>
+@@ M8 save written: the staged Save claims the Furthest Stage
+common/src/Game/Staged.hs
+<<<<
+      , unlockedComets = Set.fromList (Map.keys comets)
+====
+      , unlockedComets = Set.fromList (Map.keys comets)
+      , furthestStage = Just stage
+>>>>
+@@ M9 save written: the staged win is marked in the progress
+common/src/Game/Staged.hs
+<<<<
+      ToWon -> (winRound st { currentStage = stageCount }) { overScreen = WinningScreen }
+====
+      ToWon -> (winRound st { currentStage = stageCount }) { overScreen = WinningScreen, savedProgress = (winRound st).savedProgress { won = True } }
+>>>>
+@@ M10 spawn ignored
+common/src/Game/Staged.hs
+<<<<
+      & withSpawn spawn
+====
+      & withSpawn Nothing
+>>>>
+@@ M11 spawn=boss leaves its Mini-bosses unspawned and the clock at 0
+common/src/Game/Staged.hs
+<<<<
+  , stageClock = lengthAt st
+====
+  , stageClock = 0
+>>>>
+@@ M12 bonus does not make a Streak
+common/src/Game/Staged.hs
+<<<<
+maybe 0 (* group) bonusN
+====
+maybe 0 (* 0) bonusN
+>>>>
+@@ M13 stage ignored by Start
+common/src/Game/Staged.hs
+<<<<
+step cfg { startingStage = stage }
+====
+step cfg
+>>>>

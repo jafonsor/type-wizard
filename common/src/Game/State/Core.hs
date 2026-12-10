@@ -270,6 +270,9 @@ data GameState = GameState
   , menuSeq :: Int
     -- ^ counts the requests, so the page sees each one, a repeated one too; it
     -- never goes back (it carries over a @Start@ and leaving to the start page)
+  , stagedWith :: [Text]
+    -- ^ what a staged URL applied, as @key=value@ ("Game.Staged", local build
+    -- only); empty otherwise. The hook's state shows it.
   }
   deriving stock (Eq, Show)
 
@@ -381,6 +384,7 @@ initialState = GameState
   , resetArmed = False
   , menuRequest = Nothing
   , menuSeq = 0
+  , stagedWith = []
   }
 
 -- | The ranks of an Upgrade in force this Round: the Hangar's active ranks and

@@ -26,6 +26,7 @@ import Game.State
 stateSummary :: GameState -> Value
 stateSummary st = object
   [ "phase" .= show st.phase
+  , "staged" .= st.stagedWith
   , "stage" .= st.currentStage
   , "spawned" .= object [ Key.fromString (show t) .= n | (t, n) <- IntMap.toList st.spawnCounts ]
   , "totalSpawned" .= totalSpawned st
