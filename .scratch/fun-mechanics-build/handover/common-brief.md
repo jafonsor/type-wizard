@@ -36,8 +36,11 @@ You implement ONE ticket of the fun-mechanics plan. The ticket is your contract.
 - The baseline (case counts) is given in your own brief. Test output uses carriage returns: `tr '\r' '\n'` before grepping `Cases:`.
 
 ## Browser verification
-- Drive the built page in headless Chrome (`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`), with a Chrome DevTools Protocol script (node 24 has WebSocket built in). Serve as README "Deploy" describes, or run the built backend.
-- Put scripts, exports and screenshots under your session's scratchpad directory, in a `tNN/` folder of its own (NN = ticket number). LOOK at the screenshots you take. Kill any server and Chrome you started.
+- Reach the state by URL, never by playing. Use a staged URL on the `tools/dev.sh` page (README "Staged URL": `?phase=outpost&points=N`, `?phase=hangar&upgrades=...`, `?stage=N&spawn=...`, `&speed=N`). Take the shot with `node tools/smoke.mjs '<url>' --shot file.png`: it waits for the state, shoots and fails on console errors, in seconds. One call for each window size (1280x720, 900x500, 600x400, 420x820).
+- Never edit `common/defaults.json` (or any tracked file) to make a state easier to reach. If no URL parameter reaches the state you need, stop and say so in the report; do not write a script that plays the game until the state happens.
+- A script that drives Chrome (only for a step a URL cannot stage, such as typing a card's Word) starts from a staged URL, reads the Words from the hook and types them. Each step (page ready, a typed Word, the result on screen) is a bounded poll of at most 2 s, and a result of a typed Word shows in under 1 s; on a miss it prints the hook's state and exits 1, so a failure costs seconds. Overall deadline 30 s. It never loops until something happens.
+- Long jobs (`tools/mutate.sh`, `tools/gates.sh`) start with `run_in_background`; wait once on their `END`/`DONE` file with a capped `timeout N` loop. Do not poll in a series of short waits.
+- Keep scripts and screenshots under `.scratch/<effort>/issues/NN-.../`, not the scratchpad. LOOK at the screenshots you take. Kill any server and Chrome you started.
 - Report what you actually observed, and say plainly what you could not verify.
 
 ## Commit
