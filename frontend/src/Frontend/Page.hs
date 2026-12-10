@@ -93,7 +93,9 @@ pageSwitch = mdo
     pure ()
   prerender_ blank do
     performEvent_ (liftJSM . storeSettings <$> updated settings)
-    performEvent_ (liftJSM . storeSave <$> updated slot)
+    -- What was just loaded is not written back: a page that only looks (a staged
+    -- URL, a page that is left at once) leaves the stored progress as it was.
+    performEvent_ (liftJSM . storeSave <$> difference (updated slot) loaded)
 
 -- | Forces step @n@ of the Words' build and returns the step just done (@n@)
 -- while there is another after it, else Nothing; the caller adds 1.
