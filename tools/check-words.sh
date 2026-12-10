@@ -77,6 +77,7 @@ absent bloodying damnation damnedest ejaculations incestuous pornographic escort
 absent copulation prostitution promiscuous titillating molesting testicles virginity obscenity vulgarity
 absent defecating excrement castrated circumcision menstruation nincompoop imbeciles cretinous crippling
 absent degenerate genocides holocaust beheading strangled suffocation behead molested cretin jackass
+absent sluts whores bastards bitched bitching rapists raped penises vaginal anuses rectums
 why="neutral Words about sex or identity stay"
 present homosexual homosexuals homosexuality homophobic bisexuals heterosexual heterosexuals hermaphrodite
 

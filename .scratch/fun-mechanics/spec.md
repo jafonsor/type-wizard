@@ -119,7 +119,7 @@ Prototypes under [prototypes/](prototypes/) are the reference for looks, each on
 - An ordinary Enemy's Word has its Stage's letters (table); an Extra Enemy's has 3 to 12.
 - Each Word of a Mini-boss or Boss is, with 70% chance, longer than the Stage's letters by 1 to 3, evenly among the lengths up to 14; otherwise exactly the Stage's letters. In Stages 10 to 18 the longer lengths are 13 and 14.
 - A Bomb Challenge's Words have 3 to 8 letters.
-- The word list grows from 3–8 to 3–14 letters, from the same sources and filters ([SOURCES.md](../../frontend/words/SOURCES.md)). Counts from a trial run on 2026-12-01, 38,352 Words in all: 9 letters 5,310; 10: 3,973; 11: 2,552; 12: 1,442; 13: 731; 14: 313. (Ticket 36 then excluded 120 offensive-looking Words: 38,232 in all, 9 letters 5,268; 10: 3,951; 11: 2,533; 12: 1,433; 13: 730; 14: 313.)
+- The word list grows from 3–8 to 3–14 letters, from the same sources and filters ([SOURCES.md](../../frontend/words/SOURCES.md)). Counts from a trial run on 2026-12-01, 38,352 Words in all: 9 letters 5,310; 10: 3,973; 11: 2,552; 12: 1,442; 13: 731; 14: 313. (Ticket 36 then excluded 120 offensive-looking Words: 38,232 in all, 9 letters 5,268; 10: 3,951; 11: 2,533; 12: 1,433; 13: 730; 14: 313. Then 11 more by the owner's decision: 38,221 in all, 9 letters 5,268; 10: 3,951; 11: 2,533; 12: 1,433; 13: 730; 14: 313.)
 
 ### Characters
 
