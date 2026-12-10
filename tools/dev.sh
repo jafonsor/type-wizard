@@ -4,8 +4,8 @@
 # An edit reaches the open page in about 1 s with the game state kept (README
 # "Hot reload dev build"). Run from the repo root through the cached shell:
 #   direnv exec . tools/dev.sh <log-file>
-# <log-file> gets ghcid's output (errors and warnings; "swap published" lines
-# mark each reload). It builds in dist-newstyle/dev, so it runs beside
+# <log-file> gets ghcid's status ("All good" or the errors); the "swap published"
+# lines go to ghcid's stdout, not here. tools/dev-up.sh starts this and waits. It builds in dist-newstyle/dev, so it runs beside
 # ob-watch and ob-run. Start it once, in the background; stop it with
 #   pkill -f "tools/dev.sh"; pkill -f "ghcid.*dist-newstyle/dev"
 set -e
