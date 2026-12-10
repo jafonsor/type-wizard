@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** none
 
 # Exclude the offensive-looking Words of 9 to 14 letters
@@ -13,6 +13,12 @@ From the review ticket "Start-up delay, word list and the CI" (`.scratch/fun-mec
 
 ## Acceptance criteria
 
-- [ ] None of the excluded words is in `words.txt`; the neutral identity words still are.
-- [ ] `check-words.sh` passes and running the script twice gives the same file.
-- [ ] Every Stage still has enough Words for its spawns; tests that pin the word count say the new number.
+- [x] None of the excluded words is in `words.txt`; the neutral identity words still are.
+- [x] `check-words.sh` passes and running the script twice gives the same file.
+- [x] Every Stage still has enough Words for its spawns; tests that pin the word count say the new number.
+
+## Comments
+
+120 words added to `exclude.txt`: the whole selection of ticket 03 plus other forms found by searching the whole list for stems (`behead beheads beheaded molest molests molested cretin cretins imbecile jackass vulgar vulgarer obscene obscener genocide genital castrate copulate defecate foreskin testicle strangle damned bloodied bloodier bloodies blooding bloodiest`; some are shorter than 9 letters). Not excluded, for the owner: other stems found but not in the selection (`sluts whores bastards bitched bitching rapists raped penises vaginal anuses rectums`). `words.txt` is 38,232 Words (was 38,352); every length keeps 313 or more. `tools/check-words.sh` now also checks a sample of the new exclusions absent and the neutral words present. `make-words.sh` run twice gives the same file. No test pins the word count.
+
+Closing commit: eaa9d1b Exclude the offensive-looking Words of 9 to 14 letters

@@ -44,4 +44,4 @@ Every filter applies to every length.
 4. Words in `exclude.txt` are removed.
 
 The last two remove exactly the words they list: another form of a listed word
-(a plural, say) stays unless it is listed too.
+(a plural, say) stays unless it is listed too. `exclude.txt` therefore lists the other forms of each word it excludes (`ejaculate`, `ejaculated`, ...); the neutral words about sex or identity (`homosexual`, `heterosexual`, `hermaphrodite`, ...) are kept.

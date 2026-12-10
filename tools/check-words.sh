@@ -72,6 +72,13 @@ why="SCOWL's offensive and vulgar tags"
 absent bugger buggers
 why="the LDNOOBW list"
 absent sex nude undressing domination pornography masturbation
+why="the project's offensive-looking Words of 9 to 14 letters, and their other forms"
+absent bloodying damnation damnedest ejaculations incestuous pornographic escorting snatching suckering
+absent copulation prostitution promiscuous titillating molesting testicles virginity obscenity vulgarity
+absent defecating excrement castrated circumcision menstruation nincompoop imbeciles cretinous crippling
+absent degenerate genocides holocaust beheading strangled suffocation behead molested cretin jackass
+why="neutral Words about sex or identity stay"
+present homosexual homosexuals homosexuality homophobic bisexuals heterosexual heterosexuals hermaphrodite
 
 [ "$failed" -eq 0 ] || exit 1
 echo "check-words: $words passes, $(wc -l <"$words" | tr -d ' ') words"
