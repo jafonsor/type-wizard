@@ -188,6 +188,7 @@ library
                       Game.Bomb
                       Game.Build
                       Game.Charge
+                      Game.Clock
                       Game.Comet
                       Game.Debug
                       Game.Hangar
@@ -261,6 +262,7 @@ test-suite common-test
                       CameraTests
                       CapitalsTests
                       ChargeTests
+                      ClockTests
                       CometTests
                       CursorTests
                       DefaultsTests

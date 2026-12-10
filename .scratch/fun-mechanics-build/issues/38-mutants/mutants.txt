@@ -1,0 +1,49 @@
+@@ M1 scale applied twice
+common/src/Game/Clock.hs
+<<<<
+max 0 (real - r0) * c.clockSpeed
+====
+max 0 (real - r0) * c.clockSpeed * c.clockSpeed
+>>>>
+@@ M2 no cap on the slices
+common/src/Game/Clock.hs
+<<<<
+n = max 1 (min maxSlices (ceiling
+====
+n = max 1 (id (ceiling
+>>>>
+@@ M3 slice size doubled
+common/src/Game/Clock.hs
+<<<<
+(span' / maxSlice - 1e-9)))
+====
+(span' / (2 * maxSlice) - 1e-9)))
+>>>>
+@@ M4 speed change re-anchors the clock (jump)
+common/src/Game/Clock.hs
+<<<<
+setSpeed s c = c { clockSpeed = validSpeed s }
+====
+setSpeed s c = c { clockSpeed = validSpeed s, lastFrame = Nothing }
+>>>>
+@@ M5 invalid speed kept (negative allowed)
+common/src/Game/Clock.hs
+<<<<
+  | s > 0 && s <= 100 = s
+====
+  | s <= 100 = s
+>>>>
+@@ M6 no slicing at all
+common/src/Game/Clock.hs
+<<<<
+n = max 1 (min maxSlices (ceiling (span' / maxSlice - 1e-9)))
+====
+n = 1
+>>>>
+@@ M7 the frame cap lets the clock catch up (slice size grows)
+common/src/Game/Clock.hs
+<<<<
+size = min maxSlice (span' / fromIntegral n)
+====
+size = span' / fromIntegral n
+>>>>

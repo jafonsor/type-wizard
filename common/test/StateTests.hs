@@ -1,4 +1,4 @@
-module StateTests (stateTests, testWords, runTicks, tinyCfg, quietStages, spawnEvery, handPlaced, typeOut, clearAndContinue) where
+module StateTests (stateTests, testWords, runTicks, tinyCfg, quietStages, spawnEvery, handPlaced, typeOut, clearAndContinue, killClosest) where
 
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (nub, sort, sortOn)

@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** none
 
 # Game clock with a speed multiplier (`speed=`)
@@ -16,8 +16,13 @@ From the review ticket "Play a full Round and check what was never seen in a bro
 
 ## Acceptance criteria
 
-- [ ] Pure tests of `Clock`: scaling, the invalid values, no jump when the speed changes, the slice count and size, the 200 cap.
-- [ ] A test that a Round replayed at speed 1 and at speed 50 (sliced) from the same seed and inputs ends in the same state.
-- [ ] The deployed build ignores `?speed=`.
-- [ ] `node tools/smoke.mjs 'http://localhost:3003/?hook&speed=20'` plays and kills one Enemy without console errors.
-- [ ] Mutants (one per criterion, `tools/mutate.sh`) are killed: scale applied twice, no cap, slice size doubled.
+- [x] Pure tests of `Clock`: scaling, the invalid values, no jump when the speed changes, the slice count and size, the 200 cap.
+- [x] A test that a Round replayed at speed 1 and at speed 50 (sliced) from the same seed and inputs ends in the same state.
+- [x] The deployed build ignores `?speed=`. (By construction: the speed is read only when the build has the Settings page, `hasSettingsPage`; no test, the deployed build cannot run here.)
+- [~] untestable: the shared dev servers send no frames in this session, so the smoke run could not play: `node tools/smoke.mjs 'http://localhost:3003/?hook&speed=20'` plays and kills one Enemy without console errors.
+- [x] Mutants (one per criterion, `tools/mutate.sh`) are killed: scale applied twice, no cap, slice size doubled.
+
+
+## Comments
+
+- Closing commit: see `git log` (subject "Add a game clock with a speed multiplier (?speed=, setSpeed)"). Mutants: `.scratch/fun-mechanics-build/issues/38-mutants/mutants.txt`, all 7 killed.

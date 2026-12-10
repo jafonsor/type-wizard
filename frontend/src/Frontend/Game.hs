@@ -71,7 +71,7 @@ module Frontend.Game
 
 import Control.Monad (when)
 import Control.Monad.IO.Class (liftIO)
-import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Word (Word64)
@@ -81,6 +81,7 @@ import Reflex.Dom.Core
 
 import Frontend.Bench (runBench)
 import Frontend.DevHook (startState, watch)
+import Game.Clock (Clock, advance, newClock, setSpeed, speedFromSearch)
 import Game.Comet (otherKey)
 import Game.Debug (stateSummaryText)
 import Game.Menu (MenuAction (..))
@@ -146,7 +147,7 @@ gameCanvas' ws settings save newer panelShown hasSettings = prerender (pure (Gam
         , pure . S.SaveNewer <$> leftmost [tag (current newer) pb, updated newer]
         , pure . S.Saved <$> leftmost [tag (current save) pb, savedLater]
         , pure . S.Aspect <$> aspectE
-        , pure . S.Tick <$> tickE
+        , map S.Tick <$> tickE
         , pure . keyInput <$> keyE
         , pure . S.SettingsPanel <$> updated panelShown
         ]
@@ -192,13 +193,23 @@ gameCanvas' ws settings save newer panelShown hasSettings = prerender (pure (Gam
       Left err -> pure (Just err)
       Right r -> do
         search <- jsg ("location" :: Text) >>= (! ("search" :: Text)) >>= valToText
-        liftIO (writeIORef hookOn ("hook" `T.isInfixOf` search))
+        let hooked = "hook" `T.isInfixOf` search
+        liftIO (writeIORef hookOn hooked)
+        -- The speed is for the local build only (hasSettings): the deployed
+        -- build plays at 1 whatever the URL says.
+        clock <- liftIO (newIORef (newClock (if hasSettings then speedFromSearch search else 1)))
+        when (hasSettings && hooked) do
+          setter <- function \_ _ args -> case args of
+            a : _ -> valToNumber a >>= liftIO . modifyIORef' clock . setSpeed
+            [] -> pure ()
+          hook <- jsg ("TypeWizardGame" :: Text)
+          hook <# ("setSpeed" :: Text) $ setter
         raw' <- toJSVal (_element_raw canvas)
         cb <- function \_ _ args -> case args of
           a : _ -> valToText a >>= liftIO . fireKey
           [] -> pure ()
         _ <- jsg ("TypeWizardKeys" :: Text) # ("attach" :: Text) $ (raw', cb)
-        startRenderLoop r (pullScene cell lastAspect fireTick fireAspect)
+        startRenderLoop r (pullScene cell lastAspect clock fireTick fireAspect)
         when ("bench" `T.isInfixOf` search) runBench
         pure Nothing
   failure <- holdDyn Nothing started
@@ -236,18 +247,24 @@ keyInput t = case T.unpack t of
   [c] -> S.Key c
   _ -> S.Key ' ' -- ignored by 'step' unless the Round is paused (any key resumes)
 
--- | The render pull, run by JS's rAF task once per frame: fire the Tick (and
--- the aspect when it changed), then peek the cell. It never blocks.
+-- | The render pull, run by JS's rAF task once per frame: fire the Ticks (and
+-- the aspect when it changed), then peek the cell. It never blocks. The rAF time
+-- goes through the game clock once ('Game.Clock': speed, and slices of at most
+-- 1/30 s), and the frame is drawn at the last slice's game time.
 pullScene
-  :: IORef (Maybe GameState) -> IORef (Maybe Double) -> (Double -> IO ()) -> (Double -> IO ())
+  :: IORef (Maybe GameState) -> IORef (Maybe Double) -> IORef Clock -> ([Double] -> IO ()) -> (Double -> IO ())
   -> Frame -> IO (Maybe Scene)
-pullScene cell lastAspect fireTick fireAspect frame = do
+pullScene cell lastAspect clock fireTick fireAspect frame0 = do
+  c <- readIORef clock
+  let (slices, c') = advance frame0.time c
+      frame = frame0 { time = foldl' (\_ x -> x) frame0.time slices }
+  writeIORef clock c'
   let ratio = realToFrac frame.viewport.aspect
   seen <- readIORef lastAspect
   when (seen /= Just ratio) do
     writeIORef lastAspect (Just ratio)
     fireAspect ratio
-  fireTick frame.time
+  fireTick slices
   fmap (\st -> buildScene st.liveSettings frame st) <$> readIORef cell
 
 -- | A seed from the clock: the wall clock in microseconds plus the
