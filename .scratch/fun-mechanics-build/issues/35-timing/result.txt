@@ -1,0 +1,18 @@
+compdef:153: _comps: assignment to invalid subscript range
+1 {"maxGap":100,"first":54.799999952316284,"second":29.299999952316284}
+2 {"maxGap":100,"first":54.19999998807907,"second":44.60000002384186}
+3 {"maxGap":66.60000000000002,"first":52.5,"second":45.69999998807907}
+4 {"maxGap":100,"first":40.10000002384186,"second":18.5}
+5 {"maxGap":50.09999999999991,"first":40.09999996423721,"second":45.89999997615814}
+6 {"maxGap":66.70000000000005,"first":39,"second":19.799999952316284}
+7 {"maxGap":49.89999999999998,"first":40.89999997615814,"second":17.400000035762787}
+8 {"maxGap":50,"first":39,"second":32.299999952316284}
+9 {"maxGap":66.69999999999993,"first":55.69999998807907,"second":18.69999998807907}
+10 {"maxGap":50.09999999999991,"first":54.30000001192093,"second":49.39999997615814}
+11 {"maxGap":183.30000000000018,"first":66.10000002384186,"second":29.400000035762787}
+12 {"maxGap":50.10000000000002,"first":55.30000001192093,"second":48.90000003576279}
+13 {"maxGap":50,"first":51.09999996423721,"second":34.69999998807907}
+first Round ms: 39-66 median 53
+later Round ms: 17-49 median 32
+first minus later (median of differences): 16 ms
+longest rAF gap while the Start page shows: 50-183 median 67 ms

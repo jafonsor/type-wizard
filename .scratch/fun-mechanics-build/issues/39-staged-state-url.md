@@ -18,7 +18,7 @@ From the review ticket "Play a full Round and check what was never seen in a bro
 
 - [x] Pure tests: each parameter sets its field; clamping; ignoring invalid values; nothing is saved.
 - [x] The deployed build ignores the parameters. (By construction: parsed only where the build has the Settings page, `hasSettings`; no test.)
-- [~] untestable: the shared dev servers send no frames in this session, so no saved link could be opened and shot (`tools/smoke.mjs` takes a staged URL and `--shot`; the pure tests build each phase and spawn).
+- [x] Each saved link of the README table opens its state (smoke run with `--shot`, screenshots in `39-screenshots/`), and nothing is written to localStorage.
 - [x] Mutants (one per criterion) are killed: clamp removed, save written, `spawn=` ignored.
 
 
@@ -26,3 +26,5 @@ From the review ticket "Play a full Round and check what was never seen in a bro
 
 - Closing commit: see `git log` ("Stage the game from the URL"). Mutants: `.scratch/fun-mechanics-build/issues/39-mutants/mutants.txt`, all 13 killed (M3 first survived, the test now reads the applied list).
 - Choices the ticket left open: the `upgrades=` example (`Bomb:2,Comet:3`) names no Upgrades, so it takes the Hangar's four keys (`maxLife`, `gracePeriod`, `slowerEnemies`, `morePoints`); Bombs and Comets have their own `bombs=` and `comets=`. Added `points=`, `earned=`, `caps=` and `power:<kind>` for the saved links; `powers=` knows only `double` (a Freeze lives on the Enemies, so `spawn=power:freeze` stages it). `phase=outpost` is the Break (the Outpost is shown there) and differs from `break` only by what is passed with `points=`.
+
+Run on `tools/dev.sh` (port 3005), every link of the README table with `node tools/smoke.mjs '<url>' --shot 39-screenshots/linkN.png` (the smoke script now fails if a staged page leaves a `save` key in localStorage); each screenshot looked at: boss hexagon entering at Stage 3, Power Enemy Stage 2, Comet Stage 5, double Points and freeze, Hangar with ranks and 60 Bolts, Caps Lock line over `Streak 12`, winning screen. Bugs found and fixed: (1) `tools/dev.sh` ignored every staged parameter (deployed build; see ticket 38); (2) the page wrote the loaded save back to localStorage on every load, so a staged page left a `typewizard.local.save` key (`Frontend.Page` now does not store what was just loaded); (3) `phase=hangar` lost the `staged` list in the hook's state (`leaveToStart` cleared it; `StagedTests` covers it).

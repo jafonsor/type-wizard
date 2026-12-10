@@ -24,3 +24,5 @@ Closing commit: 0287d18 Record ticket 33's closing commit
 ## Comments
 
 Closing commit: a648423 Close the Settings panel on Escape instead of ignoring it, and say the spec-pin tests fail on purpose after a defaults copy
+
+Browser check on `tools/dev.sh` (port 3005, `node tools/shoot-url.mjs 'http://localhost:3005/?hook&stage=2' --click '[data-settings-toggle]' --key Escape ...`): with the panel open the state is `panelOpen` true and `paused` true; after Escape the panel element is gone, `panelOpen` is false, the Round is still `Running` and `paused` stays true, and `roundTime` does not move (1.2667 s at two reads 1.5 s apart).

@@ -1,6 +1,6 @@
 // One-off browser step runner for a staged URL (bounded, fails fast):
 //   node tools/shoot-url.mjs '<url>' [--size WxH] [--shot file.png] [--ls key=json]
-//        [--click selector] [--key Escape] [--eval "js expression"] [--gpu-off]
+//        [--click selector] [--key Escape] [--wait ms] [--eval "js expression"] [--gpu-off]
 // Opens a blank page of the origin, sets each --ls value in localStorage, loads
 // the url, waits (at most 15 s) for the first frame or, with --gpu-off, for the
 // page to settle, then runs --click, --key, --eval and --shot in the order given.
@@ -61,6 +61,7 @@ for (let i = 1; i < args.length; i++) {
   const a = args[i], v = args[i + 1];
   if (a === "--click") { await until(`${v}`, `!!document.querySelector(${JSON.stringify(v)})`, 2000); await ev(`document.querySelector(${JSON.stringify(v)}).click()`); await sleep(500); }
   else if (a === "--key") { await send("Input.dispatchKeyEvent", { type: "keyDown", key: v, code: v }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: v, code: v }); await sleep(500); }
+  else if (a === "--wait") await sleep(Number(v));
   else if (a === "--eval") console.log("eval:", JSON.stringify(await ev(v)));
   else if (a === "--shot") writeFileSync(v, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
 }

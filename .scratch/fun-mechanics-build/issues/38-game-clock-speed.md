@@ -19,10 +19,12 @@ From the review ticket "Play a full Round and check what was never seen in a bro
 - [x] Pure tests of `Clock`: scaling, the invalid values, no jump when the speed changes, the slice count and size, the 200 cap.
 - [x] A test that a Round replayed at speed 1 and at speed 50 (sliced) from the same seed and inputs ends in the same state.
 - [x] The deployed build ignores `?speed=`. (By construction: the speed is read only when the build has the Settings page, `hasSettingsPage`; no test, the deployed build cannot run here.)
-- [~] untestable: the shared dev servers send no frames in this session, so the smoke run could not play: `node tools/smoke.mjs 'http://localhost:3003/?hook&speed=20'` plays and kills one Enemy without console errors.
+- [x] `node tools/smoke.mjs 'http://localhost:3005/?hook&speed=20'` plays and kills one Enemy without console errors.
 - [x] Mutants (one per criterion, `tools/mutate.sh`) are killed: scale applied twice, no cap, slice size doubled.
 
 
 ## Comments
 
 - Closing commit: 34c6f1c Add a game clock with a speed multiplier (?speed=, setSpeed). Mutants: `.scratch/fun-mechanics-build/issues/38-mutants/mutants.txt`, all 7 killed.
+
+Run on `tools/dev.sh` (port 3005): the smoke run above passed (`played, killed "now", 30 draws/s, no console errors`). Finding: `tools/dev.sh` had built the deployed build (no `local-settings`), so `?speed=` was ignored on it; it now passes `+local-settings`. The deployed build's ignoring of `?speed=` is now pure and tested: `Game.Clock.speedFor False` is 1 whatever the URL says (`ClockTests`).
