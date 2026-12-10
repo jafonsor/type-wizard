@@ -111,6 +111,8 @@ stagedTests = TestLabel "staged" $ TestList
       st.phase @?= Idle
       menuKind st @?= Just HangarMenu
       st.savedProgress.bolts @?= 20
+      -- the hook says what was applied, in the Hangar as in a Round
+      st.stagedWith @?= map pack ["phase=hangar", "bolts=20", "upgrades=maxLife:1"]
 
   , "phase=over and won" ~: do
       let o = stage "?phase=over"

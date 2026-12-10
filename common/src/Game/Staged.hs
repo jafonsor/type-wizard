@@ -208,8 +208,7 @@ picked ps = Picks
 -- to the phase and given the Lives, Bombs, Comets and so on. Values the game
 -- bounds are clamped here too: Lives to the Lives the Round has.
 stagedState :: Settings -> Words -> Word64 -> [Param] -> GameState
-stagedState cfg ws seed0 ps = finish placed
-  { stagedWith = describeStaged ps }
+stagedState cfg ws seed0 ps = (finish placed) { stagedWith = describeStaged ps }
   where
     pk = picked ps
     stage = fromMaybe cfg.startingStage pk.pickStage
