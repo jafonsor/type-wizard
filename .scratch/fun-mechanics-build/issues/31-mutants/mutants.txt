@@ -1,0 +1,28 @@
+@@ M1 Caps Lock line down onto the timer rows (gap 0.3)
+common/src/Game/Layout.hs
+<<<<
+capitalsLineGap = 1.4
+====
+capitalsLineGap = 0.3
+>>>>
+@@ M2 Caps Lock line just touching row 1 (gap 0.9)
+common/src/Game/Layout.hs
+<<<<
+capitalsLineGap = 1.4
+====
+capitalsLineGap = 0.9
+>>>>
+@@ M3 timer rows pitch raised into the Caps Lock line (1.0 to 1.6)
+common/src/Game/Scene/Hud.hs
+<<<<
+    rowPitch = 1.0
+====
+    rowPitch = 1.6
+>>>>
+@@ M4 Caps Lock line not drawn in the overlay at all (test must notice absence)
+common/src/Game/Scene/Hud.hs
+<<<<
+     | Just msg <- [capsLineAt st frame.time] ]
+====
+     | Just msg <- [capsLineAt st frame.time], False ]
+>>>>

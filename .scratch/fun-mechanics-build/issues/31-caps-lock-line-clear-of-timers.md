@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** none
 
 # Caps Lock line clear of the timer rows
@@ -11,5 +11,5 @@ From the review ticket "Charge and timer rules the spec left open" (`.scratch/fu
 
 ## Acceptance criteria
 
-- [ ] A pure layout test: at the narrowest supported window with both timers running, the Caps Lock line's box does not overlap row 0 or row 1.
-- [ ] Checked in a browser screenshot at a narrow window.
+- [x] A pure layout test: at the narrowest supported window with both timers running, the Caps Lock line's box does not overlap row 0 or row 1.
+- [x] Checked in a browser screenshot at a narrow window.

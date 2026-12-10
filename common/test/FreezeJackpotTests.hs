@@ -463,6 +463,23 @@ timerRows = TestLabel "the ×2 and snowflake timers" $ TestList
              assertBool "inside the window" (maximum [ x + w / 2 | (x, _, w, _, _) <- fRow <> jRow ] <= 13 * asp)
              assertBool ("clear of the Streak line at " <> show asp) (minimum [ x - w / 2 | (x, _, w, _, _) <- fRow ] >= streakHalf)
         | asp <- [16 / 9, 1, 0.6, 0.45] ]
+
+  , "the Caps Lock line (either wording) clears row 0 and row 1 of the timers, both running, from the narrowest window to a wide one" ~: do
+      sequence_
+        [ do let sc g = (buildScene defaultSettings (Frame (Viewport 1600 900 asp) 20) g).sceneOverlay
+                 es = [ (enemyAt 1 (9, 0) "dog") { enemyFrozen = 6, enemyJackpot = 10 } ]
+                 withCaps = (heldWith [] es) { streak = 123, capsLock = lock, capsHintAt = if lock then Nothing else Just 19.5 }
+                 base = squares (sc (heldWith [] []))
+                 timers = [ s | s <- squares (sc withCaps), s `notElem` base ]
+                 caps = [ (x, y, fromIntegral (length m) * 0.5 * h, h) | Text (Transform (V2 x y) _ _) _ h cs <- sc withCaps, let m = map fst cs, m == wording ]
+                 box (x, y, w, h) = (x - w / 2, x + w / 2, y - h / 2, y + h / 2)
+                 overlap a b = let (a0, a1, a2, a3) = box a; (b0, b1, b2, b3) = box b in a0 < b1 && b0 < a1 && a2 < b3 && b2 < a3
+             assertBool ("the timer rows show at " <> show asp) (not (null timers))
+             case caps of
+               [c] -> assertBool (wording <> " touches a timer row at " <> show asp) (not (or [ overlap c (x, y, w, h) | (x, y, w, h, _) <- timers ]))
+               _ -> assertFailure ("one line " <> wording <> " is expected")
+        | asp <- [16 / 9, 1, 0.6, 0.45, 0.4]
+        , (lock, wording) <- [(True, "CAPS LOCK IS ON"), (False, "HOLD SHIFT FOR CAPITALS")] ]
   ]
 
 -- | The overlay's squares, as (centre x, centre y, width, height), groups unfolded.
