@@ -73,6 +73,7 @@ module Game.Menu
   , startHangarY
   , startBoltsY
   , startNoticeY
+  , startNoticeStep
   , summaryHangarY
   , breakLivesY
   , breakPointsY
@@ -429,11 +430,13 @@ hangarSwitchRect u = Rect r.rectX (r.rectY - upgradeSwitchDy) switchW upgradeSwi
 
 -- | The start page's @hangar@ word and the Bolts line under it, and the
 -- Round Summary's @hangar@ word (menu units).
-startHangarY, startBoltsY, startNoticeY, summaryHangarY :: Double
+startHangarY, startBoltsY, startNoticeY, startNoticeStep, summaryHangarY :: Double
 startHangarY = 4.8
 startBoltsY = 3.0
--- | The newer-version notice: under the Furthest Stage.
-startNoticeY = 8.2
+-- | The newer-version notice: its first line under the Furthest Stage, the
+-- lines 'startNoticeStep' apart.
+startNoticeY = 8.4
+startNoticeStep = 1.2
 summaryHangarY = 3.2
 
 -- | The place of an item's card in the Trader Outpost's ring (spec section 16):

@@ -45,6 +45,7 @@ module Game.Save
   , resetSlot
   , slotText
   , newerSaveNotice
+  , newerSaveNoticeLines
   , slotNotice
   ) where
 
@@ -60,6 +61,7 @@ import Data.Scientific (toRealFloat)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8, encodeUtf8)
 
 -- | The four Upgrades the Hangar sells (spec section 8): Maximum Life, Grace
@@ -288,7 +290,12 @@ slotText sl
 -- | The one line the start page shows while the slot holds a newer build's
 -- record (spec section 18).
 newerSaveNotice :: Text
-newerSaveNotice = "Progress is from a newer version and will not be saved"
+newerSaveNotice = T.unwords newerSaveNoticeLines
+
+-- | The notice as the start page draws it: two lines, so that it fits the
+-- 18-unit start menu at its narrowest.
+newerSaveNoticeLines :: [Text]
+newerSaveNoticeLines = ["Progress is from a newer version", "and will not be saved"]
 
 -- | The notice to show for the slot: only when it cannot be stored.
 slotNotice :: SaveSlot -> Maybe Text

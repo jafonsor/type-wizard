@@ -35,7 +35,7 @@ import Game.Hangar qualified as Hangar
 import Game.Outpost (upgradeItem)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
-import Game.Save (CometKind (..), Save (..), Upgrade (..), cometOn, newerSaveNotice, ownedRank, upgradeOn)
+import Game.Save (CometKind (..), Save (..), Upgrade (..), cometOn, newerSaveNoticeLines, ownedRank, upgradeOn)
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State (GameState (..), RoundResult (..), capsLineAt, stockOf)
@@ -72,7 +72,8 @@ startNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
       framed resetRect (if st.resetArmed then red else muted)
       <> [ textLine AnchorCentre resetRect.rectX resetRect.rectY hudTextHeight (if st.resetArmed then red else muted)
              (if st.resetArmed then "Really reset?" else "Reset progress") ]
-    notice = [ textLine AnchorCentre 0 startNoticeY hudTextHeight red (T.unpack newerSaveNotice) | st.saveNewer ]
+    notice = [ textLine AnchorCentre 0 (startNoticeY - fromIntegral n * startNoticeStep) hudTextHeight red (T.unpack line)
+             | st.saveNewer, (n, line) <- zip [0 :: Int ..] newerSaveNoticeLines ]
     nodes = cells <> furthest <> notice <> title <> concatMap (itemNodes cfg st) (startItems st.settingsWord) <> [streakLine] <> reset
       <> [ textLine AnchorCentre 0 startBoltsY hudTextHeight goldColour ("Bolts " <> show sv.bolts) ]
       <> [ textLine AnchorCentre 0 startCapsY hudTextHeight red msg | Just msg <- [capsLineAt st frame.time] ]

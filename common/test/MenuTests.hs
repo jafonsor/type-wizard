@@ -366,13 +366,15 @@ scene = TestLabel "scene" $ TestList
 
   , "the start page of a newer build's save shows the one notice line, and an ordinary page none" ~: do
       let page n = (sceneAt (16 / 9) (step tinyCfg testWords (SaveNewer n) (startPage True emptySave))).sceneOverlay
-          notice = "Progress is from a newer version and will not be saved"
-      length [ () | s <- strings (page True), s == notice ] @?= 1
-      assertBool "none on an ordinary page" (notice `notElem` strings (page False))
+          lines' = ["Progress is from a newer version", "and will not be saved"]
+      -- two lines, each narrower than the 18-unit start menu (it clipped as one)
+      mapM_ (\l -> length [ () | s <- strings (page True), s == l ] @?= 1) lines'
+      assertBool "none on an ordinary page" (all (`notElem` strings (page False)) lines')
+      assertBool "each line fits the start menu" (all (\l -> fromIntegral (length l) * 0.5 * 1 <= (18 :: Double)) lines')
       -- it is the text of the Save module, and it stays on the page through a Round and back
-      T.unpack newerSaveNotice @?= notice
+      T.unpack newerSaveNotice @?= unwords lines'
       let back = leaveToStartViaEscape (step tinyCfg testWords (Start 3 emptySave) (step tinyCfg testWords (SaveNewer True) (startPage True emptySave)))
-      notice `elem` strings (sceneAt (16 / 9) back).sceneOverlay @? "kept after a Round"
+      all (`elem` strings (sceneAt (16 / 9) back).sceneOverlay) lines' @? "kept after a Round"
 
   , "the Furthest Stage lights the cells up to it in the Stage colours, and says its number" ~: do
       let ov = (sceneAt (16 / 9) (startPage True emptySave { furthestStage = Just 7 })).sceneOverlay
