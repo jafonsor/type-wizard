@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** none
 
 # Escape closes the Settings panel; README note on spec-pin tests
@@ -12,7 +12,11 @@ From the review ticket "Settings panel questions" (`.scratch/fun-mechanics-revie
 
 ## Acceptance criteria
 
-- [ ] A pure test: Escape with the panel open closes it, the Round is not abandoned, and Ticks resume.
-- [ ] Menu and a click on the field behave as before (Menu leaves; the click does nothing).
-- [ ] The README sentence exists.
-- [ ] A mutant that makes Escape leave the Round is killed.
+- [x] A pure test: Escape with the panel open closes it, the Round is not abandoned, and Ticks resume.
+- [x] Menu and a click on the field behave as before (Menu leaves; the click does nothing).
+- [x] The README sentence exists.
+- [x] A mutant that makes Escape leave the Round is killed.
+
+## Comments
+
+Closing commit: 0287d18 Record ticket 33's closing commit

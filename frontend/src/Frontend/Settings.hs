@@ -51,7 +51,8 @@ settingsPanel settings = mdo
   shown <- dyn $ ffor open \case
     False -> pure (never, never)
     True -> elAttr "div" ("class" =: "settings-panel" <> "data-settings-panel" =: "") do
-      done <- button "Close settings"
+      (doneEl, _) <- elAttr' "button" ("type" =: "button" <> "data-settings-close" =: "") (text "Close settings")
+      let done = domEvent Click doneEl
       el "h2" $ text "Settings"
       inPanel <- settingsPage settings
       pure (done, inPanel)

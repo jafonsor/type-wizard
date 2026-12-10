@@ -58,7 +58,7 @@
 -- ("Frontend.Settings"), and tells the canvas whether it is open: that is the
 -- 'S.SettingsPanel' input, which pauses the Round. While it is open the key
 -- shim reports no key and no pointer press, 'step' would not resume on one
--- anyway, Enter and Escape do nothing, and the paused notice is not drawn, so the field is in full view. The
+-- anyway, Enter does nothing, Escape closes the panel (the shim reports it and presses "Close settings"), and the paused notice is not drawn, so the field is in full view. The
 -- deployed build passes a panel that is always closed.
 --
 -- Dev hook: with @?hook@ in the page URL each new state also writes a JSON

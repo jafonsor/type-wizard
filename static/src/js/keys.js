@@ -47,13 +47,15 @@
 //     they live only while the canvas is attached.
 //
 // The settings panel (local build only): while an element with
-// `data-settings-panel` is in the document, no key and no press is reported and
+// `data-settings-panel` is in the document, no key (but Escape) and no press is reported and
 // no default is prevented, so Tab, typing and clicking work as on any page.
 // That covers the key or click that closes the panel, which is seen before the
 // panel goes. Window `blur` and `focus` are still reported. Its button
 // (`data-settings-toggle`) is left to the browser too: a press of it, and Enter
 // or Space with it focused, open the panel and are not reported. Without these
-// elements, as in the deployed build, none of this does anything.
+// elements, as in the deployed build, none of this does anything. Escape is the
+// one exception: with the panel open it is reported (the game closes its flag)
+// and the panel's close button (`data-settings-close`) is pressed.
 //
 // Test hook: `TypeWizardKeys.stats` counts attaches, detaches, letters and
 // Tabs sent (`sent`) and the other events sent (`events`).
@@ -100,7 +102,17 @@
     function onKey(e) {
       if (!alive()) return;
       if (!canvas.isConnected) return;
-      if (panelOpen()) return;
+      if (panelOpen()) {
+        // Escape closes the panel: the game hears it (it only closes its own
+        // flag) and the panel's close button is pressed.
+        if (e.key === "Escape" && !e.repeat) {
+          stats.events++;
+          callback("Escape");
+          var close = document.querySelector("[data-settings-close]");
+          if (close) close.click();
+        }
+        return;
+      }
       if (onPanelButton(e.target) && (e.key === "Enter" || e.key === " ")) return;
       if (typeof e.getModifierState === "function") {
         var on = e.getModifierState("CapsLock");

@@ -226,8 +226,8 @@ data Input
   | Enter -- ^ the Enter key: does nothing on a menu; paused, it resumes like any key
   | Escape
     -- ^ the Escape key: nothing on the start page; elsewhere it leaves for the
-    -- start page (abandoning the Round, in a Break too), unless the settings
-    -- panel is open
+    -- start page (abandoning the Round, in a Break too); with the settings
+    -- panel open it only closes the panel, as its button does
   | Press Double Double
     -- ^ a pointer press at these fractions of the window, from its left and
     -- from its top: it resumes a paused Round like 'Click', else it is a click
@@ -277,7 +277,7 @@ stepRules settings ws input st = case input of
   SaveNewer b -> st { saveNewer = b }
   SettingsWord b -> st { settingsWord = b }
   CapsLock on -> st { capsLock = on }
-  Escape | st.panelOpen -> st
+  Escape | st.panelOpen -> st { panelOpen = False }
   Escape | Just _ <- st.hangarFrom -> closeHangar st
   Escape | st.phase == Idle -> st
   Escape -> leaveToStart st

@@ -322,9 +322,21 @@ escapes = TestLabel "escape" $ TestList
       (press Escape run).phase @?= Idle
       (press Escape run { phase = Over }).phase @?= Idle
 
-  , "with the settings panel open, Escape does nothing" ~: do
+  , "with the settings panel open, Escape closes it as the Settings button does and abandons nothing" ~: do
       let st = press (SettingsPanel True) breakPage
-      press Escape st @?= st
+      press Escape st @?= press (SettingsPanel False) st
+      (press Escape st).phase @?= Running
+      let run = step tinyCfg testWords (Start 3 emptySave) initialState
+          open = press (SettingsPanel True) run
+          closed = press Escape open
+      closed @?= press (SettingsPanel False) open
+      (closed.phase, closed.panelOpen, closed.paused) @?= (Running, False, True)
+      -- the next key resumes it (swallowed), as after the button
+      (press (Key 'a') closed).paused @?= False
+      -- a second Escape, the panel now closed, leaves as ever
+      (press Escape closed).phase @?= Idle
+      let sp = press (SettingsPanel True) (startPage True emptySave)
+      (press Escape sp).panelOpen @?= False
 
   , "leaving the Round does not make the page save: the Furthest Stage and the Streak are as they were" ~: do
       let run = step tinyCfg testWords (Start 3 emptySave) initialState
@@ -528,7 +540,8 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
       (press Escape summaryPage).phase @?= Idle
       (press Escape lostPage).phase @?= Idle
       let panel = press (SettingsPanel True) summaryPage
-      press Escape panel @?= panel
+      press Escape panel @?= press (SettingsPanel False) panel
+      (press Escape panel).phase @?= Over
 
   , "a lost Round shows the Summary at once, without the winning screen" ~: do
       (lostPage.phase, lostPage.overScreen) @?= (Over, SummaryScreen)
