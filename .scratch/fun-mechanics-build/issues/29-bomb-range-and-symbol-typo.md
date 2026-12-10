@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** none
 
 # Bomb range circle that does not flicker, and symbols as Typos
@@ -14,8 +14,12 @@ From the review ticket "Bomb rules the spec left open" (`.scratch/fun-mechanics-
 
 ## Acceptance criteria
 
-- [ ] A speed that drops sharply leaves the circle in place for the hold, then it slides down; a rise shows at once.
-- [ ] The lowest and highest radius are drawn faintly with the current one bright and tinted.
-- [ ] The blast reaches the radius that was on screen at the last key.
-- [ ] A symbol key in a Challenge is a Typo; Shift alone is not.
-- [ ] Tests (decisive ones mutation-checked) and gates pass.
+- [x] A speed that drops sharply leaves the circle in place for the hold, then it slides down; a rise shows at once.
+- [x] The lowest and highest radius are drawn faintly with the current one bright and tinted.
+- [x] The blast reaches the radius that was on screen at the last key.
+- [x] A symbol key in a Challenge is a Typo; Shift alone is not.
+- [x] Tests (decisive ones mutation-checked) and gates pass.
+
+## Comments
+
+Mutants of this ticket: `.scratch/fun-mechanics-build/issues/29-mutants/`. Decision recorded: the shim reports a printable key that is no letter or Comet symbol as `Symbol` (`Game.Comet.otherKey`), a Typo in a Challenge; Backspace, F-keys and the like stay `Other` (ignored).

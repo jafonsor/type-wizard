@@ -1,0 +1,58 @@
+@@ M1 circle shows the raw fill, no hold
+common/src/Game/Bomb.hs
+<<<<
+c.bcShown.chSticky / fromIntegral levelCount
+====
+c.bcShown.chFill / fromIntegral levelCount
+>>>>
+@@ M2 the circle never slides
+common/src/Game/Bomb.hs
+<<<<
+shownAdvance cfg stage dt c = c { bcShown = chargeAdvance rules dt c.bcShown }
+====
+shownAdvance _ _ _ c = c
+>>>>
+@@ M3 no faint highest circle
+common/src/Game/Scene/World.hs
+<<<<
+            , rangeRing bombColour st.playerPos cfg.bombRadiusMax 0.4 0 1
+====
+>>>>
+@@ M4 blast at the lowest instead of the shown radius
+common/src/Game/State/Bombs.hs
+<<<<
+blastAt (shownRadius cfg done)
+====
+blastAt (blastRadius cfg st.currentStage 0)
+>>>>
+@@ M5 a symbol key is ignored
+common/src/Game/State.hs
+<<<<
+|| isKeystroke c || c == otherKey
+====
+|| c == otherKey
+>>>>
+@@ M6 a modifier alone is a Typo
+common/src/Game/State.hs
+<<<<
+|| isKeystroke c || c == otherKey
+====
+|| isKeystroke c || c == otherKey || c == ' '
+>>>>
+@@ M7 a rise does not lift the circle
+common/src/Game/Charge.hs
+<<<<
+  | fill' >= c.chSticky - eps = Charge fill' fill' 0
+  | c.chSticky <= c.chFill + eps = Charge fill' c.chSticky 0
+====
+  | fill' >= c.chSticky - eps = Charge fill' c.chSticky 0
+  | c.chSticky <= c.chFill + eps = Charge fill' c.chSticky 0
+>>>>
+@@ M8 no fresh hold after meeting
+common/src/Game/Charge.hs
+<<<<
+  | c.chSticky <= c.chFill + eps = Charge fill' c.chSticky 0
+  | otherwise = c { chFill = fill' }
+====
+  | otherwise = c { chFill = fill' }
+>>>>

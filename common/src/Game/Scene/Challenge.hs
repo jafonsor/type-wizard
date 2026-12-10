@@ -22,7 +22,7 @@ module Game.Scene.Challenge
 import Data.Text qualified as T
 import Renderer
 
-import Game.Bomb (Challenge (..), blastRadius, challengeSpeed, speedPercent)
+import Game.Bomb (Challenge (..), challengeSpeed, shownRadius, speedPercent)
 import Game.Layout (glyphAdvance, hudTextHeight, hudViewHeight)
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
@@ -92,7 +92,7 @@ challengeNodes cfg frame st ch =
       | otherwise = [ line AnchorCentre x y wordHeight (hexColour "#a8aeb8") (T.unpack w) ]
       where (x, y) = wordPlace n i
     speed = challengeSpeed ch
-    radius = blastRadius st.liveSettings st.currentStage speed
+    radius = shownRadius st.liveSettings ch
     pct = round (speedPercent st.liveSettings st.currentStage speed) :: Int
     lower =
       [ line AnchorCentre 0 statsY 2 plain (show (round speed :: Int) <> " wpm")

@@ -14,6 +14,10 @@
 -- next key only wakes it). The clock runs from the first key and its time joins
 -- the Round's for words per minute ('typingTime').
 --
+-- /The circle./ The radius drawn is the Challenge's 'bcShown' bar ('Game.Bomb'):
+-- the Charge's Sticky Fill logic on the speed, set at each key and each Tick
+-- of the clock, and the blast uses the radius shown at the last key.
+--
 -- /Typing./ A letter is a Keystroke: right, it counts for Accuracy and words per
 -- minute but fills no Charge; at a Word's last letter the Word is done and the
 -- next one is on (a Streak step, no Points, no Kill); wrong, it is a Typo, which
@@ -34,7 +38,7 @@ import Data.List (partition)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 
-import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed, challengeWord, newChallenge)
+import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeWord, newChallenge, shownAdvance, shownRadius, shownSet)
 import Game.Enemy (isMini)
 import Game.Settings (Settings (..))
 import Game.State.Core
@@ -72,10 +76,10 @@ bombKey k st = case st.challenge of
     lowest = cfg.bombRadiusMin
     right ch w
       | ch'.bcTyped < T.length w = (correctBomb st) { challenge = Just ch' }
-      | ch'.bcDone + 1 >= length ch'.bcWords = blastAt (blastRadius cfg st.currentStage (challengeSpeed done)) (bombWord (correctBomb st)) { challenge = Nothing }
+      | ch'.bcDone + 1 >= length ch'.bcWords = blastAt (shownRadius cfg done) (bombWord (correctBomb st)) { challenge = Nothing }
       | otherwise = (bombWord (correctBomb st)) { challenge = Just done }
       where
-        ch' = ch { bcStarted = True, bcTyped = ch.bcTyped + 1, bcChars = ch.bcChars + 1 }
+        ch' = shownSet cfg st.currentStage ch { bcStarted = True, bcTyped = ch.bcTyped + 1, bcChars = ch.bcChars + 1 }
         done = ch' { bcDone = ch'.bcDone + 1, bcTyped = 0 }
 
 -- | A Tick while a Challenge is on: the scene's clock moves on and the
@@ -83,10 +87,11 @@ bombKey k st = case st.challenge of
 bombTick :: Double -> GameState -> GameState
 bombTick now st = st
   { lastTime = Just now
-  , challenge = (\c -> if c.bcStarted then c { bcElapsed = c.bcElapsed + dt } else c) <$> st.challenge
+  , challenge = (\c -> if c.bcStarted then shownAdvance cfg st.currentStage dt (shownSet cfg st.currentStage c { bcElapsed = c.bcElapsed + dt }) else c) <$> st.challenge
   , bombTime = st.bombTime + (if maybe False (.bcStarted) st.challenge then dt else 0)
   }
   where
+    cfg = st.liveSettings
     dt = case st.lastTime of
       Nothing -> 0
       Just prev -> max 0 (min st.liveSettings.maxTickDt (now - prev))

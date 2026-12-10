@@ -32,7 +32,7 @@ import Data.Text qualified as T
 import Renderer
 
 import Game.Layout
-import Game.Bomb (Blast (..), blastRadius, blastShown, blastTime, challengeSpeed)
+import Game.Bomb (Blast (..), blastShown, blastTime, shownRadius)
 import Game.Comet (Burst (..), burstShown, burstTime)
 import Game.Reach (Reach (..))
 import Game.Scene.Hull (cometNodes, frozenHexagon, hexNut, hullNodes, jackpotDiamonds, powerIcon, powerRing)
@@ -61,7 +61,9 @@ worldNodes cfg frame centre worldH st =
     challengeNodes' = case st.challenge of
       Just ch ->
         Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (Colour 0.02 0.025 0.04 0.62)
-          : [ rangeRing bombColour st.playerPos (blastRadius cfg st.currentStage (challengeSpeed ch)) 1 1 1 ]
+          : [ rangeRing bombColour st.playerPos cfg.bombRadiusMin 0.4 0 1
+            , rangeRing bombColour st.playerPos cfg.bombRadiusMax 0.4 0 1
+            , rangeRing bombColour st.playerPos (shownRadius cfg ch) 1 1 1 ]
       Nothing -> []
 
 -- | The stars: one 'Group' of 'Square's. The world is cut into cells of

@@ -1,0 +1,15 @@
+@@ M2 the circle never slides
+common/src/Game/Bomb.hs
+<<<<
+shownAdvance cfg stage dt c = c { bcShown = chargeAdvance rules dt c.bcShown }
+====
+shownAdvance cfg stage dt c = c { bcShown = chargeAdvance rules (0 * dt) c.bcShown }
+>>>>
+@@ M8 no fresh hold after meeting
+common/src/Game/Charge.hs
+<<<<
+  | c.chSticky <= c.chFill + eps = Charge fill' c.chSticky 0
+  | otherwise = c { chFill = fill' }
+====
+  | otherwise = c { chFill = fill' }
+>>>>

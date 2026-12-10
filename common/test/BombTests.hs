@@ -17,6 +17,7 @@ import Test.HUnit hiding (Node)
 import BoltTests (quiet)
 import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed, newChallenge)
 import Game.Charge (Charge (..))
+import Game.Comet (otherKey)
 import Game.Layout (hudViewHeight)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, verdict)
@@ -271,12 +272,16 @@ typoRows = TestLabel "a Typo" $ TestList
       -- the Enemies it removed pay the Bonus of the cleared Streak: 1 Point each
       st.roundPoints @?= 2
 
-  , "a capital letter is a Typo, a key that is no letter is ignored" ~: do
+  , "a capital letter is a Typo, a symbol or other non-letter key is a Typo too, a modifier key alone is ignored" ~: do
       let c = case wordsNow typoRound of w : _ -> T.head w; [] -> 'x'
           cap = step' (Key (succ' c)) typoRound
           succ' x = if x == 'a' then 'A' else toEnum (fromEnum x - 32)
       cap.challenge @?= Nothing
-      step' (Key '!') typoRound @?= typoRound
+      mapM_ (\k -> do
+        let st = step' (Key k) typoRound
+        (st.challenge, st.typos, fmap (.blRadius) st.blast) @?= (Nothing, 1, Just 5))
+        ['!', '/', otherKey]
+      step' (Key ' ') typoRound @?= typoRound
   ]
 
 -- Counting --------------------------------------------------------------------------
@@ -377,9 +382,59 @@ rangeRows = TestLabel "the range" $ TestList
       let st = typed 0.6
       assertNear "matches the blast" (blastRadius cfg 1 (maybe 0 challengeSpeed st.challenge)) (ringAt 0.6)
 
+  , "the lowest and the highest radius are drawn faintly, the current one bright" ~: do
+      let fired = step' Enter (armed 1 [foe 0 40])
+          radii p = [ realToFrac (sqrt (x * x + y * y)) :: Double | (V2 x y, _, c@(Colour _ _ _ a)) <- worldSquares fired, ringColour c, p a ]
+          near r rs = any (\x -> abs (x - r) < 1e-3) rs
+          faint a = a > 0.1 && a < 0.5
+      assertBool "faint lowest" (near 5 (radii faint))
+      assertBool "faint highest" (near 26.5 (radii faint))
+      assertBool "bright current" (near 5 (radii (> 0.5)))
+      assertBool "no bright one at the highest" (not (near 26.5 (radii (> 0.5))))
+      assertBool "the current one's area is tinted" (not (null (radii (\a -> a > 0 && a <= 0.1))))
+
+  , "a rise of the speed shows at once on the circle" ~: do
+      let fired = step' Enter (armed 1 [foe 0 40])
+      assertNear "the radius the speed earns, at the key" (blastRadius cfg 1 (maybe 0 challengeSpeed (typedFor 0.5 6 fired).challenge)) (shown (typedFor 0.5 6 fired))
+      assertBool "above the lowest" (shown (typedFor 0.5 6 fired) > 15)
+
+  , "a speed that drops sharply leaves the circle in place for the hold, then it slides down" ~: do
+      let fired = step' Enter (armed 1 [foe 0 40])
+          fastSt = typedFor 0.5 8 fired
+          at dt = tick (100 + 8 * 0.5 + dt) fastSt
+      assertBool "fast" (shown fastSt > 15)
+      assertNear "held at 0.9 s" (shown fastSt) (shown (at 0.9))
+      assertBool "sliding after the hold" (shown (at 2) < shown fastSt - 1)
+      assertBool "not at once down to the raw speed" (shown (at 2) > blastRadius cfg 1 (maybe 0 challengeSpeed (at 2).challenge) + 0.5)
+      assertBool "keeps sliding" (shown (at 4) < shown (at 2) - 1)
+
+  , "the blast reaches the radius that was on screen at the last key" ~: do
+      let fired = step' Enter ((armed 1 [foe 0 20]) { streak = 5 })
+          cs = concatMap T.unpack (wordsNow fired)
+          n = length cs
+          beforeLast = typedFor 0.5 (n - 1) fired
+          lastKey = step' (Key (last cs)) (tick (100 + 0.5 * fromIntegral (n - 1) + 0.95) beforeLast)
+          onScreen = shown (tick (100 + 0.5 * fromIntegral (n - 1) + 0.95) beforeLast)
+      assertNear "the blast is the circle that was shown" onScreen (maybe (-1) (.blRadius) lastKey.blast)
+      assertBool "which is more than the speed's own" (onScreen > blastRadius cfg 1 (12 / 0.5 * 0.9) + 0.5)
+
   , "no circle without a Challenge" ~: do
       assertBool "none" (null [ () | (_, _, c) <- worldSquares (armed 1 [foe 0 6]), isRing c ])
   ]
+
+-- | The shown radius of the circle: the mean distance of its bright squares.
+shown :: GameState -> Double
+shown st = case [ realToFrac (sqrt (x * x + y * y)) :: Double | (V2 x y, _, c) <- worldSquares st, isRing c ] of
+  [] -> -1
+  rs -> sum rs / fromIntegral (length rs)
+
+-- | Types this many letters of the Challenge, a Tick of @gap@ before each, starting at 100.
+typedFor :: Double -> Int -> GameState -> GameState
+typedFor gap n st0 = foldl' (\s (t, c) -> step' (Key c) (tick t s)) st0 (zip [100 + gap, 100 + 2 * gap ..] (take n (concatMap T.unpack (wordsNow st0))))
+
+-- | The Bomb orange, at any alpha.
+ringColour :: Colour -> Bool
+ringColour (Colour r g b _) = let Colour r0 g0 b0 _ = hexColour "#ff9a3c" in (r, g, b) == (r0, g0, b0)
 
 -- | Is this the colour of the range circle's squares (the Bomb orange, opaque: the tint under it is faint)?
 isRing :: Colour -> Bool

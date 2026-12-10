@@ -184,7 +184,7 @@ import Data.Char (isAsciiLower, isAsciiUpper)
 import Data.Maybe (fromMaybe)
 
 import Game.Bomb (blastShown)
-import Game.Comet (burstShown, isKeystroke)
+import Game.Comet (burstShown, isKeystroke, otherKey)
 import Game.Charge (chargeAdvance, chargeLevel, chargeRules)
 import Game.Reach (reachAdvance)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
@@ -267,7 +267,7 @@ stepRules settings ws input st = case input of
   Tab | st.phase == Running, st.paused -> wake st
   Click | st.phase == Running, st.paused -> wake st
   Press _ _ | st.phase == Running, st.paused -> wake st
-  Key c | st.phase == Running, st.challenge /= Nothing -> if isAsciiLower c || isAsciiUpper c then bombKey c st else st
+  Key c | st.phase == Running, st.challenge /= Nothing -> if isAsciiLower c || isAsciiUpper c || isKeystroke c || c == otherKey then bombKey c st else st
   Tab | st.phase == Running, st.challenge /= Nothing -> st
   Enter | st.phase == Running, st.challenge /= Nothing -> st
   Press _ _ | st.phase == Running, st.challenge /= Nothing -> st

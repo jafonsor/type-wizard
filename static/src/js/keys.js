@@ -129,7 +129,8 @@
         callback(onControl ? "Other" : "Enter");
         return;
       }
-      callback("Other");
+      // a printable key that is no letter or Comet symbol: a Typo in a Bomb Challenge
+      callback(typeof e.key === "string" && e.key.length === 1 ? "Symbol" : "Other");
     }
 
     function onBlur() { if (alive()) { stats.events++; callback("Blur"); } }

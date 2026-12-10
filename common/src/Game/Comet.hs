@@ -20,6 +20,7 @@ module Game.Comet
   , cometSymbols
   , isCometSymbol
   , isKeystroke
+  , otherKey
   , drawCometWord
   , drawCometKinds
   , cometReachAt
@@ -60,6 +61,13 @@ isCometSymbol = (`elem` cometSymbols)
 -- | A character the game reads as a Keystroke in a Round: a letter, or a Comet symbol.
 isKeystroke :: Char -> Bool
 isKeystroke c = isAsciiLower c || isAsciiUpper c || isCometSymbol c
+
+-- | What the key shim reports for a printable key that is neither a letter nor a
+-- Comet symbol (a digit, a space, a quote): no Keystroke in the field, a Typo in
+-- a Bomb Challenge (spec section 14). A modifier key alone is @Key ' '@ and is
+-- ignored there.
+otherKey :: Char
+otherKey = '\0'
 
 -- | A Comet's Word, given the Words carried (the closest Enemy's first): its
 -- length is drawn evenly from the settings' range, its first symbol follows the

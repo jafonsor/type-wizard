@@ -22,6 +22,7 @@ module Game.Charge
   , emptyCharge
   , chargeRules
   , chargeAdd
+  , chargeSet
   , chargeAdvance
   , chargeLevel
   , slideEase
@@ -82,6 +83,18 @@ chargeAdd r c
   | otherwise = c { chFill = fill' }
   where
     fill' = min (fromIntegral levelCount) (c.chFill + r.crLetter)
+
+-- | The fill set to a value that is not the bar's own to move (the Bomb Challenge's
+-- range circle, spec section 14, follows a speed this way): a value that reaches
+-- the Sticky Fill takes it with it; one below it starts the hold afresh when the
+-- Sticky Fill had met the fill, and otherwise leaves the hold running.
+chargeSet :: Double -> Charge -> Charge
+chargeSet f c
+  | fill' >= c.chSticky - eps = Charge fill' fill' 0
+  | c.chSticky <= c.chFill + eps = Charge fill' c.chSticky 0
+  | otherwise = c { chFill = fill' }
+  where
+    fill' = max 0 (min (fromIntegral levelCount) f)
 
 -- | The Charge Level: the quarter the Sticky Fill has reached, 1 to 4 (an empty
 -- bar is Level 1).

@@ -81,6 +81,7 @@ import Reflex.Dom.Core
 
 import Frontend.Bench (runBench)
 import Frontend.DevHook (startState, watch)
+import Game.Comet (otherKey)
 import Game.Debug (stateSummaryText)
 import Game.Menu (MenuAction (..))
 import Game.Save (Save)
@@ -212,7 +213,8 @@ gameCanvas' ws settings save panelShown hasSettings = prerender (pure (GameOut n
 -- @"Focus"@, @"Click"@ (or @"Click:fx:fy"@, a press at those fractions of the
 -- canvas, from its left and from its top: 'S.Press'), @"Enter"@ (which does nothing
 -- on a menu, as 'S.Enter'), @"Escape"@ or
--- @"Other"@ (a key that is no Keystroke, Shift alone and dead keys among them).
+-- @"Symbol"@ (a printable key that is no letter or Comet symbol: a Typo in a Bomb
+-- Challenge) or @"Other"@ (a key that is no Keystroke, Shift alone and dead keys among them).
 keyInput :: Text -> S.Input
 keyInput t
   | Just rest <- T.stripPrefix "Click:" t
@@ -227,6 +229,7 @@ keyInput t = case T.unpack t of
   "Enter" -> S.Enter
   "CapsOn" -> S.CapsLock True
   "CapsOff" -> S.CapsLock False
+  "Symbol" -> S.Key otherKey
   [c] -> S.Key c
   _ -> S.Key ' ' -- ignored by 'step' unless the Round is paused (any key resumes)
 

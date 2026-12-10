@@ -194,7 +194,12 @@ stateRows = TestLabel "in a Round" $ TestList
 
 settingRows :: Test
 settingRows = TestLabel "settings" $ TestList
-  [ "the rules are made from the settings and the Stage's pace" ~: do
+  [ "a fill set from outside (the Bomb range circle): a rise lifts the Sticky Fill, a fall holds, and a fall from a met Sticky Fill holds afresh" ~: do
+      chargeSet 3 (Charge 1 2 0.4) @?= Charge 3 3 0
+      chargeSet 1.5 (Charge 1 2 0.4) @?= Charge 1.5 2 0.4
+      chargeSet 1.5 (Charge 2 2 7) @?= Charge 1.5 2 0
+      chargeSet 9 emptyCharge @?= Charge 4 4 0
+  , "the rules are made from the settings and the Stage's pace" ~: do
       let r = chargeRules defaultSettings { chargeLevelSize = 0.6, chargeDrain1 = 1.2, chargeDrain2 = 1.5, chargeDrain3 = 1.8, chargeDrain4 = 2.4, chargeHold = 3, chargeSlide = 1.5 } 1
       near "letter" (1 / (0.6 * 20)) r.crLetter
       near "drain 1" (1.2 / (12 * 0.6)) (r.crDrains !! 0)
