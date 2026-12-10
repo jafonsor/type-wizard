@@ -23,6 +23,7 @@ module Game.Menu
   , MenuTyping (..)
   , MenuShot (..)
   , menuShotEnd
+  , ShotAt (..)
   , menuShotFor
   , startItems
   , breakItems
@@ -177,14 +178,22 @@ data MenuShot = MenuShot
 menuShotEnd :: MenuShot -> Double
 menuShotEnd s = s.msStart + s.msDuration
 
+-- | When and where a menu Shot is fired: the Tick clock, the Shot's duration
+-- and the window's aspect.
+data ShotAt = ShotAt
+  { saNow :: Double
+  , saDuration :: Double
+  , saAspect :: Double
+  }
+  deriving stock (Eq, Show)
+
 -- | The Shot of a finished word of a ring menu (the Trader Outpost and the
--- Hangar), if it has one: at the Tick clock, with this duration, in a window of
--- this aspect. It goes to the middle of the item's card (of the word, for
--- @next@ and @back@), as that stands on the screen.
-menuShotFor :: MenuKind -> Double -> Double -> Double -> MenuAction -> Maybe MenuShot
-menuShotFor kind aspect now dur action = case [ i | i <- itemsOf kind False, i.itemAction == action ] of
+-- Hangar), if it has one, fired as 'ShotAt' says. It goes to the middle of the
+-- item's card (of the word, for @next@ and @back@), as that stands on the screen.
+menuShotFor :: MenuKind -> ShotAt -> MenuAction -> Maybe MenuShot
+menuShotFor kind at action = case [ i | i <- itemsOf kind False, i.itemAction == action ] of
   i : _ | kind == BreakMenu || kind == HangarMenu ->
-    let r = itemRect i in Just (MenuShot now (placeUnit kind aspect (r.rectX, r.rectY)) dur)
+    let r = itemRect i in Just (MenuShot at.saNow (placeUnit kind at.saAspect (r.rectX, r.rectY)) at.saDuration)
   _ -> Nothing
 
 -- | The text height of a menu's words (large, like the Points).
@@ -252,8 +261,7 @@ hangarBuyItem u = MenuItem (upgradeWord u) (HangarBuy u) r.rectX (r.rectY + hang
 
 -- | The word that switches an owned Upgrade, on its switch.
 hangarSwitchItem :: Upgrade -> MenuItem
-hangarSwitchItem u = MenuItem (switchWord u) (HangarSwitch u) (r.rectX - 1.3) r.rectY
-  where r = hangarSwitchRect u
+hangarSwitchItem u = switchItem (switchWord u) (HangarSwitch u) (hangarSwitchRect u)
 
 -- | The word that unlocks a Comet kind, at the top of its card (the Trader
 -- Outpost's word for it).
@@ -264,8 +272,15 @@ hangarUnlockItem k = MenuItem (cometKey k) (HangarUnlock k) r.rectX (r.rectY + h
 -- | The word that switches an unlocked Comet kind, at the foot of its card:
 -- the kind's word capitalised.
 hangarCometSwitchItem :: CometKind -> MenuItem
-hangarCometSwitchItem k = MenuItem (cometSwitchWord k) (HangarCometSwitch k) (r.rectX - 1.3) r.rectY
-  where r = hangarCometSwitchRect k
+hangarCometSwitchItem k = switchItem (cometSwitchWord k) (HangarCometSwitch k) (hangarCometSwitchRect k)
+
+-- | A switch's word, on its rectangle: 'switchWordDx' left of its middle.
+switchItem :: Text -> MenuAction -> Rect -> MenuItem
+switchItem word action r = MenuItem word action (r.rectX - switchWordDx) r.rectY
+
+-- | How far left of its rectangle's middle a switch's word stands.
+switchWordDx :: Double
+switchWordDx = 1.3
 
 -- | @back@ stands on the left of the title's row.
 hangarBackItem :: MenuItem
@@ -277,12 +292,14 @@ upgradeWord :: Upgrade -> Text
 upgradeWord = cardWord . upgradeItem
 
 switchWord :: Upgrade -> Text
-switchWord u = case T.uncons (upgradeWord u) of
-  Just (c, rest) -> T.cons (toUpper c) rest
-  Nothing -> ""
+switchWord = capitalised . upgradeWord
 
+-- | The word that switches a Comet kind: its key capitalised.
 cometSwitchWord :: CometKind -> Text
-cometSwitchWord k = case T.uncons (cometKey k) of
+cometSwitchWord = capitalised . cometKey
+
+capitalised :: Text -> Text
+capitalised t = case T.uncons t of
   Just (c, rest) -> T.cons (toUpper c) rest
   Nothing -> ""
 
@@ -390,15 +407,24 @@ hangarCometRect :: CometKind -> Rect
 hangarCometRect k = Rect ((fromIntegral i - (fromIntegral (length builtComets) - 1) / 2) * (hangarCometW + cardGap)) hangarCometY hangarCometW hangarCometH
   where i = fromMaybe 0 (elemIndex k builtComets)
 
+-- | The switches at the foot of a Hangar card: their width, and how far under
+-- the card's centre each stands and how high it is (an Upgrade's, a Comet kind's).
+switchW, upgradeSwitchDy, upgradeSwitchH, cometSwitchDy, cometSwitchH :: Double
+switchW = 7.6
+upgradeSwitchDy = 4.1
+upgradeSwitchH = 1.6
+cometSwitchDy = 2.7
+cometSwitchH = 1.0
+
 -- | The place of a Comet kind's switch, at the foot of its card.
 hangarCometSwitchRect :: CometKind -> Rect
-hangarCometSwitchRect k = Rect r.rectX (r.rectY - 2.7) 7.6 1.0
+hangarCometSwitchRect k = Rect r.rectX (r.rectY - cometSwitchDy) switchW cometSwitchH
   where r = hangarCometRect k
 
 -- | The place of an Upgrade's switch, at the foot of its card: where a click
 -- switches it.
 hangarSwitchRect :: Upgrade -> Rect
-hangarSwitchRect u = Rect r.rectX (r.rectY - 4.1) 7.6 1.6
+hangarSwitchRect u = Rect r.rectX (r.rectY - upgradeSwitchDy) switchW upgradeSwitchH
   where r = hangarCardRect u
 
 -- | The start page's @hangar@ word and the Bolts line under it, and the
@@ -420,10 +446,24 @@ cardRect item
   | otherwise = Rect ((fromIntegral (i - 4) - 2) * (cardWidth + cardGap)) cardRowY cardWidth cardHeight
   where i = fromEnum item
 
+-- | The gap between the arc's bottom edge ('arcAnchor') and the top edge of
+-- the Trader Outpost's upper side card, and how far under the ship's middle
+-- that top edge ends as the scale goes to 0 (clear of the ship, its Streak
+-- Meter, Lives and Bonus label).
+sideArcGap, shipClearance :: Double
+sideArcGap = 0.2
+shipClearance = 2
+
+-- | The margins of 'ringGroup': how far under the arc's anchor a place still
+-- counts as the arc, and how far inside a side card's inner edge a side begins.
+arcMargin, sideMargin :: Double
+arcMargin = 0.1
+sideMargin = 0.25
+
 -- | The heights of the upper and the lower side card of the Trader Outpost: the
--- upper one's top edge stands 0.2 under the arc's bottom edge ('arcAnchor').
+-- upper one's top edge stands 'sideArcGap' under the arc's bottom edge ('arcAnchor').
 sideUpperY, sideLowerY :: Double
-sideUpperY = arcAnchor - 0.2 - cardHeight / 2
+sideUpperY = arcAnchor - sideArcGap - cardHeight / 2
 sideLowerY = sideUpperY - cardHeight - cardGap
 
 -- | The ring's groups (spec section 16): the arc over the ship, the cards down
@@ -440,32 +480,44 @@ data MenuGroup = ArcGroup | LeftGroup | RightGroup | BelowGroup
 arcAnchor, sideAnchor, belowAnchor :: Double
 arcAnchor = 2.4
 sideAnchor = 2
-belowAnchor = breakLivesY + 0.5
+belowAnchor = breakLivesY + belowMargin
+
+-- | How far above the Lives line the first text under the ship starts.
+belowMargin :: Double
+belowMargin = 0.5
 
 -- | How far the Trader Outpost's side cards move down as the scale goes to 0 (the
 -- Hangar's do not): their top edge goes from just under the arc to just under
 -- the ship, its Streak Meter, Lives and Bonus label, which the HUD draws
 -- unscaled (and negative: down).
 sideDrop :: MenuKind -> Double
-sideDrop BreakMenu = negate (arcAnchor - 0.2 + 2)
+sideDrop BreakMenu = negate (arcAnchor - sideArcGap + shipClearance)
 sideDrop _ = 0
 
 -- | The group a place of a menu's units is in. Only the Trader Outpost and the
 -- Hangar have more than one.
 menuGroup :: MenuKind -> (Double, Double) -> MenuGroup
-menuGroup BreakMenu (x, y)
-  | y >= arcAnchor - 0.1 = ArcGroup
-  | x < -sideSplit = LeftGroup
-  | x > sideSplit = RightGroup
-  | otherwise = BelowGroup
-  where sideSplit = breakSideX - cardWidth / 2 - 0.25
-menuGroup HangarMenu (x, y)
-  | x < -sideSplit = LeftGroup
-  | x > sideSplit = RightGroup
-  | y >= arcAnchor - 0.1 = ArcGroup
-  | otherwise = BelowGroup
-  where sideSplit = hangarSideX - hangarCardW / 2 - 0.25
+menuGroup BreakMenu p = ringGroup False breakSideX cardWidth p
+menuGroup HangarMenu p = ringGroup True hangarSideX hangarCardW p
 menuGroup _ _ = BelowGroup
+
+-- | The group of a place in a ring menu whose side cards are centred 'sideX'
+-- from the middle and 'cardW' wide: the arc is from just under its anchor up,
+-- a side is beyond the cards' inner edge less a margin. Where the two meet (a
+-- place high and far out) the Hangar's side wins ('sideFirst') and the Trader
+-- Outpost's arc does.
+ringGroup :: Bool -> Double -> Double -> (Double, Double) -> MenuGroup
+ringGroup sideFirst sideX cardW (x, y)
+  | sideFirst, Just g <- side = g
+  | y >= arcAnchor - arcMargin = ArcGroup
+  | Just g <- side = g
+  | otherwise = BelowGroup
+  where
+    sideSplit = sideX - cardW / 2 - sideMargin
+    side
+      | x < -sideSplit = Just LeftGroup
+      | x > sideSplit = Just RightGroup
+      | otherwise = Nothing
 
 -- | How far a group is moved at a scale (0 at full size): what keeps its edge
 -- at its anchor as the scale shrinks about the middle.
@@ -495,6 +547,11 @@ breakMessageY = -6.1
 breakHintY = -7.7
 breakNextY = -9.5
 
+-- | The margin a word's click place has beyond its text, across and down.
+itemMarginW, itemMarginH :: Double
+itemMarginW = 1
+itemMarginH = 0.6
+
 -- | Where a word can be clicked: its text and a margin; an item of the Trader
 -- Outpost, all its card.
 itemRect :: MenuItem -> Rect
@@ -503,7 +560,7 @@ itemRect i | HangarBuy u <- i.itemAction = hangarCardRect u
 itemRect i | HangarSwitch u <- i.itemAction = hangarSwitchRect u
 itemRect i | HangarCometSwitch k <- i.itemAction = hangarCometSwitchRect k
 itemRect i | HangarUnlock k <- i.itemAction = hangarCometRect k
-itemRect i = Rect i.itemX i.itemY (fromIntegral (T.length i.itemWord) * glyphAdvance * itemTextHeight + 1) (itemTextHeight + 0.6)
+itemRect i = Rect i.itemX i.itemY (fromIntegral (T.length i.itemWord) * glyphAdvance * itemTextHeight + itemMarginW) (itemTextHeight + itemMarginH)
 
 -- | The item under a point of the menu's units, if any.
 clickedItem :: [MenuItem] -> (Double, Double) -> Maybe MenuItem
@@ -526,7 +583,8 @@ menuWidth HangarMenu = 2 * (hangarSideX + hangarCardW / 2)
 -- height): 1, or less when the window is too narrow for the menu's width. A
 -- ring's scale also keeps its cards inside the window: the arc's width, the side
 -- cards' outer edge (moved by 'groupShift') and, for the Trader Outpost, the
--- bottom of its lower side cards, which stay above the HUD's Charge bar (0.68).
+-- bottom of its lower side cards, which stay above the HUD's Charge bar
+-- ('breakMinScale').
 menuScale :: MenuKind -> Double -> Double
 menuScale kind aspect = max 0.01 (minimum (1 : limits))
   where
@@ -536,11 +594,18 @@ menuScale kind aspect = max 0.01 (minimum (1 : limits))
       BreakMenu ->
         [ hw / (menuWidth BreakMenu / 2)
         , side (breakSideX + cardWidth / 2)
-        , 0.68 ]
+        , breakMinScale ]
       HangarMenu ->
         [ hw / ((fromIntegral (length builtComets) * (hangarCometW + cardGap) - cardGap) / 2)
         , side (hangarSideX + hangarCardW / 2) ]
       _ -> [ aspect * hudViewHeight / menuWidth kind ]
+
+-- | The scale limit that keeps the Trader Outpost's lower side cards above the
+-- HUD's Charge bar (the Charge bar's squares are 'Game.Layout.chargeSquare'
+-- high). It is a scale, not a height, and the HUD has no constant for it: a
+-- tuned value kept here.
+breakMinScale :: Double
+breakMinScale = 0.68
 
 -- | A press at these fractions of the window (from its left and from its top)
 -- as a place in a menu's own units: the inverse of 'placeUnit'.

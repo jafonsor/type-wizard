@@ -165,9 +165,13 @@ finish :: GameState -> MenuAction -> GameState
 finish st action = act (shoot st) action
   where
     -- a finished word of a ring menu first fires a Shot from the ship to its card
-    shoot s = case menuKind s >>= \k -> menuShotFor k s.viewAspect (fromMaybe 0 s.lastTime) s.liveSettings.shotDuration action of
+    shoot s = case menuKind s >>= \k -> menuShotFor k (shotAt s) action of
       Just shot -> s { menuShots = s.menuShots <> [shot] }
       Nothing -> s
+
+-- | When and where a Shot fired now flies.
+shotAt :: GameState -> ShotAt
+shotAt s = ShotAt { saNow = fromMaybe 0 s.lastTime, saDuration = s.liveSettings.shotDuration, saAspect = s.viewAspect }
 
 -- | What a finished word does, the Shot aside.
 act :: GameState -> MenuAction -> GameState
