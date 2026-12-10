@@ -25,4 +25,4 @@ From the review ticket "Play a full Round and check what was never seen in a bro
 
 ## Comments
 
-- Closing commit: see `git log` (subject "Add a game clock with a speed multiplier (?speed=, setSpeed)"). Mutants: `.scratch/fun-mechanics-build/issues/38-mutants/mutants.txt`, all 7 killed.
+- Closing commit: 34c6f1c Add a game clock with a speed multiplier (?speed=, setSpeed). Mutants: `.scratch/fun-mechanics-build/issues/38-mutants/mutants.txt`, all 7 killed.
