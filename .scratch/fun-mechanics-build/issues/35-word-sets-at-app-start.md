@@ -19,4 +19,4 @@ From the review ticket "Start-up delay, word list and the CI" (`.scratch/fun-mec
 
 Built in `Frontend.Page.pageSwitch` (client side only): one step of `Game.Words.buildSteps` is forced every 20 ms after post-build (the list's text, the grouping by length, then one length's sets per start letter), so frames and keys get through between steps. `mkWords` is unchanged, so Round draws are the same. The 0.54 s was not broken down (no wasm timing here); the steps are as fine as the pure code allows (grouping the 38,000 Words is one step). Mutants: `35-mutants/mutants.txt`, 3 killed.
 
-Closing commit: e7b2704 Build the word sets at app start, one step per tick while the Start page is shown
+Closing commit: 49b6c0a Build the word sets at app start, one step per tick while the Start page is shown
