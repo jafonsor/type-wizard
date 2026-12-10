@@ -21,4 +21,4 @@ From the review ticket "Start-up delay, word list and the CI" (`.scratch/fun-mec
 
 120 words added to `exclude.txt`: the whole selection of ticket 03 plus other forms found by searching the whole list for stems (`behead beheads beheaded molest molests molested cretin cretins imbecile jackass vulgar vulgarer obscene obscener genocide genital castrate copulate defecate foreskin testicle strangle damned bloodied bloodier bloodies blooding bloodiest`; some are shorter than 9 letters). Not excluded, for the owner: other stems found but not in the selection (`sluts whores bastards bitched bitching rapists raped penises vaginal anuses rectums`). `words.txt` is 38,232 Words (was 38,352); every length keeps 313 or more. `tools/check-words.sh` now also checks a sample of the new exclusions absent and the neutral words present. `make-words.sh` run twice gives the same file. No test pins the word count.
 
-Closing commit: eaa9d1b Exclude the offensive-looking Words of 9 to 14 letters
+Closing commit: 09275ed Exclude the offensive-looking Words of 9 to 14 letters
