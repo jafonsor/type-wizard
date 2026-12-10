@@ -29,8 +29,16 @@ import Game.Words (mkWords)
 -- millisecond pause so the @delay 0@ propagations run) and returns every input
 -- the state received, or the exception the network threw.
 run :: LoadedSave -> String -> IO (Either SomeException [S.Input])
-run loadedSave typed = do
+run = runWith False
+
+-- | 'run' for a page that is staged or not.
+runWith :: Bool -> LoadedSave -> String -> IO (Either SomeException [S.Input])
+runWith staged loadedSave typed = fmap fst <$> runCounting staged loadedSave typed
+
+runCounting :: Bool -> LoadedSave -> String -> IO (Either SomeException ([S.Input], Int))
+runCounting staged loadedSave typed = do
   seen <- newIORef []
+  edits <- newIORef (0 :: Int)
   r <- try $ timeout 20000000 $ runHeadlessApp $ do
     pb <- getPostBuild
     (tickE, fireTick) <- newTriggerEvent
@@ -47,7 +55,7 @@ run loadedSave typed = do
         , ciNewer = not . slotWritable <$> slot
         , ciPanelShown = constDyn False
         , ciHasSettings = False
-        , ciStaged = False
+        , ciStaged = staged
         , ciStart = S.initialState
         , ciPostBuild = pb
         , ciTick = tickE
@@ -56,12 +64,16 @@ run loadedSave typed = do
         , ciSeed = pure 1
         }
     performEvent_ (liftIO . record seen <$> coInputs core)
+    performEvent_ (liftIO (modifyIORef' edits (+ 1)) <$ coSaveEdits core)
     performEvent_ $ liftIO (void (forkIO (script fireLoad fireKey fireTick fireDone))) <$ pb
     pure doneE
   case r of
     Left e -> pure (Left e)
     Right Nothing -> pure (Left (toException (userError "the network never finished (a causality loop stops it; see Frontend.GameCore)")))
-    Right (Just ()) -> Right . concat . reverse <$> readIORef seen
+    Right (Just ()) -> do
+      is <- concat . reverse <$> readIORef seen
+      n <- readIORef edits
+      pure (Right (is, n))
   where
     script fireLoad fireKey fireTick fireDone = do
       let pause = threadDelay 20000
@@ -76,6 +88,12 @@ run loadedSave typed = do
     record :: IORef [[S.Input]] -> [S.Input] -> IO ()
     record ref is = modifyIORef' ref (is :)
 
+savedSeen :: S.Input -> Bool
+savedSeen = \case S.Saved _ -> True; _ -> False
+
+anyNewer :: S.Input -> Bool
+anyNewer = \case S.SaveNewer _ -> True; _ -> False
+
 started :: S.Input -> Bool
 started = \case S.Start _ _ -> True; _ -> False
 
@@ -89,8 +107,24 @@ tests = TestList
       case r of
         Left e -> assertFailure ("the network threw: " <> show e)
         Right is -> assertBool "the state never heard that the save is newer" (any newerSeen is)
+  , "a staged page never sends a save edit and never hears of a save or of a newer one" ~: do
+      r <- runCounting True FromNewerBuild "play"
+      case r of
+        Left e -> assertFailure ("the network threw: " <> show e)
+        Right (is, edits) -> do
+          assertBool "a Round was not started" (any started is)
+          assertEqual "save edits sent" 0 edits
+          assertBool "the state heard of a save" (not (any savedSeen is))
+          assertBool "the state heard of a newer save" (not (any anyNewer is))
+  , "an unstaged page does hear of a save and of a newer one" ~: do
+      r <- runCounting False FromNewerBuild ""
+      case r of
+        Left e -> assertFailure ("the network threw: " <> show e)
+        Right (is, _) -> do
+          assertBool "no Saved" (any savedSeen is)
+          assertBool "no SaveNewer" (any anyNewer is)
   , "typing play on the start page starts a Round, with no causality loop" ~: do
-      r <- run (Loaded emptySave) "play"
+      r <- runWith False (Loaded emptySave) "play"
       case r of
         Left e -> assertFailure ("the network threw: " <> show e)
         Right is -> assertBool "no Round was started" (any started is)

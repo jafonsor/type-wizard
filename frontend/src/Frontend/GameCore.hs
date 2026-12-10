@@ -31,7 +31,7 @@ import Game.State (GameState (..), step)
 import Game.State qualified as S
 import Game.Words (Words)
 
--- | What the page gives the network. @coSeed@ makes a Round's seed.
+-- | What the page gives the network. @ciSeed@ makes a Round's seed.
 data CoreIn t m = CoreIn
   { ciWords :: Words
   , ciSettings :: Dynamic t Settings
@@ -55,6 +55,10 @@ data CoreOut t = CoreOut
   , coSaveEdits :: Event t (Save -> Save)
   }
 
+-- | The event, unless the page is staged.
+whenNotStaged :: Reflex t => Bool -> Event t a -> Event t a
+whenNotStaged staged = ffilter (const (not staged))
+
 gameCore
   :: (MonadHold t m, MonadFix m, PerformEvent t m, TriggerEvent t m, MonadIO (Performable m))
   => CoreIn t m -> m (CoreOut t)
@@ -71,11 +75,12 @@ gameCore ci = mdo
   -- the newer-save flag, which derives from the Save slot.
   savedLater <- delay 0 (updated (ciSave ci))
   newerLater <- delay 0 (updated (ciNewer ci))
+  -- A staged page ignores the saved progress, newer or not.
   let inputs = mergeWith (<>)
         [ pure <$> attachWith (\sv sd -> S.Start sd sv) (current (ciSave ci)) seedE
         , pure (S.SettingsWord (ciHasSettings ci)) <$ pb
-        , pure . S.SaveNewer <$> leftmost [tag (current (ciNewer ci)) pb, newerLater]
-        , pure . S.Saved <$> ffilter (const (not (ciStaged ci))) (leftmost [tag (current (ciSave ci)) pb, savedLater])
+        , pure . S.SaveNewer <$> whenNotStaged (ciStaged ci) (leftmost [tag (current (ciNewer ci)) pb, newerLater])
+        , pure . S.Saved <$> whenNotStaged (ciStaged ci) (leftmost [tag (current (ciSave ci)) pb, savedLater])
         , pure . S.Aspect <$> ciAspect ci
         , map S.Tick <$> ciTick ci
         , pure <$> ciKey ci
