@@ -200,6 +200,7 @@ import Game.Settings (Settings (..))
 import Game.State.Bombs (bombKey, bombTick, canFire, fireBomb)
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
+import Game.Menu (menuShotEnd)
 import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
 import Game.State.Round (leaveToStart, startRound)
 import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, reachCue, streakBonus, wpm)
@@ -344,6 +345,7 @@ tick ws now st = case st.stageStatus of
 expire :: Double -> GameState -> GameState
 expire now st = st
   { killAnims = filter ((> now) . killAnimEnd) st.killAnims
+  , menuShots = filter ((> now) . menuShotEnd) st.menuShots
   , hitAt = liveHit now st
   , capsHintAt = case st.capsHintAt of
       Just h | now < h + capitalsHintTime -> Just h

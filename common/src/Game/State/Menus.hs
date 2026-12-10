@@ -160,7 +160,16 @@ turnTo i st = st { heading = turnToward (fromMaybe 0 st.lastTime) (itemAngle i) 
 
 -- | What a finished word does.
 finish :: GameState -> MenuAction -> GameState
-finish st = \case
+finish st action = act (shoot st) action
+  where
+    -- a finished word of a ring menu first fires a Shot from the ship to its card
+    shoot s = case menuKind s >>= \k -> menuShotFor k s.viewAspect (fromMaybe 0 s.lastTime) s.liveSettings.shotDuration action of
+      Just shot -> s { menuShots = s.menuShots <> [shot] }
+      Nothing -> s
+
+-- | What a finished word does, the Shot aside.
+act :: GameState -> MenuAction -> GameState
+act st = \case
   Next -> advanceStage st { menuTyping = Nothing }
   Buy item -> buyItem item st { menuTyping = Nothing }
   ShowSummary -> st { menuTyping = Nothing, overScreen = SummaryScreen }

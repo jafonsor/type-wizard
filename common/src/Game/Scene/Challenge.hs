@@ -7,7 +7,7 @@
 -- in the field's units round the Player.
 --
 -- The nodes sit in two groups scaled about their own edges (as the Break's do,
--- "Game.Menu.cardsShift"), so a window too narrow for the Words shrinks them
+-- "Game.Menu.groupShift"), so a window too narrow for the Words shrinks them
 -- without moving them onto the Player, which stays unscaled.
 module Game.Scene.Challenge
   ( challengeNodes

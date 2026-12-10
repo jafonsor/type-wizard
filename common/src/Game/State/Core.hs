@@ -52,7 +52,7 @@ import Game.Enemy (Enemy (..), Vec2 (..), shownWords)
 import Game.Heading (HeadingAnim, restingHeading)
 import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
 import Game.Layout (defaultAspect)
-import Game.Menu (MenuAction, MenuKind, MenuTyping)
+import Game.Menu (MenuAction, MenuKind, MenuShot, MenuTyping)
 import Game.Meter (MeterAnim)
 import Game.Power (Power)
 import Game.Reach (Reach, emptyReach)
@@ -221,6 +221,7 @@ data GameState = GameState
   , windowFocused :: Bool -- ^ the window has focus (after a @Blur@, until @Focus@)
   , roundResult :: Maybe RoundResult -- ^ set when the Round ends ('Over')
   , killAnims :: [KillAnim] -- ^ the Shots and Plus Signs in flight, oldest first
+  , menuShots :: [MenuShot] -- ^ the Shots from the ship to a card of the Trader Outpost or the Hangar in flight (spec section 16)
   , camera :: CameraAnim -- ^ the Camera's current easing record
   , heading :: HeadingAnim
     -- ^ which way the Player's ship faces (see "Game.Heading"); it turns to a newly Focused Enemy and keeps its heading when Focus ends
@@ -360,6 +361,7 @@ initialState = GameState
   , windowFocused = True
   , roundResult = Nothing
   , killAnims = []
+  , menuShots = []
   , camera = restingCamera defaultSettings.cameraTimeConstant (Vec2 0 0)
   , heading = restingHeading
   , cursor = Nothing

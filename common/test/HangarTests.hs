@@ -400,7 +400,7 @@ drawn = TestLabel "drawn" $ TestList
       let wide = buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) (hangarOf (saveWith 1000 [(MaxLife, 1, True)]))
           tall = buildScene defaultSettings (Frame (Viewport 400 900 (4 / 9)) 20) (hangarOf (saveWith 1000 [(MaxLife, 1, True)]))
       assertBool "scaled down when tall" (menuScale HangarMenu (4 / 9) < 1)
-      assertBool "wide at full size" (menuScale HangarMenu (16 / 9) == 1)
+      assertBool "wide near full size" (menuScale HangarMenu (16 / 9) > 0.85 && menuScale HangarMenu 3 == 1)
       assertBool "something drawn" (not (null wide.sceneOverlay) && not (null tall.sceneOverlay))
   ]
   where

@@ -350,11 +350,13 @@ The HUD gives way to the paused, dimmed field: title, the Words in two rows of f
 | Screen | Shows | Words |
 |---|---|---|
 | Start page | The 18 Stages in a line with the Furthest Stage (gold once won, absent before the first Round), the title around the ship, Bolts under `hangar`, Streak and Bonus, "Reset progress" (two clicks, no word) | `play`, `hangar`, `settings` (local build only) |
-| Trader Outpost | A card per item around the ship: word, icon, name, effect, ranks, price or why not; Points and Lives under the ship | section 9 |
-| Hangar | The same cards, switches on owned Upgrades, Bolts under the ship | section 10 |
+| Trader Outpost | A card per item in a ring round the ship: word, icon, name, effect, ranks, price or why not; Points and Lives under the ship | section 9 |
+| Hangar | The same ring of cards, switches on owned Upgrades, Bolts in the title row under the ship | section 10 |
 | Winning | "Round won", the ship ringed by 18 darts in the Stage colours | `summary` |
 | Round Summary | The Stages passed in a line, how it ended, the Furthest Stage; Points (all earned, spent ones included), Bolts earned, words per minute, Accuracy, Kills, Longest Streak, Streak; active Upgrades with Hangar and Outpost ranks | `again`, `hangar`, `start` |
 
+- The ring (the Trader Outpost's and the Hangar's cards): two cards down each side of the ship and the rest in an arc over it. In the Trader Outpost the four Upgrades' cards are the sides (`hull` and `ward` on the left, `drag` and `loot` on the right, the first of each pair on top) and the other five the arc; in the Hangar the four Upgrades' cards are the sides and the Comet kinds' cards the arc. `back`, Bolts and the hint stay in the title row under the ship, and the Trader Outpost's Points, Lives, message, `next` and hint under it too. The ring never touches the ship, its Streak Meter or Lives, the HUD's Stage line, Menu control, Charge bar or Streak line, or another card, at any window: it shrinks about the ship as one (cards at most 0.68 of full size in the Trader Outpost, so that its lower side cards stay above the HUD's Charge bar and its label) and keeps clear of the ship as it does.
+- Completing a card's word (or clicking it) fires a Shot from the ship to the middle of that card, for the Shot duration, in the Streak's Shot colour, as a Kill's Shot flies; this goes for a buy, a Hangar switch, `back` and `next`, and for nothing that does nothing. The word's effect (the buy, the switch, the Stage or screen it opens) happens as the Shot leaves, so the Shot flies over the card's new state (and over the Stage or screen that `next` or `back` opens).
 - The start page's `Words: N` line and the HUD's "Esc: menu" hint go.
 - Words per minute leaves out Breaks and the time the window was away, and includes Bomb Challenges.
 - Nothing else introduces a mechanic: no tutorial, legend or first-time hint beyond section 5's capitals line.

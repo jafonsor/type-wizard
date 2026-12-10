@@ -1,0 +1,79 @@
+@@ M1 the Trader Outpost's side cards stand next to the ship
+common/src/Game/Menu.hs
+<<<<
+breakSideX = 17
+====
+breakSideX = 4
+>>>>
+@@ M2 the Hangar's side cards stand next to the ship
+common/src/Game/Menu.hs
+<<<<
+hangarSideX = 21.5
+====
+hangarSideX = 4
+>>>>
+@@ M3 completing a ring word fires no Shot
+common/src/Game/State/Menus.hs
+<<<<
+      Just shot -> s { menuShots = s.menuShots <> [shot] }
+====
+      Just _ -> s
+>>>>
+@@ M4 the Shot goes to the ship itself, not to the card
+common/src/Game/Menu.hs
+<<<<
+    let r = itemRect i in Just (MenuShot now (placeUnit kind aspect (r.rectX, r.rectY)) dur)
+====
+    Just (MenuShot now (0, 0) dur)
+>>>>
+@@ M5 the Shot is drawn after it arrived
+common/src/Game/Scene/Menu.hs
+<<<<
+  , t >= sh.msStart, t < menuShotEnd sh ]
+====
+  , t >= sh.msStart, t < menuShotEnd sh + 5 ]
+>>>>
+@@ M6 a Shot is never dropped
+common/src/Game/State.hs
+<<<<
+  , menuShots = filter ((> now) . menuShotEnd) st.menuShots
+====
+  , menuShots = st.menuShots
+>>>>
+@@ M7 start page words fire a Shot too
+common/src/Game/Menu.hs
+<<<<
+  i : _ | kind == BreakMenu || kind == HangarMenu ->
+====
+  i : _ ->
+>>>>
+@@ M8 the Trader Outpost's ring is not held clear of the Charge bar
+common/src/Game/Menu.hs
+<<<<
+        , 0.68 ]
+====
+        , 1 ]
+>>>>
+@@ M9 the arc is in no group (not drawn)
+common/src/Game/Menu.hs
+<<<<
+menuGroup BreakMenu (x, y)
+  | y >= arcAnchor - 0.1 = ArcGroup
+====
+menuGroup BreakMenu (x, y)
+  | y >= 100 = ArcGroup
+>>>>
+@@ M10 the Trader Outpost's side cards do not drop clear of the ship in a narrow window
+common/src/Game/Menu.hs
+<<<<
+sideDrop BreakMenu = negate (arcAnchor - 0.2 + 2)
+====
+sideDrop BreakMenu = 0
+>>>>
+@@ M11 a press is not mapped back through the group's shift
+common/src/Game/Menu.hs
+<<<<
+    unplace g = let (dx, dy) = groupShift kind s g in ((hx - dx) / s, (hy - dy) / s)
+====
+    unplace _ = (hx / s, hy / s)
+>>>>

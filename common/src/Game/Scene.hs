@@ -26,7 +26,7 @@ import Renderer
 import Game.Layout (hudViewHeight)
 import Game.Scene.Challenge (challengeNodes)
 import Game.Scene.Hud (hudNodes)
-import Game.Scene.Menu (goldColour, hangarNodes, pausedNodes, startNodes, summaryNodes, winningNodes)
+import Game.Scene.Menu (goldColour, hangarNodes, menuShotNodes, pausedNodes, startNodes, summaryNodes, winningNodes)
 import Game.Scene.Paint
 import Game.Scene.World (worldNodes)
 import Game.Settings (Settings (..))
@@ -36,7 +36,7 @@ buildScene :: Settings -> Frame -> GameState -> Scene
 buildScene cfg frame st = Scene
   { sceneCamera = Camera centre worldH (realToFrac hudViewHeight)
   , sceneWorld = worldNodes cfg frame centre worldH st
-  , sceneOverlay = overlay <> hitFlashNodes frame st
+  , sceneOverlay = overlay <> menuShotNodes cfg frame st <> hitFlashNodes frame st
   }
   where
     worldH = realToFrac cfg.worldHeight

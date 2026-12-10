@@ -20,6 +20,7 @@ import Game.Comet
 import Game.Hangar qualified as Hangar
 import Game.Layout (hudViewHeight)
 import Game.Menu
+import TestSupport (placedRect)
 import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, verdict)
 import Game.Power qualified as P
 import Game.Save (CometKind (..), Save, emptySave)
@@ -136,7 +137,8 @@ unlockRows = TestLabel "the Hangar unlocks them" $ TestList
         [ do
             let r = hangarCometRect k
                 st = hangarOf (saveOf 100 [])
-                st' = step' (Press (0.5 + r.rectX / (hudViewHeight * st.viewAspect)) (0.5 - (hangarLowerShift (menuScale HangarMenu st.viewAspect) + menuScale HangarMenu st.viewAspect * r.rectY) / hudViewHeight)) st
+                (px, py) = placeUnit HangarMenu st.viewAspect (r.rectX, r.rectY)
+                st' = step' (Press (0.5 + px / (hudViewHeight * st.viewAspect)) (0.5 - py / hudViewHeight)) st
             Set.toList st'.savedProgress.unlockedComets @?= [k]
         | k <- [Shockwave, Freeze, Jackpot] ]
 
@@ -185,8 +187,8 @@ buyRows = TestLabel "the Trader Outpost sells them" $ TestList
         [ do
             let r = cardRect item
                 st1 = breakOf (saveOf 0 [Shockwave, Freeze, Jackpot]) 400
-                s = menuScale BreakMenu st1.viewAspect
-                st2 = step' (Press (0.5 + s * r.rectX / (hudViewHeight * st1.viewAspect)) (0.5 - (cardsShift s + s * r.rectY) / hudViewHeight)) st1
+                (px, py) = placeUnit BreakMenu st1.viewAspect (r.rectX, r.rectY)
+                st2 = step' (Press (0.5 + px / (hudViewHeight * st1.viewAspect)) (0.5 - py / hudViewHeight)) st1
             Map.keys st2.cometsBought @?= [k]
         | (item, k) <- [(FreezeItem, Freeze), (JackpotItem, Jackpot)] ]
 
@@ -512,8 +514,7 @@ aspects :: [Double]
 aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
 
 placed :: Double -> Rect -> Rect
-placed asp r = Rect (s * r.rectX) (cardsShift s + s * r.rectY) (s * r.rectW) (s * r.rectH)
-  where s = menuScale BreakMenu asp
+placed = placedRect BreakMenu
 
 overlaps :: Rect -> Rect -> Bool
 overlaps a b = abs (a.rectX - b.rectX) < (a.rectW + b.rectW) / 2 && abs (a.rectY - b.rectY) < (a.rectH + b.rectH) / 2
@@ -529,8 +530,9 @@ cardRows = TestLabel "the Trader Outpost's nine cards" $ TestList
       let ws = map itemWord breakItems
       length (nub (map T.head ws)) @?= length ws
       all (`elem` ws) ["freeze", "jackpot"] @?= True
-      menuWidth BreakMenu @?= 9 * 9 + 8 * 0.2
-      length (nub [ (cardRect i).rectY | i <- [minBound .. maxBound :: Item] ]) @?= 1
+      -- the ring: the four Upgrades two down each side, the other five in an arc
+      length (nub [ (cardRect i).rectY | i <- [Repair ..] ]) @?= 1
+      length (nub [ (cardRect i).rectX | i <- [Hull .. Loot] ]) @?= 2
 
   , "no two cards touch, none touches the ship, they are inside the window and under the Stage line, at the default and narrow windows" ~: do
       sequence_
@@ -541,8 +543,8 @@ cardRows = TestLabel "the Trader Outpost's nine cards" $ TestList
             assertBool ("a card touches the ship at " <> show asp) (not (any (overlaps shipFootprint) rs))
             assertBool ("inside at " <> show asp) (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9) rs)
             assertBool ("under the Stage line at " <> show asp) (all (\r -> r.rectY + r.rectH / 2 <= 10.1) rs)
-            -- over the title row of the HUD's bottom: nothing of the cards is under the ship
-            assertBool ("above the ship's middle at " <> show asp) (all (\r -> r.rectY - r.rectH / 2 >= 0) rs)
+            -- the Charge bar and the Streak line at the bottom of the HUD stay clear of the cards
+            assertBool ("above the Charge at " <> show asp) (all (\r -> r.rectY - r.rectH / 2 >= -11.9) rs)
         | asp <- aspects ]
 
   , "the cards are drawn where the geometry says and a click on each buys it, at the default and a narrow window" ~: do

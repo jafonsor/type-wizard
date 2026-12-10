@@ -30,6 +30,7 @@ import Game.Settings (Field (..), Group (Comets), Settings (..), defaultSettings
 import Game.State
 import ScoringTests (scoredRound)
 import StateTests (testWords)
+import TestSupport (placedRect)
 import TypingTests (enemyAt)
 
 cometTests :: Test
@@ -186,8 +187,8 @@ buyRows = TestLabel "the Trader Outpost sells it" $ TestList
   , "a click on the card buys it as typing does" ~: do
       let r = cardRect ShockwaveItem
           st = breakOf (saveOf 0 True) 200
-          s = menuScale BreakMenu st.viewAspect
-          st' = step' (Press (0.5 + s * r.rectX / (hudViewHeight * st.viewAspect)) (0.5 - (cardsShift s + s * r.rectY) / hudViewHeight)) st
+          (px, py) = placeUnit BreakMenu st.viewAspect (r.rectX, r.rectY)
+          st' = step' (Press (0.5 + px / (hudViewHeight * st.viewAspect)) (0.5 - py / hudViewHeight)) st
       st'.pointsSpent @?= 30
 
   , "the card shows the kind, then its rank and the next price" ~: do
@@ -580,13 +581,9 @@ lookRows = TestLabel "looks" $ TestList
 
 -- The Hangar's cards ----------------------------------------------------------------
 
--- | A card of the Hangar as drawn at an aspect, in HUD units: the Upgrade cards sit
--- in the upper group, the Comet cards in the lower one.
-placedHangar :: Bool -> Double -> Rect -> Rect
-placedHangar upper asp r = Rect (s * r.rectX) (shift + s * r.rectY) (s * r.rectW) (s * r.rectH)
-  where
-    s = menuScale HangarMenu asp
-    shift = if upper then hangarUpperShift s else hangarLowerShift s
+-- | A card of the Hangar as drawn at an aspect, in HUD units.
+placedHangar :: Double -> Rect -> Rect
+placedHangar = placedRect HangarMenu
 
 overlaps :: Rect -> Rect -> Bool
 overlaps a b = abs (a.rectX - b.rectX) < (a.rectW + b.rectW) / 2 && abs (a.rectY - b.rectY) < (a.rectH + b.rectH) / 2
@@ -600,29 +597,31 @@ aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
 
 hangarCardRows :: Test
 hangarCardRows = TestLabel "the Hangar's cards" $ TestList
-  [ "the Comet cards stand under the ship and the Upgrade cards above it, none touching another card or the ship, at every aspect" ~: do
+  [ "the Upgrade cards stand two down each side of the ship and the Comet cards in an arc over it, none touching another card or the ship, at every aspect" ~: do
       sequence_
         [ do
-            let ups = [ placedHangar True asp (hangarCardRect u) | u <- [minBound .. maxBound] ]
-                coms = [ placedHangar False asp (hangarCometRect k) | k <- builtComets ]
+            let ups = [ placedHangar asp (hangarCardRect u) | u <- [minBound .. maxBound] ]
+                coms = [ placedHangar asp (hangarCometRect k) | k <- builtComets ]
                 everything = ups <> coms <> [shipOnly]
                 halfW = asp * hudViewHeight / 2
             assertBool ("no overlap at " <> show asp) (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] everything, (j, b) <- zip [0 ..] everything, i < j ])
             assertBool ("inside the window at " <> show asp) (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9) (ups <> coms))
             assertBool ("above the bottom and under the top at " <> show asp) (all (\r -> abs r.rectY + r.rectH / 2 <= hudViewHeight / 2 + 1e-9) (ups <> coms))
+            assertBool ("the Comet cards over the ship at " <> show asp) (all (\r -> r.rectY - r.rectH / 2 > 1.8) coms)
+            assertBool ("two Upgrades each side at " <> show asp) (length (filter ((< 0) . (.rectX)) ups) == 2 && length (filter ((> 0) . (.rectX)) ups) == 2)
         | asp <- aspects ]
 
-  , "what is under the Comet cards (the title row, back, the Bolts and the hint) stays clear of the cards and in the window" ~: do
+  , "what is under the ship (the title row: back, the Bolts and the hint) stays clear of the cards and in the window" ~: do
       sequence_
         [ do
-            let s = menuScale HangarMenu asp
-                row y h = (hangarLowerShift s + s * y, s * h)
-                (ty, th) = row hangarTitleY 2
-                (hy, hh) = row hangarHintY 1
-                cardBottom = (placedHangar False asp (hangarCometRect Shockwave)).rectY - (placedHangar False asp (hangarCometRect Shockwave)).rectH / 2
-            assertBool ("title under the cards at " <> show asp) (ty + th / 2 <= cardBottom + 1e-9)
-            assertBool ("hint under the title at " <> show asp) (hy + hh / 2 <= ty - th / 2 + 1e-9)
-            assertBool ("hint in the window at " <> show asp) (hy - hh / 2 >= -hudViewHeight / 2 - 1e-9)
+            let rs = [ placedHangar asp (hangarCardRect u) | u <- [minBound .. maxBound] ] <> [ placedHangar asp (hangarCometRect k) | k <- builtComets ]
+                back = placedHangar asp (Rect hangarBackX hangarTitleY 4 2)
+                bolts = placedHangar asp (Rect hangarBoltsX hangarTitleY 8 1)
+                hint = placedHangar asp (Rect 0 hangarHintY 36 1)
+                halfW = asp * hudViewHeight / 2
+            assertBool ("title row clear of the cards at " <> show asp) (not (any (overlaps back) rs || any (overlaps bolts) rs || any (overlaps hint) rs))
+            assertBool ("hint under the title at " <> show asp) (hint.rectY + hint.rectH / 2 <= back.rectY - back.rectH / 2 + 1e-9)
+            assertBool ("hint in the window at " <> show asp) (hint.rectY - hint.rectH / 2 >= -hudViewHeight / 2 - 1e-9 && abs hint.rectX + hint.rectW / 2 <= halfW + 1e-9)
         | asp <- aspects ]
 
   , "the words stand where the cards are: draw and click agree, at the default and a narrow window" ~: do
@@ -631,15 +630,15 @@ hangarCardRows = TestLabel "the Hangar's cards" $ TestList
             let st = (hangarOf (saveOf 100 False)) { viewAspect = asp }
                 sc = buildScene defaultSettings (Frame (Viewport 1600 900 (realToFrac asp)) 20) st
                 at = [ (map fst cs, p) | (cs, p) <- textNodes sc.sceneOverlay ]
-                s = menuScale HangarMenu asp
                 it = hangarUnlockItem Shockwave
+                (ex, ey) = placeUnit HangarMenu asp (it.itemX, it.itemY)
             case [ p | ("shockwave", p) <- at ] of
               V2 x y : _ -> do
-                assertBool ("x at " <> show asp) (abs (realToFrac x - s * it.itemX) < 1e-3)
-                assertBool ("y at " <> show asp) (abs (realToFrac y - (hangarLowerShift s + s * it.itemY)) < 1e-3)
+                assertBool ("x at " <> show asp) (abs (realToFrac x - ex) < 1e-3)
+                assertBool ("y at " <> show asp) (abs (realToFrac y - ey) < 1e-3)
               [] -> assertFailure "no shockwave word"
             -- a press at the card's screen place unlocks it
-            let r = placedHangar False asp (hangarCometRect Shockwave)
+            let r = placedHangar asp (hangarCometRect Shockwave)
                 st' = step' (Press (0.5 + r.rectX / (hudViewHeight * asp)) (0.5 - r.rectY / hudViewHeight)) st
             (asp, Set.toList st'.savedProgress.unlockedComets) @?= (asp, [Shockwave])
         | asp <- aspects ]

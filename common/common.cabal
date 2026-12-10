@@ -276,6 +276,7 @@ test-suite common-test
                       MiniBossTests
                       OutpostTests
                       PowerTests
+                      RingTests
                       SaveTests
                       SceneTests
                       ScoringTests

@@ -71,14 +71,8 @@ typeWord cs st = foldl' (flip press) st (map Key cs)
 
 -- | The places (fractions of the window) of a menu's unit point.
 at' :: MenuKind -> Double -> (Double, Double) -> (Double, Double)
-at' kind asp (x, y) = (0.5 + x * s / (hudViewHeight * asp), 0.5 - (shift + y * s) / hudViewHeight)
-  where
-    s = menuScale kind asp
-    -- the Break and the Hangar draw their upper and lower groups apart ('cardsShift', 'belowShift')
-    shift = case kind of
-      BreakMenu -> if y >= 0 then cardsShift s else belowShift s
-      HangarMenu -> if y >= 0 then hangarUpperShift s else hangarLowerShift s
-      _ -> 0
+at' kind asp p = (0.5 + px / (hudViewHeight * asp), 0.5 - py / hudViewHeight)
+  where (px, py) = placeUnit kind asp p
 
 pressAt :: MenuKind -> GameState -> (Double, Double) -> GameState
 pressAt kind st p = press (Press fx fy) st
@@ -166,7 +160,7 @@ rules = TestLabel "rules" $ TestList
   , "the menu is drawn at full size unless the window is too narrow for its width, and then it shrinks to fit" ~: do
       menuScale StartMenu (16 / 9) @?= 1
       assertBool "exactly fitting" (menuScale StartMenu (menuWidth StartMenu / hudViewHeight) > 1 - 1e-9)
-      assertBool "exactly fitting" (menuScale BreakMenu (menuWidth BreakMenu / hudViewHeight) > 1 - 1e-9)
+      assertBool "the Break's ring never goes past 0.68, to keep its side cards above the HUD's Charge bar" (menuScale BreakMenu 4 == 0.68)
       assertBool "just wider than the menu is still full size" (menuScale StartMenu (1.01 * menuWidth StartMenu / hudViewHeight) == 1)
       assertBool "just narrower shrinks" (menuScale StartMenu (0.99 * menuWidth StartMenu / hudViewHeight) < 1)
       let narrow = 0.5
@@ -433,9 +427,9 @@ scene = TestLabel "scene" $ TestList
   , "a menu is drawn at full size in a wide window and shrinks only in a narrow one" ~: do
       menuGroupScale (sceneAt (16 / 9) (startPage True emptySave)).sceneOverlay @?= 1
       menuGroupScale (sceneAt 1 (startPage True emptySave)).sceneOverlay @?= 1
-      -- the Break holds nine 9-wide cards, which the 16:9 window is too narrow for
+      -- the Break's ring is at most 0.68 so that its side cards clear the Charge bar
       menuGroupScale (sceneAt (16 / 9) breakPage).sceneOverlay @?= realToFrac (menuScale BreakMenu (16 / 9))
-      menuGroupScale (sceneAt 4 breakPage { viewAspect = 4 }).sceneOverlay @?= 1
+      menuGroupScale (sceneAt 4 breakPage { viewAspect = 4 }).sceneOverlay @?= 0.68
       let narrow = realToFrac (menuScale StartMenu 0.5) :: Float
       assertBool "shrinks" (narrow < 1)
       menuGroupScale (sceneAt 0.5 (startPage True emptySave)).sceneOverlay @?= narrow

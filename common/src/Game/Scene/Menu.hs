@@ -16,6 +16,7 @@ module Game.Scene.Menu
   , hangarNodes
   , pausedNodes
   , menuControlNodes
+  , menuShotNodes
   , goldColour
   ) where
 
@@ -24,7 +25,7 @@ import Data.Text qualified as T
 import Renderer
 
 import Game.Comet (builtComets, freezeCometAt, jackpotAt, shockwavePushAt)
-import Game.Layout (glyphAdvance, hudTextHeight, hudViewHeight)
+import Game.Layout (glyphAdvance, hudTextHeight, hudViewHeight, spriteSize)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), cometOf, itemOfComet, ranksOf, rankLimit, price, verdict, WhyNot (..))
 import Game.Scene.Hull (bombIcon, powerIcon)
@@ -83,19 +84,33 @@ startNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
 -- rest of the HUD are drawn under it.
 breakNodes :: Settings -> Frame -> GameState -> [Node]
 breakNodes cfg frame st =
-  [ Group (Transform (V2 0 (realToFrac (cardsShift sd))) 0 (V2 s s)) upper
-  , Group (Transform (V2 0 (realToFrac (belowShift sd))) 0 (V2 s s)) lower ]
+  ringGroups BreakMenu sd (\g -> concatMap (cardNodes cfg st) [ i | i <- [minBound .. maxBound], ringGroupOf BreakMenu (cardRect i) == g ])
+  <> [ Group (Transform (V2 dx dy) 0 (V2 s s)) lower ]
   where
     sd = menuScale BreakMenu (realToFrac frame.viewport.aspect)
     s = realToFrac sd
+    (dx, dy) = shiftOf BreakMenu sd BelowGroup
     plain = hexColour cfg.letterDefaultColour
-    upper = concatMap (cardNodes cfg st) [minBound .. maxBound]
     lower =
       [ textLine AnchorCentre 0 breakMessageY itemTextHeight (stageColour cfg st.currentStage) ("Stage " <> show st.currentStage <> " cleared")
       , textLine AnchorCentre 0 breakHintY hudTextHeight muted (T.unpack (hintLine BreakMenu False st.currentStage)) ]
       <> [ textLine AnchorCentre 0 breakLivesY hudTextHeight plain ("Lives " <> show st.lives <> " of " <> show st.maxLives)
          , textLine AnchorCentre 0 breakPointsY hudTextHeight plain ("Points " <> show (st.roundPoints - st.pointsSpent)) ]
       <> concatMap (itemNodes cfg st) [ i | i <- breakItems, i.itemAction == Next ]
+
+-- | The group of a ring menu a card stands in.
+ringGroupOf :: MenuKind -> Rect -> MenuGroup
+ringGroupOf kind r = menuGroup kind (r.rectX, r.rectY)
+
+shiftOf :: MenuKind -> Double -> MenuGroup -> (Float, Float)
+shiftOf kind sd g = (f dx, f dy) where (dx, dy) = groupShift kind sd g
+
+-- | The nodes of a ring menu's card groups (the arc and the two sides), each in a
+-- 'Group' scaled by the menu's scale and moved as 'groupShift' says.
+ringGroups :: MenuKind -> Double -> (MenuGroup -> [Node]) -> [Node]
+ringGroups kind sd cards =
+  [ Group (Transform (V2 dx dy) 0 (V2 (f sd) (f sd))) (cards g)
+  | g <- [ArcGroup, LeftGroup, RightGroup], let (dx, dy) = shiftOf kind sd g ]
 
 -- | One card of the Trader Outpost. A card that cannot be bought is dimmed and
 -- says why where the price stands.
@@ -242,16 +257,17 @@ summaryNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
 -- ship, and @back@ with the line saying what to type.
 hangarNodes :: Settings -> Frame -> GameState -> [Node]
 hangarNodes cfg frame st =
-  [ Group (Transform (V2 0 (f (hangarUpperShift sd))) 0 (V2 s s)) upper
-  , Group (Transform (V2 0 (f (hangarLowerShift sd))) 0 (V2 s s)) lower ]
+  ringGroups HangarMenu sd (\g ->
+    concatMap (hangarCard cfg st) [ u | u <- [minBound .. maxBound], ringGroupOf HangarMenu (hangarCardRect u) == g ]
+    <> concatMap (hangarCometCard cfg st) [ k | k <- builtComets, ringGroupOf HangarMenu (hangarCometRect k) == g ])
+  <> [ Group (Transform (V2 dx dy) 0 (V2 s s)) lower ]
   where
     sd = menuScale HangarMenu (realToFrac frame.viewport.aspect)
     s = realToFrac sd
+    (dx, dy) = shiftOf HangarMenu sd BelowGroup
     plain = hexColour cfg.letterDefaultColour
-    upper = concatMap (hangarCard cfg st) [minBound .. maxBound]
     lower =
-      concatMap (hangarCometCard cfg st) builtComets
-      <> [ textLine AnchorCentre hangarBoltsX hangarTitleY hudTextHeight goldColour ("Bolts " <> show st.savedProgress.bolts)
+      [ textLine AnchorCentre hangarBoltsX hangarTitleY hudTextHeight goldColour ("Bolts " <> show st.savedProgress.bolts)
          , textLine AnchorCentre 0 hangarTitleY itemTextHeight plain "Hangar"
          , textLine AnchorCentre 0 hangarHintY hudTextHeight muted (T.unpack (hintLine HangarMenu False 0)) ]
       <> itemNodes cfg st hangarBackItem
@@ -379,6 +395,23 @@ itemNodes cfg st i = [ Text (Transform (V2 (f i.itemX) (f i.itemY)) 0 (V2 1 1)) 
         | k < t.mtTyped -> hexColour cfg.letterTypedColour
         | k == t.mtTyped, t.mtLocked -> hexColour cfg.letterLockColour
       _ -> hexColour cfg.letterDefaultColour
+
+-- | The Shots flying from the ship (the middle) to the cards of the Trader
+-- Outpost and the Hangar whose words were completed (spec section 16): the
+-- 'ShotArrow' of the Kill's Shot, in the Shot colour of the Streak, travelling
+-- with the same quadratic ease-out for the Shot duration it was fired with and
+-- gone on arrival. In the HUD's units, unscaled.
+menuShotNodes :: Settings -> Frame -> GameState -> [Node]
+menuShotNodes cfg frame st =
+  [ Sprite (at (V2 (px * u) (py * u)) size size) ShotArrow (directionOf (atan2 ty tx)) (shotColour cfg st.streak)
+  | sh <- st.menuShots
+  , let t = frame.time
+        p = max 0 (min 1 ((t - sh.msStart) / max 1e-9 sh.msDuration))
+        u = realToFrac (1 - (1 - p) * (1 - p)) :: Float
+        (tx, ty) = sh.msTo
+        (px, py) = (f tx, f ty)
+        size = realToFrac spriteSize
+  , t >= sh.msStart, t < menuShotEnd sh ]
 
 -- | The Menu control of the HUD: a frame round "Menu", right of the Stage's
 -- line. A press on it leaves the Round.

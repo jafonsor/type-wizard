@@ -45,11 +45,10 @@ breakWith pts lv =
 
 -- | A press at a place of the Break's menu (its own units).
 clickAt :: GameState -> (Double, Double) -> GameState
-clickAt st (x, y) = press cfg (Press (0.5 + x * s / (hudViewHeight * a)) (0.5 - (shift + y * s) / hudViewHeight)) st
+clickAt st p = press cfg (Press (0.5 + px / (hudViewHeight * a)) (0.5 - py / hudViewHeight)) st
   where
-    shift = if y >= 0 then cardsShift s else belowShift s
     a = st.viewAspect
-    s = menuScale BreakMenu a
+    (px, py) = placeUnit BreakMenu a p
 
 clickCard :: Item -> GameState -> GameState
 clickCard item st = clickAt st (r.rectX, r.rectY) where r = cardRect item
@@ -122,14 +121,16 @@ cards = TestLabel "cards" $ TestList
       assertBool "30 Points" ("30 Points" `elem` strings st)
       assertBool "ranks" ("Bought 1 of 3" `elem` strings st)
 
-  , "the cards stand in a row above the ship, the Lives, Points, message and next under it, in the window" ~: do
+  , "the cards stand in a ring round the ship, the Lives, Points, message and next under it, in the window" ~: do
       let rects = map cardRect [minBound .. maxBound]
           half r = r.rectW / 2
-      assertBool "in the order of the items, left to right" (and (zipWith (\a b -> a.rectX < b.rectX) rects (drop 1 rects)))
-      assertBool "no two cards touch" (and (zipWith (\a b -> a.rectX + half a < b.rectX - half b) rects (drop 1 rects)))
-      assertBool "all in the menu's width" (all (\r -> abs r.rectX + half r <= menuWidth BreakMenu / 2) rects)
-      assertBool "the row is centred over the ship" (abs (sum (map (.rectX) rects)) < 1e-9)
-      assertBool "no card over the ship" (all (\r -> r.rectY - r.rectH / 2 > 1.3) rects)
+          arc = map cardRect [Repair ..]
+          sides = map cardRect [Hull .. Loot]
+      assertBool "the arc in the order of the items, left to right" (and (zipWith (\a b -> a.rectX < b.rectX) arc (drop 1 arc)))
+      assertBool "no two arc cards touch" (and (zipWith (\a b -> a.rectX + half a < b.rectX - half b) arc (drop 1 arc)))
+      assertBool "the arc is centred over the ship" (abs (sum (map (.rectX) arc)) < 1e-9)
+      assertBool "two cards down each side, mirrored" (map (.rectX) sides == [-(cardRect Drag).rectX, -(cardRect Drag).rectX, (cardRect Drag).rectX, (cardRect Drag).rectX] && (cardRect Hull).rectY == (cardRect Drag).rectY && (cardRect Ward).rectY == (cardRect Loot).rectY)
+      assertBool "no card over the ship" (all (\r -> r.rectY - r.rectH / 2 > 1.3 || abs r.rectX - half r > 5) rects)
       assertBool "no card above the window" (all (\r -> r.rectY + r.rectH / 2 < hudViewHeight / 2) rects)
       let ts = texts (overlay (breakWith 40 2))
           yOf s = case [ y | (t, V2 _ y) <- ts, t == s ] of

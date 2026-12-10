@@ -27,6 +27,7 @@ import Game.Settings (Settings (..), defaultSettings)
 import Game.State
 import ScoringTests (scoredRound)
 import StateTests (testWords)
+import TestSupport (placedRect)
 import System.Random.SplitMix (mkSMGen)
 import Data.Text (Text)
 import Game.Words (Words, mkWords)
@@ -128,9 +129,9 @@ buyRows = TestLabel "buying" $ TestList
 
   , "a click anywhere on the Bomb card buys it" ~: do
       let r = cardRect Bomb
-          s = menuScale BreakMenu 1.6
-          fx = 0.5 + (r.rectX + 1) * s / (hudViewHeight * 1.6)
-          fy = 0.5 - (cardsShift s + (r.rectY - 2) * s) / hudViewHeight
+          (px, py) = placeUnit BreakMenu 1.6 (r.rectX + 1, r.rectY - 2)
+          fx = 0.5 + px / (hudViewHeight * 1.6)
+          fy = 0.5 - py / hudViewHeight
           st = step' (Press fx fy) (inBreak 100) { viewAspect = 1.6 }
       (st.bombs, st.pointsSpent) @?= (1, 25)
 
@@ -590,8 +591,7 @@ squaresOf = concatMap go
 
 -- | A card as the Break draws it at an aspect: its place on the screen, in HUD units.
 placed :: Double -> Rect -> Rect
-placed asp r = Rect (s * r.rectX) (cardsShift s + s * r.rectY) (s * r.rectW) (s * r.rectH)
-  where s = menuScale BreakMenu asp
+placed = placedRect BreakMenu
 
 -- | The ship, its Streak Meter, the Bonus label and the Lives, which the HUD does not scale (HUD units).
 shipFootprint :: Rect
@@ -626,8 +626,7 @@ cardRows = TestLabel "the Break's cards" $ TestList
   , "what the Break writes under the ship stays clear of the ship too" ~: do
       sequence_
         [ do
-            let s = menuScale BreakMenu asp
-                topEdge = belowShift s + s * (breakLivesY + 0.5)
+            let topEdge = snd (placeUnit BreakMenu asp (0, breakLivesY + 0.5))
             assertBool ("under the ship at " <> show asp) (topEdge <= shipFootprint.rectY - shipFootprint.rectH / 2 + 1e-9)
         | asp <- aspects ]
 
@@ -637,12 +636,12 @@ cardRows = TestLabel "the Break's cards" $ TestList
             let st = (inBreak 100) { viewAspect = asp }
                 sc = buildScene defaultSettings (Frame (Viewport 1600 900 (realToFrac asp)) 20) st
                 ts = textsAt (V2 0 0) (V2 1 1) sc.sceneOverlay
-                s = menuScale BreakMenu asp
             sequence_
               [ case [ p | (t, p) <- ts, t == T.unpack (cardWord item) ] of
                   V2 x y : _ -> do
-                    assertNear ("x of " <> show item) (s * (cardRect item).rectX) (realToFrac x)
-                    assertNear ("y of " <> show item) (cardsShift s + s * ((cardItem item).itemY)) (realToFrac y)
+                    let (ex, ey) = placeUnit BreakMenu asp ((cardItem item).itemX, (cardItem item).itemY)
+                    assertNear ("x of " <> show item) ex (realToFrac x)
+                    assertNear ("y of " <> show item) ey (realToFrac y)
                   [] -> assertFailure ("no word " <> show item)
               | item <- [minBound .. maxBound] ]
         | asp <- [16 / 9, 0.5] ]
