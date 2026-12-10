@@ -12,3 +12,7 @@ From the review ticket "Saved progress and the Testing shortcuts" (`.scratch/fun
 ## Acceptance criteria
 
 - [x] The test exists and fails (checked with a mutant) when the guard is removed.
+
+## Comments
+
+Closing commit: 727a538 Restore the test that an Over state pays no Points and records no second result
