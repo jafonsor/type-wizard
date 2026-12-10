@@ -34,6 +34,7 @@ Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 Used by `/implement-spec`. This tracker closes work in the ticket file, not through pull requests, so no draft PR is opened.
 
 - Tick each acceptance criterion (`- [ ]` to `- [x]`).
+- A criterion that cannot happen yet (e.g. "a Focus survives the push") is marked `- [~] untestable: <why>`, never ticked, and listed in the ticket's Review note.
 - Set the `**Status:**` line to `done` (see `triage-labels.md`).
 - Append the closing commit (hash and subject) under the `## Comments` heading.
 

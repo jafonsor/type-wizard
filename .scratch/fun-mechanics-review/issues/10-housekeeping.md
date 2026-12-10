@@ -1,5 +1,5 @@
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: 
 
 # Housekeeping and the owner's loose files
@@ -13,3 +13,11 @@ Blocked by:
 5. Decide whether the merge `5695b54` is pushed and when.
 
 Detail: the ticket 27 file, "Code review since 8b67172".
+
+## Answer
+
+1. Delete `common/src/Game/Scene/Hull.hs.bak`; commit `HANDOVER.md` and `handover/` with the scratch files. `AGENTS.md` and `tools/mutate.sh` are already committed.
+2. `AGENTS.md` already says 25 to 35 s for the gates; only the README's "about 2.5 min" for `check.sh --test` under `ob-watch`/`ob-run` needs reconciling.
+3. Keep `Frontend.Bench`.
+4. Neither refactor: leave the data-clump types and the README paragraphs as built.
+5. Merge `fun-mechanics` into `main` directly, no pull request. The owner changed this from "PR now". Pushing `main` runs the GitHub Action's nix builds and the deploy, so the push is the owner's call; follow-up ticket 37 does the local merge and stops before the push.

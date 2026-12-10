@@ -1,5 +1,5 @@
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: 
 
 # Comet rules the spec left open
@@ -18,3 +18,16 @@ Decide each; change the spec where the answer differs.
 8. The burst (1.5 s) and the blast ring (0.9 s) are fixed constants, the implementers' values.
 
 Detail: Review notes of tickets 24, 26 and 27.
+
+## Answer
+
+1. A Comet touching the Player is removed even in the Grace Period: kept.
+2. Boss and Mini-boss are pushed by the Shockwave like any Enemy: kept.
+3. A Comet under an earlier Jackpot pays double for its own Kill: kept.
+4. Jackpot stays per Enemy; a later arrival is not doubled: kept.
+5. Stage 1 without Comets kept; but the unlock card gets a switch, one per kind. An off kind is not sold or spawned.
+6. Freeze and push back act on everything in reach, other Comets included: kept.
+7. "A Focus survives the push" removed from the spec (it cannot happen).
+8. Burst 1.5 s and blast ring 0.9 s accepted; the 0.9 s is now in the spec's fixed times.
+
+Spec sections 13 and 17 updated. Code change: `.scratch/fun-mechanics-build/issues/30-comet-kind-switches.md`.

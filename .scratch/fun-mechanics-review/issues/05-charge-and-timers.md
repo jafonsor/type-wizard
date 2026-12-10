@@ -1,5 +1,5 @@
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: 
 
 # Charge and timer rules the spec left open
@@ -12,3 +12,10 @@ Blocked by:
 4. Looks the spec leaves open (Charge square size and colours, Sticky Fill at 35% alpha, ring and icon colours, diamond size) are the implementers' choices.
 
 Detail: Review notes of tickets 22, 23, 24 and 27.
+
+## Answer
+
+1. Yes: the Charge bar, the double Points timer and the Round clock hold from `Cleared`. Spec sections 3 and 11 now say so.
+2. Kept as built; the hold start and the quarter-line rule are written into spec section 11.
+3. Fixed rows kept (no repacking), recorded in spec section 16. The Caps Lock line must never reach the timer rows: follow-up [ticket 31](../../fun-mechanics-build/issues/31-caps-lock-line-clear-of-timers.md).
+4. Looks accepted as built; tuning waits for the full-Round play (ticket 12).

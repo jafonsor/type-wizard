@@ -65,7 +65,7 @@ Prototypes under [prototypes/](prototypes/) are the reference for looks, each on
 6. Leaving by Menu or Escape (the Trader Outpost included) abandons the Round: Points are lost; Streak, Bonus, Bolts and the Furthest Stage are already saved.
 
 **Carried from Stage to Stage:** Lives, Points, Streak, Charge (equally full), Upgrades, bought Comet kinds and ranks, held Bombs.
-**Ending at a Break:** Focus, the Grace Period, Power and Comet effect timers. The Charge holds still.
+**Ending at a Break:** Focus, the Grace Period, Power and Comet effect timers. The Charge holds still. The Charge bar, the double Points timer and the Round clock also hold in the 1 s `Cleared` moment before the Break.
 
 ## 4. Stages and spawning
 
@@ -152,7 +152,7 @@ Prototypes under [prototypes/](prototypes/) are the reference for looks, each on
 | Hit distance | 1.6 | 2.4 |
 
 - Up to 3 Words of the list show; they are typed in order.
-- **Approach:** it is given the speed at which reaching the Player takes 1.3 times as long as typing all its characters at the Stage's pace (`1.3 × 12 × characters / P` seconds from its spawn), and never more than the Stage's Enemy speed. The slower-movement Upgrade applies on top.
+- **Approach:** it is given the speed at which reaching the Player takes 1.3 times as long as typing all its characters at the Stage's pace (`1.3 × 12 × characters / P` seconds from its spawn), and never more than the Stage's Enemy speed. The slower-movement Upgrade applies on top. The cap is wanted: at the defaults a Mini-boss or Boss comes as slowly as an ordinary Enemy, and the approach time only has an effect where the formula gives less than the Stage speed.
 - **Hit:** one Life. It survives, slides to halfway between where it is and the edge of the default view on the same line from the Player, keeps its completed Words and approaches again at the same speed.
 - Each completed Word pays like a Kill's Word and adds 1 to the Streak. The Kill count rises once, when the last Word removes it.
 - Never a Power Enemy or Bolt Enemy. Bombs do not remove them. Powers and Comet effects act on them.
@@ -209,6 +209,8 @@ Opened from the start page and the Round Summary. Bought with Bolts, by typed wo
 
 No refunds. The whole Hangar costs 910 Bolts.
 
+- Buying a rank of a switched-off Upgrade keeps it switched off; the first rank of an Upgrade not owned starts switched on.
+
 ## 11. Charge
 
 One bar per Round, 4 Charge Levels, in letters. Let P be the Stage's pace, so P / 12 is its letters per second.
@@ -218,16 +220,16 @@ One bar per Round, 4 Charge Levels, in letters. Let P be the Stage's pace, so P 
 | Size | A Level holds `0.3 × P` letters. At a new Stage the bar stays equally full |
 | Filling | Each correct letter or symbol typed on an Enemy adds one |
 | Draining | All the time, at 0.4, 0.65, 0.9 or 1.15 times P / 12 letters per second, by the quarter the fill stands in (lowest first) |
-| Frozen | During a Break and a Bomb Challenge |
+| Frozen | During a Break (from `Cleared`) and a Bomb Challenge |
 | Typo | Costs nothing beyond the letter not filling it |
-| Sticky Fill | Rises with the fill. Once the fill is below it, it holds for 1 s, then slides down, easing in over 0.3 s to 0.6 Levels per second faster than the drain, until the two meet |
+| Sticky Fill | Rises with the fill. Once the fill is below it, it holds for 1 s, then slides down, easing in over 0.3 s to 0.6 Levels per second faster than the drain, until the two meet. The hold starts when the fill first falls below the Sticky Fill; a fill exactly on a quarter line drains as the lower quarter |
 | Charge Level | The quarter the Sticky Fill reaches; an empty bar is Level 1 |
 
 No target speed is measured or shown. Stocking up Enemies and typing them in one go is the intended way to charge high.
 
 ## 12. Power Enemies
 
-- An ordinary Enemy with one Word of the Stage's length, normal speed. It shows its Power by a ring and an icon. 2 per Stage; the four kinds are drawn in shuffled sets of four.
+- An ordinary Enemy with one Word of the Stage's length, normal speed. It shows its Power by a ring and an icon. 2 per Stage; the four kinds are drawn in shuffled sets of four. The sets run on across Stages. Bolt, Power and Comet moments are uniform over the Waves less 3, 6 and 9 spawn gaps; a Bolt Enemy due at the same spawn takes it and the Power Enemy or Comet waits for the next ordinary spawn (decided in the review, kept as built).
 - It gives its Power at the Kill if its Word was never mistyped. A Typo removes the Power and the mark at once. Tab keeps it. It keeps it after making a Hit. Bombed, it gives none.
 - The Charge Level read at the Kill, its last letter included, sets the size.
 
@@ -240,13 +242,14 @@ No target speed is measured or shown. Stocking up Enemies and typing them in one
 
 - **In range** means the Enemy's centre is inside the circle around the Player at the moment of the Kill. Later arrivals are not affected.
 - Freeze or double Points gained while running adds its time without getting stronger. What is left ends at the Break.
-- Pushed Enemies slide over 0.3 s. A Focus survives the push.
+- Pushed Enemies slide over 0.3 s.
 - **Reach circles:** while a freeze or push back Power Enemy is alive and still has its Power, circles around the Player show all four reaches faintly, the current Level's bright with its area tinted. They cross-fade between Levels, quickly in and slowly out. With both kinds alive, they take the colour of the nearer one's Power.
 
 ## 13. Comets
 
 - A Comet carries 3 to 5 symbols (section 5), flies straight at the Player at twice the Stage's Enemy speed, and is never a Power Enemy or Bolt Enemy. It shows its kind by an icon.
-- **Getting them:** the Hangar unlocks each kind; the Trader Outpost sells an unlocked kind and its ranks for the rest of the Round. From the next Stage on, each Stage has 2 Comets, the bought kinds drawn evenly in shuffled order. The first Stage has none. There is no off switch.
+- **Getting them:** the Hangar unlocks each kind; the Trader Outpost sells an unlocked kind and its ranks for the rest of the Round. From the next Stage on, each Stage has 2 Comets, the bought kinds drawn evenly in shuffled order. The first Stage has none. Each unlocked kind has a switch on its Hangar card: a kind switched off is not sold in the Outpost and never spawns, and a rank bought earlier in the Round stays until the Round ends.
+- A Comet touching the Player is removed even in the Grace Period. Shockwave and push back move a Boss or Mini-boss like any Enemy. Freeze and push back act on every Enemy in reach, other Comets included, which keep their marks. Jackpot marks the Enemies on the field when it fires, so a later arrival is not doubled, and a Comet under an earlier Jackpot pays double for its own Kill.
 - Its Kill pays as any Word's, then fires its effect, centred where it died, on every Enemy whose centre is in range. A Typo removes the effect and the icon.
 
 | Kind | Effect | Rank 0 | Each of 3 ranks |
@@ -265,9 +268,11 @@ No target speed is measured or shown. Stocking up Enemies and typing them in one
 - **Firing:** Enter, during play, with a Bomb held and any Enemy on the field. Focus ends as with Tab, with no Typo.
 - **Pause:** movement, spawning, the Stage's clock, the Grace Period, the Charge and all Power and Comet timers hold. Tab does nothing and there is no backing out, except leaving the Round. Losing window focus holds the challenge and its clock.
 - **Challenge:** 10 random lowercase Words of 3 to 8 letters, none twice, all shown at once. Each moves to the next at its last letter, with no space. Timed from the first key to the last.
-- **A Typo** (even on the first key) sets the Bomb off at once at the lowest range.
+- **A Typo** (even on the first key) sets the Bomb off at once at the lowest range. Any wrong character is a Typo, a symbol or other non-letter key included; a modifier key alone is not a key.
 - **Counting:** each completed Word adds 1 to the Streak, Longest Streak and Meter, so a clean challenge raises the Bonus before the blast pays; a Typo clears the Streak first. Words award no Points. Letters, Typos and time count for Accuracy and words per minute. No Kills, no Charge.
-- **Range:** radius 5 units at a challenge speed of 50% of the Stage's pace or below, growing linearly to 26.5 units at 150%. It is drawn on the paused field while typing, following the speed so far.
+- **Range:** radius 5 units at a challenge speed of 50% of the Stage's pace or below, growing linearly to 26.5 units at 150%. Challenge speed counts the correct letters after the first, over 5 (not the Words' real length), per minute of the Challenge's own clock; it reads 0 until two letters are typed.
+- **Range drawing:** drawn on the paused field while typing, as the reach circles of section 12 are: the lowest and highest radius faintly, the current one bright with its area tinted. The current radius follows the same logic as the Charge bar at the bottom of the HUD (section 11): it rises with the speed at once, and when the speed falls it holds for the Sticky Fill's hold, then slides down at its easing and rate, so the circle does not flicker. The blast uses this lagged radius as it stands at the last key, not the raw speed's.
+- **Spent:** a Bomb fired is spent whatever it hits. Enter with no Enemy on the field does nothing and keeps the Bomb.
 - **Blast:** removes every ordinary Enemy and Comet whose centre is in range, on screen or not. Mini-bosses and Bosses survive. Each removed Enemy pays as section 7, is not a Kill and adds nothing to the Streak. A Bolt Enemy gives nothing, a Power Enemy no Power, a Comet no effect. Play resumes at once.
 
 ## 15. Looks and drawing
@@ -301,7 +306,7 @@ Reference: look D of the [Space theme prototype](prototypes/17-space-theme/index
 
 - Icons, shared by Power and Comet: heart (restore), snowflake (freeze), outward arrows (push back, Shockwave), ×2 (double Points, Jackpot).
 - Motion is calm: stars, flames and trails are still, nothing spins; the Power ring, Boss core and Jackpot diamonds fade in and out about every 3 s.
-- Fixed times: Comet burst and Bomb blast 1.5 s, pieces of a destroyed Enemy 0.7 s, pushed slides 0.3 s.
+- Fixed times: Comet burst 1.5 s, Bomb blast ring 0.9 s, pieces of a destroyed Enemy 0.7 s, pushed slides 0.3 s.
 - Six Stage colours, today's, each covering three Stages in order (Stages 1–3 the first, 16–18 the last). Colour settings stay; the dot grid's colour becomes the star colour. New art colours and all art sizes are fixed in code.
 - The Hit flash, the blink in the Grace Period, the Shot colour ramp, the Streak Meter animations and the Cursor's colours stay.
 
@@ -330,7 +335,7 @@ Reference: layout D of the [HUD prototype](prototypes/20-hud-screens/index.html)
 | Above the Player | Streak Meter as ten squares showing the share filled, whatever the group size; the Bonus beside it |
 | Bottom centre | The Charge, 40 squares (10 per Level) in the Level's colour, the Sticky Fill faded, labelled "Charge", the Streak above |
 | Above the Charge | The Caps Lock or capitals line |
-| Bottom right | Running timers as icon and shrinking bar: ×2 (double Points, Jackpot), snowflake (freeze, the longest left) |
+| Bottom right | Running timers as icon and shrinking bar, in fixed rows (a gap stays when one is absent, rows never repack): row 0 ×2 (one bar for the longer of double Points and the longest Jackpot), row 1 snowflake (freeze, measured against 6 s). The Caps Lock line never reaches these rows |
 
 ### Bomb Challenge
 
@@ -408,7 +413,7 @@ Every balance number is a setting. The build writes each range (wide, only stopp
 - "Reset progress" (start page, every build, two clicks) clears all of it and leaves settings alone.
 - Today's save is migrated: Streak and Bonus kept, Total Points discarded, Bolts 0.
 - Ranks above a lowered maximum are cut, with no refund.
-- A save from a newer version is left untouched, and that page cannot save progress.
+- A save from a newer version is left untouched, and that page cannot save progress. The menu shows one line saying so; Reset progress still overwrites it. The saved Bolts shortcut writes the save once and is never read back. The Starting Stage shortcut never raises the Furthest Stage. With no WebGL the page shows a plain message that the game needs WebGL.
 - Once won, the win shows in place of the Furthest Stage number. Before the first Round neither shows.
 
 ## 19. Order of implementation

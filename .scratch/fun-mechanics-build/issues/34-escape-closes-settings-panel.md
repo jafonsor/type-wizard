@@ -1,0 +1,18 @@
+**Status:** ready-for-agent
+**Blocked by:** none
+
+# Escape closes the Settings panel; README note on spec-pin tests
+
+From the review ticket "Settings panel questions" (`.scratch/fun-mechanics-review/issues/08-settings-panel.md`). Local build only.
+
+## What to build
+
+- Escape while the Settings panel is open closes it and the Round resumes as when the Settings button closes it. Escape never leaves the page or the Round while the panel is open.
+- README: say that after "Copy defaults file" the spec-pin tests fail on purpose until they are given the new numbers.
+
+## Acceptance criteria
+
+- [ ] A pure test: Escape with the panel open closes it, the Round is not abandoned, and Ticks resume.
+- [ ] Menu and a click on the field behave as before (Menu leaves; the click does nothing).
+- [ ] The README sentence exists.
+- [ ] A mutant that makes Escape leave the Round is killed.

@@ -1,5 +1,5 @@
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: 
 
 # Saved progress and the Testing shortcuts
@@ -14,3 +14,12 @@ Blocked by:
 6. `roundEnded` was removed in the cleanup; the rule "a re-emitted Over state yields no second result" lost its only test with it.
 
 Detail: tickets 05, 06, 08 and 20 Review notes; ticket 27 file, code review section.
+
+## Answer
+
+1. Saved Bolts: kept as built (one write, never read back).
+2. Starting Stage keeps the Furthest Stage clean: [ticket 32](../../fun-mechanics-build/issues/32-furthest-stage-notice-and-webgl-message.md).
+3. A newer save shows a one-line notice (ticket 32).
+4. Reset progress overwrites a newer record: kept.
+5. No WebGL: a plain text message (ticket 32).
+6. The lost test is restored: [ticket 33](../../fun-mechanics-build/issues/33-restore-over-state-test.md).
