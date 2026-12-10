@@ -32,7 +32,7 @@ import Data.Char (toLower)
 import Data.Function ((&))
 import Data.List (find)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -91,22 +91,22 @@ parseStaged cfg search = concatMap param (pairs search)
     num :: Text -> Maybe Int
     num = readMaybe . T.unpack
     count hi = fmap (max 0 . min hi) . num
-    param (k, v) = case T.unpack k of
-      "stage" -> [ PStage (max 1 (min stageCount n)) | Just n <- [num v] ]
-      "lives" -> [ PLives n | Just n <- [num v], n >= 1 ]
-      "bolts" -> [ PBolts n | Just n <- [count countCeiling v] ]
-      "seed" -> [ PSeed (fromInteger n) | Just n <- [readMaybe (T.unpack v) :: Maybe Integer], n >= 0, n <= toInteger (maxBound :: Word64) ]
-      "streak" -> [ PStreak n | Just n <- [count countCeiling v] ]
-      "bonus" -> [ PBonus n | Just n <- [count (countCeiling `div` max 1 cfg.streakGroupSize) v] ]
-      "upgrades" -> mapMaybe upgrade (T.splitOn (T.pack ",") v)
-      "bombs" -> [ PBombs n | Just n <- [count cfg.bombsHeld v] ]
-      "comets" -> mapMaybe comet (T.splitOn (T.pack ",") v)
-      "powers" -> [ PDouble | T.toLower v `elem` map T.pack ["double", "doublepoints"] ]
-      "caps" -> [ PCaps | T.toLower v `elem` map T.pack ["on", "1", "true"] ]
-      "points" -> [ PPoints n | Just n <- [count countCeiling v] ]
-      "earned" -> [ PEarned n | Just n <- [count countCeiling v] ]
-      "phase" -> [ PPhase t | Just t <- [lookup (T.unpack (T.toLower v)) targets] ]
-      "spawn" -> [ PSpawn s | Just s <- [spawnOf (T.unpack (T.toLower v))] ]
+    param (k0, v) = case T.unpack k0 of
+      k | k == keyStage -> [ PStage (max 1 (min stageCount n)) | Just n <- [num v] ]
+      k | k == keyLives -> [ PLives n | Just n <- [num v], n >= 1 ]
+      k | k == keyBolts -> [ PBolts n | Just n <- [count countCeiling v] ]
+      k | k == keySeed -> [ PSeed (fromInteger n) | Just n <- [readMaybe (T.unpack v) :: Maybe Integer], n >= 0, n <= toInteger (maxBound :: Word64) ]
+      k | k == keyStreak -> [ PStreak n | Just n <- [count countCeiling v] ]
+      k | k == keyBonus -> [ PBonus n | Just n <- [count (countCeiling `div` max 1 cfg.streakGroupSize) v] ]
+      k | k == keyUpgrades -> mapMaybe upgrade (T.splitOn (T.pack ",") v)
+      k | k == keyBombs -> [ PBombs n | Just n <- [count cfg.bombsHeld v] ]
+      k | k == keyComets -> mapMaybe comet (T.splitOn (T.pack ",") v)
+      k | k == keyPowers -> [ PDouble | T.toLower v `elem` map T.pack ["double", "doublepoints"] ]
+      k | k == keyCaps -> [ PCaps | T.toLower v `elem` map T.pack ["on", "1", "true"] ]
+      k | k == keyPoints -> [ PPoints n | Just n <- [count countCeiling v] ]
+      k | k == keyEarned -> [ PEarned n | Just n <- [count countCeiling v] ]
+      k | k == keyPhase -> [ PPhase t | Just t <- [lookup (T.unpack (T.toLower v)) [ (n, t) | (t, n) <- targetNames ]] ]
+      k | k == keySpawn -> [ PSpawn s | Just s <- [spawnOf (T.unpack (T.toLower v))] ]
       _ -> []
     upgrade item = case T.splitOn (T.pack ":") item of
       [name, r] | Just u <- find (\x -> T.toLower (upgradeKey x) == T.toLower name) [minBound .. maxBound], Just n <- num r ->
@@ -117,36 +117,90 @@ parseStaged cfg search = concatMap param (pairs search)
       [name, r] | Just k <- cometNamed name, Just n <- num r -> Just (PComet k (max 0 (min cfg.cometRanks n)))
       _ -> Nothing
     cometNamed name = find (\k -> T.toLower (cometKey k) == T.toLower name) [minBound .. maxBound]
-    targets =
-      [ ("round", ToRound), ("break", ToBreak), ("hangar", ToHangar), ("outpost", ToOutpost), ("over", ToOver), ("won", ToWon) ]
     spawnOf = \case
       "boss" -> Just SpawnBoss
       "power" -> Just (SpawnPower Nothing)
-      'p' : 'o' : 'w' : 'e' : 'r' : ':' : name -> SpawnPower . Just <$> find (\p -> map toLower (show p) == name) [P.Restore, P.Freeze, P.PushBack, P.DoublePoints]
+      'p' : 'o' : 'w' : 'e' : 'r' : ':' : name -> SpawnPower . Just <$> find (\p -> powerName p == name) [P.Restore, P.Freeze, P.PushBack, P.DoublePoints]
       _ -> Nothing
+
+-- | The spelling of each parameter's key, shared by 'parseStaged' and
+-- 'describeStaged'.
+keyStage, keyLives, keyBolts, keySeed, keyStreak, keyBonus, keyUpgrades, keyBombs, keyComets, keyPowers, keyCaps, keyPoints, keyEarned, keyPhase, keySpawn :: String
+keyStage = "stage"
+keyLives = "lives"
+keyBolts = "bolts"
+keySeed = "seed"
+keyStreak = "streak"
+keyBonus = "bonus"
+keyUpgrades = "upgrades"
+keyBombs = "bombs"
+keyComets = "comets"
+keyPowers = "powers"
+keyCaps = "caps"
+keyPoints = "points"
+keyEarned = "earned"
+keyPhase = "phase"
+keySpawn = "spawn"
+
+-- | The name of each phase a state can be staged at (the value of @phase@).
+targetNames :: [(Target, String)]
+targetNames =
+  [ (ToRound, "round"), (ToBreak, "break"), (ToHangar, "hangar"), (ToOutpost, "outpost"), (ToOver, "over"), (ToWon, "won") ]
+
+-- | The name of a Power in @spawn=power:name@.
+powerName :: Power -> String
+powerName = map toLower . show
 
 -- | What was understood, as @key=value@ (the hook's state shows it).
 describeStaged :: [Param] -> [Text]
 describeStaged = map (T.pack . one)
   where
+    kv key value = key <> "=" <> value
     one = \case
-      PStage n -> "stage=" <> show n
-      PLives n -> "lives=" <> show n
-      PBolts n -> "bolts=" <> show n
-      PSeed n -> "seed=" <> show n
-      PStreak n -> "streak=" <> show n
-      PBonus n -> "bonus=" <> show n
-      PUpgrade u n -> "upgrades=" <> T.unpack (upgradeKey u) <> ":" <> show n
-      PBombs n -> "bombs=" <> show n
-      PComet k n -> "comets=" <> T.unpack (cometKey k) <> ":" <> show n
-      PDouble -> "powers=double"
-      PCaps -> "caps=on"
-      PPoints n -> "points=" <> show n
-      PEarned n -> "earned=" <> show n
-      PPhase t -> "phase=" <> map toLower (drop 2 (show t))
-      PSpawn SpawnBoss -> "spawn=boss"
-      PSpawn (SpawnPower Nothing) -> "spawn=power"
-      PSpawn (SpawnPower (Just p)) -> "spawn=power:" <> map toLower (show p)
+      PStage n -> kv keyStage (show n)
+      PLives n -> kv keyLives (show n)
+      PBolts n -> kv keyBolts (show n)
+      PSeed n -> kv keySeed (show n)
+      PStreak n -> kv keyStreak (show n)
+      PBonus n -> kv keyBonus (show n)
+      PUpgrade u n -> kv keyUpgrades (T.unpack (upgradeKey u) <> ":" <> show n)
+      PBombs n -> kv keyBombs (show n)
+      PComet k n -> kv keyComets (T.unpack (cometKey k) <> ":" <> show n)
+      PDouble -> kv keyPowers "double"
+      PCaps -> kv keyCaps "on"
+      PPoints n -> kv keyPoints (show n)
+      PEarned n -> kv keyEarned (show n)
+      PPhase t -> kv keyPhase (fromMaybe "round" (lookup t targetNames))
+      PSpawn SpawnBoss -> kv keySpawn "boss"
+      PSpawn (SpawnPower Nothing) -> kv keySpawn "power"
+      PSpawn (SpawnPower (Just p)) -> kv keySpawn ("power:" <> powerName p)
+
+-- | The last value given for each single-valued parameter (a parameter given
+-- twice applies last).
+data Picks = Picks
+  { pickStage, pickLives, pickBolts, pickStreak, pickBonus, pickBombs, pickPoints, pickEarned :: Maybe Int
+  , pickSeed :: Maybe Word64
+  , pickPhase :: Maybe Target
+  , pickSpawn :: Maybe Spawn
+  }
+
+picked :: [Param] -> Picks
+picked ps = Picks
+  { pickStage = lastOf \case PStage n -> Just n; _ -> Nothing
+  , pickLives = lastOf \case PLives n -> Just n; _ -> Nothing
+  , pickBolts = lastOf \case PBolts n -> Just n; _ -> Nothing
+  , pickStreak = lastOf \case PStreak n -> Just n; _ -> Nothing
+  , pickBonus = lastOf \case PBonus n -> Just n; _ -> Nothing
+  , pickBombs = lastOf \case PBombs n -> Just n; _ -> Nothing
+  , pickPoints = lastOf \case PPoints n -> Just n; _ -> Nothing
+  , pickEarned = lastOf \case PEarned n -> Just n; _ -> Nothing
+  , pickSeed = lastOf \case PSeed n -> Just n; _ -> Nothing
+  , pickPhase = lastOf \case PPhase t -> Just t; _ -> Nothing
+  , pickSpawn = lastOf \case PSpawn x -> Just x; _ -> Nothing
+  }
+  where
+    lastOf :: (Param -> Maybe a) -> Maybe a
+    lastOf f = listToMaybe (reverse (mapMaybe f ps))
 
 -- | The state these parameters stage, with this seed unless @seed@ says one.
 -- The Round starts the usual way, at the Stage named, with a carried 'Save'
@@ -157,36 +211,31 @@ stagedState :: Settings -> Words -> Word64 -> [Param] -> GameState
 stagedState cfg ws seed0 ps = finish placed
   { stagedWith = describeStaged ps }
   where
-    lastOf :: (Param -> Maybe a) -> Maybe a
-    lastOf f = case mapMaybe f ps of
-      [] -> Nothing
-      xs -> Just (last xs)
-    stage = fromMaybe cfg.startingStage (lastOf \case PStage n -> Just n; _ -> Nothing)
-    seed = fromMaybe seed0 (lastOf \case PSeed n -> Just n; _ -> Nothing)
+    pk = picked ps
+    stage = fromMaybe cfg.startingStage pk.pickStage
+    seed = fromMaybe seed0 pk.pickSeed
     group = max 1 cfg.streakGroupSize
-    bonusN = lastOf \case PBonus n -> Just n; _ -> Nothing
-    streakN = case lastOf (\case PStreak n -> Just n; _ -> Nothing) of
+    streakN = case pk.pickStreak of
       Just n -> n
-      Nothing -> maybe 0 (* group) bonusN
+      Nothing -> maybe 0 (* group) pk.pickBonus
     ranks = Map.fromListWith (\_ new -> new) [ (u, n) | PUpgrade u n <- ps, n >= 1 ]
     comets = Map.fromListWith (\_ new -> new) [ (k, n) | PComet k n <- ps ]
     carried = emptySave
       { streak = streakN
       , bonus = streakN `div` group
-      , bolts = fromMaybe 0 (lastOf \case PBolts n -> Just n; _ -> Nothing)
+      , bolts = fromMaybe 0 pk.pickBolts
       , hangar = Map.map (\n -> Owned n True) ranks
       , unlockedComets = Set.fromList (Map.keys comets)
       }
     started = step cfg { startingStage = stage } ws (Start seed carried) initialState
-    points = fromMaybe 0 (lastOf \case PPoints n -> Just n; _ -> Nothing)
-    earned = fromMaybe 0 (lastOf \case PEarned n -> Just n; _ -> Nothing)
-    target = fromMaybe ToRound (lastOf \case PPhase t -> Just t; _ -> Nothing)
-    spawn = lastOf \case PSpawn s -> Just s; _ -> Nothing
+    points = fromMaybe 0 pk.pickPoints
+    earned = fromMaybe 0 pk.pickEarned
+    target = fromMaybe ToRound pk.pickPhase
     placed = started
-      { lives = case lastOf (\case PLives n -> Just n; _ -> Nothing) of
+      { lives = case pk.pickLives of
           Just n -> max 1 (min started.maxLives n)
           Nothing -> started.lives
-      , bombs = fromMaybe 0 (lastOf \case PBombs n -> Just n; _ -> Nothing)
+      , bombs = fromMaybe 0 pk.pickBombs
       , cometsBought = comets
       , doubleLeft = if PDouble `elem` ps then doubleLongest cfg else 0
       , capsLock = PCaps `elem` ps
@@ -194,7 +243,7 @@ stagedState cfg ws seed0 ps = finish placed
       , roundBolts = earned
       , stageClock = 0
       }
-      & withSpawn spawn
+      & withSpawn pk.pickSpawn
     finish st = case target of
       ToRound -> st
       ToBreak -> openBreak st
@@ -217,8 +266,7 @@ withSpawn (Just SpawnBoss) st = st
   , cometPlan = []
   }
 withSpawn (Just (SpawnPower kind)) st = st
-  { powerPlan = [(0, fromMaybe (maybe P.Freeze snd (listToMaybe' st.powerPlan)) kind)]
+  { powerPlan = [(0, fromMaybe (maybe P.Freeze snd (listToMaybe st.powerPlan)) kind)]
   , boltPlan = []
   , cometPlan = []
   }
-  where listToMaybe' xs = case xs of { x : _ -> Just x; [] -> Nothing }
