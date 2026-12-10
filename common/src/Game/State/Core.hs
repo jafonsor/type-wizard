@@ -247,6 +247,7 @@ data GameState = GameState
   , savedProgress :: Save
     -- ^ the saved progress as the page last told it ('Game.State.Saved'): what
     -- the start page shows. It carries over a @Start@ and leaving to the start page
+  , saveNewer :: Bool -- ^ the saved progress is a newer build's and is not saved ('Game.State.SaveNewer')
   , settingsWord :: Bool
     -- ^ the start page offers the word @settings@ (the local build only)
   , menuTyping :: Maybe MenuTyping
@@ -371,6 +372,7 @@ initialState = GameState
   , meterAnim = Nothing
   , animRng = Rng (mkSMGen 0)
   , savedProgress = emptySave
+  , saveNewer = False
   , settingsWord = False
   , menuTyping = Nothing
   , hangarFrom = Nothing

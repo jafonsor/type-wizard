@@ -103,14 +103,16 @@ data GameOut t = GameOut
 
 -- | The canvas, filling the window behind the page's controls, with the game
 -- on it. If the renderer cannot start (no WebGL), the page shows the reason
--- in place of a blank canvas. The two last arguments say whether the settings
+-- in place of a blank canvas. The three last arguments say whether the saved
+-- progress is a newer build's (the start page then says it is not saved),
+-- whether the settings
 -- panel is open and whether the build has a Settings page (the start page then
 -- offers the word @settings@).
 gameCanvas
   :: (DomBuilder t m, Prerender t m)
-  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> Bool -> m (GameOut t)
-gameCanvas ws settings save panelShown hasSettings = do
-  out <- gameCanvas' ws settings save panelShown hasSettings
+  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> Dynamic t Bool -> Bool -> m (GameOut t)
+gameCanvas ws settings save newer panelShown hasSettings = do
+  out <- gameCanvas' ws settings save newer panelShown hasSettings
   pure GameOut
     { goSave = switchDyn (goSave <$> out)
     , goSettings = switchDyn (goSettings <$> out)
@@ -119,8 +121,8 @@ gameCanvas ws settings save panelShown hasSettings = do
 
 gameCanvas'
   :: (DomBuilder t m, Prerender t m)
-  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> Bool -> m (Dynamic t (GameOut t))
-gameCanvas' ws settings save panelShown hasSettings = prerender (pure (GameOut never never never)) $ mdo
+  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> Dynamic t Bool -> Bool -> m (Dynamic t (GameOut t))
+gameCanvas' ws settings save newer panelShown hasSettings = prerender (pure (GameOut never never never)) $ mdo
   (canvas, _) <- elAttr' "canvas" ("class" =: "game-canvas") blank
   pb <- getPostBuild
   (tickE, fireTick) <- newTriggerEvent
@@ -141,6 +143,7 @@ gameCanvas' ws settings save panelShown hasSettings = prerender (pure (GameOut n
   let inputs = mergeWith (<>)
         [ pure <$> attachWith (\sv sd -> S.Start sd sv) (current save) seedE
         , pure (S.SettingsWord hasSettings) <$ pb
+        , pure . S.SaveNewer <$> leftmost [tag (current newer) pb, updated newer]
         , pure . S.Saved <$> leftmost [tag (current save) pb, savedLater]
         , pure . S.Aspect <$> aspectE
         , pure . S.Tick <$> tickE

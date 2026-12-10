@@ -150,6 +150,16 @@ saveTests = TestLabel "save" $ TestList
       let sl = resetSlot (slotFromLoad FromNewerBuild)
       sl @?= emptySlot
       slotText sl @?= Just (encodeSave emptySave)
+  , "the menu notice: a newer build's slot says so, an ordinary slot says nothing" ~: do
+      slotNotice (slotFromLoad (decodeSave "{\"version\":99}")) @?= Just newerSaveNotice
+      slotNotice (slotFromLoad (decodeSave v1)) @?= Nothing
+      slotNotice (slotFromLoad (decodeSave (encodeSave emptySave { streak = 3 }))) @?= Nothing
+      slotNotice emptySlot @?= Nothing
+      T.toLower newerSaveNotice @?= "progress is from a newer version and will not be saved"
+  , "Reset progress on a newer build's slot writes an empty save of the current version, and the notice goes" ~: do
+      let sl = resetSlot (slotFromLoad FromNewerBuild)
+      slotNotice sl @?= Nothing
+      fmap (\t -> (lookupKey "version" t, decodeSave t)) (slotText sl) @?= Just (Just (Number (fromIntegral currentVersion)), Loaded emptySave)
   , "an edit after the reset of a newer build's slot is stored" ~:
       fmap T.length (slotText (editSlot (\s -> s { streak = 1 }) (resetSlot (slotFromLoad FromNewerBuild)))) /= Nothing @? "not stored"
   ]

@@ -10,7 +10,7 @@ import Test.HUnit hiding (Node)
 
 import Game.Layout (hudViewHeight, menuControlHeight, menuControlWidth)
 import Game.Menu
-import Game.Save (Save (..), emptySave)
+import Game.Save (Save (..), emptySave, newerSaveNotice)
 import Game.Summary (endedText)
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
@@ -61,6 +61,9 @@ breakPage = (step tinyCfg testWords (Tick 100) (step tinyCfg testWords (Start 7 
 
 press :: Input -> GameState -> GameState
 press = step tinyCfg testWords
+
+leaveToStartViaEscape :: GameState -> GameState
+leaveToStartViaEscape = step tinyCfg testWords Escape . step tinyCfg testWords (Tick 11)
 
 firstOf :: [a] -> a
 firstOf (x : _) = x
@@ -348,6 +351,16 @@ scene = TestLabel "scene" $ TestList
       length cells @?= 18
       length (nub cells) @?= 1
       assertBool "no Furthest Stage line" (not (any ("Furthest" `isPrefixOf'`) (strings ov)))
+
+  , "the start page of a newer build's save shows the one notice line, and an ordinary page none" ~: do
+      let page n = (sceneAt (16 / 9) (step tinyCfg testWords (SaveNewer n) (startPage True emptySave))).sceneOverlay
+          notice = "Progress is from a newer version and will not be saved"
+      length [ () | s <- strings (page True), s == notice ] @?= 1
+      assertBool "none on an ordinary page" (notice `notElem` strings (page False))
+      -- it is the text of the Save module, and it stays on the page through a Round and back
+      T.unpack newerSaveNotice @?= notice
+      let back = leaveToStartViaEscape (step tinyCfg testWords (Start 3 emptySave) (step tinyCfg testWords (SaveNewer True) (startPage True emptySave)))
+      notice `elem` strings (sceneAt (16 / 9) back).sceneOverlay @? "kept after a Round"
 
   , "the Furthest Stage lights the cells up to it in the Stage colours, and says its number" ~: do
       let ov = (sceneAt (16 / 9) (startPage True emptySave { furthestStage = Just 7 })).sceneOverlay

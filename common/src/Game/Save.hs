@@ -44,6 +44,8 @@ module Game.Save
   , editSlot
   , resetSlot
   , slotText
+  , newerSaveNotice
+  , slotNotice
   ) where
 
 import Data.Aeson (Value (..), eitherDecodeStrict, encode, object, (.=))
@@ -282,3 +284,14 @@ slotText :: SaveSlot -> Maybe Text
 slotText sl
   | sl.slotWritable = Just (encodeSave sl.slotSave)
   | otherwise = Nothing
+
+-- | The one line the start page shows while the slot holds a newer build's
+-- record (spec section 18).
+newerSaveNotice :: Text
+newerSaveNotice = "Progress is from a newer version and will not be saved"
+
+-- | The notice to show for the slot: only when it cannot be stored.
+slotNotice :: SaveSlot -> Maybe Text
+slotNotice sl
+  | sl.slotWritable = Nothing
+  | otherwise = Just newerSaveNotice

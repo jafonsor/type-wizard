@@ -91,6 +91,7 @@ toRaw = \case
   S.Escape -> ('X', "", 0)
   S.Press x y -> ('P', T.pack (show y), x)
   S.Saved sv -> ('V', encodeSave sv, 0)
+  S.SaveNewer b -> ('N', T.pack (show b), 0)
   S.SettingsWord b -> ('W', T.pack (show b), 0)
   S.Blur -> ('B', "", 0)
   S.Focus -> ('F', "", 0)
@@ -109,6 +110,7 @@ fromRaw (c, t, d) = case c of
   'X' -> S.Escape
   'P' -> S.Press d (read (T.unpack t))
   'V' -> S.Saved (save t)
+  'N' -> S.SaveNewer (read (T.unpack t))
   'W' -> S.SettingsWord (read (T.unpack t))
   'B' -> S.Blur
   'F' -> S.Focus

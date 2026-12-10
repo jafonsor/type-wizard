@@ -296,10 +296,17 @@ progressSave st sv = sv
   , Save.bonus = streakBonus st
   , Save.furthestStage = case st.phase of
       Idle -> sv.furthestStage
-      _ -> Just (maybe id max sv.furthestStage (max 1 st.currentStage))
+      _ | raises -> Just (maybe id max sv.furthestStage (max 1 st.currentStage))
+        | otherwise -> sv.furthestStage
   , Save.won = sv.won || maybe False (.resWon) st.roundResult
   , Save.bolts = max sv.bolts (st.boltsAtStart + st.roundBolts)
   }
+  where
+    -- The Starting Stage testing shortcut never raises the Furthest Stage: a
+    -- Round started in a later Stage counts only the Stages it reaches after
+    -- it (or its win).
+    start = st.liveSettings.startingStage
+    raises = start <= 1 || st.currentStage > start || maybe False (.resWon) st.roundResult
 
 -- | Did something change that the saved progress holds: a Kill or a Typo (the
 -- Streak, or Bolts), a Stage reached (a Round's start, or the next Stage) or a Round's

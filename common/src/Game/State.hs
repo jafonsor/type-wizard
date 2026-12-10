@@ -233,6 +233,7 @@ data Input
     -- from its top: it resumes a paused Round like 'Click', else it is a click
     -- on the menu on show or on the Menu control
   | Saved Save -- ^ the saved progress changed (the page sends it at the start and at each change): the start page shows it
+  | SaveNewer Bool -- ^ the saved progress is a newer build's record and is not saved (the page sends it at the start and when it changes): the start page says so
   | SettingsWord Bool -- ^ the start page offers the word @settings@ (the page sends it once)
   | Blur -- ^ the window lost focus: freeze the Round
   | Focus -- ^ the window has focus again (it does not resume by itself)
@@ -273,6 +274,7 @@ stepRules settings ws input st = case input of
   Press _ _ | st.phase == Running, st.challenge /= Nothing -> st
   Enter | canFire st -> fireBomb ws st
   Saved sv -> st { savedProgress = sv }
+  SaveNewer b -> st { saveNewer = b }
   SettingsWord b -> st { settingsWord = b }
   CapsLock on -> st { capsLock = on }
   Escape | st.panelOpen -> st

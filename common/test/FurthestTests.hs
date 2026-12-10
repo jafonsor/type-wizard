@@ -88,13 +88,31 @@ furthestTests = TestLabel "furthest stage" $ TestList
       (final.furthestStage, final.won) @?= (Just 18, True)
 
   , "a Round lost saves its Stage and no win" ~: do
-      let c = cfg { startingLives = 1, startingStage = 4 }
+      let c = cfg { startingLives = 1 }
           st = step c testWords (Tick 100) (step c testWords (Start 1 emptySave) initialState)
           over = step c testWords (Tick 100.1) st { enemies = [plainEnemy 0 (Vec2 1 0) "cat" 4] }
       over.phase @?= Over
       progressChanged st over @?= True
       let sv = progressSave over emptySave
-      (sv.furthestStage, sv.won) @?= (Just 4, False)
+      (sv.furthestStage, sv.won) @?= (Just 1, False)
+
+  , "the Starting Stage shortcut never raises the Furthest Stage: dying in the Stage it starts in leaves it, reaching the next raises it" ~: do
+      let c = cfg { startingLives = 1, startingStage = 5 }
+          before = emptySave { furthestStage = Just 2 }
+          st = step c testWords (Tick 100) (step c testWords (Start 1 before) initialState)
+          over = step c testWords (Tick 100.1) st { enemies = [plainEnemy 0 (Vec2 1 0) "cat" 4] }
+      st.currentStage @?= 5
+      over.phase @?= Over
+      (progressSave st before).furthestStage @?= Just 2
+      (progressSave over before).furthestStage @?= Just 2
+      -- a Round that keeps clearing: it stays at 2 through Stage 5 and is 6 on reaching Stage 6
+      let c' = cfg { startingStage = 5 }
+          sts = takeWhile ((<= 6) . (.currentStage)) (rounds c' before)
+          pairs = zip sts (drop 1 (stored before sts))
+      [ sv.furthestStage | (s, sv) <- pairs, s.currentStage == 5 ] @?= replicate (length [ () | (s, _) <- pairs, s.currentStage == 5 ]) (Just 2)
+      (last pairs) `seq` (snd (last pairs)).furthestStage @?= Just 6
+      -- no saved Furthest Stage stays none
+      (progressSave st emptySave).furthestStage @?= Nothing
 
   , "a win stays saved through later Rounds that are lost" ~: do
       let c = cfg { startingLives = 1, startingStage = 4 }

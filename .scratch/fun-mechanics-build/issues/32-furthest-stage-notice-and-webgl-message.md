@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** none
 
 # Furthest Stage stays clean, newer-save notice, WebGL message
@@ -13,6 +13,10 @@ From the review ticket "Saved progress and the Testing shortcuts" (`.scratch/fun
 
 ## Acceptance criteria
 
-- [ ] A pure test: starting at Stage 5 with Furthest Stage 2 and dying in Stage 5 leaves Furthest Stage at 2; reaching Stage 6 raises it as normal play would.
-- [ ] A pure test: a newer-version save yields the notice text, an ordinary save yields none; Reset progress on a newer save writes an empty current-version save.
-- [ ] The WebGL message shows in a browser with WebGL disabled (screenshot or noted check).
+- [x] A pure test: starting at Stage 5 with Furthest Stage 2 and dying in Stage 5 leaves Furthest Stage at 2; reaching Stage 6 raises it as normal play would.
+- [x] A pure test: a newer-version save yields the notice text, an ordinary save yields none; Reset progress on a newer save writes an empty current-version save.
+- [~] untestable: the WebGL message already existed (`renderer.js` error, `p.game-error` in `Frontend.Game`); not shown in a browser with WebGL off here because the dev server on 3003 accepted the websocket but sent nothing (wedged), so the orchestrator checks it on the ob-run page (Chrome flags `--disable-gpu --disable-3d-apis`).
+
+## Comments
+
+Closing commit: see `git log` (subject: "Keep the Furthest Stage clean under the Starting Stage shortcut and say when a newer save is not saved").

@@ -1,0 +1,61 @@
+@@ M1 shortcut Stage raises the Furthest Stage (rule dropped)
+common/src/Game/State/Score.hs
+<<<<
+    raises = start <= 1 || st.currentStage > start || maybe False (.resWon) st.roundResult
+====
+    raises = True
+>>>>
+@@ M2 reaching the next Stage does not raise it
+common/src/Game/State/Score.hs
+<<<<
+    raises = start <= 1 || st.currentStage > start ||
+====
+    raises = start <= 1 || st.currentStage > 99 ||
+>>>>
+@@ M3 newer slot gives no notice
+common/src/Game/Save.hs
+<<<<
+  | sl.slotWritable = Nothing
+  | otherwise = Just newerSaveNotice
+====
+  | otherwise = Nothing
+>>>>
+@@ M4 ordinary slot gives the notice
+common/src/Game/Save.hs
+<<<<
+  | sl.slotWritable = Nothing
+  | otherwise = Just newerSaveNotice
+====
+  | sl.slotWritable = Just newerSaveNotice
+  | otherwise = Nothing
+>>>>
+@@ M5 Reset keeps the slot locked
+common/src/Game/Save.hs
+<<<<
+resetSlot _ = emptySlot
+====
+resetSlot sl = sl { slotSave = emptySave }
+>>>>
+@@ M6 scene never draws the notice
+common/src/Game/Scene/Menu.hs
+<<<<
+(T.unpack newerSaveNotice) | st.saveNewer ]
+====
+(T.unpack newerSaveNotice) | False ]
+>>>>
+@@ M7 the notice is lost on leaving a Round
+common/src/Game/State/Round.hs
+<<<<
+  , saveNewer = st.saveNewer
+  , settingsWord = st.settingsWord
+  , menuSeq = st.menuSeq
+  , hangarSeq = st.hangarSeq
+  , camera = restingCamera st.liveSettings.cameraTimeConstant (Vec2 0 0)
+  }
+====
+  , settingsWord = st.settingsWord
+  , menuSeq = st.menuSeq
+  , hangarSeq = st.hangarSeq
+  , camera = restingCamera st.liveSettings.cameraTimeConstant (Vec2 0 0)
+  }
+>>>>
