@@ -93,11 +93,12 @@ module Game.State.Stage
 
 import Data.List (sort, sortOn)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import System.Random.SplitMix (SMGen, nextDouble, splitSMGen)
 
 import Game.Comet (builtComets, drawCometKinds)
 import Game.Power (Power, builtPowers)
-import Game.Save (CometKind)
+import Game.Save (CometKind, Save (..))
 import Game.Reach (emptyReach)
 import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stageLettersAt, stageMinisAt, stagePaceAt)
 import Game.State.Core
@@ -331,7 +332,7 @@ shuffle xs g0 = (map snd (sortOn fst keyed), g')
 planComets :: GameState -> GameState
 planComets st = st { cometPlan = zip moments kinds, cometBag = bag }
   where
-    bought = [ k | k <- builtComets, Map.member k st.cometsBought ]
+    bought = [ k | k <- builtComets, Map.member k st.cometsBought, k `Set.notMember` st.savedProgress.cometsOff ]
     n = if null bought then 0 else max 0 (min 1000 st.liveSettings.cometsPerStage)
     (gMoments, gKinds) = splitSMGen (fst (splitSMGen (fst (splitSMGen (fst (splitSMGen (unRng st.rng)))))))
     moments = sort (take n (draws (momentLimit st 9) gMoments))

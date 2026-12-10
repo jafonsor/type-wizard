@@ -7,6 +7,7 @@ module HangarTests (hangarTests) where
 
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text qualified as T
 import Renderer
 import Test.HUnit hiding (Node)
@@ -15,7 +16,7 @@ import Game.Hangar qualified as H
 import Game.Layout (hudViewHeight)
 import Game.Menu
 import Game.Outpost (Item (..), price, verdict, WhyNot (..))
-import Game.Save (Owned (..), Save (..), Upgrade (..), emptySave, ownedRank, upgradeOn)
+import Game.Save (CometKind (..), Owned (..), Save (..), Upgrade (..), cometOn, emptySave, ownedRank, upgradeOn)
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
@@ -222,10 +223,45 @@ switches = TestLabel "switches" $ TestList
       let bought = clickAt st (card.rectX, card.rectY + 1)
       (ownedRank MaxLife bought.savedProgress, upgradeOn MaxLife bought.savedProgress) @?= (2, True)
 
+  , "the capitalised word of an unlocked Comet kind switches it off and on, free, and is saved" ~: do
+      let sv = emptySave { bolts = 50, unlockedComets = Set.fromList [Shockwave, Freeze] }
+          st = hangarOf sv
+          off = typeWord "Freeze" st
+          on = typeWord "Freeze" off
+      (cometOn Freeze off.savedProgress, cometOn Shockwave off.savedProgress) @?= (False, True)
+      cometOn Freeze on.savedProgress @?= True
+      off.savedProgress.bolts @?= 50
+      off.hangarSeq @?= st.hangarSeq + 1
+      -- the page's save takes it
+      (hangarSaveEdit off emptySave).cometsOff @?= Set.fromList [Freeze]
+
+  , "a Comet kind not unlocked has no switch: its capitalised word does nothing" ~: do
+      let st = hangarOf (emptySave { bolts = 500 })
+          after = typeWord "Jackpot" st
+      after.savedProgress @?= st.savedProgress
+      -- the rule itself: no switch for a kind not unlocked, so nothing is recorded
+      H.switchComet Jackpot (emptySave { bolts = 500 }) @?= emptySave { bolts = 500 }
+      assertBool "not offered" (T.pack "Jackpot" `notElem` map itemWord (menuItems HangarMenu st))
+
+  , "clicking a Comet kind's switch does the same, and a click above it on the card does not" ~: do
+      let sv = emptySave { bolts = 500, unlockedComets = Set.fromList [Jackpot] }
+          st = hangarOf sv
+          r = hangarCometSwitchRect Jackpot
+          card = hangarCometRect Jackpot
+          off = clickAt st (r.rectX, r.rectY)
+      cometOn Jackpot off.savedProgress @?= False
+      let above = clickAt st (card.rectX, card.rectY + 1)
+      cometOn Jackpot above.savedProgress @?= True
+
+  , "an unlocked kind is drawn on (switch word) and a switched-off one still shows its word" ~: do
+      let ss = strings (hangarOf emptySave { unlockedComets = Set.fromList [Shockwave, Freeze], cometsOff = Set.fromList [Freeze] })
+      assertBool "switch words" (all (`elem` ss) ["Shockwave", "Freeze"])
+      assertBool "locked kind has none" ("Jackpot" `notElem` ss)
+
   , "the switch word starts with a different character from every other word of the Hangar" ~: do
       let firsts = map (T.head . itemWord) hangarItems
-      length firsts @?= 12
-      length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] firsts) @?= 12
+      length firsts @?= 15
+      length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] firsts) @?= 15
 
   , "a switched-off Upgrade is drawn off, an owned one on, an unowned one 'Not owned'" ~: do
       let ss = strings (hangarOf (saveWith 0 [(MaxLife, 1, False), (GracePeriod, 1, True)]))

@@ -23,6 +23,7 @@ module Game.Hangar
   , canBuy
   , buyRank
   , switchUpgrade
+  , switchComet
   , activeRank
   , activeRanks
   , cutRanks
@@ -84,6 +85,15 @@ buyRank cfg u sv
 -- switch.
 switchUpgrade :: Upgrade -> Save -> Save
 switchUpgrade u sv = sv { hangar = Map.adjust (\o -> o { switchedOn = not o.switchedOn }) u sv.hangar }
+
+-- | Switches an unlocked Comet kind off, or on again (spec section 13); a kind
+-- not unlocked has no switch. A switched-off kind is not sold in the Trader
+-- Outpost and is not drawn for a Stage's Comets.
+switchComet :: CometKind -> Save -> Save
+switchComet k sv
+  | k `Set.notMember` sv.unlockedComets = sv
+  | k `Set.member` sv.cometsOff = sv { cometsOff = Set.delete k sv.cometsOff }
+  | otherwise = sv { cometsOff = Set.insert k sv.cometsOff }
 
 -- | The ranks of an Upgrade that count in a Round: its Hangar ranks when it is
 -- owned and switched on, up to the maximum in force; else 0.

@@ -32,6 +32,8 @@ module Game.Menu
   , hangarBuyItem
   , hangarSwitchItem
   , hangarUnlockItem
+  , hangarCometSwitchItem
+  , cometSwitchWord
   , hangarBackItem
   , upgradeWord
   , switchWord
@@ -55,6 +57,7 @@ module Game.Menu
   , hangarCardRect
   , hangarSwitchRect
   , hangarCometRect
+  , hangarCometSwitchRect
   , hangarCardW
   , hangarCardH
   , hangarCardY
@@ -132,12 +135,13 @@ data MenuKind = StartMenu | BreakMenu | WinningMenu | SummaryMenu | HangarMenu
 -- for the start page; the Hangar's are 'OpenHangar', 'HangarBack' (return to
 -- where it was opened from), 'HangarBuy' (the next permanent rank of an
 -- Upgrade), 'HangarSwitch' (an owned Upgrade off or on) and 'HangarUnlock' (a
--- Comet kind); the rest are for
+-- Comet kind) and 'HangarCometSwitch' (an unlocked Comet kind off or on); the rest are for
 -- the page (start a Round, play again, open the Settings page, clear the saved
 -- progress).
 data MenuAction
   = Play | PlayAgain | OpenSettings | Next | Buy Item | ShowSummary | ToStart | ResetProgress
   | OpenHangar | HangarBack | HangarBuy Upgrade | HangarSwitch Upgrade | HangarUnlock CometKind
+  | HangarCometSwitch CometKind
   deriving stock (Eq, Show)
 
 -- | A word of a menu and where it stands, in the menu's own units.
@@ -236,6 +240,7 @@ hangarItems :: [MenuItem]
 hangarItems =
   [ hangarSwitchItem u | u <- [minBound .. maxBound] ]
   <> [ hangarBuyItem u | u <- [minBound .. maxBound] ]
+  <> [ hangarCometSwitchItem k | k <- builtComets ]
   <> [ hangarUnlockItem k | k <- builtComets ]
   <> [ hangarBackItem ]
 
@@ -255,6 +260,12 @@ hangarUnlockItem :: CometKind -> MenuItem
 hangarUnlockItem k = MenuItem (cometKey k) (HangarUnlock k) r.rectX (r.rectY + hangarCometWordDy)
   where r = hangarCometRect k
 
+-- | The word that switches an unlocked Comet kind, at the foot of its card:
+-- the kind's word capitalised.
+hangarCometSwitchItem :: CometKind -> MenuItem
+hangarCometSwitchItem k = MenuItem (cometSwitchWord k) (HangarCometSwitch k) (r.rectX - 1.3) r.rectY
+  where r = hangarCometSwitchRect k
+
 -- | @back@ stands on the left of the title's row.
 hangarBackItem :: MenuItem
 hangarBackItem = MenuItem "back" HangarBack hangarBackX hangarTitleY
@@ -266,6 +277,11 @@ upgradeWord = cardWord . upgradeItem
 
 switchWord :: Upgrade -> Text
 switchWord u = case T.uncons (upgradeWord u) of
+  Just (c, rest) -> T.cons (toUpper c) rest
+  Nothing -> ""
+
+cometSwitchWord :: CometKind -> Text
+cometSwitchWord k = case T.uncons (cometKey k) of
   Just (c, rest) -> T.cons (toUpper c) rest
   Nothing -> ""
 
@@ -373,6 +389,11 @@ hangarCometRect :: CometKind -> Rect
 hangarCometRect k = Rect ((fromIntegral i - (fromIntegral (length builtComets) - 1) / 2) * (hangarCometW + cardGap)) hangarCometY hangarCometW hangarCometH
   where i = fromMaybe 0 (elemIndex k builtComets)
 
+-- | The place of a Comet kind's switch, at the foot of its card.
+hangarCometSwitchRect :: CometKind -> Rect
+hangarCometSwitchRect k = Rect r.rectX (r.rectY - 2.7) 7.6 1.0
+  where r = hangarCometRect k
+
 -- | The place of an Upgrade's switch, at the foot of its card: where a click
 -- switches it.
 hangarSwitchRect :: Upgrade -> Rect
@@ -477,6 +498,7 @@ itemRect :: MenuItem -> Rect
 itemRect i | Buy it <- i.itemAction = cardRect it
 itemRect i | HangarBuy u <- i.itemAction = hangarCardRect u
 itemRect i | HangarSwitch u <- i.itemAction = hangarSwitchRect u
+itemRect i | HangarCometSwitch k <- i.itemAction = hangarCometSwitchRect k
 itemRect i | HangarUnlock k <- i.itemAction = hangarCometRect k
 itemRect i = Rect i.itemX i.itemY (fromIntegral (T.length i.itemWord) * glyphAdvance * itemTextHeight + 1) (itemTextHeight + 0.6)
 

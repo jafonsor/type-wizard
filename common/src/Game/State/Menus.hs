@@ -27,12 +27,13 @@ module Game.State.Menus
 import Data.Char (isAsciiLower, isAsciiUpper)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import Data.Set qualified as Set
 
 import Game.Hangar qualified as Hangar
 import Game.Heading (turnToward)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), canBuy, price)
-import Game.Save (CometKind (..), Save (..), ownedRank)
+import Game.Save (CometKind (..), Save (..), cometOn, ownedRank)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Round (leaveToStart)
@@ -83,7 +84,7 @@ stockOf st = Stock
   , stPointsRanks = st.pointsRanks
   , stBombs = st.bombs
   , stBombsBought = st.bombsBought
-  , stUnlocked = st.savedProgress.unlockedComets
+  , stUnlocked = Set.filter (`cometOn` st.savedProgress) st.savedProgress.unlockedComets
   , stComets = st.cometsBought
   }
 
@@ -101,6 +102,7 @@ menuItems kind st = case kind of
       Buy item -> canBuy st.liveSettings (stockOf st) item
       HangarBuy u -> Hangar.canBuy st.liveSettings sv u
       HangarSwitch u -> ownedRank u sv > 0
+      HangarCometSwitch k -> k `Set.member` sv.unlockedComets
       HangarUnlock k -> Hangar.canUnlock st.liveSettings sv k
       _ -> True
 
@@ -139,7 +141,7 @@ hangarChanged edit st = st { savedProgress = edit st.savedProgress, hangarSeq = 
 -- changed it: the Hangar's ranks, switches and the Bolts they cost are the
 -- state's.
 hangarSaveEdit :: GameState -> Save -> Save
-hangarSaveEdit st sv = sv { hangar = st.savedProgress.hangar, bolts = st.savedProgress.bolts, unlockedComets = st.savedProgress.unlockedComets }
+hangarSaveEdit st sv = sv { hangar = st.savedProgress.hangar, bolts = st.savedProgress.bolts, unlockedComets = st.savedProgress.unlockedComets, cometsOff = st.savedProgress.cometsOff }
 
 -- | Cuts the saved ranks above the maximum in force, with no refund, and tells
 -- the page when it did. Run after every input, so lowering a maximum cuts at
@@ -178,6 +180,7 @@ act st = \case
   HangarBack -> closeHangar st
   HangarBuy u -> hangarChanged (Hangar.buyRank st.liveSettings u) st
   HangarSwitch u -> hangarChanged (Hangar.switchUpgrade u) st
+  HangarCometSwitch k -> hangarChanged (Hangar.switchComet k) st
   HangarUnlock k -> hangarChanged (Hangar.unlockComet st.liveSettings k) st
   a -> st { menuTyping = Nothing, menuRequest = Just a, menuSeq = st.menuSeq + 1 }
 

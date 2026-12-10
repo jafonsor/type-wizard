@@ -38,6 +38,7 @@ full = Save
   { streak = 17, bonus = 1, bolts = 1234
   , hangar = Map.fromList [(MaxLife, Owned 2 True), (MorePoints, Owned 3 False)]
   , unlockedComets = Set.fromList [Shockwave, Jackpot]
+  , cometsOff = Set.fromList [Jackpot]
   , furthestStage = Just 12, won = True }
 
 -- | A version 1 record: Total Points 100, Streak 7, Bonus 2.
@@ -48,7 +49,13 @@ saveTests :: Test
 saveTests = TestLabel "save" $ TestList
   [ "the empty save has no Bolts, ranks, unlocks, Furthest Stage or win" ~:
       emptySave @?= Save { streak = 0, bonus = 0, bolts = 0, hangar = Map.empty
-                         , unlockedComets = Set.empty, furthestStage = Nothing, won = False }
+                         , unlockedComets = Set.empty, cometsOff = Set.empty, furthestStage = Nothing, won = False }
+  , "a record with no switches (an older save) has every kind on" ~: do
+      let s = load "{\"version\":2,\"comets\":[\"freeze\"]}"
+      (cometOn Freeze s, cometOn Shockwave s) @?= (True, False)
+  , "a Comet switch survives a store and a read; one for a kind not unlocked is dropped" ~: do
+      let s = load (encodeSave emptySave { unlockedComets = Set.fromList [Freeze], cometsOff = Set.fromList [Freeze, Jackpot] })
+      (s.cometsOff, cometOn Freeze s) @?= (Set.fromList [Freeze], False)
   , "round trip, every field" ~: load (encodeSave full) @?= full
   , "round trip, empty" ~: load (encodeSave emptySave) @?= emptySave
   , "stored with version 2" ~: lookupKey "version" (encodeSave emptySave) @?= Just (Number 2)

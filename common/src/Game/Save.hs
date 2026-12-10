@@ -30,6 +30,7 @@ module Game.Save
   , countCeiling
   , ownedRank
   , upgradeOn
+  , cometOn
   , withBolts
   , clampSave
   , encodeSave
@@ -91,6 +92,7 @@ data Save = Save
   , bolts :: Int
   , hangar :: Map Upgrade Owned
   , unlockedComets :: Set CometKind
+  , cometsOff :: Set CometKind -- ^ the unlocked kinds whose switch is off (a kind not in it is on)
   , furthestStage :: Maybe Int
   , won :: Bool -- ^ a Round was ever won
   }
@@ -99,7 +101,7 @@ data Save = Save
 emptySave :: Save
 emptySave = Save
   { streak = 0, bonus = 0, bolts = 0, hangar = Map.empty
-  , unlockedComets = Set.empty, furthestStage = Nothing, won = False }
+  , unlockedComets = Set.empty, cometsOff = Set.empty, furthestStage = Nothing, won = False }
 
 currentVersion :: Int
 currentVersion = 2
@@ -141,6 +143,11 @@ ownedRank u s = maybe 0 (.rank) (Map.lookup u s.hangar)
 upgradeOn :: Upgrade -> Save -> Bool
 upgradeOn u s = maybe False (.switchedOn) (Map.lookup u s.hangar)
 
+-- | Whether the Comet kind's ranks can be sold and its Comets drawn: unlocked
+-- in the Hangar and its switch not off.
+cometOn :: CometKind -> Save -> Bool
+cometOn k s = k `Set.member` s.unlockedComets && k `Set.notMember` s.cometsOff
+
 -- | Every value brought into what the save can hold: counts to 0 to
 -- 'countCeiling', ranks to 1 to 'rankCeiling' (an Upgrade of rank 0 is not
 -- owned, so it is dropped), the Furthest Stage to 1 to 'stageCeiling'.
@@ -151,6 +158,7 @@ clampSave s = Save
   , bolts = count s.bolts
   , hangar = Map.mapMaybe owned s.hangar
   , unlockedComets = s.unlockedComets
+  , cometsOff = s.cometsOff `Set.intersection` s.unlockedComets
   , furthestStage = min stageCeiling <$> (s.furthestStage >>= \n -> if n >= 1 then Just n else Nothing)
   , won = s.won
   }
@@ -169,6 +177,7 @@ saveToValue s = object
       [ Key.fromText (upgradeKey u) .= object ["rank" .= o.rank, "on" .= o.switchedOn]
       | (u, o) <- Map.toList s.hangar ]
   , "comets" .= map cometKey (Set.toList s.unlockedComets)
+  , "cometsOff" .= map cometKey (Set.toList s.cometsOff)
   , "furthestStage" .= s.furthestStage
   , "won" .= s.won
   ]
@@ -211,14 +220,16 @@ saveFromValue = \case
       , bonus = field "bonus" o
       , bolts = field "bolts" o
       , hangar = Map.fromList (mapMaybe (owned o) [minBound .. maxBound])
-      , unlockedComets = case KeyMap.lookup "comets" o of
-          Just (Array xs) -> Set.fromList [ k | String n <- toList xs, k <- [minBound .. maxBound], cometKey k == n ]
-          _ -> Set.empty
+      , unlockedComets = kinds "comets" o
+      , cometsOff = kinds "cometsOff" o
       , furthestStage = case KeyMap.lookup "furthestStage" o of
           Just (Number n) -> wholeCount (toRealFloat n)
           _ -> Nothing
       , won = KeyMap.lookup "won" o == Just (Bool True)
       }
+    kinds name o = case KeyMap.lookup name o of
+      Just (Array xs) -> Set.fromList [ k | String n <- toList xs, k <- [minBound .. maxBound], cometKey k == n ]
+      _ -> Set.empty
     owned o u = case KeyMap.lookup "hangar" o >>= \case { Object h -> KeyMap.lookup (Key.fromText (upgradeKey u)) h; _ -> Nothing } of
       Just (Object e) -> Just (u, Owned { rank = field "rank" e, switchedOn = KeyMap.lookup "on" e /= Just (Bool False) })
       _ -> Nothing

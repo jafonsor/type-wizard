@@ -22,7 +22,7 @@ import Game.Layout (hudViewHeight)
 import Game.Power qualified as P
 import Game.Reach (Reach (..))
 import Game.Menu
-import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, verdict)
+import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, ranksOf, verdict)
 import Game.Save (CometKind (..), Save, emptySave)
 import Game.Save qualified as Sv
 import Game.Scene (buildScene, hexColour)
@@ -35,7 +35,7 @@ import TypingTests (enemyAt)
 
 cometTests :: Test
 cometTests = TestLabel "shockwave comet" $ TestList
-  [ unlockRows, buyRows, wordRows, keyRows, planRows, flightRows, hitRows, killRows, bombRows, lookRows, hangarCardRows, settingRows ]
+  [ unlockRows, buyRows, switchRows, wordRows, keyRows, planRows, flightRows, hitRows, killRows, bombRows, lookRows, hangarCardRows, settingRows ]
 
 -- Fixtures -----------------------------------------------------------------------------
 
@@ -148,8 +148,52 @@ unlockRows = TestLabel "the Hangar unlocks it" $ TestList
   , "the card shows the price, then Unlocked" ~: do
       let ts st = texts (buildScene defaultSettings frame st).sceneOverlay
       assertBool "price" ("40 Bolts" `elem` ts (hangarOf (saveOf 100 False)))
-      assertBool "unlocked" ("Unlocked" `elem` ts (hangarOf (saveOf 100 True)))
+      assertBool "unlocked: the switch word stands where the price did" ("Shockwave" `elem` ts (hangarOf (saveOf 100 True)) && length (filter (== "40 Bolts") (ts (hangarOf (saveOf 100 True)))) == 2)
       assertBool "name and effect" (all (`elem` ts (hangarOf (saveOf 100 False))) ["Shockwave Comet", "Pushes 4 units"])
+  ]
+
+-- The switches --------------------------------------------------------------------------
+
+-- | A Save with all three kinds unlocked and these switched off.
+offOf :: [CometKind] -> Save
+offOf ks = emptySave { Sv.unlockedComets = Set.fromList [Shockwave, Freeze, Jackpot], Sv.cometsOff = Set.fromList ks }
+
+-- | A Break holding a rank-less purchase of every kind, under this Save, planned as the next Stage's start plans.
+plannedUnder :: Save -> GameState
+plannedUnder sv = planComets (breakOf sv 0) { cometsBought = Map.fromList [(Shockwave, 0), (Freeze, 0), (Jackpot, 0)] }
+
+switchRows :: Test
+switchRows = TestLabel "the Hangar's switches for the kinds" $ TestList
+  [ "a kind switched off is not sold: the Outpost leaves it out, says why, and typing it buys nothing" ~: do
+      let st = breakOf (offOf [Freeze]) 1000
+      verdict defaultSettings (stockOf st) FreezeItem @?= Just NotUnlocked
+      verdict defaultSettings (stockOf st) ShockwaveItem @?= Nothing
+      assertBool "not offered" (T.pack "freeze" `notElem` map itemWord (menuItems BreakMenu st))
+      assertBool "offered" (T.pack "shockwave" `elem` map itemWord (menuItems BreakMenu st))
+      let after = word "freeze" st
+      (after.pointsSpent, after.cometsBought) @?= (0, Map.empty)
+      assertBool "why" ("Switched off in Hangar" `elem` texts (buildScene defaultSettings frame st).sceneOverlay)
+      -- switched on again, it is sold
+      (word "freeze" (breakOf (offOf []) 1000)).cometsBought @?= Map.fromList [(Freeze, 0)]
+
+  , "a kind switched off is not drawn for the Stage's Comets: only the others are" ~: do
+      let kindsOf sv = sort (map snd (plannedUnder sv).cometPlan)
+      length (plannedUnder (offOf [])).cometPlan @?= 2
+      assertBool "no Freeze, still 2" (Freeze `notElem` kindsOf (offOf [Freeze]) && length (kindsOf (offOf [Freeze])) == 2)
+      kindsOf (offOf [Freeze, Jackpot]) @?= [Shockwave, Shockwave]
+
+  , "with every kind off a Stage has no Comets, though kinds were bought" ~: do
+      (plannedUnder (offOf [Shockwave, Freeze, Jackpot])).cometPlan @?= []
+      -- and a whole Round of it spawns none
+      let cometsIn sv = length (filter isComet (nubBy (\a b -> a.enemyId == b.enemyId) (concat [ s.enemies | s <- take 3000 (playWith sv cfg 3), s.currentStage == 12 ])))
+      cometsIn (offOf [Shockwave, Freeze, Jackpot]) @?= 0
+      cometsIn (offOf []) @?= 2
+
+  , "a rank bought earlier in the Round stays when the kind is switched off" ~: do
+      let st = (breakOf (offOf []) 1000) { cometsBought = Map.fromList [(Shockwave, 2)] }
+          off = st { savedProgress = offOf [Shockwave] }
+      off.cometsBought @?= Map.fromList [(Shockwave, 2)]
+      ranksOf (stockOf off) ShockwaveItem @?= 2
   ]
 
 -- Buying -------------------------------------------------------------------------------
@@ -291,7 +335,11 @@ keyRows = TestLabel "symbols are Keystrokes" $ TestList
 
 -- | A Round that buys Shockwave in every Break and goes on, killing every Enemy at once, from Stage 11.
 play :: Settings -> Int -> [GameState]
-play c seed = go (step c testWords (Start (fromIntegral seed) (saveOf 0 True)) initialState) (0 :: Int)
+play = playWith (saveOf 0 True)
+
+-- | The same Round, started with this Save.
+playWith :: Save -> Settings -> Int -> [GameState]
+playWith sv c seed = go (step c testWords (Start (fromIntegral seed) sv) initialState) (0 :: Int)
   where
     go st i =
       let s = step c testWords (Tick (100 + 0.1 * fromIntegral i)) st

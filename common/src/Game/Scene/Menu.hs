@@ -34,7 +34,8 @@ import Game.Power qualified as P
 import Game.Hangar qualified as Hangar
 import Game.Outpost (upgradeItem)
 import Data.Map.Strict qualified as Map
-import Game.Save (CometKind (..), Save (..), Upgrade (..), ownedRank, upgradeOn)
+import Data.Set qualified as Set
+import Game.Save (CometKind (..), Save (..), Upgrade (..), cometOn, ownedRank, upgradeOn)
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State (GameState (..), RoundResult (..), capsLineAt, stockOf)
@@ -151,7 +152,9 @@ cardNodes cfg st item =
       Just FullyRanked -> "All ranks bought"
       Just NoEmptyLife -> "No empty Life"
       Just HoldingMax -> "Holding the most"
-      Just NotUnlocked -> "Unlock in Hangar"
+      Just NotUnlocked
+        | Just k <- cometOf item, k `Set.member` st.savedProgress.unlockedComets -> "Switched off in Hangar"
+        | otherwise -> "Unlock in Hangar"
     (name, effect) = cardTexts cfgNow (ranksOf stock item) item
     ranks = case (item, rankLimit cfgNow item) of
       (Bomb, _) -> "Held " ++ show stock.stBombs ++ " of " ++ show cfgNow.bombsHeld
@@ -281,7 +284,8 @@ hangarCometCard cfg st k =
   <> cardIcon cfg item cx (cy + 0.4) (buyable || unlocked)
   <> [ line (-0.75) (if buyable || unlocked then plain else dim) name
      , line (-1.8) (if buyable || unlocked then plain else dim) effect
-     , line (-2.85) (if unlocked then dim else if buyable then goldColour else red) status ]
+     ]
+  <> (if unlocked then switch else [ line (-2.85) (if buyable then goldColour else red) status ])
   where
     cfgNow = st.liveSettings
     sv = st.savedProgress
@@ -299,8 +303,17 @@ hangarCometCard cfg st k =
     (name, effect) = cardTexts cfgNow 0 item
     status = case verdictNow of
       Nothing -> show cfgNow.cometUnlockPrice ++ " Bolts"
-      Just Hangar.NotEnoughBolts -> "Too few Bolts"
-      Just _ -> "Unlocked"
+      _ -> "Too few Bolts"
+    -- an unlocked kind's switch at the foot: the capitalised word and a track with its knob right when on, left (dimmed) when off
+    on = cometOn k sv
+    sw = hangarCometSwitchItem k
+    swRect = hangarCometSwitchRect k
+    colour = if on then plain else dim
+    switch =
+      framed swRect colour
+      <> wordNodes cfg st sw.itemWord sw.itemX sw.itemY hudTextHeight colour
+      <> [ Square (at (V2 (f (swRect.rectX + 2.5)) (f swRect.rectY)) 2.2 0.5) colour
+         , Square (at (V2 (f (swRect.rectX + (if on then 3.3 else 1.7))) (f swRect.rectY)) 0.9 0.9) (if on then lifeColour else dim) ]
 
 -- | One Upgrade's card in the Hangar. A card whose next rank cannot be bought is
 -- dimmed and says why where the price stands. An owned Upgrade has its switch

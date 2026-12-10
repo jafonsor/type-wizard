@@ -205,6 +205,7 @@ Opened from the start page and the Round Summary. Bought with Bolts, by typed wo
 | `hull`, `ward`, `drag`, `loot` | One permanent rank | 25, 60, 150 for ranks 1, 2, 3 |
 | `Hull`, `Ward`, `Drag`, `Loot` | Switches an owned Upgrade off or on, free; clicking the switch does the same | |
 | `shockwave`, `freeze`, `jackpot` | Unlocks the Comet kind | 40 each |
+| `Shockwave`, `Freeze`, `Jackpot` | Switches an unlocked Comet kind off or on, free; clicking the switch does the same (a kind switched off is not sold in the Trader Outpost and never spawns, section 13) | |
 | `back` | Returns to the screen the Hangar was opened from | |
 
 No refunds. The whole Hangar costs 910 Bolts.

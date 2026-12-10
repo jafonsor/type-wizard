@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** none
 
 # Hangar switches for the Comet kinds
@@ -13,6 +13,10 @@ From the review ticket "Comet rules the spec left open" (`.scratch/fun-mechanics
 
 ## Acceptance criteria
 
-- [ ] A pure test: with a kind off, the Outpost offer and the Stage's Comet draw leave it out.
-- [ ] A pure test: with all kinds off, a Stage spawns no Comets.
-- [ ] The switch state survives a reload.
+- [x] A pure test: with a kind off, the Outpost offer and the Stage's Comet draw leave it out.
+- [x] A pure test: with all kinds off, a Stage spawns no Comets.
+- [x] The switch state survives a reload.
+
+## Comments
+
+Closing commit: 10fadc9 Add Hangar switches for the Comet kinds: off means not sold in the Trader Outpost and not drawn for a Stage

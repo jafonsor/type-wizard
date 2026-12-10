@@ -1,0 +1,56 @@
+@@ M1 the Stage's Comet draw ignores the switches
+common/src/Game/State/Stage.hs
+<<<<
+Map.member k st.cometsBought, k `Set.notMember` st.savedProgress.cometsOff ]
+====
+Map.member k st.cometsBought ]
+>>>>
+@@ M2 the Outpost still sells a switched-off kind
+common/src/Game/State/Menus.hs
+<<<<
+stUnlocked = Set.filter (`cometOn` st.savedProgress) st.savedProgress.unlockedComets
+====
+stUnlocked = st.savedProgress.unlockedComets
+>>>>
+@@ M3 the switch only turns off, never on again
+common/src/Game/Hangar.hs
+<<<<
+  | k `Set.member` sv.cometsOff = sv { cometsOff = Set.delete k sv.cometsOff }
+====
+  | k `Set.member` sv.cometsOff = sv
+>>>>
+@@ M4 the save does not store the switches
+common/src/Game/Save.hs
+<<<<
+  , "cometsOff" .= map cometKey (Set.toList s.cometsOff)
+====
+>>>>
+@@ M5 the save does not read the switches
+common/src/Game/Save.hs
+<<<<
+      , cometsOff = kinds "cometsOff" o
+====
+      , cometsOff = Set.empty
+>>>>
+@@ M6 a kind not unlocked can be switched
+common/src/Game/Hangar.hs
+<<<<
+  | k `Set.notMember` sv.unlockedComets = sv
+  | k `Set.member` sv.cometsOff
+====
+  | k `Set.member` sv.cometsOff
+>>>>
+@@ M7 the page's save edit leaves the switches out
+common/src/Game/State/Menus.hs
+<<<<
+, cometsOff = st.savedProgress.cometsOff }
+====
+ }
+>>>>
+@@ M8 a locked kind's switch word is offered
+common/src/Game/State/Menus.hs
+<<<<
+      HangarCometSwitch k -> k `Set.member` sv.unlockedComets
+====
+      HangarCometSwitch _ -> True
+>>>>

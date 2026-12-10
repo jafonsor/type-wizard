@@ -1,0 +1,8 @@
+@@ M6 a kind not unlocked can be switched
+common/src/Game/Hangar.hs
+<<<<
+  | k `Set.notMember` sv.unlockedComets = sv
+  | k `Set.member` sv.cometsOff
+====
+  | k `Set.member` sv.cometsOff
+>>>>
