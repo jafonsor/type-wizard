@@ -13,3 +13,7 @@ From the review ticket "Charge and timer rules the spec left open" (`.scratch/fu
 
 - [x] A pure layout test: at the narrowest supported window with both timers running, the Caps Lock line's box does not overlap row 0 or row 1.
 - [x] Checked in a browser screenshot at a narrow window.
+
+## Comments
+
+Closing commit: fc128f4 Pin that the Caps Lock line clears both timer rows from the widest window to the narrowest that draws them
