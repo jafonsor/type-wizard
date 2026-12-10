@@ -33,6 +33,7 @@ allWords :: [Text]
 allWords = parseWords wordsBytes
 
 -- | The embedded list as the length buckets 'Game.Words' draws from; a
--- top-level value, so it is built once.
+-- top-level value, so it is built once. The page builds it while the start
+-- page is shown ('Game.buildSteps', "Frontend.Page"), not at the first spawn.
 gameWords :: Game.Words
 gameWords = Game.mkWords allWords

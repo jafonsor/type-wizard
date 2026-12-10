@@ -1,5 +1,6 @@
 module WordsTests (wordsTests) where
 
+import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.List (nub, permutations, sort, unfoldr)
 import Data.Maybe (isNothing)
@@ -82,6 +83,15 @@ wordsTests = TestLabel "words" $ TestList
       bucket ws 3 @?= ["cat", "dog"]
       bucket ws 4 @?= ["frog"]
       bucket ws 5 @?= []
+
+  , "buildSteps is one step to group by length and one per length, and forcing them changes no draw" ~: do
+      let ws = mkWords ["cat", "", "dog", "frog", "bear", "hippo"]
+      length (buildSteps ws) @?= 1 + 3
+      length (buildSteps (mkWords [])) @?= 1
+      let drawn w = fmap (\(x, _, _) -> x) (drawWord w 3 [] fullBag (mkSMGen 7))
+      forced <- evaluate (foldr seq ws (buildSteps ws))
+      drawn forced @?= drawn (mkWords ["cat", "", "dog", "frog", "bear", "hippo"])
+      forced @?= ws
 
   , "mkWords keeps the list's order inside a bucket, the first of repeats counting" ~: do
       let ws = mkWords ["dog", "wolf", "cat", "", "bear", "dog", "ant", "wolf", "cat"]

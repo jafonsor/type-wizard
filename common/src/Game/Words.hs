@@ -40,6 +40,7 @@
 module Game.Words
   ( Words
   , mkWords
+  , buildSteps
   , bucket
   , Bag (..)
   , fullBag
@@ -87,6 +88,14 @@ mkWords ws = Words (IntMap.map mkBucket byLength)
   where
     unique = nubOrd (filter (not . T.null) ws)
     byLength = IntMap.fromListWith (<>) [ (T.length w, [w]) | w <- reverse unique ]
+
+-- | The work 'mkWords' leaves for later, as thunks to force one after the
+-- other: the first groups the list by length, each next builds one length's
+-- sets per start letter, which a draw would otherwise build on first use. The
+-- page forces them one per tick while the start page is shown, so no Round
+-- pays for them. Forcing changes no Word of any draw.
+buildSteps :: Words -> [()]
+buildSteps (Words m) = (m `seq` ()) : [ Map.size b.bucketByLetter `seq` () | b <- IntMap.elems m ]
 
 mkBucket :: [Text] -> Bucket
 mkBucket ws = Bucket ws (Map.map Set.fromList byLetter)

@@ -17,7 +17,9 @@ module Frontend.Page
   , pageSwitch
   ) where
 
+import Control.Exception (evaluate)
 import Control.Monad.Fix (MonadFix)
+import Control.Monad.IO.Class (liftIO)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Language.Javascript.JSaddle (liftJSM)
@@ -28,9 +30,10 @@ import Frontend.Game (GameOut (..), gameCanvas)
 import Frontend.Settings (settingsPage, settingsPanel)
 #endif
 import Frontend.Storage (loadSave, loadSettings, storeSave, storeSettings)
-import Frontend.Words (gameWords)
+import Frontend.Words (allWords, gameWords)
 import Game.Save (Save (..), SaveSlot (..), editSlot, emptySlot, resetSlot, slotFromLoad, withBolts)
 import Game.Settings qualified as S
+import Game.Words (buildSteps)
 
 data Page
   = Game
@@ -78,9 +81,27 @@ pageSwitch = mdo
   slot <- foldDyn ($) emptySlot (leftmost [const . slotFromLoad . snd <$> loaded, saveEdits])
   let save = slotSave <$> slot
       locked = not . slotWritable <$> slot
+  -- The Words are built while the start page is shown, so the first Round does
+  -- not (it cost over a second of the first Round after a page load). The work
+  -- is forced in steps (the list's text, then 'buildSteps'), one every 20 ms, so
+  -- the page keeps drawing frames and answering keys between them.
+  prerender_ blank $ mdo
+    pb <- getPostBuild
+    next <- delay 0.02 (leftmost [0 <$ pb, (+ 1) <$> forced])
+    done <- performEvent (liftIO . forceStep <$> next)
+    let forced = fmapMaybe id done
+    pure ()
   prerender_ blank do
     performEvent_ (liftJSM . storeSettings <$> updated settings)
     performEvent_ (liftJSM . storeSave <$> updated slot)
+
+-- | Forces step @n@ of the Words' build; the next step's number while there is
+-- one.
+forceStep :: Int -> IO (Maybe Int)
+forceStep n = do
+  mapM_ evaluate (take 1 (drop n steps))
+  pure (if null (drop (n + 1) steps) then Nothing else Just n)
+  where steps = (length allWords `seq` ()) : buildSteps gameWords
 
 pageWidget
   :: ( DomBuilder t m, PostBuild t m, Prerender t m

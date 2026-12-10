@@ -1,0 +1,21 @@
+@@ M1 buildSteps covers only the first length
+common/src/Game/Words.hs
+<<<<
+| b <- IntMap.elems m ]
+====
+| b <- take 1 (IntMap.elems m) ]
+>>>>
+@@ M2 buildSteps has no grouping step
+common/src/Game/Words.hs
+<<<<
+buildSteps (Words m) = (m `seq` ()) : [
+====
+buildSteps (Words m) = [
+>>>>
+@@ M3 buckets no longer keep the list's order (Words drawn change)
+common/src/Game/Words.hs
+<<<<
+| w <- reverse unique ]
+====
+| w <- unique ]
+>>>>
