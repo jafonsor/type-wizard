@@ -106,6 +106,11 @@ stagedTests = TestLabel "staged" $ TestList
       menuKind o @?= Just BreakMenu
       o.roundPoints @?= 50
 
+  , "a parameter given twice: the later one applies" ~: do
+      let st = stage "?stage=2&stage=5&lives=3&lives=2"
+      st.currentStage @?= 5
+      st.lives @?= 2
+
   , "phase=hangar: the Hangar on show over the start page, with the ranks" ~: do
       let st = stage "?phase=hangar&bolts=20&upgrades=maxLife:1"
       st.phase @?= Idle

@@ -376,6 +376,12 @@ scene = TestLabel "scene" $ TestList
       let back = leaveToStartViaEscape (step tinyCfg testWords (Start 3 emptySave) (step tinyCfg testWords (SaveNewer True) (startPage True emptySave)))
       all (`elem` strings (sceneAt (16 / 9) back).sceneOverlay) lines' @? "kept after a Round"
 
+  , "a place high and far out is the arc in the Trader Outpost and a side in the Hangar" ~: do
+      menuGroup BreakMenu (-30, 10) @?= ArcGroup
+      menuGroup HangarMenu (-30, 10) @?= LeftGroup
+      menuGroup HangarMenu (30, -10) @?= RightGroup
+      menuGroup BreakMenu (0, -10) @?= BelowGroup
+
   , "the Furthest Stage lights the cells up to it in the Stage colours, and says its number" ~: do
       let ov = (sceneAt (16 / 9) (startPage True emptySave { furthestStage = Just 7 })).sceneOverlay
           cells = [ c | (_, V2 w _, c) <- squares ov, abs (w - realToFrac startCellSize) < 1e-6 ]

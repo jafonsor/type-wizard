@@ -1,0 +1,70 @@
+@@ R1 speedFor ignores the Settings flag
+common/src/Game/Clock.hs
+<<<<
+speedFor hasSettings search = if hasSettings then
+====
+speedFor hasSettings search = if True then
+>>>>
+@@ R2 stagedWith dropped
+common/src/Game/Staged.hs
+<<<<
+{ stagedWith = describeStaged ps }
+====
+{ stagedWith = [] }
+>>>>
+@@ R3 first value wins instead of last
+common/src/Game/Staged.hs
+<<<<
+lastOf f = listToMaybe (reverse (mapMaybe f ps))
+====
+lastOf f = listToMaybe (mapMaybe f ps)
+>>>>
+@@ R4 wrong phase name for the Hangar
+common/src/Game/Staged.hs
+<<<<
+(ToHangar, "hangar")
+====
+(ToHangar, "hangr")
+>>>>
+@@ R5 notice back to one line
+common/src/Game/Save.hs
+<<<<
+newerSaveNoticeLines = ["Progress is from a newer version", "and will not be saved"]
+====
+newerSaveNoticeLines = ["Progress is from a newer version and will not be saved"]
+>>>>
+@@ R6 switch word not capitalised
+common/src/Game/Menu.hs
+<<<<
+  Just (c, rest) -> T.cons (toUpper c) rest
+====
+  Just (c, rest) -> T.cons c rest
+>>>>
+@@ R7 Hangar ring group: arc before side
+common/src/Game/Menu.hs
+<<<<
+menuGroup HangarMenu p = ringGroup True
+====
+menuGroup HangarMenu p = ringGroup False
+>>>>
+@@ R8 Outpost ring group: side before arc
+common/src/Game/Menu.hs
+<<<<
+menuGroup BreakMenu p = ringGroup False
+====
+menuGroup BreakMenu p = ringGroup True
+>>>>
+@@ R9 menu Shot has no duration
+common/src/Game/State/Menus.hs
+<<<<
+saDuration = s.liveSettings.shotDuration
+====
+saDuration = 0
+>>>>
+@@ R10 menu Shot fired at time 0
+common/src/Game/State/Menus.hs
+<<<<
+shotAt s = ShotAt { saNow = fromMaybe 0 s.lastTime
+====
+shotAt s = ShotAt { saNow = 0
+>>>>

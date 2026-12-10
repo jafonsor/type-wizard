@@ -1,0 +1,14 @@
+@@ R3 first value wins instead of last
+common/src/Game/Staged.hs
+<<<<
+lastOf f = listToMaybe (reverse (mapMaybe f ps))
+====
+lastOf f = listToMaybe (mapMaybe f ps)
+>>>>
+@@ R7 Hangar ring group: arc before side
+common/src/Game/Menu.hs
+<<<<
+menuGroup HangarMenu p = ringGroup True
+====
+menuGroup HangarMenu p = ringGroup False
+>>>>
