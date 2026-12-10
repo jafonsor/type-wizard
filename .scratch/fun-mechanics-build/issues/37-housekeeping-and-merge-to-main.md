@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** none
 
 # Housekeeping, then merge `fun-mechanics` into `main`
@@ -15,7 +15,11 @@ From the review ticket "Housekeeping and the owner's loose files" (`.scratch/fun
 
 ## Acceptance criteria
 
-- [ ] `git status` is clean
-- [ ] `main` contains every commit of `fun-mechanics`
-- [ ] The README and `AGENTS.md` give the same gates timing
-- [ ] Nothing is pushed
+- [x] `git status` is clean
+- [x] `main` contains every commit of `fun-mechanics`
+- [x] The README and `AGENTS.md` give the same gates timing
+- [x] Nothing is pushed
+
+## Comments
+
+- Merged `fun-mechanics` into local `main` as a fast-forward (main was an ancestor), tip 4720c57 "Exclude 11 more offensive-looking words by the owner's decision". `Hull.hs.bak` was untracked and ignored; deleted from disk. The HANDOVER files and `.scratch/` were already committed. The README and AGENTS.md already agree on the gates timing (25 to 35 s warm); no "2.5 min" text was left to reconcile. Nothing pushed: `main` is 107 commits ahead of `origin/main`.
