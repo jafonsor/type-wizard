@@ -23,3 +23,5 @@ From the review ticket "Bomb rules the spec left open" (`.scratch/fun-mechanics-
 ## Comments
 
 Mutants of this ticket: `.scratch/fun-mechanics-build/issues/29-mutants/`. Decision recorded: the shim reports a printable key that is no letter or Comet symbol as `Symbol` (`Game.Comet.otherKey`), a Typo in a Challenge; Backspace, F-keys and the like stay `Other` (ignored).
+
+Closing commit: df8d45b Draw the Bomb range circle with a Sticky Fill and count symbol keys as Typos
