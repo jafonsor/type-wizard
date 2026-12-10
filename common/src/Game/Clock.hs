@@ -12,6 +12,7 @@ module Game.Clock
   , newClock
   , setSpeed
   , speedFromSearch
+  , speedFor
   , validSpeed
   , advance
   ) where
@@ -64,6 +65,11 @@ advance real c = case c.lastFrame of
         size = min maxSlice (span' / fromIntegral n)
         times = [ g0 + size * fromIntegral i | i <- [1 .. n] ]
     in (times, c { lastFrame = Just (real, last times) })
+
+-- | The start speed of a page: the query string's where the build has a
+-- Settings page (the local build), else 1 whatever the URL says.
+speedFor :: Bool -> Text -> Double
+speedFor hasSettings search = if hasSettings then speedFromSearch search else 1
 
 -- | The start speed a page's query string (@?hook&speed=20@) names: the first
 -- @speed=@ value, made valid; 1 if there is none or it is not a number.

@@ -84,7 +84,7 @@ import Reflex.Dom.Core
 import Frontend.Bench (runBench)
 import Frontend.DevHook (startState, watch)
 import Frontend.GameCore (CoreIn (..), CoreOut (..), gameCore)
-import Game.Clock (Clock, advance, newClock, setSpeed, speedFromSearch)
+import Game.Clock (Clock, advance, newClock, setSpeed, speedFor)
 import Game.Comet (otherKey)
 import Game.Debug (stateSummaryText)
 import Game.Menu (MenuAction (..))
@@ -163,7 +163,7 @@ gameCanvas ws settings save newer panelShown hasSettings = do
           liftIO (writeIORef hookOn hooked)
           -- The speed is for the local build only (hasSettings): the deployed
           -- build plays at 1 whatever the URL says.
-          clock <- liftIO (newIORef (newClock (if hasSettings then speedFromSearch search else 1)))
+          clock <- liftIO (newIORef (newClock (speedFor hasSettings search)))
           when (hasSettings && hooked) do
             setter <- function \_ _ args -> case args of
               a : _ -> valToNumber a >>= liftIO . modifyIORef' clock . setSpeed

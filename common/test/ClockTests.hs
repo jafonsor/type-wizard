@@ -62,6 +62,10 @@ clockTests = TestLabel "clock" $ TestList
       speedFromSearch (pack "?speed=500") @?= 1
       speedFromSearch (pack "?speed=NaN") @?= 1
 
+  , "the deployed build (no Settings page) ignores ?speed=, the local build reads it" ~: do
+      speedFor False (pack "?hook&speed=20") @?= 1
+      speedFor True (pack "?hook&speed=20") @?= 20
+
   , "changing the speed does not jump the clock" ~: do
       let c0 = snd (advance 10 (newClock 1))
           (a, c1) = advance 10.01 c0
