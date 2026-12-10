@@ -95,8 +95,8 @@ pageSwitch = mdo
     performEvent_ (liftJSM . storeSettings <$> updated settings)
     performEvent_ (liftJSM . storeSave <$> updated slot)
 
--- | Forces step @n@ of the Words' build; the next step's number while there is
--- one.
+-- | Forces step @n@ of the Words' build and returns the step just done (@n@)
+-- while there is another after it, else Nothing; the caller adds 1.
 forceStep :: Int -> IO (Maybe Int)
 forceStep n = do
   mapM_ evaluate (take 1 (drop n steps))

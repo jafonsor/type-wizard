@@ -45,10 +45,11 @@
 -- @Start@ with a fresh seed and the current 'Save'; @start@ and Escape are the
 -- state's own: they bring the start page back on the same canvas.
 --
--- /Menus./ The start page, the Break, the winning screen, the Round Summary and the Hangar are drawn on the canvas and moved
--- through by typing or by pressing a word ("Game.Menu", "Game.State.Menus");
--- the page only carries what they ask for out: a new Round, the Settings page (@goSettings@)
--- and the reset of the saved progress (@goReset@).
+-- /Menus./ The start page, the Break, the winning screen, the Round Summary
+-- and the Hangar are drawn on the canvas and moved through by typing or by
+-- pressing a word ("Game.Menu", "Game.State.Menus"); the page only carries
+-- what they ask for out: a new Round, the Settings page (@goSettings@) and the
+-- reset of the saved progress (@goReset@).
 --
 -- /Blur./ The key shim reports window @blur@, @focus@ and any pointer press
 -- as inputs; 'step' keeps the pause (see "Game.State"), and the scene draws
@@ -58,8 +59,9 @@
 -- ("Frontend.Settings"), and tells the canvas whether it is open: that is the
 -- 'S.SettingsPanel' input, which pauses the Round. While it is open the key
 -- shim reports no key and no pointer press, 'step' would not resume on one
--- anyway, Enter does nothing, Escape closes the panel (the shim reports it and presses "Close settings"), and the paused notice is not drawn, so the field is in full view. The
--- deployed build passes a panel that is always closed.
+-- anyway, Enter does nothing, Escape closes the panel (the shim reports it and
+-- presses "Close settings"), and the paused notice is not drawn, so the field
+-- is in full view. The deployed build passes a panel that is always closed.
 --
 -- Dev hook: with @?hook@ in the page URL each new state also writes a JSON
 -- summary to @window.TypeWizardGame.json@ (@TypeWizardGame.state()@ parses
@@ -108,93 +110,87 @@ data GameOut t = GameOut
 -- on it. If the renderer cannot start (no WebGL), the page shows the reason
 -- in place of a blank canvas. The three last arguments say whether the saved
 -- progress is a newer build's (the start page then says it is not saved),
--- whether the settings
--- panel is open and whether the build has a Settings page (the start page then
--- offers the word @settings@).
+-- whether the settings panel is open and whether the build has a Settings
+-- page (the start page then offers the word @settings@).
 gameCanvas
   :: (DomBuilder t m, Prerender t m)
   => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> Dynamic t Bool -> Bool -> m (GameOut t)
 gameCanvas ws settings save newer panelShown hasSettings = do
-  out <- gameCanvas' ws settings save newer panelShown hasSettings
+  out <- prerender (pure (GameOut never never never)) $ mdo
+    (canvas, _) <- elAttr' "canvas" ("class" =: "game-canvas") blank
+    pb <- getPostBuild
+    (tickE, fireTick) <- newTriggerEvent
+    (aspectE, fireAspect) <- newTriggerEvent
+    (keyE, fireKey) <- newTriggerEvent
+    cell <- liftIO (newIORef Nothing)
+    hookOn <- liftIO (newIORef False)
+    lastAspect <- liftIO (newIORef Nothing)
+
+    -- Hot reload hooks (flag hot-reload; no-ops otherwise, see Frontend.DevHook).
+    s0 <- sample (current settings)
+    -- A staged URL (local build only): the state starts where the parameters say,
+    -- and nothing is written to the saved progress while it is staged.
+    search0 <- liftJSM (jsg ("location" :: Text) >>= (! ("search" :: Text)) >>= valToText)
+    let params = if hasSettings then parseStaged s0 search0 else []
+        staged = not (null params)
+    stagedSeed <- liftJSM clockSeed
+    start0 <- if staged then pure (stagedState s0 ws stagedSeed params) else liftIO (startState s0 ws)
+    -- The network itself is "Frontend.GameCore" (tested headless).
+    core <- gameCore CoreIn
+      { ciWords = ws, ciSettings = settings, ciSave = save, ciNewer = newer
+      , ciPanelShown = panelShown, ciHasSettings = hasSettings, ciStaged = staged
+      , ciStart = start0, ciPostBuild = pb, ciTick = tickE, ciAspect = aspectE
+      , ciKey = keyInput <$> keyE, ciSeed = liftJSM clockSeed }
+    watch (coInputs core)
+    let gameState = coState core
+        asked = coAsked core
+
+    -- The only writer of the handoff cell.
+    performEvent_ $ ffor (updated gameState) \st -> do
+      liftIO (writeIORef cell (Just st))
+      on <- liftIO (readIORef hookOn)
+      when on $ liftJSM do
+        hook <- jsg ("TypeWizardGame" :: Text)
+        hook <# ("json" :: Text) $ stateSummaryText st
+
+    started <- performEvent $ ffor pb \() -> liftJSM do
+      raw <- toJSVal (_element_raw canvas)
+      initRenderer raw >>= \case
+        Left err -> pure (Just err)
+        Right r -> do
+          search <- jsg ("location" :: Text) >>= (! ("search" :: Text)) >>= valToText
+          let hooked = "hook" `T.isInfixOf` search
+          liftIO (writeIORef hookOn hooked)
+          -- The speed is for the local build only (hasSettings): the deployed
+          -- build plays at 1 whatever the URL says.
+          clock <- liftIO (newIORef (newClock (if hasSettings then speedFromSearch search else 1)))
+          when (hasSettings && hooked) do
+            setter <- function \_ _ args -> case args of
+              a : _ -> valToNumber a >>= liftIO . modifyIORef' clock . setSpeed
+              [] -> pure ()
+            hook <- jsg ("TypeWizardGame" :: Text)
+            hook <# ("setSpeed" :: Text) $ setter
+          raw' <- toJSVal (_element_raw canvas)
+          cb <- function \_ _ args -> case args of
+            a : _ -> valToText a >>= liftIO . fireKey
+            [] -> pure ()
+          _ <- jsg ("TypeWizardKeys" :: Text) # ("attach" :: Text) $ (raw', cb)
+          startRenderLoop r (pullScene cell lastAspect clock fireTick fireAspect)
+          when ("bench" `T.isInfixOf` search) runBench
+          pure Nothing
+    failure <- holdDyn Nothing started
+    dyn_ $ ffor failure \case
+      Nothing -> blank
+      Just err -> elAttr "p" ("class" =: "game-error" <> "data-error" =: "renderer") (text err)
+    pure GameOut
+      { goSave = coSaveEdits core
+      , goSettings = () <$ ffilter (== OpenSettings) asked
+      , goReset = () <$ ffilter (== ResetProgress) asked
+      }
   pure GameOut
     { goSave = switchDyn (goSave <$> out)
     , goSettings = switchDyn (goSettings <$> out)
     , goReset = switchDyn (goReset <$> out)
-    }
-
-gameCanvas'
-  :: (DomBuilder t m, Prerender t m)
-  => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> Dynamic t Bool -> Bool -> m (Dynamic t (GameOut t))
-gameCanvas' ws settings save newer panelShown hasSettings = prerender (pure (GameOut never never never)) $ mdo
-  (canvas, _) <- elAttr' "canvas" ("class" =: "game-canvas") blank
-  pb <- getPostBuild
-  (tickE, fireTick) <- newTriggerEvent
-  (aspectE, fireAspect) <- newTriggerEvent
-  (keyE, fireKey) <- newTriggerEvent
-  cell <- liftIO (newIORef Nothing)
-  hookOn <- liftIO (newIORef False)
-  lastAspect <- liftIO (newIORef Nothing)
-
-  -- Hot reload hooks (flag hot-reload; no-ops otherwise, see Frontend.DevHook).
-  s0 <- sample (current settings)
-  -- A staged URL (local build only): the state starts where the parameters say,
-  -- and nothing is written to the saved progress while it is staged.
-  search0 <- liftJSM (jsg ("location" :: Text) >>= (! ("search" :: Text)) >>= valToText)
-  let params = if hasSettings then parseStaged s0 search0 else []
-      staged = not (null params)
-  stagedSeed <- liftJSM clockSeed
-  start0 <- if staged then pure (stagedState s0 ws stagedSeed params) else liftIO (startState s0 ws)
-  -- The network itself is "Frontend.GameCore" (tested headless).
-  core <- gameCore CoreIn
-    { ciWords = ws, ciSettings = settings, ciSave = save, ciNewer = newer
-    , ciPanelShown = panelShown, ciHasSettings = hasSettings, ciStaged = staged
-    , ciStart = start0, ciPostBuild = pb, ciTick = tickE, ciAspect = aspectE
-    , ciKey = keyInput <$> keyE, ciSeed = liftJSM clockSeed }
-  watch (coInputs core)
-  let gameState = coState core
-      asked = coAsked core
-
-  -- The only writer of the handoff cell.
-  performEvent_ $ ffor (updated gameState) \st -> do
-    liftIO (writeIORef cell (Just st))
-    on <- liftIO (readIORef hookOn)
-    when on $ liftJSM do
-      hook <- jsg ("TypeWizardGame" :: Text)
-      hook <# ("json" :: Text) $ stateSummaryText st
-
-  started <- performEvent $ ffor pb \() -> liftJSM do
-    raw <- toJSVal (_element_raw canvas)
-    initRenderer raw >>= \case
-      Left err -> pure (Just err)
-      Right r -> do
-        search <- jsg ("location" :: Text) >>= (! ("search" :: Text)) >>= valToText
-        let hooked = "hook" `T.isInfixOf` search
-        liftIO (writeIORef hookOn hooked)
-        -- The speed is for the local build only (hasSettings): the deployed
-        -- build plays at 1 whatever the URL says.
-        clock <- liftIO (newIORef (newClock (if hasSettings then speedFromSearch search else 1)))
-        when (hasSettings && hooked) do
-          setter <- function \_ _ args -> case args of
-            a : _ -> valToNumber a >>= liftIO . modifyIORef' clock . setSpeed
-            [] -> pure ()
-          hook <- jsg ("TypeWizardGame" :: Text)
-          hook <# ("setSpeed" :: Text) $ setter
-        raw' <- toJSVal (_element_raw canvas)
-        cb <- function \_ _ args -> case args of
-          a : _ -> valToText a >>= liftIO . fireKey
-          [] -> pure ()
-        _ <- jsg ("TypeWizardKeys" :: Text) # ("attach" :: Text) $ (raw', cb)
-        startRenderLoop r (pullScene cell lastAspect clock fireTick fireAspect)
-        when ("bench" `T.isInfixOf` search) runBench
-        pure Nothing
-  failure <- holdDyn Nothing started
-  dyn_ $ ffor failure \case
-    Nothing -> blank
-    Just err -> elAttr "p" ("class" =: "game-error" <> "data-error" =: "renderer") (text err)
-  pure GameOut
-    { goSave = coSaveEdits core
-    , goSettings = () <$ ffilter (== OpenSettings) asked
-    , goReset = () <$ ffilter (== ResetProgress) asked
     }
 
 -- | What the key shim sends: @"Tab"@, one letter as typed (a-z or A-Z),
