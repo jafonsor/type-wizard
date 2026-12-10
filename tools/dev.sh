@@ -16,4 +16,4 @@ if [ -z "$ghcid" ]; then
   ghcid=$(grep -o '/nix/store/[a-z0-9]*-ghcid-[0-9.]*-bin/bin' "$(command -v ob-watch)" | head -1)/ghcid
 fi
 export JSADDLE_WARP_PORT=${JSADDLE_WARP_PORT:-3003}
-exec "$ghcid" -c "cabal repl --constraint=\"frontend +hot-reload\" lib:common lib:renderer lib:frontend exe:frontend-dev --builddir=dist-newstyle/dev -O0 --ghc-options=-O0 --ghc-options=-fno-specialise --ghc-options=-fno-expose-all-unfoldings --ghc-options=-fno-specialise-aggressively --ghc-options=-fno-late-specialise --ghc-options=-fno-cross-module-specialise" --test "Main.main" --no-height-limit --color=never -o "$log"
+exec "$ghcid" -c "cabal repl --constraint=\"frontend +hot-reload +local-settings\" lib:common lib:renderer lib:frontend exe:frontend-dev --builddir=dist-newstyle/dev -O0 --ghc-options=-O0 --ghc-options=-fno-specialise --ghc-options=-fno-expose-all-unfoldings --ghc-options=-fno-specialise-aggressively --ghc-options=-fno-late-specialise --ghc-options=-fno-cross-module-specialise" --test "Main.main" --no-height-limit --color=never -o "$log"

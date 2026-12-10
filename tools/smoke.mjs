@@ -52,8 +52,10 @@ const state = async () => JSON.parse(await ev("JSON.stringify(window.TypeWizardG
 
 await send("Page.enable"); await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-const staged = base.includes("?");
-const url = staged ? (/[?&]hook\b/.test(base) ? base : base + "&hook") : base + "/?hook";
+// Staged = the query holds a parameter other than hook, speed and bench (a bare
+// ?hook&speed=20 plays the usual way).
+const staged = base.includes("?") && [...new URL(base).searchParams.keys()].some((k) => !["hook", "speed", "bench"].includes(k.toLowerCase()));
+const url = base.includes("?") ? (/[?&]hook\b/.test(base) ? base : base + "&hook") : base + "/?hook";
 await send("Page.navigate", { url });
 await until("the first frame", "window.TypeWizardRenderer && window.TypeWizardRenderer.stats.draws > 0");
 if (staged) {
@@ -61,6 +63,9 @@ if (staged) {
   await sleep(1500);
   const st = await state();
   if (shotAt) writeFileSync(shotAt, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+  // Nothing is saved while staged: no saved progress in localStorage.
+  const stored = JSON.parse(await ev("JSON.stringify(Object.keys(localStorage).filter((k) => k.includes('save')))"));
+  if (stored.length) errors.push("a staged page wrote the saved progress: " + stored.join(", "));
   if (errors.length) done(1, "FAIL:\n" + errors.slice(0, 10).join("\n"));
   done(0, `PASS: staged ${JSON.stringify(st.staged)} phase ${st.phase} stage ${st.stage} lives ${st.lives} enemies ${st.enemyCount}`);
 }
