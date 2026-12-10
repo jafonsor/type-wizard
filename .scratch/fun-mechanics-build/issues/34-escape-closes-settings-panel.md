@@ -20,3 +20,7 @@ From the review ticket "Settings panel questions" (`.scratch/fun-mechanics-revie
 ## Comments
 
 Closing commit: 0287d18 Record ticket 33's closing commit
+
+## Comments
+
+Closing commit: a648423 Close the Settings panel on Escape instead of ignoring it, and say the spec-pin tests fail on purpose after a defaults copy
