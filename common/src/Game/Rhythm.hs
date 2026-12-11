@@ -5,6 +5,11 @@ module Game.Rhythm
   , emptyRhythm
   , rhythmLetter
   , bonusAtStep
+  , Payout (..)
+  , payoutFlight
+  , payoutSettle
+  , payoutEnd
+  , payoutArrival
   ) where
 
 import Game.Charge (stepCount)
@@ -43,3 +48,24 @@ rhythmLetter cfg t k r
     fill' = r.rhFill + case r.rhLast of
       Just l | t >= l, t - l <= cfg.rhythmGap -> t - l
       _ -> 0
+
+-- | A full Rhythm's payout as the HUD shows it (spec amendment A11): the Tick
+-- clock it was paid at, the Bonus it paid and the Charge Step it was paid at. The
+-- Bonus counter shows the Bonus less the payouts whose @+N@ has not reached it.
+data Payout = Payout
+  { poStart :: Double
+  , poAmount :: Int
+  , poStep :: Int
+  }
+  deriving stock (Eq, Show)
+
+-- | The seconds a @+N@ takes to fly from the current Step to the Bonus counter,
+-- and those the counter keeps its arrival mark after it (fixed, not settings).
+payoutFlight, payoutSettle :: Double
+payoutFlight = 0.6
+payoutSettle = 0.3
+
+-- | When the @+N@ reaches the Bonus counter, and when the payout is over.
+payoutArrival, payoutEnd :: Payout -> Double
+payoutArrival p = p.poStart + payoutFlight
+payoutEnd p = payoutArrival p + payoutSettle

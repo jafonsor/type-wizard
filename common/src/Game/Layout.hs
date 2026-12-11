@@ -31,11 +31,14 @@ module Game.Layout
   , pushTime
   , capitalsHintTime
   , capitalsLineGap
-  , chargeSquares
-  , chargePitch
-  , chargeSquare
-  , chargeLevelGap
-  , chargeStreakGap
+  , chargeLensPitch
+  , chargeLensHeight
+  , chargeStripHeight
+  , chargeLensReach
+  , chargeStripOffset
+  , chargeLensOffset
+  , chargeRowPitch
+  , chargeStreakOffset
   , wordCapHeight
   , glyphAdvance
   , wordTextSize
@@ -168,19 +171,24 @@ capitalsHintTime, capitalsLineGap :: Double
 capitalsHintTime = 2
 capitalsLineGap = 1.4
 
--- | The Charge bar of the HUD (spec section 16): this many squares, ten to each
--- of the four Levels, each square 'chargeSquare' units wide and tall at a pitch
--- of 'chargePitch' (the HUD's own pixel is 1/16), a gap of 'chargeLevelGap' more
--- between two Levels, and 'chargeStreakGap' between the squares and the Streak
--- line above them.
-chargeSquares :: Int
-chargeSquares = 40
-
-chargePitch, chargeSquare, chargeLevelGap, chargeStreakGap :: Double
-chargePitch = 0.5625
-chargeSquare = 0.4375
-chargeLevelGap = 0.25
-chargeStreakGap = 0.3
+-- | The Charge of the HUD (spec amendment A11), from the bottom margin up: a thin
+-- strip of the 20 Steps whose middle is 'chargeStripOffset' up, with the label
+-- "Charge" to its left, and above it the scrolling lens whose middle is
+-- 'chargeLensOffset' up, with the Bonus counter to its left. The lens draws a
+-- Step 'chargeLensPitch' wide (at full size) and 'chargeLensHeight' tall, the Steps
+-- up to 'chargeLensReach' Steps either side of the middle, fading out toward
+-- that distance. The two rows are a text row (1.02) apart so that the label
+-- and the counter clear each other, and the Streak line's middle is
+-- 'chargeStreakOffset' up, clear of the lens's glow.
+chargeLensPitch, chargeLensHeight, chargeStripHeight, chargeLensReach, chargeStripOffset, chargeLensOffset, chargeRowPitch, chargeStreakOffset :: Double
+chargeLensPitch = 1.5
+chargeLensHeight = 1.1
+chargeStripHeight = 0.2
+chargeLensReach = 3.5
+chargeStripOffset = 0.5
+chargeLensOffset = 1.7
+chargeRowPitch = 1.02
+chargeStreakOffset = 3.05
 
 -- | The Word's text height argument: one unit, 16 field game pixels, the
 -- bitmap font's height.

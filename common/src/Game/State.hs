@@ -176,9 +176,9 @@ import Data.Maybe (fromMaybe)
 
 import Game.Bomb (blastShown)
 import Game.Comet (burstShown, isKeystroke, otherKey)
-import Game.Charge (chargeAdvance, chargeRules, chargeStep, stepQuarter)
+import Game.Charge (Charge (..), chargeAdvance, chargeRules, chargeStep, lensEase, stepQuarter)
 import Game.Reach (reachAdvance)
-import Game.Rhythm (emptyRhythm)
+import Game.Rhythm (emptyRhythm, payoutEnd)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
 import Game.Enemy (Comet (..), Enemy (..), HullShape (..), Mini (..), Slide (..), Vec2 (..), advance, isComet, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, plainEnemy, shownWords, isFrozen, isSliding)
@@ -242,7 +242,15 @@ step :: Settings -> Words -> Input -> GameState -> GameState
 step settings ws input st = cutSavedRanks (followCursor (turnShip st (retarget st new)))
   where
     current = st { liveSettings = settings }
-    new = stepRules settings ws input current
+    new = easeLens input current (stepRules settings ws input current)
+
+-- | A Tick of a Round in play moves the HUD's lens on toward the Sticky Fill's
+-- top by the clamped step ('lensEase'); nothing else moves it.
+easeLens :: Input -> GameState -> GameState -> GameState
+easeLens (Tick now) old new
+  | old.phase == Running, not old.paused, Just prev <- old.lastTime =
+      new { lensAt = lensEase (max 0 (min old.liveSettings.maxTickDt (now - prev))) new.charge.chSticky old.lensAt }
+easeLens _ _ new = new
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of
@@ -339,6 +347,7 @@ tick ws now st = case st.stageStatus of
 expire :: Double -> GameState -> GameState
 expire now st = st
   { killAnims = filter ((> now) . killAnimEnd) st.killAnims
+  , bonusPayouts = filter ((> now) . payoutEnd) st.bonusPayouts
   , menuShots = filter ((> now) . menuShotEnd) st.menuShots
   , hitAt = liveHit now st
   , capsHintAt = case st.capsHintAt of

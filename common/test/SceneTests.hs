@@ -7,7 +7,9 @@ import Renderer
 import Renderer.Internal (glyphAspect, spriteDirections, spritePixels)
 import Test.HUnit hiding (Node)
 
-import Game.Layout (dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
+import Game.Layout (chargeLensOffset, hudMargin, dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
+import Game.Charge (Charge (..))
+import Game.Rhythm (Payout (..), Rhythm (..))
 import Game.Save (emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
@@ -388,9 +390,9 @@ sceneTests = TestLabel "scene" $ TestList
       let st = (scoredRound tinyCfg emptySave { Sv.bolts = 321 } []) { roundPoints = 8, streak = 12 }
           sc = sceneOf defaultSettings st
           hud = [ (p, a, h, str) | n <- sc.sceneOverlay, Just (p, a, h, str, _) <- [textOf n] ]
-      map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Charge", "Streak 12", "321", "Menu"]
+      map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Charge", "Bonus 0", "Streak 12", "321", "Menu"]
       case hud of
-        [(V2 x1 y1, a1, h1, _), (V2 x2 y2, a2, h2, _), (V2 x3 y3, a3, _, _), _, (V2 x4 y4, a4, _, _), (V2 x5 y5, a5, h5, _), _] -> do
+        [(V2 x1 y1, a1, h1, _), (V2 x2 y2, a2, h2, _), (V2 x3 y3, a3, _, _), _, _, (V2 x4 y4, a4, _, _), (V2 x5 y5, a5, h5, _), _] -> do
           (a1, a2, a3, a4) @?= (AnchorLeft, AnchorLeft, AnchorCentre, AnchorCentre)
           (x1, x2) @?= (-halfW + 0.6, -halfW + 0.6)
           assertBool "top-left, the label above the number" (y1 > y2 && y2 > 0 && y1 < halfH)
@@ -401,7 +403,7 @@ sceneTests = TestLabel "scene" $ TestList
           assertBool "bottom-centre" (y4 < 0 && y4 > -halfH)
           -- the saved Bolts of the Round's start, under the Points, left-aligned with them
           (a5, h5, x5 > x2, y5 < y2 && y5 > 0) @?= (AnchorLeft, 1, True, True)
-        _ -> assertFailure "seven HUD lines expected"
+        _ -> assertFailure "eight HUD lines expected"
 
   , "the Points are large only while they fit: 7 digits are drawn at the HUD's height in the narrowest window" ~: do
       let pointsHeight asp n =
@@ -485,7 +487,7 @@ sceneTests = TestLabel "scene" $ TestList
 
   , "the Lives and the Streak Meter draw in the world with the Player; the overlay has only the Stage segments and the Menu control's frame" ~: do
       let sc = sceneOf defaultSettings (scoredRound tinyCfg { startingLives = 3 } emptySave [])
-      length [ () | Square {} <- sc.sceneOverlay ] @?= 3 + 4 + 40 -- the Charge adds its forty squares
+      length [ () | Square {} <- sc.sceneOverlay ] @?= 3 + 4 + 20 + 3 + 1 -- the Charge adds its strip's 20, the lens's three Steps (an empty bar) and its mark
       length (livesWhite' (scoredRound tinyCfg { startingLives = 3 } emptySave [])) @?= 3
 
   , "the Hit flash is the last overlay node, over every HUD node (nothing of the HUD is drawn over it)" ~: do
@@ -504,7 +506,7 @@ sceneTests = TestLabel "scene" $ TestList
   , "no overlap: every HUD item is inside the view, apart, and clear of the Menu control, from narrow to wide windows" ~:
       sequence_
         [ do
-            let st = (scoredRound tinyCfg { startingLives = 3 } emptySave []) { roundPoints = pts, streak = 123456, currentStage = stg, stageClock = 9 }
+            let st = (scoredRound tinyCfg { startingLives = 3 } emptySave []) { roundPoints = pts, streak = 123456, currentStage = stg, stageClock = 9, bonus = 12, rhythm = Rhythm 3 (Just 0), bonusPayouts = [Payout 12.3 2 3], charge = Charge 6.5 8 0, lensAt = 8 }
                 items = [ (lbl, r) | (lbl, Just r) <- map (\n -> (take 12 (show n), hudRect n)) (buildScene defaultSettings (Frame (Viewport 800 (800 / asp) asp) 12.5) st).sceneOverlay ]
                 hw = halfH * asp
                 menu = (realToFrac (stageBlockWidth / 2 + menuGap), realToFrac (stageBlockWidth / 2 + menuGap + 3.5), halfH - 2.4, halfH)
@@ -513,9 +515,17 @@ sceneTests = TestLabel "scene" $ TestList
             assertBool ("everything in view at asp " <> show asp) (all (inView . snd) items)
             -- the control's own nodes (its frame and its word) are the ones inside its place
             let inside (x0, x1, y0, y1) = let (m0, m1, n0, n1) = menu in x0 >= m0 - 1e-4 && x1 <= m1 + 1e-4 && y0 >= n0 && y1 <= n1
-                (control, others) = partition (inside . snd) items
+                (control, others0) = partition (inside . snd) items
+                -- the Charge (strip, lens, glow, label, Bonus counter, the +N in flight) is one block,
+                -- its parts on one another by design: all of it lies below the Streak line
+                chargeY = negate halfH + realToFrac hudMargin + realToFrac chargeLensOffset + 0.25
+                (chargeParts, others) = partition (\(_, (_, _, y0, _)) -> y0 < chargeY) others0
+                block = ( minimum [ x0 | (_, (x0, _, _, _)) <- chargeParts ], maximum [ x1 | (_, (_, x1, _, _)) <- chargeParts ]
+                        , minimum [ y0 | (_, (_, _, y0, _)) <- chargeParts ], maximum [ y1 | (_, (_, _, _, y1)) <- chargeParts ] )
             length control @?= 5
-            assertBool ("clear of the Menu control at asp " <> show asp <> " with " <> show pts <> " Points") (all (apart menu . snd) others)
+            assertBool "the Charge's parts are there" (length chargeParts > 20)
+            assertBool ("clear of the Menu control at asp " <> show asp <> " with " <> show pts <> " Points") (all (apart menu . snd) (("charge", block) : others))
+            assertBool ("the Charge is clear of every other HUD item at asp " <> show asp) (all (apart block . snd) others)
             sequence_ [ assertBool ("apart at asp " <> show asp <> ": " <> la <> " and " <> lb) (apart ra rb)
                       | (i, (la, ra)) <- zip [0 :: Int ..] others, (j, (lb, rb)) <- zip [0 ..] others, i < j ]
         | asp <- [0.5, 0.7, 1, 16 / 9, 2.4, 3.5 :: Float]

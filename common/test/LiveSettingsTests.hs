@@ -339,7 +339,7 @@ cursorRows = TestLabel "the Cursor" $ TestList
                 changed = change base
                 later = typed changed "a" (tickAt changed 10 focused)
             later.cursor @?= focused.cursor
-            sequence_ [ sceneAt t later @?= sceneAt t focused { focus = later.focus, correctKeys = later.correctKeys }
+            sequence_ [ sceneAt t later @?= sceneAt t focused { focus = later.focus, correctKeys = later.correctKeys, charge = later.charge, lensAt = later.lensAt, rhythm = later.rhythm, bonusPayouts = later.bonusPayouts }
                       | t <- [10.05, 10.4, 11.9] ]
             assertBool (T.unpack key <> ": there is a Cursor") (focused.cursor /= Nothing)
         | (key, change) <- cursorChanges ]

@@ -1,16 +1,14 @@
 -- | The Charge (spec sections 11 and 16): its fill, drain, Sticky Fill
--- and Charge Step, when it is held still and emptied, its settings and its bar
--- on the HUD.
+-- and Charge Step, when it is held still and emptied, its settings and where the
+-- HUD puts its label and Streak line (the bar's look is in "HudTests").
 module ChargeTests (chargeTests) where
 
-import Data.List (nub, sort)
-import Data.Text qualified as T
 import Renderer
 import Test.HUnit hiding (Node)
 
 import Game.Charge
 import Game.Save (emptySave)
-import Game.Scene (buildScene, hexColour)
+import Game.Scene (buildScene)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
 import ScoringTests (scoredRound)
@@ -230,11 +228,9 @@ settingRows = TestLabel "settings" $ TestList
 hudOf :: Charge -> [Node]
 hudOf c = (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 12.5) round1 { charge = c, streak = 12 }).sceneOverlay
 
-squaresAtBottom :: [Node] -> [(V2, V2, Colour)]
-squaresAtBottom ns = [ (p, sz, c) | Square (Transform p _ sz) c <- ns, let V2 _ y = p, y < -12 ]
-
-minimumOn :: Ord b => (a -> b) -> [a] -> a
-minimumOn f = foldr1 (\a b -> if f a <= f b then a else b)
+-- | The middle of the strip's row on a 16:9 window.
+stripRowY :: Float
+stripRowY = -13 + 0.6 + 0.5
 
 textsOf :: [Node] -> [(String, V2)]
 textsOf ns = [ (map fst cs, p) | Text (Transform p _ _) _ _ cs <- ns ]
@@ -256,39 +252,17 @@ hudRows = TestLabel "on the HUD" $ TestList
         | asp <- [0.5, 0.7, 1, 16 / 9, 2.4 :: Float]
         , let sc = buildScene defaultSettings (Frame (Viewport 800 (800 / asp) asp) 12.5) inBreak { streak = 12 }
               spans = concatMap (textSpan 1) sc.sceneOverlay ]
-  , "40 squares in a row at the bottom, from the left, in four groups of ten" ~: do
-      let sq = squaresAtBottom (hudOf emptyCharge)
-          xs = [ x | (V2 x _, _, _) <- sq ]
-          ys = nub [ y | (V2 _ y, _, _) <- sq ]
-      length sq @?= 40
-      length ys @?= 1
-      xs @?= sort xs
-      let gaps = zipWith (-) (drop 1 xs) xs
-      length [ () | g <- gaps, g > realToFrac 0.7 ] @?= 3
-  , "the fill is in the Level's colour, the Sticky Fill above it faded, the rest dark" ~: do
-      -- fill 6.5 of 20 Steps: 13 squares; Sticky Fill 11, Step 12: quarter 3 (amber), 9 more squares faded
-      let sq = squaresAtBottom (hudOf (Charge 6.5 11 0))
-          amber = hexColour "#f2b45a"
-          Colour ar ag ab _ = amber
-          colours = [ c | (_, _, c) <- sq ]
-      take 13 colours @?= replicate 13 amber
-      take 9 (drop 13 colours) @?= replicate 9 (Colour ar ag ab 0.35)
-      length (nub (drop 22 colours)) @?= 1
-      assertBool "the rest is not the Level's colour" (all (/= amber) (drop 22 colours))
-  , "the Level's colour: blue, green, amber, pink" ~:
-      sequence_
-        [ (take 1 [ c | (_, _, c) <- squaresAtBottom (hudOf (filled s)) ]) @?= [hexColour col]
-        | (s, col) <- [(2.5 :: Double, "#4aa3ff" :: T.Text), (7.5, "#6fd68a"), (12.5, "#f2b45a"), (17.5, "#ff5c9d")] ]
-  , "labelled \"Charge\" to the left of the bar, with the Streak above the bar and the capitals line above that" ~: do
+  , "labelled \"Charge\" to the left of the strip, with the Streak above the lens and the capitals line above that" ~: do
       let hud = hudOf (filled 5)
           ts = textsOf hud
-          sq = squaresAtBottom hud
-          V2 barLeft barY = (\(p, _, _) -> p) (minimumOn (\(V2 x _, _, _) -> x) sq)
+          strip = [ x | Square (Transform (V2 x y) _ _) _ <- hud, abs (y - stripRowY) < 0.01 ]
           caps = textsOf (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 12.5) round1 { capsLock = True, streak = 12 }).sceneOverlay
-      case (lookup "Charge" ts, lookup "Streak 12" ts, lookup "CAPS LOCK IS ON" caps) of
-        (Just (V2 lx ly), Just (V2 _ sy), Just (V2 _ cy)) -> do
-          assertBool "the label is left of the bar and level with it" (lx < barLeft && abs (ly - barY) < 0.01)
-          assertBool "the Streak is above the bar" (sy > barY + 0.4)
+      length strip @?= 20
+      case (lookup "Charge" ts, lookup "Bonus 0" ts, lookup "Streak 12" ts, lookup "CAPS LOCK IS ON" caps) of
+        (Just (V2 lx ly), Just (V2 _ bonusY), Just (V2 _ sy), Just (V2 _ cy)) -> do
+          assertBool "the label is left of the strip and level with it" (lx < minimum strip && abs (ly - stripRowY) < 0.01)
+          assertBool "the Bonus counter is on the row above the strip" (bonusY > ly + 1)
+          assertBool "the Streak is above the lens" (sy > bonusY + 0.5)
           assertBool "the capitals line is above the Streak" (cy > sy + 0.5)
-        _ -> assertFailure "the label, the Streak line and the capitals line are all expected"
+        _ -> assertFailure "the label, the Bonus counter, the Streak line and the capitals line are all expected"
   ]

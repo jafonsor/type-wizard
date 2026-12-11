@@ -1,4 +1,4 @@
-// Browser smoke check: node tools/smoke.mjs [base-url] [--shot <file.png>]
+// Browser smoke check: node tools/smoke.mjs [base-url] [--shot <file.png>] [--size WxH]
 // Opens <base-url>/?hook in headless Chrome, checks the renderer draws, types
 // `play`, waits for an Enemy in view, types its Word and checks the Kill, and
 // fails on any console error or page exception. Exit 0 = pass, 1 = fail.
@@ -15,7 +15,9 @@ import { join } from "node:path";
 
 const args = process.argv.slice(2);
 const shotAt = args.indexOf("--shot") >= 0 ? args[args.indexOf("--shot") + 1] : null;
-const base = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--shot") ?? "http://localhost:3003";
+const sizeArg = args.indexOf("--size") >= 0 ? args[args.indexOf("--size") + 1] : "1280x720";
+const [winW, winH] = sizeArg.split("x").map(Number);
+const base = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--shot" && args[i - 1] !== "--size") ?? "http://localhost:3003";
 const CHROME = process.env.CHROME ?? (process.platform === "darwin"
   ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome");
 const profile = mkdtempSync(join(tmpdir(), "tw-smoke-"));
@@ -51,7 +53,7 @@ const press = async (c) => { await send("Input.dispatchKeyEvent", { type: "keyDo
 const state = async () => JSON.parse(await ev("JSON.stringify(window.TypeWizardGame.state())"));
 
 await send("Page.enable"); await send("Runtime.enable");
-await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+await send("Emulation.setDeviceMetricsOverride", { width: winW, height: winH, deviceScaleFactor: 1, mobile: false });
 // Staged = the query holds a parameter other than hook, speed and bench (a bare
 // ?hook&speed=20 plays the usual way).
 const staged = base.includes("?") && [...new URL(base).searchParams.keys()].some((k) => !["hook", "speed", "bench"].includes(k.toLowerCase()));

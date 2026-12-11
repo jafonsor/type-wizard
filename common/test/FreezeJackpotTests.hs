@@ -456,12 +456,10 @@ timerRows = TestLabel "the ×2 and snowflake timers" $ TestList
                  fRow = [ s | s <- ov st, s `notElem` base, s `notElem` jRow ]
                  box (x, y, w, h, _) = (x - w / 2, x + w / 2, y - h / 2, y + h / 2)
                  overlap a b = let (a0, a1, a2, a3) = box a; (b0, b1, b2, b3) = box b in a0 < b1 && b0 < a1 && a2 < b3 && b2 < a3
-                 streakHalf = fromIntegral (length ("Streak " <> show st.streak)) * 0.5 / 2
              assertBool ("both rows show at " <> show asp) (not (null jRow) && not (null fRow))
              assertBool "rows do not overlap each other" (not (or [ overlap a b | a <- jRow, b <- fRow ]))
-             assertBool ("clear of the Charge at " <> show asp) (not (or [ overlap a b | a <- fRow <> jRow, b <- base, let (_, y, _, _, _) = b, y < -11.9 ]))
+             assertBool ("clear of the Charge at " <> show asp) (not (or [ overlap a b | a <- fRow <> jRow, b <- base, let (_, y, _, _, _) = b, y < -10 ]))
              assertBool "inside the window" (maximum [ x + w / 2 | (x, _, w, _, _) <- fRow <> jRow ] <= 13 * asp)
-             assertBool ("clear of the Streak line at " <> show asp) (minimum [ x - w / 2 | (x, _, w, _, _) <- fRow ] >= streakHalf)
         | asp <- [16 / 9, 1, 0.6, 0.45] ]
 
   , "the Caps Lock line (either wording) clears row 0 and row 1 of the timers, both running, from the narrowest window to a wide one" ~: do

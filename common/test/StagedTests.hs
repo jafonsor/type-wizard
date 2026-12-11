@@ -8,7 +8,9 @@ import Data.Set qualified as Set
 import Data.Text (pack)
 import Test.HUnit
 
+import Game.Charge (Charge (..))
 import Game.Menu (MenuKind (..))
+import Game.Rhythm (Rhythm (..))
 import Game.Power qualified as P
 import Game.Save (CometKind (..), Save (..), Upgrade (..), emptySave)
 import Game.Settings (Settings (..), stageCount)
@@ -58,6 +60,15 @@ stagedTests = TestLabel "staged" $ TestList
       (st.bonus, st.streak) @?= (3, 0)
       let both = stage "?bonus=3&streak=2"
       (both.bonus, both.streak) @?= (3, 2)
+
+  , "charge sets the fill (in Steps, 0 to 20) with the Sticky Fill and the HUD's lens on it; rhythm fills the Rhythm (seconds)" ~: do
+      let st = stage "?charge=7.5&rhythm=3"
+      (st.charge.chFill, st.charge.chSticky, st.lensAt) @?= (7.5, 7.5, 7.5)
+      st.rhythm.rhFill @?= 3
+      (stage "?charge=99").charge.chFill @?= 20
+      (stage "?charge=-2").charge.chFill @?= 0
+      (stage "?rhythm=-1").rhythm.rhFill @?= 0
+      st.stagedWith @?= map pack ["charge=7.5", "rhythm=3.0"]
 
   , "upgrades are Hangar ranks that count in the Round" ~: do
       let st = stage "?upgrades=maxLife:2,gracePeriod:1"

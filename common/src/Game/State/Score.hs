@@ -47,7 +47,7 @@ import Data.Map.Strict qualified as Map
 import Game.KillAnim (newKillAnim)
 import Game.Outpost (pointsFactor)
 import Game.Power (Power (..), doubleSeconds, reachAt)
-import Game.Rhythm (emptyRhythm, rhythmLetter)
+import Game.Rhythm (Payout (..), emptyRhythm, rhythmLetter)
 import Game.Save (Save (..), Upgrade (..))
 import Game.Save qualified as Save
 import Game.Settings (Settings (..))
@@ -190,6 +190,7 @@ clearStreak st = st
   { streak = 0
   , runKills = 0
   , bonus = 0
+  , bonusPayouts = []
   , rhythm = emptyRhythm
   }
 
@@ -282,6 +283,7 @@ correct st = (stamp st)
   , charge = charge'
   , rhythm = rhythm'
   , bonus = st.bonus + paid
+  , bonusPayouts = if paid > 0 then st.bonusPayouts <> [Payout (fromMaybe 0 st.lastTime) paid (chargeStep charge')] else st.bonusPayouts
   }
   where
     charge' = chargeAdd (chargeRules st.liveSettings) st.charge

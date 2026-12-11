@@ -32,6 +32,8 @@ module Game.Charge
   , stepDrain
   , stepQuarter
   , stepLerp
+  , lensEase
+  , lensTime
   ) where
 
 import Game.Settings (Settings (..))
@@ -176,3 +178,14 @@ slideDistance v u
   | u <= 0 = 0
   | u < slideEase = v * u * u / (2 * slideEase)
   | otherwise = v * (u - slideEase / 2)
+
+-- | The seconds the HUD's lens takes to close most of the way to the Sticky
+-- Fill's top (fixed, not a setting).
+lensTime :: Double
+lensTime = 0.12
+
+-- | The lens position (in Steps, where the HUD's lens is centred) after this many
+-- seconds, easing exponentially toward the Sticky Fill's top: it never jumps
+-- when a letter lifts the Sticky Fill, and it settles on it.
+lensEase :: Double -> Double -> Double -> Double
+lensEase dt target lens = target + (lens - target) * exp (negate (max 0 dt) / lensTime)

@@ -322,13 +322,11 @@ timerRows = TestLabel "snowflake timer" $ TestList
                  dRow = [ s | s <- ov dbl, s `notElem` base ]
                  fAll = rowOf both
                  fRow = [ s | s <- fAll, s `notElem` dRow ]
-                 text = fromIntegral (length ("Streak " <> show frz.streak)) * 0.5 / 2
              assertBool ("both rows show at " <> show asp) (not (null dRow) && not (null fRow))
              assertBool "rows do not overlap each other" (not (or [ overlap a b | a <- dRow, b <- fRow ]))
              assertBool "the snowflake row is above the ×2 row" (minimum [ y | (_, y, _, _, _) <- fRow ] > minimum [ y | (_, y, _, _, _) <- dRow ])
-             assertBool ("clear of the Charge at " <> show asp) (not (or [ overlap a b | a <- fRow <> dRow, b <- base, let (_, y, _, _, _) = b, y < -11.9 ]))
+             assertBool ("clear of the Charge at " <> show asp) (not (or [ overlap a b | a <- fRow <> dRow, b <- base, let (_, y, _, _, _) = b, y < -10 ]))
              assertBool "inside the window" (maximum [ x + w / 2 | (x, _, w, _, _) <- fAll ] <= 13 * asp)
-             assertBool ("clear of the Streak line at " <> show asp) (minimum [ x - w / 2 | (x, _, w, _, _) <- fRow ] >= text)
         | asp <- [16 / 9, 1, 0.6, 0.45] ]
   ]
 

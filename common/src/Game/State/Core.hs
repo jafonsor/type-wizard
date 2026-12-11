@@ -55,7 +55,7 @@ import Game.Layout (defaultAspect)
 import Game.Menu (MenuAction, MenuKind, MenuShot, MenuTyping)
 import Game.Power (Power)
 import Game.Reach (Reach, emptyReach)
-import Game.Rhythm (Rhythm, emptyRhythm)
+import Game.Rhythm (Payout, Rhythm, emptyRhythm)
 import Game.Save (CometKind, Save, Upgrade (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.Words (Bag, Words, drawWord, fullBag)
@@ -184,8 +184,10 @@ data GameState = GameState
   , typos :: Int -- ^ Typos this Round (not the wrong letters while Locked)
   , kills :: Int
   , streak :: Int -- ^ the Words completed without a Typo, 0 at @Start@ (only data: no effect on Points, not carried or saved); a Typo clears it
-  , bonus :: Int -- ^ the Bonus: the sum of the Rhythm's payouts, added to each Word's points (@1 + Bonus@); cleared by a Typo, 0 at @Start@
+  , bonus :: Int -- ^ the Bonus: the sum of the Rhythm's bonusPayouts, added to each Word's points (@1 + Bonus@); cleared by a Typo, 0 at @Start@
   , rhythm :: Rhythm -- ^ the hidden Rhythm ("Game.Rhythm"): filled by steady typing, cleared by a Typo or a fall of the Charge Step
+  , bonusPayouts :: [Payout] -- ^ the Rhythm's bonusPayouts whose @+N@ is still flying or has just landed on the HUD's Bonus counter; cleared by a Typo
+  , lensAt :: Double -- ^ where the HUD's Charge lens is centred, in Steps: eases toward the Sticky Fill's top in the Ticks of a Stage in play
   , roundPoints :: Int -- ^ Points earned this Round
   , runKills :: Int -- ^ consecutive Kills this Round (0 at @Start@, cleared by a Typo)
   , longestStreak :: Int -- ^ the longest 'runKills' this Round
@@ -332,6 +334,8 @@ initialState = GameState
   , streak = 0
   , bonus = 0
   , rhythm = emptyRhythm
+  , bonusPayouts = []
+  , lensAt = 0
   , roundPoints = 0
   , runKills = 0
   , longestStreak = 0

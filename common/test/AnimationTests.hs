@@ -665,7 +665,7 @@ counterRows = TestLabel "points counter" $ TestList
           k = anim st
           -- the Group after the Player: the Lives
           meterAt t s = take 1 (drop 3 (sceneAt cfg0 t s).sceneWorld)
-      hudLines cfg0 k.kaStart st @?= ["Points", "0", "Stage 1", "Charge", "Streak 10", "0", "Menu"]
+      hudLines cfg0 k.kaStart st @?= ["Points", "0", "Stage 1", "Charge", "Bonus 1", "Streak 10", "0", "Menu"]
       -- the same with the signs pending as with none
       mapM_ (\t -> meterAt t st @?= meterAt t st { killAnims = [] }) [k.kaStart, shotArrival k, k.kaStart + 0.5]
   ]

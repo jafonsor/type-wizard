@@ -12,7 +12,8 @@
 -- its own 'Save' and writes nothing while staged.
 --
 -- Parameters (README "Staged URL"): @stage@, @lives@, @bolts@ (saved Bolts),
--- @seed@, @streak@ (the Streak, as data), @bonus@ (the Bonus), @upgrades@ (Hangar ranks, @maxLife:2,gracePeriod:1@), @bombs@,
+-- @seed@, @streak@ (the Streak, as data), @bonus@ (the Bonus), @charge@ (the Charge's fill, in
+-- Steps, with the Sticky Fill and the HUD's lens on it), @rhythm@ (seconds in the Rhythm), @upgrades@ (Hangar ranks, @maxLife:2,gracePeriod:1@), @bombs@,
 -- @comets@ (kinds bought this Round and unlocked, @shockwave,freeze:2@),
 -- @powers@ (@double@: double Points running), @caps@ (@on@: the Caps Lock line shows until the key shim reports otherwise), @points@ and @earned@ (the Round's
 -- Points and Bolts so far), @phase@ (@round@, @break@, @hangar@, @outpost@,
@@ -38,10 +39,12 @@ import Data.Text qualified as T
 import Data.Word (Word64)
 import Text.Read (readMaybe)
 
+import Game.Charge (Charge (..), stepCount)
 import Game.Hangar (maxRank)
 import Game.Menu (MenuKind (..))
 import Game.Power (Power, doubleLongest)
 import Game.Power qualified as P
+import Game.Rhythm (Rhythm (..))
 import Game.Save (CometKind (..), Owned (..), Save (..), Upgrade (..), countCeiling, emptySave, upgradeKey, cometKey)
 import Game.Settings (Settings (..), stageCount, stageMinisAt)
 import Game.State.Core
@@ -66,6 +69,8 @@ data Param
   | PSeed Word64
   | PStreak Int
   | PBonus Int
+  | PCharge Double
+  | PRhythm Double
   | PUpgrade Upgrade Int
   | PBombs Int
   | PComet CometKind Int
@@ -89,6 +94,8 @@ parseStaged cfg search = concatMap param (pairs search)
       _ -> Nothing
     num :: Text -> Maybe Int
     num = readMaybe . T.unpack
+    real :: Text -> Maybe Double
+    real = readMaybe . T.unpack
     count hi = fmap (max 0 . min hi) . num
     param (k0, v) = case T.unpack k0 of
       k | k == keyStage -> [ PStage (max 1 (min stageCount n)) | Just n <- [num v] ]
@@ -97,6 +104,8 @@ parseStaged cfg search = concatMap param (pairs search)
       k | k == keySeed -> [ PSeed (fromInteger n) | Just n <- [readMaybe (T.unpack v) :: Maybe Integer], n >= 0, n <= toInteger (maxBound :: Word64) ]
       k | k == keyStreak -> [ PStreak n | Just n <- [count countCeiling v] ]
       k | k == keyBonus -> [ PBonus n | Just n <- [count countCeiling v] ]
+      k | k == keyCharge -> [ PCharge (max 0 (min (fromIntegral stepCount) x)) | Just x <- [real v] ]
+      k | k == keyRhythm -> [ PRhythm (max 0 x) | Just x <- [real v] ]
       k | k == keyUpgrades -> mapMaybe upgrade (T.splitOn (T.pack ",") v)
       k | k == keyBombs -> [ PBombs n | Just n <- [count cfg.bombsHeld v] ]
       k | k == keyComets -> mapMaybe comet (T.splitOn (T.pack ",") v)
@@ -124,13 +133,15 @@ parseStaged cfg search = concatMap param (pairs search)
 
 -- | The spelling of each parameter's key, shared by 'parseStaged' and
 -- 'describeStaged'.
-keyStage, keyLives, keyBolts, keySeed, keyStreak, keyBonus, keyUpgrades, keyBombs, keyComets, keyPowers, keyCaps, keyPoints, keyEarned, keyPhase, keySpawn :: String
+keyStage, keyLives, keyBolts, keySeed, keyStreak, keyBonus, keyCharge, keyRhythm, keyUpgrades, keyBombs, keyComets, keyPowers, keyCaps, keyPoints, keyEarned, keyPhase, keySpawn :: String
 keyStage = "stage"
 keyLives = "lives"
 keyBolts = "bolts"
 keySeed = "seed"
 keyStreak = "streak"
 keyBonus = "bonus"
+keyCharge = "charge"
+keyRhythm = "rhythm"
 keyUpgrades = "upgrades"
 keyBombs = "bombs"
 keyComets = "comets"
@@ -162,6 +173,8 @@ describeStaged = map (T.pack . one)
       PSeed n -> kv keySeed (show n)
       PStreak n -> kv keyStreak (show n)
       PBonus n -> kv keyBonus (show n)
+      PCharge x -> kv keyCharge (show x)
+      PRhythm x -> kv keyRhythm (show x)
       PUpgrade u n -> kv keyUpgrades (T.unpack (upgradeKey u) <> ":" <> show n)
       PBombs n -> kv keyBombs (show n)
       PComet k n -> kv keyComets (T.unpack (cometKey k) <> ":" <> show n)
@@ -178,6 +191,7 @@ describeStaged = map (T.pack . one)
 -- twice applies last).
 data Picks = Picks
   { pickStage, pickLives, pickBolts, pickStreak, pickBonus, pickBombs, pickPoints, pickEarned :: Maybe Int
+  , pickCharge, pickRhythm :: Maybe Double
   , pickSeed :: Maybe Word64
   , pickPhase :: Maybe Target
   , pickSpawn :: Maybe Spawn
@@ -190,6 +204,8 @@ picked ps = Picks
   , pickBolts = lastOf \case PBolts n -> Just n; _ -> Nothing
   , pickStreak = lastOf \case PStreak n -> Just n; _ -> Nothing
   , pickBonus = lastOf \case PBonus n -> Just n; _ -> Nothing
+  , pickCharge = lastOf \case PCharge x -> Just x; _ -> Nothing
+  , pickRhythm = lastOf \case PRhythm x -> Just x; _ -> Nothing
   , pickBombs = lastOf \case PBombs n -> Just n; _ -> Nothing
   , pickPoints = lastOf \case PPoints n -> Just n; _ -> Nothing
   , pickEarned = lastOf \case PEarned n -> Just n; _ -> Nothing
@@ -231,6 +247,9 @@ stagedState cfg ws seed0 ps = (finish placed) { stagedWith = describeStaged ps }
           Nothing -> started.lives
       , streak = fromMaybe 0 pk.pickStreak
       , bonus = fromMaybe 0 pk.pickBonus
+      , charge = maybe started.charge (\x -> Charge x x 0) pk.pickCharge
+      , lensAt = fromMaybe started.lensAt pk.pickCharge
+      , rhythm = maybe started.rhythm (\x -> Rhythm x (Just 0)) pk.pickRhythm
       , bombs = fromMaybe 0 pk.pickBombs
       , cometsBought = comets
       , doubleLeft = if PDouble `elem` ps then doubleLongest cfg else 0

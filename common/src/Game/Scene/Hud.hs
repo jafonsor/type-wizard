@@ -11,8 +11,10 @@
 -- colour, and under it one segment per Wave, lit from the Wave reached
 -- ('waveReached'), and under them a diamond mark for each Mini-boss of the Stage
 -- at its place along the Waves, lit once it has spawned. The strip ends, right of the
--- last segment, in a hexagon that lights when the Boss has spawned. Bottom-centre the Charge ('chargeNodes': 40 squares, ten to a Level, in
--- the Level's colour, the Sticky Fill faded, "Charge" to its left), above it "Streak N", and above that, in red, the capitals line
+-- last segment, in a hexagon that lights when the Boss has spawned. Bottom-centre the Charge ('chargeNodes': a thin strip of the 20 Steps with
+-- "Charge" to its left, above it the scrolling lens centred on the Sticky Fill's
+-- top with the Bonus counter to its left, and the Rhythm's glow and the flying
+-- @+N@ on it), above it "Streak N", and above that, in red, the capitals line
 -- ("CAPS LOCK IS ON" or "HOLD SHIFT FOR CAPITALS", 'capsLineAt'). The Lives are
 -- drawn with the field ("Game.Scene.World").
 --
@@ -28,6 +30,7 @@ module Game.Scene.Hud
 import Renderer
 
 import Game.Charge (Charge (..), chargeStep, stepCount, stepQuarter)
+import Game.Rhythm (Payout (..), Rhythm (..), payoutArrival, payoutFlight)
 import Game.Layout
 import Game.Comet (freezeCometLongest, jackpotLongest)
 import Game.Power (Power (..), doubleLongest)
@@ -48,7 +51,7 @@ hudNodes cfg frame st =
   <> [ Square (Transform (V2 (miniX i) (top - h - sg - 0.1 - markSize * 0.75)) (pi / 4) (V2 markSize markSize)) (if i < st.minisSpawned then stageCol else trackColour)
      | i <- [0 .. minis - 1] ]
   <> [ hexagonMark (V2 hexX (top - h - sg / 2 - 0.1)) hexSize (if st.bossSpawned then stageCol else trackColour) ]
-  <> chargeNodes cfg frame st.charge
+  <> chargeNodes cfg frame st
   <> timerNodes cfg frame st
   <> [ line AnchorCentre 0 streakY h ("Streak " <> show st.streak) ]
   <> boltsAndBombs
@@ -65,8 +68,8 @@ hudNodes cfg frame st =
     top = halfH - m
     left = negate halfW + m
     red = Colour 1 0.2 0.2 1
-    -- the Streak line sits just above the Charge's squares
-    streakY = negate halfH + m + realToFrac (chargeSquare + chargeStreakGap) + h / 2
+    -- the Streak line sits just above the Charge's lens and its glow
+    streakY = negate halfH + m + realToFrac chargeStreakOffset
     -- the Bolt count, under the Points Counter: the hex nut and the number
     nutW = realToFrac nutSize :: Float
     boltY = top - h - pointsH - 0.35 - h / 2
@@ -122,56 +125,125 @@ bombPixel, bombPitch :: Float
 bombPixel = 0.125
 bombPitch = 1.4
 
--- | The Charge at the bottom centre of the HUD: 'chargeSquares' squares, ten to
--- each of the four Levels (a gap 'chargeLevelGap' between Levels), the fill in
--- the colour of the Charge Level and the Sticky Fill, where it is above the
--- fill, in the same colour faded; the rest dark. "Charge" is to its left. A
--- narrow window shrinks the squares (the label keeps its size) so that both fit.
-chargeNodes :: Settings -> Frame -> Charge -> [Node]
-chargeNodes cfg frame c =
-  [ Text (Transform (V2 (negate barW / 2 - labelGap - labelW / 2) y) 0 (V2 1 1)) AnchorCentre h [ (ch, hexColour cfg.letterDefaultColour) | ch <- "Charge" ] ]
-  <> [ Square (at (V2 (x i) y) side side) (shade i) | i <- [0 .. chargeSquares - 1] ]
+-- | The Charge at the bottom centre of the HUD (spec amendment A11), two rows:
+-- the strip, 20 thin squares for the 20 Steps (lit up to the fill, dimmed up to
+-- the Sticky Fill, dark beyond, each in its Step's colour) with "Charge" to its
+-- left; and above it the scrolling lens, a few Steps drawn large, centred on the
+-- lens position ('lensAt', which eases toward the Sticky Fill's top) at a mark in
+-- the middle, so the Steps slide under it and never jump. A Step of the lens is
+-- lit up to the fill, dimmed from there to the Sticky Fill (the gap), dark beyond;
+-- the Steps fade out toward the edges. Behind the middle the Rhythm's glow, which
+-- grows with the Rhythm and flashes when it is full and pays; a payout's @+N@
+-- flies from the middle to the Bonus counter, left of the lens, which reads the
+-- Bonus less the @+N@ still flying. A narrow window shrinks the lens and the strip
+-- (the label and the counter keep their size) so that all fit.
+chargeNodes :: Settings -> Frame -> GameState -> [Node]
+chargeNodes cfg frame st =
+  [ Text (Transform (V2 (negate barW / 2 - labelGap) stripY) 0 (V2 1 1)) AnchorRight h [ (ch, textCol) | ch <- "Charge" ] ]
+  <> glow
+  <> concatMap cellNodes [0 .. stepCount - 1]
+  <> [ Square (at (V2 0 lensY) 0.08 (lensH + 0.3)) (Colour 1 1 1 0.9) ]
+  <> concatMap stripNode [0 .. stepCount - 1]
+  <> [ Text (Transform (V2 (negate barW / 2 - labelGap) lensY) 0 (V2 1 1)) AnchorRight h [ (ch, counterCol) | ch <- counterText ] ]
+  <> concatMap flight st.bonusPayouts
   where
+    t = frame.time
     halfH = realToFrac hudViewHeight / 2
     m = realToFrac hudMargin
     h = realToFrac hudTextHeight
-    labelW = chargeLabelWidth
+    textCol = hexColour cfg.letterDefaultColour
     labelGap = chargeLabelGap
-    pitch0 = realToFrac chargePitch :: Float
-    lvGap = realToFrac chargeLevelGap :: Float
-    perLevel = chargeSquares `div` quarters
     k = chargeShrink frame
-    pitch = pitch0 * k
-    side = realToFrac chargeSquare * k
+    p = realToFrac chargeLensPitch * k :: Float
+    gap = 0.1 * k
+    lensH = realToFrac chargeLensHeight :: Float
     barW = chargeBarWidth frame
-    y = negate halfH + m + realToFrac chargeSquare / 2
-    x i = negate barW / 2 + side / 2 + fromIntegral i * pitch + fromIntegral (i `div` perLevel) * lvGap * k
-    colour = chargeColour (stepQuarter (chargeStep c))
-    -- a square is lit when the middle of it is under the fill, in quarters of the bar
-    centre i = (fromIntegral i + 0.5) / fromIntegral perLevel :: Double
-    shade i
-      | centre i < c.chFill / stepsPerQuarter = colour
-      | centre i < c.chSticky / stepsPerQuarter = fade colour
-      | otherwise = trackColour
-    fade (Colour r g b _) = Colour r g b 0.35
+    stripY = negate halfH + m + realToFrac chargeStripOffset
+    lensY = negate halfH + m + realToFrac chargeLensOffset
+    fill = st.charge.chFill
+    sticky = st.charge.chSticky
+    centre = st.lensAt
+    xOf u = realToFrac (u - centre) * p
+    stepColour n = chargeColour (stepQuarter n)
+    dimmed (Colour r gr b a) = Colour r gr b (a * 0.35)
+    -- one Step of the lens: pieces lit, dimmed (the gap) and dark, the one that
+    -- ends at the Step's end shortened by the gap between Steps
+    cellNodes i
+      | alpha <= 0 = []
+      | otherwise =
+          [ Square (at (V2 ((x0 + x1) / 2) lensY) (x1 - x0) lensH) (fadeBy alpha col)
+          | (f0, f1, col) <- parts
+          , f1 - f0 > 1e-6
+          , let x0 = xOf (fromIntegral i + f0)
+                x1 = xOf (fromIntegral i + f1) - (if f1 >= 1 then gap else 0)
+          , x1 - x0 > 1e-3 ]
+      where
+        d = abs (fromIntegral i + 0.5 - centre)
+        alpha = realToFrac (max 0 (min 1 ((chargeLensReach - d) / 1.5))) :: Float
+        c = stepColour (i + 1)
+        f = max 0 (min 1 (fill - fromIntegral i))
+        s = max f (max 0 (min 1 (sticky - fromIntegral i)))
+        parts = [(0, f, c), (f, s, dimmed c), (s, 1, trackColour)]
+    fadeBy a (Colour r gr b al) = Colour r gr b (al * a)
+    -- the strip: a thin square for each Step, the current Step's a little taller
+    stripW = barW
+    sp = stripW / fromIntegral stepCount
+    stripNode i =
+      [ Square (at (V2 (negate stripW / 2 + (fromIntegral i + 0.5) * sp) stripY) (sp * 0.8) (if i + 1 == chargeStep st.charge then realToFrac chargeStripHeight else 0.6 * realToFrac chargeStripHeight))
+          (if mid < fill then stepColour (i + 1) else if mid < sticky then dimmed (stepColour (i + 1)) else trackColour) ]
+      where mid = fromIntegral i + 0.5
+    -- the Rhythm's glow behind the middle: by the fill, halved while the Player
+    -- has stopped typing for longer than the gap; a payout flashes it for the
+    -- length of the +N's flight
+    fullFill = max 0.1 cfg.rhythmFill
+    stalled = maybe False (\l -> st.roundTime - l > cfg.rhythmGap) st.rhythm.rhLast
+    byFill = realToFrac (max 0 (min 1 (st.rhythm.rhFill / fullFill))) * 0.55 * (if stalled then 0.5 else 1) :: Float
+    flash = maximum (0 : [ realToFrac (1 - (t - po.poStart) / payoutFlight) | po <- st.bonusPayouts, t >= po.poStart, t < po.poStart + payoutFlight ]) :: Float
+    g = max byFill flash
+    glowCol = if flash > byFill then Colour 1 1 1 1 else stepColour (chargeStep st.charge)
+    glow
+      | g <= 0.003 = []
+      | otherwise =
+          [ Square (at (V2 0 lensY) (p + 0.9) (lensH + 0.5)) (withAlpha (g * 0.5) glowCol)
+          , Square (at (V2 0 lensY) (p + 0.4) (lensH + 0.2)) (withAlpha g glowCol) ]
+    withAlpha a (Colour r gg b _) = Colour r gg b a
+    -- the Bonus counter: the Bonus less the payouts that have not landed, in gold
+    -- for a moment after one lands
+    shown = st.bonus - sum [ po.poAmount | po <- st.bonusPayouts, t < payoutArrival po ]
+    counterText = "Bonus " <> show (max 0 shown)
+    landed = any (\po -> t >= payoutArrival po && t < payoutArrival po + 0.3) st.bonusPayouts
+    counterCol = if landed then hexColour "#f2c14a" else textCol
+    -- a payout's +N: from the middle to the counter, easing
+    counterX = negate barW / 2 - labelGap - 0.25
+    flight po
+      | age < 0 || age >= payoutFlight = []
+      | otherwise = [ Text (Transform (V2 (counterX * ease) (lensY + 0.25 * sin (pi * u))) 0 (V2 1 1)) AnchorCentre h [ (ch, stepColour po.poStep) | ch <- "+" <> show po.poAmount ] ]
+      where
+        age = t - po.poStart
+        u = realToFrac (age / payoutFlight) :: Float
+        ease = u * u * (3 - 2 * u)
 
--- | The width of the "Charge" label and the gap between it and the squares.
-chargeLabelWidth, chargeLabelGap :: Float
-chargeLabelWidth = 6 * realToFrac (glyphAdvance * hudTextHeight)
+-- | The gap between the label (or the Bonus counter) and the bar, and the room
+-- the counter is given on the left (nine letters: "Bonus 999") so that the lens's
+-- size does not change as the Bonus grows.
+chargeLabelGap, chargeCounterRoom :: Float
 chargeLabelGap = 0.5
+chargeCounterRoom = 9 * realToFrac (glyphAdvance * hudTextHeight)
 
--- | How much a narrow window shrinks the Charge's squares (1 at full size, at
--- least 0.2): the bar and its label must fit.
+-- | How much a narrow window shrinks the Charge's lens and strip (1 at full size,
+-- at least 0.1): the bar and the counter must fit.
 chargeShrink :: Frame -> Float
-chargeShrink frame = max 0.2 (min 1 (room / fullW))
+chargeShrink frame = max 0.1 (min 1 (room / fullW))
   where
     halfW = realToFrac hudViewHeight / 2 * frame.viewport.aspect
-    room = 2 * (halfW - realToFrac hudMargin - chargeLabelWidth - chargeLabelGap)
+    room = 2 * (halfW - realToFrac hudMargin - chargeCounterRoom - chargeLabelGap)
     fullW = chargeFullWidth
 
--- | The bar's width at full size, and as the window leaves it.
+-- | The bar's width at full size (the lens shows Steps up to 'chargeLensReach' either
+-- side of its middle, and a Step is half a Step wide again past that; the strip is
+-- as wide), and as the window leaves it.
 chargeFullWidth :: Float
-chargeFullWidth = fromIntegral chargeSquares * realToFrac chargePitch + fromIntegral (quarters - 1) * realToFrac chargeLevelGap
+chargeFullWidth = 2 * (realToFrac chargeLensReach + 0.5) * realToFrac chargeLensPitch
 
 chargeBarWidth :: Frame -> Float
 chargeBarWidth frame = chargeFullWidth * chargeShrink frame
@@ -189,11 +261,8 @@ chargeBarWidth frame = chargeFullWidth * chargeShrink frame
 -- row 1.
 timerNodes :: Settings -> Frame -> GameState -> [Node]
 timerNodes cfg frame st =
-  timerRow frame DoublePoints 0 (chargeBarWidth frame / 2) (max st.doubleLeft (maximum (0 : map (.enemyJackpot) st.enemies))) (max (doubleLongest cfg) (jackpotLongest cfg))
-  <> timerRow frame Freeze 1 streakHalf (maximum (0 : map (.enemyFrozen) st.enemies)) (max cfg.freezeSeconds (freezeCometLongest cfg))
-  where
-    -- half the width of the Streak line, which is centred
-    streakHalf = fromIntegral (length ("Streak " <> show st.streak)) * realToFrac (glyphAdvance * hudTextHeight) / 2
+  timerRow frame DoublePoints 0 (chargeBarWidth frame / 2 + chargeLabelGap) (max st.doubleLeft (maximum (0 : map (.enemyJackpot) st.enemies))) (max (doubleLongest cfg) (jackpotLongest cfg))
+  <> timerRow frame Freeze 1 (chargeBarWidth frame / 2 + chargeLabelGap) (maximum (0 : map (.enemyFrozen) st.enemies)) (max cfg.freezeSeconds (freezeCometLongest cfg))
 
 -- | One timer row: the Power's icon at the right edge, the track and the fill
 -- left of it, @row@ rows above the Charge's. The bar stops @gap@ short of
@@ -209,8 +278,8 @@ timerRow frame power row obstacle left total
     halfH = realToFrac hudViewHeight / 2
     halfW = halfH * frame.viewport.aspect
     right = halfW - realToFrac hudMargin
-    y = negate halfH + realToFrac hudMargin + realToFrac chargeSquare / 2 + fromIntegral row * rowPitch
-    rowPitch = 1.0
+    y = negate halfH + realToFrac hudMargin + realToFrac chargeStripOffset + fromIntegral row * rowPitch
+    rowPitch = realToFrac chargeRowPitch
     px = realToFrac (2 * fieldPixel) :: Float
     iconW = 9 * px
     gap = 0.3 :: Float
@@ -254,11 +323,3 @@ boltsCounter t st
 -- at time @t@.
 flying :: Bool -> Double -> GameState -> Int
 flying bolts t st = length [ () | k <- st.killAnims, k.kaBolt == bolts, p <- k.kaSigns, t < signEnd k p ]
-
--- | The four quarters the bar is drawn in (ticket "Charge HUD" changes the look),
--- and the Charge Steps in each.
-quarters :: Int
-quarters = 4
-
-stepsPerQuarter :: Double
-stepsPerQuarter = fromIntegral stepCount / fromIntegral quarters
