@@ -1,0 +1,19 @@
+**Status:** ready-for-agent
+**Blocked by:** 02
+
+# Round Summary with one continue
+
+Spec: `.scratch/streak-charge-and-menus/spec.md`, A10, and its section E item 11. Brief: `../common-brief.md`.
+
+## What to build
+
+Remove the winning screen; Round Summary opens 1 s after the Stage 18 Boss Kill with 'Round won' and the ring of 18 darts; only word `continue` (Escape and click the same); Enter does nothing on any menu; Streak line removed.
+
+## Acceptance criteria
+
+- [ ] A Stage 18 Boss Kill opens the Round Summary 1 s later.
+- [ ] There is no `again`, `hangar` or `start` word.
+- [ ] Enter does nothing on every menu; Escape on the start page does nothing.
+- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+
+## Comments
