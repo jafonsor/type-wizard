@@ -10,15 +10,19 @@ import Renderer
 import Test.HUnit hiding (Node)
 
 import Game.Menu
+import Game.Layout (hudViewHeight)
+import Game.Outpost (Item (..))
+import Data.Map.Strict qualified as Map
 import Game.Power (Power (..), builtPowers)
 import Game.Save (Save (..), emptySave)
+import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
 import StateTests (testWords, tinyCfg)
 
 extraPowerTests :: Test
-extraPowerTests = TestLabel "extra Power Enemies" $ TestList [cards, prices, cap, spawning]
+extraPowerTests = TestLabel "extra Power Enemies" $ TestList [cards, locked, prices, cap, spawning]
 
 -- Fixtures ----------------------------------------------------------------------
 
@@ -62,12 +66,10 @@ extras = ["heals", "chills", "pushes", "doubles"]
 
 cards :: Test
 cards = TestLabel "cards" $ TestList
-  [ "no card for a Power that is not owned" ~: do
+  [ "a Power that is not owned has only the locked card: nothing is bought from it" ~: do
       let st = breakWith emptySave 100
-      assertBool "no extra word" (not (any (`elem` words' st) (map T.pack extras)))
-      assertBool "nothing drawn" (not (any (\w -> ('[' : w ++ "]") `elem` texts st) extras))
-      spent (typeWord "heals" st) @?= 0
       (typeWord "heals" st).extraPowers @?= []
+      spent (typeWord "heals" st) @?= 0
 
   , "no card for an owned Power that is switched off" ~: do
       let st = breakWith allOwned { powersOff = Set.fromList [Freeze, DoublePoints] } 100
@@ -83,6 +85,69 @@ cards = TestLabel "cards" $ TestList
       mapM_ (\(w, p) -> (typeWord w (breakWith allOwned 100)).extraPowers @?= [p])
         [("heals", Restore), ("chills", Freeze), ("pushes", PushBack), ("doubles", DoublePoints)]
   ]
+
+-- Locked items (polish round A1) ------------------------------------------------
+
+-- | Restore owned and Shockwave unlocked: Freeze and Jackpot (Comets) and chills, pushes, doubles (Powers) are locked.
+partial :: Save
+partial = emptySave { ownedPowers = Set.fromList [Restore], unlockedComets = Set.fromList [Sv.Shockwave] }
+
+lockedItems :: [Item]
+lockedItems = [FreezeItem, JackpotItem, ChillItem, PushItem, DoubleItem]
+
+unlockCount :: GameState -> Int
+unlockCount st = length (filter (== "Unlock in Hangar") (texts st))
+
+locked :: Test
+locked = TestLabel "locked items" $ TestList
+  [ "every kind not unlocked in the Hangar is a card after the buyable ones, with the price line Unlock in Hangar" ~: do
+      let st = breakWith partial 100
+      outpostCards partial @?= [Hull, Ward, Drag, Loot, Repair, Bomb, ShockwaveItem, HealItem] <> lockedItems
+      unlockCount st @?= 5
+      assertBool "locked words drawn" (all (\w -> ('[' : w ++ "]") `elem` texts st) ["chills", "pushes", "doubles", "freeze", "jackpot"])
+      unlockCount (breakWith emptySave 100) @?= 7
+      unlockCount (breakWith allOwned { unlockedComets = Set.fromList [Sv.Shockwave, Sv.Freeze, Sv.Jackpot] } 100) @?= 0
+
+  , "typing a locked word shakes it: nothing bought, no Typo, no Shot" ~: do
+      let st = breakWith partial 1000
+      mapM_ (\w -> do
+               let st' = typeWord w st
+               map (.mkWord) st'.menuShakes @?= [T.pack w]
+               (spent st', st'.extraPowers, Map.null st'.cometsBought, st'.typos, null st'.menuShots) @?= (0, [], True, st.typos, True))
+        ["chills", "pushes", "doubles", "freeze", "jackpot"]
+
+  , "a click on a locked card shakes it where the ring puts it" ~: do
+      let st = breakWith partial 1000
+          r = cardRectIn (outpostCards partial) ChillItem
+          (px, py) = placeUnit BreakMenu st.viewAspect (r.rectX, r.rectY)
+          st' = press (Press (0.5 + px / (hudViewHeight * st.viewAspect)) (0.5 - py / hudViewHeight)) st
+      map (.mkWord) st'.menuShakes @?= ["chills"]
+      spent st' @?= 0
+
+  , "the words on the screen start differently, and the locked heals and doubles are still reached" ~: do
+      let st = breakWith emptySave 1000
+          ws = words' st
+      length (nubOn (T.take 2) ws) @?= length ws
+      map (.mkWord) (typeWord "heals" st).menuShakes @?= ["heals"]
+      map (.mkWord) (typeWord "doubles" st).menuShakes @?= ["doubles"]
+      spent (typeWord "hull" st) @?= 20
+
+  , "unlocking a kind removes its locked card at the next Outpost, and the card then sells" ~: do
+      let sv1 = partial { ownedPowers = Set.fromList [Restore, Freeze], unlockedComets = Set.fromList [Sv.Shockwave, Sv.Freeze] }
+      outpostCards sv1 @?= [Hull, Ward, Drag, Loot, Repair, Bomb, ShockwaveItem, FreezeItem, HealItem, ChillItem] <> [JackpotItem, PushItem, DoubleItem]
+      unlockCount (breakWith sv1 100) @?= 3
+      (typeWord "chills" (breakWith sv1 100)).extraPowers @?= [Freeze]
+
+  , "an owned Power that is switched off is not locked: no card" ~: do
+      let sv = partial { powersOff = Set.fromList [Restore] }
+          st = breakWith sv 100
+      assertBool "not typable" ("heals" `notElem` words' st)
+      assertBool "not drawn" ("[heals]" `notElem` texts st)
+      unlockCount st @?= 5
+  ]
+
+nubOn :: Eq b => (a -> b) -> [a] -> [a]
+nubOn f = foldr (\x acc -> x : filter ((/= f x) . f) acc) []
 
 -- Prices --------------------------------------------------------------------------
 

@@ -86,7 +86,7 @@ startNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
 -- type. The ship and the rest of the HUD are drawn under it.
 breakNodes :: Settings -> Frame -> GameState -> [Node]
 breakNodes cfg frame st =
-  concat [ cardNodes cfg frame st i | i <- [minBound .. maxBound], maybe True (`powerOn` st.savedProgress) (extraOf i) ]
+  concat [ cardNodes cfg frame st cards i | i <- cards, maybe True (\p -> powerOn p st.savedProgress || p `Set.notMember` st.savedProgress.ownedPowers) (extraOf i) ]
   <> concat
     [ placedAt BreakMenu frame (x, y) [textLine AnchorCentre x y h col str]
     | (x, y, h, col, str) <-
@@ -94,7 +94,8 @@ breakNodes cfg frame st =
         , (0, breakHintY, hudTextHeight, dimColour, T.unpack (hintLine BreakMenu False st.currentStage))
         , (breakInfoX, breakLivesY, hudTextHeight, dimColour, "Lives " <> show st.lives <> " of " <> show st.maxLives)
         , (breakInfoX, breakPointsY, hudTextHeight, dimColour, "Points " <> show (st.roundPoints - st.pointsSpent)) ] ]
-  <> concat [ placedAt BreakMenu frame (i.itemX, i.itemY) (itemNodes cfg st i) | i <- breakItems, i.itemAction == Next ]
+  <> concat [ placedAt BreakMenu frame (i.itemX, i.itemY) (itemNodes cfg st i) | i <- breakItemsFor cards, i.itemAction == Next ]
+  where cards = outpostCards st.savedProgress
 
 -- | The nodes (in a menu's units) placed where a ring menu puts the place given:
 -- scaled by the menu's scale and moved as 'placeUnit' says.
@@ -191,8 +192,8 @@ spriteNodes cfg frame st idx r word look tone = case [ b | b <- st.menuBlasts, b
 
 -- | One item's Enemy of the Trader Outpost. An item that cannot be bought is dimmed
 -- and says why where the price stands.
-cardNodes :: Settings -> Frame -> GameState -> Item -> [Node]
-cardNodes cfg frame st item =
+cardNodes :: Settings -> Frame -> GameState -> [Item] -> Item -> [Node]
+cardNodes cfg frame st cards item =
   ringSlot BreakMenu frame r $ shaken cfg frame st word.itemWord
     ( spriteNodes cfg frame st idx r word.itemWord look tone
     <> wordNode cfg st word.itemWord word.itemX word.itemY (toneColour cfg tone wordWhite)
@@ -200,7 +201,7 @@ cardNodes cfg frame st item =
        , line effectDy dimColour effect
        , line priceDy (if forSale then goldColour else dimColour) priceText ] )
   where
-    r = cardRect item
+    r = cardRectIn cards item
     idx = fromEnum item
     cx = r.rectX
     cy = r.rectY
@@ -211,7 +212,7 @@ cardNodes cfg frame st item =
     -- the price stays at normal brightness while the Player could still buy it
     forSale = verdictNow `elem` [Nothing, Just NotEnoughPoints]
     tone = toneOf buyable (verdictNow == Just NotEnoughPoints)
-    word = cardItem item
+    word = cardItemIn cards item
     line dy col str = textLine AnchorCentre cx (cy + dy) smallHeight col str
     look = case item of
       ShockwaveItem -> CometLook Shockwave

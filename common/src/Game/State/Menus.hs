@@ -94,14 +94,15 @@ stockOf st = Stock
 -- shows, and typing its word does nothing).
 menuItems :: MenuKind -> GameState -> [MenuItem]
 menuItems kind st = case kind of
-  BreakMenu -> [ i | i <- breakItems, cardShown i.itemAction ]
+  BreakMenu -> [ i | i <- allMenuItems kind st, cardShown i.itemAction ]
   HangarMenu -> [ i | i <- hangarItems, shown i.itemAction ]
   _ -> itemsOf kind st.settingsWord
   where
     sv = st.savedProgress
-    -- an extra Power Enemy has its card only while its Power is owned and on
+    -- an extra Power Enemy has its card while its Power is owned and on, and its locked
+    -- card while the Power is not owned; an owned Power switched off has none
     cardShown = \case
-      Buy item | Just p <- extraOf item -> powerOn p sv
+      Buy item | Just p <- extraOf item -> powerOn p sv || p `Set.notMember` sv.ownedPowers
       _ -> True
     -- a switch is there only once its item is owned; an unlock word only until it is
     shown = \case
@@ -111,6 +112,12 @@ menuItems kind st = case kind of
       HangarUnlock k -> k `Set.notMember` sv.unlockedComets
       HangarUnlockPower p -> p `Set.notMember` sv.ownedPowers
       _ -> True
+
+-- | Every word of a menu with the places it has now: the Trader Outpost's
+-- cards stand in the order of 'outpostCards', the locked ones last.
+allMenuItems :: MenuKind -> GameState -> [MenuItem]
+allMenuItems BreakMenu st = breakItemsFor (outpostCards st.savedProgress)
+allMenuItems kind _ = itemsOf kind False
 
 -- | Can this word's action be done now? A word of an Enemy that cannot be bought
 -- can still be typed, and then shakes its Enemy instead (spec A9).
@@ -187,12 +194,12 @@ finish st action
   | otherwise = act (blasting (shoot st)) action
   where
     -- an Enemy that cannot be bought shakes: no Shot, no cost, the word resets
-    shaken = case [ i.itemWord | Just k <- [menuKind st], i <- itemsOf k False, i.itemAction == action ] of
+    shaken = case [ i.itemWord | Just k <- [menuKind st], i <- allMenuItems k st, i.itemAction == action ] of
       w : _ -> st { menuTyping = Nothing, menuShakes = st.menuShakes <> [MenuShake w (fromMaybe 0 st.lastTime)] }
       [] -> st { menuTyping = Nothing }
     -- a purchase blasts its Enemy when the Shot arrives; it returns 'explodeReturnTime' later
     blasting s = case (menuKind s, buys action) of
-      (Just k, True) | w : _ <- [ i.itemWord | i <- itemsOf k False, i.itemAction == action ] ->
+      (Just k, True) | w : _ <- [ i.itemWord | i <- allMenuItems k st, i.itemAction == action ] ->
         s { menuBlasts = s.menuBlasts <> [MenuBlast w (fromMaybe 0 s.lastTime + s.liveSettings.shotDuration)] }
       _ -> s
     buys = \case
@@ -202,7 +209,7 @@ finish st action
       HangarUnlockPower _ -> True
       _ -> False
     -- a finished word of a ring menu first fires a Shot from the ship to its card
-    shoot s = case menuKind s >>= \k -> menuShotFor k (shotAt s) action of
+    shoot s = case menuKind s >>= \k -> menuShotFor k (allMenuItems k s) (shotAt s) action of
       Just shot -> s { menuShots = s.menuShots <> [shot] }
       Nothing -> s
 

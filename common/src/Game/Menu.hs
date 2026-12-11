@@ -38,6 +38,10 @@ module Game.Menu
   , menuShotFor
   , startItems
   , breakItems
+  , breakItemsFor
+  , outpostCards
+  , cardRectIn
+  , cardItemIn
   , summaryItems
   , hangarItems
   , hangarBuyItem
@@ -129,10 +133,11 @@ import Data.Maybe (fromMaybe)
 import Data.List (elemIndex)
 
 import Game.Comet (builtComets)
-import Game.Outpost (Item (..), upgradeItem)
+import Game.Outpost (Item (..), cometOf, extraOf, upgradeItem)
+import Data.Set qualified as Set
 import Game.Power (Power, builtPowers)
 import Game.Settings (Settings (..))
-import Game.Save (CometKind, Upgrade (..), cometKey, powerKey)
+import Game.Save (CometKind, Save (ownedPowers, unlockedComets), Upgrade (..), cometKey, powerKey)
 import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlWidth, menuGap, stageBlockWidth)
 
 -- | The menus on the canvas: the start page, the Break, the Round Summary (of a
@@ -262,8 +267,8 @@ data ShotAt = ShotAt
 -- | The Shot of a finished word of a ring menu (the Trader Outpost and the
 -- Hangar), if it has one, fired as 'ShotAt' says. It goes to the middle of the
 -- item's card (of the word, for @next@ and @back@), as that stands on the screen.
-menuShotFor :: MenuKind -> ShotAt -> MenuAction -> Maybe MenuShot
-menuShotFor kind at action = case [ i | i <- itemsOf kind False, i.itemAction == action ] of
+menuShotFor :: MenuKind -> [MenuItem] -> ShotAt -> MenuAction -> Maybe MenuShot
+menuShotFor kind items at action = case [ i | i <- items, i.itemAction == action ] of
   i : _ | kind == BreakMenu || kind == HangarMenu ->
     let r = itemRect i in Just (MenuShot at.saNow (placeUnit kind at.saAspect (r.rectX, r.rectY)) at.saDuration)
   _ -> Nothing
@@ -286,6 +291,35 @@ startItems withSettings
 -- be bought: "Game.State.Menus" leaves out what cannot be for the typing.
 breakItems :: [MenuItem]
 breakItems = map cardItem [minBound .. maxBound] <> [MenuItem "next" Next breakNextX breakNextY]
+
+-- | The Trader Outpost's items in the order of its ring: the Comet kinds and
+-- Powers unlocked in the Hangar and the other items first, in the order of
+-- 'Item', then the locked ones (a Comet kind not unlocked, a Power not owned),
+-- in that order too. An owned Power that is switched off is not locked; its
+-- slot stays and "Game.State.Menus" leaves its card out.
+outpostCards :: Save -> [Item]
+outpostCards sv = [ i | i <- items, not (lockedIn sv i) ] <> [ i | i <- items, lockedIn sv i ]
+  where items = [minBound .. maxBound]
+
+-- | Is this item's kind not unlocked in the Hangar?
+lockedIn :: Save -> Item -> Bool
+lockedIn sv = \case
+  i | Just k <- cometOf i -> k `Set.notMember` sv.unlockedComets
+    | Just p <- extraOf i -> p `Set.notMember` sv.ownedPowers
+  _ -> False
+
+-- | The Break's words for a ring in this order ('outpostCards'), and @next@.
+breakItemsFor :: [Item] -> [MenuItem]
+breakItemsFor cards = map (cardItemIn cards) cards <> [MenuItem "next" Next breakNextX breakNextY]
+
+-- | The word of an item in its place of the ring.
+cardItemIn :: [Item] -> Item -> MenuItem
+cardItemIn cards item = MenuItem (cardWord item) (Buy item) r.rectX (r.rectY + slotWordDy)
+  where r = cardRectIn cards item
+
+-- | The place of an item's Enemy in a ring of these cards, in this order.
+cardRectIn :: [Item] -> Item -> Rect
+cardRectIn cards item = slotRect (length [minBound .. maxBound :: Item]) (fromMaybe 0 (elemIndex item cards))
 
 -- | How far over a slot's centre its word stands.
 slotWordDy :: Double
@@ -595,7 +629,7 @@ itemMarginH = 0.6
 -- | Where a word can be clicked: its text in its brackets and a margin; an item
 -- of the Trader Outpost or the Hangar, all its Enemy's slot.
 itemRect :: MenuItem -> Rect
-itemRect i | Buy it <- i.itemAction = cardRect it
+itemRect i | Buy _ <- i.itemAction = Rect i.itemX (i.itemY - slotWordDy) slotW slotH
 itemRect i | HangarBuy u <- i.itemAction = hangarCardRect u
 itemRect i | HangarSwitch u <- i.itemAction = hangarSwitchRect u
 itemRect i | HangarCometSwitch k <- i.itemAction = hangarCometSwitchRect k
