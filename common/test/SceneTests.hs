@@ -521,8 +521,8 @@ sceneTests = TestLabel "scene" $ TestList
             let inside (x0, x1, y0, y1) = let (m0, m1, n0, n1) = menu in x0 >= m0 - 1e-4 && x1 <= m1 + 1e-4 && y0 >= n0 && y1 <= n1
                 (control, others0) = partition (inside . snd) items
                 -- the Charge (strip, lens, glow, label, Bonus counter, the +N in flight) is one block,
-                -- its parts on one another by design: all of it lies below the Streak line
-                chargeY = negate halfH + realToFrac hudMargin + realToFrac chargeLensOffset + realToFrac chargeLensHeight / 2
+                -- its parts on one another by design: all of it, the halo too, lies below the Streak line
+                chargeY = negate halfH + realToFrac hudMargin + realToFrac chargeLensOffset + realToFrac chargeLensHeight / 2 + realToFrac defaultSettings.chargeHaloReach + 0.02
                 (chargeParts, others) = partition (\(_, (_, _, y0, _)) -> y0 < chargeY) others0
                 block = ( minimum [ x0 | (_, (x0, _, _, _)) <- chargeParts ], maximum [ x1 | (_, (_, x1, _, _)) <- chargeParts ]
                         , minimum [ y0 | (_, (_, _, y0, _)) <- chargeParts ], maximum [ y1 | (_, (_, _, _, y1)) <- chargeParts ] )

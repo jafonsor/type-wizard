@@ -167,6 +167,9 @@
   "rhythmGap": 1.5,
   "bonusFirst": 1,
   "bonusLast": 5,
+  "chargeThrobPeriod": 1.5,
+  "chargeBorderThickness": 0.2,
+  "chargeHaloReach": 0.2,
 
   "doubleSecondsStep1": 4,
   "doubleSecondsStep20": 12,

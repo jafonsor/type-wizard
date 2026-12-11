@@ -101,6 +101,9 @@ data Settings = Settings
   , rhythmGap :: Double -- ^ the longest gap between two correct letters that still counts as steady typing (s)
   , bonusFirst :: Int -- ^ the Bonus a full Rhythm pays at Charge Step 1 (the Steps between go up in even groups)
   , bonusLast :: Int -- ^ the Bonus a full Rhythm pays at Charge Step 20
+  , chargeThrobPeriod :: Double -- ^ seconds one throb of the Charge Step's border takes
+  , chargeBorderThickness :: Double -- ^ how thick that border is at its fullest, in HUD units
+  , chargeHaloReach :: Double -- ^ how far the soft halo round it spills outside the cell at its fullest, in HUD units
     -- Powers
   , doubleSecondsStep1 :: Double -- ^ seconds of double Points at Charge Step 1 (the Steps between are even)
   , doubleSecondsStep20 :: Double -- ^ at Step 20

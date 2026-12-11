@@ -14,7 +14,7 @@ import Game.Layout (chargeLensHeight, chargeLensOffset, chargeLensPitch, chargeS
 import Game.Rhythm (Payout (..), Rhythm (..), emptyRhythm, fullRhythm, payoutArrival, payoutEnd)
 import Game.Save (emptySave)
 import Game.Scene (buildScene, hexColour)
-import Game.Settings (defaultSettings)
+import Game.Settings (Settings (..), defaultSettings)
 import Game.State
 import ScoringTests (scoredRound)
 import StateTests (tinyCfg)
@@ -43,6 +43,10 @@ halfH = realToFrac hudViewHeight / 2
 lensY, stripY :: Float
 lensY = negate halfH + realToFrac hudMargin + realToFrac chargeLensOffset
 stripY = negate halfH + realToFrac hudMargin + realToFrac chargeStripOffset
+
+-- | How far the halo reaches outside the cell, at most.
+reach :: Float
+reach = realToFrac defaultSettings.chargeHaloReach
 
 pitch :: Float
 pitch = realToFrac chargeLensPitch
@@ -177,7 +181,7 @@ glowRows = TestLabel "glow" $ TestList
       gAt 12.5 > 0 @? "still a glow of the flash at 0.5 s"
       gAt 12.1 > gAt 12.5 @? "falling"
       gAt 14 @?= 0
-  , "the glow and the full-Rhythm flash stay inside the current Step's own cell, at Steps 1, 10 and 20, even with the lens still sliding" ~:
+  , "the glow and the full-Rhythm flash stay within the halo's reach of the current Step's own cell, at Steps 1, 10 and 20, even with the lens still sliding" ~:
       sequence_
         [ do let st = (withCharge (Charge s s 0)) { lensAt = s - slide, rhythm = rh, bonusPayouts = po, bonus = 3 }
                  probe = realToFrac slide * pitch
@@ -186,17 +190,44 @@ glowRows = TestLabel "glow" $ TestList
              assertBool (what <> ": a glow is drawn") (not (null rects))
              case cell of
                [(l, r)] -> assertBool (what <> ": inside the cell " <> show (l, r) <> " but " <> show rects)
-                             (and [ gl >= l - 1e-4 && gr <= r + 1e-4 && gb >= lensY - realToFrac chargeLensHeight / 2 - 1e-4 && gt <= lensY + realToFrac chargeLensHeight / 2 + 1e-4 | (gl, gr, gb, gt, _) <- rects ])
+                             (and [ gl >= l - reach - 1e-4 && gr <= r + reach + 1e-4 && gb >= lensY - realToFrac chargeLensHeight / 2 - reach - 1e-4 && gt <= lensY + realToFrac chargeLensHeight / 2 + reach + 1e-4 | (gl, gr, gb, gt, _) <- rects ])
                other -> assertFailure (what <> ": one cell expected at the mark: " <> show other)
         | (stepNo, s) <- ([(1, 0.5), (10, 9.5), (20, 19.5)] :: [(Int, Double)])
         , slide <- ([0, 0.3] :: [Double])
         , (what0, rh, po, t) <- [ ("full Rhythm", Rhythm (fullRhythm defaultSettings) (Just 0), [], 12.5), ("flash", Rhythm 0 (Just 12), [Payout 12 3 5], 12.1) ]
         , let what = what0 <> " at Step " <> show stepNo <> ", slide " <> show slide ]
-  , "the glow is a border round the current Step: a full Rhythm draws it at over 75% alpha, and nothing fills the middle of the cell" ~: do
+  , "the glow is a border round the current Step: a full Rhythm draws it at over 75% alpha at the throb's peak, and nothing fills the middle of the cell" ~: do
       let st = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm (fullRhythm defaultSettings) (Just 0) }
-          rects = glowAt 12.5 st
+          rects = glowAt 12 st
       assertBool "a bright border" (maximum [ a | (_, _, _, _, Colour _ _ _ a) <- rects ] > 0.75)
-      assertBool "a frame is thin" (and [ r - l < 0.2 || t - b < 0.2 | (l, r, b, t, _) <- rects ])
+      assertBool "a frame is thin" (and [ r - l < 0.3 || t - b < 0.3 | (l, r, b, t, _) <- rects ])
+  , "the border throbs: a full Rhythm's glow at the peak and at the trough of the wave differ, and repeat every period" ~: do
+      let st = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm (fullRhythm defaultSettings) (Just 0) }
+          period = defaultSettings.chargeThrobPeriod
+          peak = glowSumAt 12 st
+          trough = glowSumAt (12 + period / 2) st
+      assertBool ("the trough is dimmer than the peak " <> show (trough, peak)) (trough > 0 && trough < peak * 0.7)
+      near peak (glowSumAt (12 + period) st) @? "the same one period on"
+  , "the peak of the throb is brighter at a higher fill, and the border is thicker and wider" ~: do
+      let at f = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm f (Just 0) }
+          full = fullRhythm defaultSettings
+          peakOf f = maximum [ a | tt <- [12, 12.1 .. 13.5], (_, _, _, _, Colour _ _ _ a) <- glowAt tt (at f) ]
+          spanOf f = maximum [ r - l | (l, r, _, _, _) <- glowAt 12 (at f) ]
+      assertBool "brighter" (peakOf (full * 0.8) > peakOf (full * 0.3))
+      assertBool "wider" (spanOf (full * 0.99) > spanOf (full * 0.3))
+      assertBool "a thick border" (maximum [ w | (l, r, b, t, _) <- glowAt 12 (at (full * 0.99)), let w = min (r - l) (t - b) ] >= 0.1)
+  , "the halo spills outside the Step's cell, onto the neighbours and above and below the lens, in the Step's lightened colour" ~: do
+      let st = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm (fullRhythm defaultSettings) (Just 0) }
+          rects = glowAt 12 st
+          cell = [ (l, r) | (l, r, _) <- cells (overlay st), l <= 0, 0 <= r ]
+          top = lensY + realToFrac chargeLensHeight / 2
+      case cell of
+        [(l, r)] -> do
+          assertBool "left" (minimum [ gl | (gl, _, _, _, _) <- rects ] < l - 0.05)
+          assertBool "right" (maximum [ gr | (_, gr, _, _, _) <- rects ] > r + 0.05)
+          assertBool "above" (maximum [ gt | (_, _, _, gt, _) <- rects ] > top + 0.05)
+          assertBool "below" (minimum [ gb | (_, _, gb, _, _) <- rects ] < lensY - realToFrac chargeLensHeight / 2 - 0.05)
+        other -> assertFailure ("one cell expected at the mark: " <> show other)
   ]
 
 flyRows :: Test

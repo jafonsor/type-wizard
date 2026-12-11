@@ -228,28 +228,38 @@ chargeNodes cfg frame st =
       [ Square (at (V2 (negate stripW / 2 + (fromIntegral i + 0.5) * sp) stripY) (sp * 0.8) (if i + 1 == chargeStep st.charge then realToFrac chargeStripHeight else 0.6 * realToFrac chargeStripHeight))
           (if mid < fill then stepColour (i + 1) else if mid < sticky then dimmed (stepColour (i + 1)) else trackColour) ]
       where mid = fromIntegral i + 0.5
-    -- the Rhythm's glow over the current Step's own cell, never past it: by the
-    -- fill, halved while the Player has stopped typing for longer than the gap;
-    -- a payout flashes it for the length of the +N's flight. Three layers of the
-    -- cell, each smaller and brighter than the last, so it falls off outward.
+    -- the Rhythm's glow, a border round the current Step's cell that throbs: by
+    -- the fill, halved while the Player has stopped typing for longer than the
+    -- gap, on a wave of 'chargeThrobPeriod' between a dim third and the peak. The
+    -- fill also widens it: at an empty Rhythm it is dark, near a full one it is
+    -- at full brightness, border and halo at their full settings. A payout
+    -- flashes it white, at full size, for the length of the +N's flight. The
+    -- halo is a few frames outside the cell, fainter the further out.
     fullFill = fullRhythm cfg
     stalled = maybe False (\l -> st.roundTime - l > cfg.rhythmGap) st.rhythm.rhLast
-    byFill = realToFrac (max 0 (min 1 (st.rhythm.rhFill / fullFill))) * 0.8 * (if stalled then 0.5 else 1) :: Float
+    fillFrac = realToFrac (max 0 (min 1 (st.rhythm.rhFill / fullFill))) :: Float
+    wave = 0.5 + 0.5 * cos (2 * pi * realToFrac (t / max 0.01 cfg.chargeThrobPeriod)) :: Float
+    byFill = fillFrac * (0.3 + 0.7 * wave) * (if stalled then 0.5 else 1)
     flash = maximum (0 : [ realToFrac (1 - (t - po.poStart) / payoutFlight) | po <- st.bonusPayouts, t >= po.poStart, t < po.poStart + payoutFlight ]) :: Float
     g = max byFill flash
+    -- how much of the full border and halo is drawn
+    spread = if flash > byFill then 1 else 0.4 + 0.6 * fillFrac
     glowCol
       | flash > byFill = Colour 1 1 1 1
       | otherwise = let Colour r gr b _ = stepColour (chargeStep st.charge) in Colour (0.5 + r / 2) (0.5 + gr / 2) (0.5 + b / 2) 1
     -- the current Step's cell on the lens: as 'cellNodes' draws it
     cellL = xOf (fromIntegral (chargeStep st.charge - 1))
     cellR = xOf (fromIntegral (chargeStep st.charge)) - gap
+    borderTh = realToFrac cfg.chargeBorderThickness * k * spread :: Float
+    haloReach = realToFrac cfg.chargeHaloReach * k * spread :: Float
     glow
       | g <= 0.003 || cellR - cellL < 1e-3 = []
-      | otherwise = concat
-          [ frameNodes off th (g * a) | (off, th, a) <- glowLayers ]
+      | otherwise = frameNodes 0 borderTh g
+          <> concat [ frameNodes (negate (haloReach * i / 3)) (haloReach / 3) (g * a) | (i, a) <- haloLayers ]
+    haloLayers :: [(Float, Float)]
+    haloLayers = [(1, 0.5), (2, 0.25), (3, 0.12)]
     -- a frame of the current Step's cell, @th@ thick and @off@ in from its edge
-    glowLayers :: [(Float, Float, Float)]
-    glowLayers = [(0, 0.05 * k, 1), (0.05 * k, 0.04 * k, 0.5), (0.09 * k, 0.04 * k, 0.22)]
+    -- (outside it when negative)
     frameNodes :: Float -> Float -> Float -> [Node]
     frameNodes off th a =
       let w = cellR - cellL
@@ -257,7 +267,7 @@ chargeNodes cfg frame st =
           hw = w / 2 - off - th / 2
           hh = lensH / 2 - off - th / 2
           col = withAlpha a glowCol
-      in if hw <= 0 || hh <= 0 then [] else
+      in if th <= 1e-4 || hw <= 0 || hh <= 0 then [] else
           [ Square (at (V2 cx (lensY + hh)) (w - 2 * off) th) col
           , Square (at (V2 cx (lensY - hh)) (w - 2 * off) th) col
           , Square (at (V2 (cx - hw) lensY) th (lensH - 2 * off - 2 * th)) col
