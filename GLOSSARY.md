@@ -13,11 +13,11 @@ A ship or Comet that spawns outside the screen edges and moves towards the Playe
 _Avoid_: Monster, target, mob
 
 **Mini-boss**:
-An Enemy that carries a list of Words, shown up to three at a time and typed in order. Mini-bosses appear within a Stage, among its Waves.
+An Enemy that carries a list of Words, shown up to three at a time and typed in order. Mini-bosses appear within a Stage, among its Waves. The Words below the top one are hidden until the top Word is Visible, and are drawn below everything.
 _Avoid_: Elite, small boss
 
 **Boss**:
-The last Enemy to spawn in a Stage. It carries a list of Words like a Mini-boss, but longer, and longer in each later Stage up to a limit.
+The last Enemy to spawn in a Stage. It carries a list of Words like a Mini-boss, but longer, and longer in each later Stage up to a limit. Its Words below the top one are hidden and drawn like a Mini-boss's.
 _Avoid_: Final enemy
 
 **Extra Enemy**:
@@ -101,7 +101,7 @@ A momentary effect given by a Power Enemy: restoring a Life, freezing Enemies, p
 _Avoid_: Power-up, item
 
 **Charge**:
-A bar, kept through a Round, that each correct letter or symbol typed on an Enemy fills and that drains all the time, faster the higher it stands. It holds still during a Break and a Bomb Challenge.
+A bar, kept through a Round, that each correct letter or symbol typed on an Enemy fills and that drains all the time, faster the higher it stands. It holds still during a Break and a Bomb Challenge. The bar goes transparent where an Enemy is behind it, and gray during a Speed-up.
 _Avoid_: Combo, energy, Streak
 
 **Charge Step**:
@@ -121,15 +121,19 @@ Bought at the Trader Outpost with the Round's Points, held until fired, and fire
 _Avoid_: EMP, nuke
 
 **Bomb Challenge**:
-The list of Words typed to fire a Bomb, while the field is paused. The words per minute of that typing so far sets the Bomb's range, shown live from the first letters as the Charge shows its Step: it starts at the lowest, grows as the Player types faster and eases down when typing slows. A Typo animates the mistyped Word, then sets the Bomb off at the lowest range.
+The list of Words typed to fire a Bomb, while the field is paused. The words per minute of that typing so far sets the Bomb's range, shown live from the first letters as the Charge shows its Step: its 20 Steps run from half to one and a half times the Stage's pace; it starts at the lowest, grows as the Player types faster and eases down when typing slows. A Typo animates the mistyped Word, then sets the Bomb off at the lowest range.
 _Avoid_: Activation challenge, minigame
+
+**Speed-up**:
+Holding Space during a Round: it freezes the Charge, stops the Rhythm Bonus clock, ignores typing and moves Enemies and stars faster (a setting, 2 times by default).
+_Avoid_: Warp, fast-forward, pause
 
 **Break**:
 The stop on an empty field after a Stage's Boss, in which the Trader Outpost is shown.
 _Avoid_: Pause, intermission
 
 **Trader Outpost**:
-What a Break shows: the place to spend the Round's Points between Stages, on Upgrades that last the Round, Comets, Bombs, restoring Lives and extra Power Enemies for the next Stage.
+What a Break shows: the place to spend the Round's Points between Stages, on Upgrades that last the Round, Comets, Bombs, restoring Lives and extra Power Enemies for the next Stage. It shows the Power and Comet kinds the Hangar has not unlocked too, last in the ring and dimmed, with `Unlock in Hangar`. The Points show as a Watermark behind the ship.
 _Avoid_: Shop, store, market
 
 **Hangar**:
@@ -167,7 +171,7 @@ What a completed Word on an Enemy, or an Enemy removed by a Bomb, awards: 1 plus
 _Avoid_: Score, XP
 
 **Bolts**:
-The currency of the Hangar, kept between Rounds until spent. Only a Bolt Enemy awards them, as many as the Points it would otherwise give.
+The currency of the Hangar, kept between Rounds until spent, shown there as a Watermark behind the ship. Only a Bolt Enemy awards them, as many as the Points it would otherwise give.
 _Avoid_: Coins, runes, gems
 
 **Round Summary**:
