@@ -21,3 +21,4 @@ Whatever of B and C earlier tickets did not do.
 - Settings: `spaceSpeedFactor` (1 to 10), `chargeBehindOpacity` (0 to 100), `chargeFade` (0 to 5), `counterOpacity` (0 to 1) already had range and description, pinned by `DefaultsTests` and `Main.hs` tests from tickets 01-07 (green; nothing missing). README and GLOSSARY.md are documentation with no testable behaviour, so no red test; the gates pass (green).
 - README: Outpost line now covers locked Power and Comet kinds, their order and the Watermark; the rest (Space, Watermark, Bomb range in Stage-pace terms) was already there.
 - GLOSSARY.md: added Speed-up; Charge, Mini-boss, Boss, Trader Outpost, Bolts, Bomb Challenge updated (Bomb range spans 50 to 150% of the Stage's pace; the Outpost does sell Comets).
+- Closing commit: 7d19e07 Settings, README and glossary: Speed-up, locked Outpost items, Watermark, list reveal, Bomb range in Stage-pace Steps
