@@ -26,6 +26,10 @@
 -- above it is @bombRadiusMax@, and between the two it grows linearly.
 module Game.Bomb
   ( Challenge (..)
+  , Typo (..)
+  , typoTime
+  , typoStart
+  , typoAdvance
   , Blast (..)
   , newChallenge
   , challengeWord
@@ -60,8 +64,21 @@ data Challenge = Challenge
   , bcElapsed :: Double -- ^ seconds of the clock
   , bcShown :: Charge -- ^ the range as a bar of the 20 Steps: the speed's Step is the fill, the lagged Step the Sticky Fill
   , bcDrawn :: Double -- ^ the radius drawn, in units: it eases towards the lagged Step's radius
+  , bcTypo :: Maybe Typo -- ^ a wrong key was typed: the beat before the blast is running
   }
   deriving stock (Eq, Show)
+
+-- | The Typo beat of a Challenge: the wrong key and the seconds since it was typed.
+data Typo = Typo
+  { tyKey :: Char
+  , tyTime :: Double
+  }
+  deriving stock (Eq, Show)
+
+-- | How long the Typo beat lasts, in seconds (fixed, not a setting): the Word
+-- shakes and flashes, the range eases to the lowest, then the blast goes off.
+typoTime :: Double
+typoTime = 0.6
 
 -- | The last Bomb's blast: when it went off (the Tick clock) and how far it reached.
 data Blast = Blast
@@ -83,7 +100,7 @@ blastShown t b = t < b.blStart + blastTime
 -- than @bombWords@ when the list does not hold that many distinct Words of the
 -- lengths.
 newChallenge :: Settings -> Words -> SMGen -> (Challenge, SMGen)
-newChallenge cfg ws g0 = (Challenge picked 0 0 0 False 0 (chargeSet (stepFill 1) emptyCharge) lowest, g')
+newChallenge cfg ws g0 = (Challenge picked 0 0 0 False 0 (chargeSet (stepFill 1) emptyCharge) lowest Nothing, g')
   where
     lowest = cfg.bombRadiusMin
     lo = max 1 (min cfg.bombLettersMin cfg.bombLettersMax)
@@ -168,3 +185,21 @@ shownAdvance cfg dt c = c' { bcDrawn = lensEase dt (shownRadius cfg c') c.bcDraw
   where
     rules = (chargeRules cfg) { crDrains = replicate stepCount 0 }
     c' = c { bcShown = chargeAdvance rules dt c.bcShown }
+
+-- | A wrong key typed: the beat begins. The Challenge stays (and its clock holds)
+-- while the Word shakes, the bar and the circle ease down and keys are ignored.
+typoStart :: Char -> Challenge -> Challenge
+typoStart k c = c { bcTypo = Just (Typo k 0) }
+
+-- | The beat after this many seconds: the bar's fill and Sticky Fill ease down to
+-- the first Step (as the HUD's lens eases), so the Step ladder walks down and the
+-- drawn radius eases after it. Returns the Challenge and whether the beat is over.
+typoAdvance :: Settings -> Double -> Challenge -> (Challenge, Bool)
+typoAdvance cfg dt c = case c.bcTypo of
+  Nothing -> (c, False)
+  Just (Typo k t) ->
+    let low = stepFill 1
+        sh = c.bcShown
+        shown' = sh { chFill = lensEase dt low sh.chFill, chSticky = max (lensEase dt low sh.chFill) (lensEase dt low sh.chSticky) }
+        c' = c { bcTypo = Just (Typo k (t + max 0 dt)), bcShown = shown' }
+    in (c' { bcDrawn = lensEase dt (shownRadius cfg c') c.bcDrawn }, t + max 0 dt >= typoTime - 1e-9)

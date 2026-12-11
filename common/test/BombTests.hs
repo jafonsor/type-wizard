@@ -15,7 +15,7 @@ import Data.Set qualified as Set
 import Test.HUnit hiding (Node)
 
 import BoltTests (quiet)
-import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed, newChallenge)
+import Game.Bomb (Blast (..), Challenge (..), Typo (..), blastRadius, challengeSpeed, newChallenge)
 import Game.Charge (Charge (..))
 import Game.Comet (otherKey)
 import Game.Rhythm (Rhythm (..), emptyRhythm)
@@ -249,10 +249,94 @@ holdRows = TestLabel "the paused field" $ TestList
 typoRound :: GameState
 typoRound = step' Enter (armed 1 [foe 0 4.9, foe 1 5, foe 2 5.1]) { streak = 7 }
 
+-- | The Typo's beat gone by: a Tick 0.7 s later (the beat is 0.6 s).
+beat :: GameState -> GameState
+beat = tick 100.7
+
+-- | A Round whose range has grown (four quick letters), then a wrong key at the clock 100.8.
+grown :: GameState
+grown = step' (Key (wrongKey s)) s
+  where
+    fired = step' Enter (armed 1 [foe 0 4.9, foe 1 5, foe 2 5.1, foe 3 9])
+    s = tick 100.8 (foldl' (\st (t, c) -> step' (Key c) (tick t st)) fired (zip [100.1, 100.2 ..] (take 4 (T.unpack (top (wordsNow fired))))))
+
+-- | The nodes of the Challenge's current Word: its place and the colour of each letter.
+currentWord :: GameState -> [(V2, [Colour])]
+currentWord st = [ (p, cs) | (w, p, cs) <- laidOut, w == cur ]
+  where
+    cur = maybe "" (T.unpack . top . (\c -> drop c.bcDone c.bcWords)) st.challenge
+    laidOut = go (V2 0 0) (V2 1 1) (overlay st)
+    go o s = concatMap (node o s)
+    node (V2 ox oy) (V2 sx sy) (Group (Transform (V2 gx gy) _ (V2 kx ky)) ns) = go (V2 (ox + sx * gx) (oy + sy * gy)) (V2 (sx * kx) (sy * ky)) ns
+    node (V2 ox oy) (V2 sx sy) (Text (Transform (V2 x y) _ _) _ _ cs) = [(map fst cs, V2 (ox + sx * x) (oy + sy * y), map snd cs)]
+    node _ _ _ = []
+
+-- | The Challenge on (a failure of the test when there is none).
+chal :: GameState -> Challenge
+chal st = case st.challenge of
+  Just c -> c
+  Nothing -> error "no Challenge on"
+
 typoRows :: Test
 typoRows = TestLabel "a Typo" $ TestList
-  [ "a wrong first key sets the Bomb off at once at the lowest range" ~: do
-      let st = step' (Key (wrongKey typoRound)) typoRound
+  [ "a Typo in a Challenge starts a 0.6 s beat: the Challenge stays, no blast yet, the Streak, Rhythm and Bonus clear at the key" ~: do
+      let st = step' (Key (wrongKey typoRound)) ((typoRound) { streak = 25, bonus = 2, rhythm = Rhythm 3 (Just 1) })
+      assertBool "Challenge stays" (st.challenge /= Nothing)
+      st.blast @?= Nothing
+      map (.enemyId) st.enemies @?= [0, 1, 2]
+      (st.streak, st.bonus, st.rhythm, st.typos) @?= (0, 0, emptyRhythm, 1)
+      fmap ((.tyTime) <$>) (fmap (.bcTypo) st.challenge) @?= Just (Just 0)
+      -- 0.5 s on it is still going, 0.6 s on it goes off
+      assertBool "still on at 0.5 s" ((tick 100.5 st).challenge /= Nothing)
+      (tick 100.6 st).challenge @?= Nothing
+
+  , "keys are ignored during the beat: a right key, a wrong key, Enter, Tab and a press change nothing" ~: do
+      let st = tick 100.2 (step' (Key (wrongKey typoRound)) typoRound)
+          right = maybe 'a' (\c -> T.index (top (drop c.bcDone c.bcWords)) c.bcTyped) st.challenge
+      assertBool "the beat is on" (st.challenge /= Nothing)
+      mapM_ (\i -> step' i st @?= st) [Key right, Key (wrongKey st), Enter, Tab, Key ' ']
+      (step' (Key right) st).wrongKeys @?= st.wrongKeys
+
+  , "the blast fires at the lowest range, from the radius drawn at that moment, which has eased down" ~: do
+      let wrong = grown
+          c0 = chal wrong
+          mid = tick 100.9 wrong
+          c1 = chal mid
+          done = tick 101.5 mid
+      assertBool ("the range had grown, drawn " <> show c0.bcDrawn) (c0.bcDrawn > 6)
+      assertBool "easing down during the beat" (c1.bcDrawn < c0.bcDrawn && c1.bcDrawn >= 5)
+      case done.blast of
+        Just b -> do
+          assertNear "lowest" 5 b.blRadius
+          assertBool "starts from the eased radius" (b.blFrom < c0.bcDrawn && b.blFrom >= 5 && b.blFrom <= c1.bcDrawn)
+        Nothing -> assertFailure "no blast"
+
+  , "the bar eases down too: its fill and Sticky Fill fall towards the first Step during the beat" ~: do
+      let c0 = chal grown
+          c1 = chal (tick 100.9 grown)
+      assertBool "sticky was high" (c0.bcShown.chSticky > 1.5)
+      assertBool "sticky falls, not jumps" (c1.bcShown.chSticky < c0.bcShown.chSticky && c1.bcShown.chSticky > 0.5)
+
+  , "the Word shakes and flashes red, the expected letter is red, the wrong key shows briefly" ~: do
+      let before = typoRound
+          st = step' (Key (wrongKey typoRound)) typoRound
+          red (Colour r g b _) = r > 0.8 && g < 0.4 && b < 0.4
+          at t = tick t st
+          lettersAt t = [ cs | (_, cs) <- currentWord (at t) ]
+          xs t = [ x | (V2 x _, _) <- currentWord (at t) ]
+          x0 = [ x | (V2 x _, _) <- currentWord before ]
+      assertBool "no red before" (all (not . any red) [ cs | (_, cs) <- currentWord before ])
+      assertBool "the Word is drawn during the beat" (not (null (lettersAt 100.1)))
+      assertBool "expected letter red at 0.1 s" (all (red . top) (lettersAt 100.1))
+      assertBool "flash: some instant has the whole Word red, another does not" $
+        any (all red) (concatMap lettersAt [100.01, 100.06 .. 100.55]) && any (not . all red) (concatMap lettersAt [100.01, 100.06 .. 100.55])
+      assertBool "shakes: the Word moves" (any (\t -> xs t /= x0) [100.05, 100.1 .. 100.5])
+      let wrongShown t = wrongKey st `elem` concat [ s | (s, _) <- texts (overlay (at t)), length s == 1 ]
+      assertBool "wrong key shown early" (wrongShown 100.1)
+      assertBool "wrong key gone before the end" (not (wrongShown 100.55))
+
+  , "a wrong first key sets the Bomb off at once at the lowest range" ~: do
+      let st = beat (step' (Key (wrongKey typoRound)) typoRound)
       st.challenge @?= Nothing
       fmap (.blRadius) st.blast @?= Just 5
       map (.enemyId) st.enemies @?= [2]
@@ -260,14 +344,14 @@ typoRows = TestLabel "a Typo" $ TestList
   , "a wrong key in the middle does the same, and the Words typed before it kept their Streak steps until it clears the Streak" ~: do
       let first = T.unpack (top (wordsNow typoRound))
           mid = foldl' (flip step') typoRound (map Key first)
-          st = step' (Key (wrongKey mid)) mid
+          st = beat (step' (Key (wrongKey mid)) mid)
       mid.streak @?= 8
       (st.streak, st.typos, st.wrongKeys) @?= (0, 1, 1)
       st.challenge @?= Nothing
       fmap (.blRadius) st.blast @?= Just 5
 
   , "the Typo counts for Accuracy and clears the Streak, Rhythm, Bonus and run first" ~: do
-      let st = step' (Key (wrongKey typoRound)) ((typoRound) { streak = 25, bonus = 2, rhythm = Rhythm 3 (Just 1), runKills = 25, longestStreak = 25 })
+      let st = beat (step' (Key (wrongKey typoRound)) ((typoRound) { streak = 25, bonus = 2, rhythm = Rhythm 3 (Just 1), runKills = 25, longestStreak = 25 }))
       (st.streak, st.bonus, st.rhythm, st.runKills, st.longestStreak) @?= (0, 0, emptyRhythm, 0, 25)
       assertBool "accuracy below 100" (accuracy st < 100)
       -- the Enemies it removed pay the Bonus as cleared: 1 Point each
@@ -275,11 +359,11 @@ typoRows = TestLabel "a Typo" $ TestList
 
   , "a capital letter is a Typo, a symbol or other non-letter key is a Typo too, a modifier key alone is ignored" ~: do
       let c = case wordsNow typoRound of w : _ -> T.head w; [] -> 'x'
-          cap = step' (Key (succ' c)) typoRound
+          cap = beat (step' (Key (succ' c)) typoRound)
           succ' x = if x == 'a' then 'A' else toEnum (fromEnum x - 32)
       cap.challenge @?= Nothing
       mapM_ (\k -> do
-        let st = step' (Key k) typoRound
+        let st = beat (step' (Key k) typoRound)
         (st.challenge, st.typos, fmap (.blRadius) st.blast) @?= (Nothing, 1, Just 5))
         ['!', '/', otherKey]
       step' (Key ' ') typoRound @?= typoRound
@@ -529,7 +613,7 @@ blastRows = TestLabel "the blast" $ TestList
   [ "it removes every ordinary Enemy whose centre is within the radius, the edge counting, on screen or not" ~: do
       -- at a Typo the radius is 5
       let es = [foe 0 4.99, foe 1 5, foe 2 5.01, enemyAt 3 (0, -24) "off"]
-          st = step' (Key (wrongKey typoRound')) typoRound'
+          st = beat (step' (Key (wrongKey typoRound')) typoRound')
           typoRound' = step' Enter (armed 1 es)
       map (.enemyId) st.enemies @?= [2, 3]
       -- at the largest radius: 24 units below is off the screen (17.5 high) and still reached
@@ -810,5 +894,5 @@ settingRows = TestLabel "settings" $ TestList
       assertNear "lowest" 2 (blastRadius c 1 20)
       assertNear "middle (150%)" 21 (blastRadius c 1 30)
       assertNear "highest" 40 (blastRadius c 1 40)
-      assertNear "a Typo uses the lowest" 2 (maybe 0 (.blRadius) (step c wordsOf (Key (wrongKey typoRound)) typoRound).blast)
+      assertNear "a Typo uses the lowest" 2 (maybe 0 (.blRadius) (step c wordsOf (Tick 100.7) (step c wordsOf (Key (wrongKey typoRound)) typoRound)).blast)
   ]

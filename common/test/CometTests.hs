@@ -585,8 +585,8 @@ bombRows = TestLabel "bombed" $ TestList
           wrongKey = case fired.challenge of
             Just ch | T.index (top (drop ch.bcDone ch.bcWords)) ch.bcTyped == 'q' -> 'w'
             _ -> 'q'
-          st = step c testWords (Key wrongKey) fired
-      -- a Typo sets it off at the lowest radius, 5: the Comet (4.9) goes, the Enemy (6.2) stays
+          st = step c testWords (Tick 101) (step c testWords (Key wrongKey) fired)
+      -- a Typo (after its beat) sets it off at the lowest radius, 5: the Comet (4.9) goes, the Enemy (6.2) stays
       (map (.enemyId) st.enemies, st.kills) @?= ([1], 0)
       assertBool "paid" (st.roundPoints >= 1)
       (pushed st, st.bursts) @?= ([], [])

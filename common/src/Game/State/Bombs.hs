@@ -21,8 +21,11 @@
 --
 -- /Typing./ A letter is a Keystroke: right, it counts for Accuracy and words per
 -- minute but fills no Charge; at a Word's last letter the Word is done and the
--- next one is on (a Streak step, no Points, no Kill); wrong, it is a Typo, which
--- clears the Streak and sets the Bomb off at once at the lowest radius.
+-- next one is on (a Streak step, no Points, no Kill); wrong, it is a Typo: the
+-- Streak, Rhythm and Bonus clear at the key, then a 0.6 s beat ('typoTime') runs
+-- with keys ignored and the field paused (the Word shakes, the circle and bar ease
+-- to the lowest range), and then the Bomb goes off at the lowest radius, its ring
+-- starting from the radius drawn by then.
 --
 -- /The blast./ After the last Word, at the radius the speed earned
 -- ('blastRadius'), or after a Typo at the lowest: every ordinary Enemy whose
@@ -36,10 +39,10 @@ module Game.State.Bombs
   ) where
 
 import Data.List (partition)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text qualified as T
 
-import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeWord, newChallenge, shownAdvance, shownRadius, shownSet)
+import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeWord, newChallenge, shownAdvance, typoAdvance, typoStart, shownRadius, shownSet)
 import Game.Enemy (isMini)
 import Game.Settings (Settings (..))
 import Game.State.Core
@@ -68,14 +71,14 @@ fireBomb ws st
 bombKey :: Char -> GameState -> GameState
 bombKey k st = case st.challenge of
   Nothing -> st
+  Just ch | isJust ch.bcTypo -> st
   Just ch -> case challengeWord ch of
     Nothing -> st
     Just w
       | T.index w ch.bcTyped == k -> right ch w
-      | otherwise -> blastAt ch.bcDrawn lowest (bombTypo st) { challenge = Nothing }
+      | otherwise -> (bombTypo st) { challenge = Just (typoStart k ch) }
   where
     cfg = st.liveSettings
-    lowest = cfg.bombRadiusMin
     right ch w
       | ch'.bcTyped < T.length w = (correctBomb st) { challenge = Just ch' }
       | ch'.bcDone + 1 >= length ch'.bcWords = blastAt ch.bcDrawn (shownRadius cfg done) (bombWord (correctBomb st)) { challenge = Nothing }
@@ -87,12 +90,20 @@ bombKey k st = case st.challenge of
 -- | A Tick while a Challenge is on: the scene's clock moves on and the
 -- Challenge's own clock runs (by the clamped step) once its first key is typed.
 bombTick :: Double -> GameState -> GameState
-bombTick now st = st
-  { lastTime = Just now
-  , challenge = (\c -> if c.bcStarted then shownAdvance cfg dt (shownSet cfg st.currentStage c { bcElapsed = c.bcElapsed + dt }) else c) <$> st.challenge
-  , bombTime = st.bombTime + (if maybe False (.bcStarted) st.challenge then dt else 0)
-  }
+bombTick now st = case advanced of
+  Just (c, True) -> blastAt c.bcDrawn cfg.bombRadiusMin moved { challenge = Nothing }
+  _ -> moved
   where
+    moved = st
+      { lastTime = Just now
+      , challenge = fst <$> advanced
+      , bombTime = st.bombTime + (if maybe False (\c -> c.bcStarted && isNothing c.bcTypo) st.challenge then dt else 0)
+      }
+    advanced = go <$> st.challenge
+    go c
+      | isJust c.bcTypo = typoAdvance cfg dt c
+      | c.bcStarted = (shownAdvance cfg dt (shownSet cfg st.currentStage c { bcElapsed = c.bcElapsed + dt }), False)
+      | otherwise = (c, False)
     cfg = st.liveSettings
     dt = case st.lastTime of
       Nothing -> 0

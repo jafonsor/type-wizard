@@ -22,7 +22,7 @@ module Game.Scene.Challenge
 import Data.Text qualified as T
 import Renderer
 
-import Game.Bomb (Challenge (..), challengeSpeed)
+import Game.Bomb (Challenge (..), Typo (..), challengeSpeed, typoTime)
 import Game.Charge (Charge (..), stepCount)
 import Game.Layout (glyphAdvance, hudTextHeight, hudViewHeight)
 import Game.Scene.Paint
@@ -65,6 +65,23 @@ wordsAnchor, statsAnchor :: Double
 wordsAnchor = lowRowY - wordHeight / 2
 statsAnchor = statsY + 1
 
+-- | The red of a Typo, and how long the wrong key stays shown (seconds into the beat).
+typoRed :: Colour
+typoRed = Colour 1 0.2 0.2 1
+
+wrongKeyTime :: Double
+wrongKeyTime = 0.3
+
+-- | The Word's sideways swing @t@ seconds into the Typo beat: five waves dying
+-- away over 'typoTime', at most 0.4 units.
+typoShake :: Double -> Double
+typoShake t = 0.4 * (1 - u) * sin (2 * pi * 5 * u) where u = max 0 (min 1 (t / typoTime))
+
+-- | Is the Word flashing red @t@ seconds into the beat: red for 0.1 s, plain for
+-- 0.1 s, three times.
+typoFlash :: Double -> Bool
+typoFlash t = t < typoTime && even (floor (t / 0.1) :: Int)
+
 -- | The range bar: its row, the pitch of its 20 cells and their height.
 barY, cellPitch, barHeight :: Double
 barY = statsY - 2.2
@@ -93,11 +110,22 @@ challengeNodes cfg frame st ch =
     wordNodes i w
       | i < ch.bcDone = [ line AnchorCentre x y wordHeight (hexColour "#4a5260") (T.unpack w) ]
       | i == ch.bcDone =
-          [ Text (Transform (V2 (f x) (f y)) 0 (V2 1 1)) AnchorCentre (f wordHeight)
-              [ (c, if k < ch.bcTyped then hexColour cfg.letterTypedColour else plain) | (k, c) <- zip [0 :: Int ..] (T.unpack w) ]
-          , Square (at (V2 (f x) (f (y - wordHeight / 2 - 0.35))) (f (fromIntegral (T.length w) * glyphAdvance * wordHeight)) 0.2) bombColour ]
+          [ Text (Transform (V2 (f (x + dx)) (f y)) 0 (V2 1 1)) AnchorCentre (f wordHeight)
+              [ (c, letterColour k) | (k, c) <- zip [0 :: Int ..] (T.unpack w) ]
+          , Square (at (V2 (f (x + dx)) (f (y - wordHeight / 2 - 0.35))) (f (fromIntegral (T.length w) * glyphAdvance * wordHeight)) 0.2) (if flashing then typoRed else bombColour) ]
+          <> [ line AnchorCentre (x + dx - fromIntegral (T.length w) * glyphAdvance * wordHeight / 2 + (fromIntegral ch.bcTyped + 0.5) * glyphAdvance * wordHeight) (y + wordHeight / 2 + 0.5) 0.9 typoRed [k]
+             | Just (Typo k t) <- [ch.bcTypo], t < wrongKeyTime ]
       | otherwise = [ line AnchorCentre x y wordHeight (hexColour "#a8aeb8") (T.unpack w) ]
-      where (x, y) = wordPlace n i
+      where
+        (x, y) = wordPlace n i
+        -- a Typo: the Word shakes, flashes red and its expected letter is red
+        dx = maybe 0 (\(Typo _ t) -> typoShake t) ch.bcTypo
+        flashing = maybe False (\(Typo _ t) -> typoFlash t) ch.bcTypo
+        letterColour k
+          | flashing = typoRed
+          | Just _ <- ch.bcTypo, k == ch.bcTyped = typoRed
+          | k < ch.bcTyped = hexColour cfg.letterTypedColour
+          | otherwise = plain
     speed = challengeSpeed ch
     lower =
       [ line AnchorCentre 0 statsY 2 plain (show (round speed :: Int) <> " wpm") ]
