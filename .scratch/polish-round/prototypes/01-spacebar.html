@@ -1,0 +1,69 @@
+<!doctype html><meta charset=utf-8><title>PROTOTYPE 01 spacebar (throwaway)</title>
+<!-- Question: how should holding SPACE (freeze Charge drain, Enemies + stars rush to centre) look/feel and be limited?
+     4 variants via ?variant=A..D or keys 1-4. Type words to fill the Charge; hold SPACE. Rough, throwaway. -->
+<style>body{margin:0;background:#0a0a1a;color:#ddd;font:14px monospace;overflow:hidden}canvas{display:block}
+#bar{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:6px 14px;border-radius:20px;box-shadow:0 2px 8px #000a}
+#bar b{cursor:pointer;padding:0 8px}</style>
+<canvas id=c></canvas><div id=bar></div>
+<script>
+const V={
+A:{name:'Warp: free, 3x, long streaks',mult:()=>3,fuel:false,streak:1,hue:200,cost:''},
+B:{name:'Fuel: 2.5x, 3 s tank, refills when released',mult:()=>2.5,fuel:true,streak:.8,hue:30,cost:'tank'},
+C:{name:'Ramp: eases 1x to 5x over 1.2 s, no Rhythm while held',mult:t=>1+4*Math.min(1,t/1.2),fuel:false,streak:1.4,hue:280,cost:'rhythm'},
+D:{name:'Gear: 2x, Typo while held drops 3 Charge Steps',mult:()=>2,fuel:false,streak:.5,hue:140,cost:'typo'}};
+let key=new URLSearchParams(location.search).get('variant')||'A';
+const cv=c,x=cv.getContext('2d');let W,H;function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}rs();onresize=rs;
+const words='wizard spell castle bolt comet freeze rhythm streak orbit lunar nova pixel quartz zephyr ember'.split(' ');
+let stars=[...Array(150)].map(()=>({a:Math.random()*6.28,r:Math.random(),s:.05+Math.random()*.2}));
+let en=[],charge=0,held=0,fuel=1,flash=0,msg='',spawn=0,rhythm=0;
+const STEPS=20,CAP=160;
+function bar(){document.getElementById('bar').innerHTML=Object.keys(V).map(k=>`<b onclick="key='${k}';bar()" style="${k==key?'background:#000;color:#fff;border-radius:8px':''}">${k}</b>`).join('')+' '+V[key].name;history.replaceState(0,'','?variant='+key)}bar();
+let held_=false,focus=null;
+onkeydown=e=>{if(e.key==' '){held_=true;e.preventDefault();return}
+ if('1234'.includes(e.key)&&e.key.length==1){key='ABCD'['1234'.indexOf(e.key)];bar();return}
+ if(!/^[a-z]$/.test(e.key))return;
+ if(!focus){focus=en.filter(n=>n.w[0]==e.key).sort((a,b)=>a.d-b.d)[0];if(focus)focus.i=0}
+ if(!focus)return;
+ if(focus.w[focus.i]==e.key){focus.i++;if(!(held_&&V[key].cost=='rhythm'))rhythm++;charge=Math.min(CAP,charge+1);
+  if(focus.i==focus.w.length){en=en.filter(n=>n!=focus);focus=null}}
+ else{flash=.4;if(held_&&V[key].cost=='typo'){charge=Math.max(0,charge-24);msg='typo in gear: -3 steps'}rhythm=0;focus=null}};
+onkeyup=e=>{if(e.key==' ')held_=false};
+let last=performance.now();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+ const v=V[key];let on=held_&&(!v.fuel||fuel>0);
+ if(held_&&on)held+=dt;else held=0;
+ if(v.fuel){fuel=on?Math.max(0,fuel-dt/3):Math.min(1,fuel+dt/6)}else fuel=1;
+ const m=on?v.mult(held):1;
+ // charge drains, faster the higher; frozen while held
+ if(!on)charge=Math.max(0,charge-dt*(2+charge/CAP*14));
+ spawn-=dt*m;if(spawn<=0&&en.length<6){spawn=1.6;const a=Math.random()*6.28,w=words[Math.random()*words.length|0];en.push({a,d:Math.hypot(W,H)/2*.9,w,i:0})}
+ for(const n of en){n.d-=dt*m*28;if(n.d<26){n.d=Math.hypot(W,H)/2*.9;if(n==focus)focus=null;msg='Hit! (rough)'}}
+ flash=Math.max(0,flash-dt);
+ // draw
+ x.fillStyle='#0a0a1a';x.fillRect(0,0,W,H);const cx=W/2,cy=H/2,R=Math.hypot(W,H)/2;
+ const hueBase=on?v.hue:220;
+ for(const s of stars){s.r+=dt*s.s*m*(on?1.5:.4);if(s.r>1)s.r=.02;
+  const r0=s.r*R,len=on?s.r*R*.12*v.streak*(m):2,r1=r0+len;
+  x.strokeStyle=`hsla(${hueBase+charge},70%,${60+s.r*30}%,${.3+s.r*.7})`;x.lineWidth=1+s.r*1.5;
+  x.beginPath();x.moveTo(cx+Math.cos(s.a)*r0,cy+Math.sin(s.a)*r0);x.lineTo(cx+Math.cos(s.a)*Math.min(r1,r0+len),cy+Math.sin(s.a)*Math.min(r1,r0+len));x.stroke()}
+ if(on){const g=x.createRadialGradient(cx,cy,R*.3,cx,cy,R);g.addColorStop(0,'#0000');g.addColorStop(1,`hsla(${v.hue},80%,50%,.25)`);x.fillStyle=g;x.fillRect(0,0,W,H)}
+ x.textAlign='center';x.font='16px monospace';
+ for(const n of en){const px=cx+Math.cos(n.a)*n.d,py=cy+Math.sin(n.a)*n.d;
+  if(on){x.strokeStyle=`hsla(${v.hue},80%,60%,.4)`;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(n.a)*30*m/2,py+Math.sin(n.a)*30*m/2);x.stroke()}
+  x.fillStyle='#c44';x.beginPath();x.arc(px,py,12,0,7);x.fill();
+  x.fillStyle=n==focus?'#fc4':'#ddd';x.fillText(n.w.slice(n.i)+(n.i?'':''),px,py+30);
+  if(n.i){x.fillStyle='#4f8';x.fillText(n.w.slice(0,n.i),px-n.w.length*4+n.i*4-n.i*0,py+46)}}
+ x.fillStyle=flash?'#f44':'#6af';x.beginPath();x.arc(cx,cy,16,0,7);x.fill();
+ if(on){x.strokeStyle=`hsla(${v.hue},90%,70%,.8)`;x.lineWidth=3;x.beginPath();x.arc(cx,cy,24+Math.sin(t/60)*3,0,7);x.stroke()}
+ // charge bar, 20 steps
+ const bw=Math.min(W-40,520),bx=(W-bw)/2,by=16,sw=bw/STEPS,st=Math.min(STEPS-1,charge/8|0);
+ for(let i=0;i<STEPS;i++){const f=Math.max(0,Math.min(1,(charge-i*8)/8));
+  x.fillStyle='#223';x.fillRect(bx+i*sw+1,by,sw-2,18);
+  x.fillStyle=on?`hsl(${190},80%,${55+(t/200%1)*0}%)`:`hsl(${220-i*8},70%,55%)`;x.fillRect(bx+i*sw+1,by,(sw-2)*f,18)}
+ x.strokeStyle=on?'#8ef':'#556';x.lineWidth=2;x.strokeRect(bx,by,bw,18);
+ x.fillStyle='#ccc';x.font='12px monospace';x.fillText(`Charge Step ${st+1}${on?'  FROZEN':''}${V[key].cost=='rhythm'&&on?'  rhythm paused':''}`,W/2,by+36);
+ if(v.fuel){x.strokeStyle='#888';x.strokeRect(bx,by+44,bw,6);x.fillStyle=fuel>.25?'#fa3':'#f33';x.fillRect(bx,by+44,bw*fuel,6)}
+ x.fillStyle='#888';x.fillText('type words; hold SPACE; keys 1-4 switch variant   '+msg,W/2,H-50);
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>

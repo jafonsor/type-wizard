@@ -1,0 +1,60 @@
+<!doctype html><meta charset=utf-8><title>PROTOTYPE 02 Points and Bolts counter (throwaway)</title>
+<!-- Question: where/how should the current Points (Outpost) and Bolts (Hangar) amount show so it is easy to find?
+     ?screen=outpost|hangar & variant=A..D (keys 1-4, o/h switch screen). Static mockup, rough, throwaway. -->
+<style>
+html,body{margin:0;height:100%;background:#0d1017;color:#ddd;font:14px monospace;overflow:hidden}
+#s{position:absolute;inset:0}
+.it{position:absolute;transform:translate(-50%,-50%);text-align:center;font-size:clamp(9px,1.6vw,15px);line-height:1.45;color:#aab;white-space:nowrap}
+.it b{display:block;color:#fff;font-size:1.35em;font-weight:400}
+.it .p{color:#fc4}.it.no{opacity:.45}.it .ic{font-size:1.6em;height:1.4em}
+.ship{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:0;height:0;border:14px solid transparent;border-bottom:32px solid #fff;border-top:0}
+.hint{position:absolute;left:50%;transform:translateX(-50%);color:#99a;font-size:clamp(9px,1.6vw,15px);white-space:nowrap}
+.big{font-size:clamp(14px,2.6vw,26px);color:#fff}
+.cnt{position:absolute;transform:translate(-50%,-50%);text-align:center;white-space:nowrap}
+.gold{color:#fc4}
+.pill{border:2px solid #8a93ab;background:#161b28;padding:.25em .8em;border-radius:3px}
+.dot{display:inline-block;width:.6em;height:.6em;background:#fc4;margin:0 1px;vertical-align:middle}
+.dot.off{background:#333}
+#v{position:fixed;left:6px;bottom:4px;background:#fff;color:#000;padding:2px 8px;border-radius:12px;font-size:11px;z-index:9}
+</style>
+<div id=s></div><div id=v></div>
+<script>
+const q=new URLSearchParams(location.search);let scr=q.get('screen')||'outpost',vr=q.get('variant')||'A';
+const NAMES={E:'Watermark: a huge faint number sits behind the ship across the whole screen',F:'Price ladder: a vertical gauge on the left edge, a notch per item price, lit when you can afford it',G:'Sparks: every Point is one spark orbiting the ship in rings of 10, so the amount reads as a glowing swarm (and the number)',H:'Tied to the exit word: [next] / [back] carries the amount as a hanging tag, where the eyes go anyway',A:'Ledger under the ship: framed, gold, and the Items you cannot afford dim live',
+B:'Top banner: big amount centred under the Stage bar, with a tick on each affordable word',
+C:'Wallet corner: pinned bottom-left, shows what is left after the hovered word is bought',
+D:'Orbit ring: one pip per price step circles the ship, pips fill as the amount grows, number inside'};
+const out=[ // x%,y%, bracket word, text, price, icon, afford?
+[20,26,'loot','More Points 0/5','20','+1 +1 +1',1],[50,13,'repair','Fills one Life','No empty Life','♥',0],[80,26,'bomb','Bomb held 0/2','25','●',1],
+[9,45,'drag','Slower Enemies 0/5','20','‹‹',1],[91,45,'shockwave','Shockwave 0/3','20','✦',1],
+[20,72,'ward','Grace Period 0/5','20','▢',1],[39,84,'hull','Maximum Life 0/3','20','▣',1],[62,84,'jackpot','Jackpot 0/3','20','×2',1],[81,72,'freeze','Freeze 0/3','20','✱',1]];
+const hg=[[20,26,'hull','Rank 0 of 2','25','▣',1],[50,22,'shockwave','Pushes 4 units','40','✦',1],[80,26,'drag','-4% speed','25','‹‹',1],
+[9,48,'ward','Rank 0 of 3','25','▢',1],[91,48,'loot','+20% Points','25','+1',1],[24,74,'freeze','Stops 3 s','40','✱',1],[50,80,'jackpot','Doubles 4 s','40','×2',1],[76,74,'heal','Not unlocked','Unlock in Hangar','♥',0]];
+function amt(){return scr=='outpost'?{n:'Points',v:60,c:'#fc4'}:{n:'Bolts',v:60,c:'#fc4'}}
+function draw(){const a=amt(),items=scr=='outpost'?out:hg;let h='';
+ h+=`<div class=ship></div>`;
+ for(const [x,y,w,t,p,ic,ok] of items){
+  const afford=ok&&parseInt(p)<=60;
+  h+=`<div class="it ${ok?'':'no'}" style="left:${x}%;top:${y}%"><div class=ic>${ic}</div><b>[${w}]</b>${t}<br><span class="${ok?'p':''}" style="${ok?'':'color:#f55'}">${ok?p+' '+a.n:p}</span>${vr=='B'&&ok?' <span style="color:#6f8">✓</span>':''}</div>`}
+ const sy=scr=='outpost'?'Type a word to buy, or next for Stage 2':'Type a card’s word to buy or unlock, or back';
+ h+=`<div class=hint style="top:56%">${sy}</div>`;
+ if(scr=='outpost')h+=`<div class="hint big" style="top:34%;left:50%;color:#6cf">Stage 1 cleared</div><div class="it big" style="left:80%;top:58%;color:#fff">[next]</div>`;
+ else h+=`<div class="it big" style="left:36%;top:92%;color:#fff">back</div><div class="it big" style="left:50%;top:92%;color:#fff">Hangar</div>`;
+ if(vr=='A'){h+=`<div class="cnt" style="left:50%;top:64%"><span class="pill big gold">${a.n} ${a.v}</span></div>`}
+ if(vr=='B'){h+=`<div class="cnt" style="left:50%;top:5%"><div class="big gold" style="font-size:clamp(18px,4vw,40px)">${a.v}</div><div style="color:#99a;font-size:11px;letter-spacing:.3em">${a.n.toUpperCase()}</div></div>`}
+ if(vr=='C'){h+=`<div class="cnt pill" style="left:clamp(70px,10vw,110px);top:92%;text-align:left"><span style="color:#99a;font-size:11px">${a.n}</span><br><span class="gold" style="font-size:clamp(16px,3vw,28px)">${a.v}</span><br><span style="color:#6f8;font-size:11px">after [loot]: ${a.v-20}</span></div>`}
+ if(vr=='D'){const N=12,fill=Math.round(N*a.v/100);let pips='';for(let i=0;i<N;i++){const an=i/N*6.283-1.57,r=48;pips+=`<span class="dot ${i<fill?'':'off'}" style="position:absolute;left:${Math.cos(an)*r}px;top:${Math.sin(an)*r}px;transform:translate(-50%,-50%);width:9px;height:9px"></span>`}
+  h+=`<div class="cnt" style="left:50%;top:50%;pointer-events:none">${pips}</div><div class="cnt gold" style="left:50%;top:calc(50% + 100px);font-size:clamp(14px,2.4vw,22px)">${a.v} ${a.n}</div>`}
+
+ if(vr=='E'){h=`<div class="cnt gold" style="left:50%;top:50%;font-size:clamp(120px,32vw,420px);opacity:.09;font-weight:700;z-index:0">${a.v}</div>`+h;h+=`<div class="cnt gold" style="left:50%;top:62%;font-size:clamp(12px,2vw,18px)">${a.n}</div>`}
+ if(vr=='F'){const prices=[...new Set(items.filter(i=>i[6]).map(i=>parseInt(i[4])))].sort((x,y)=>x-y),mx=100,H=60;let g='';
+  g+=`<div style="position:absolute;left:0;top:0;width:2px;height:${H}%;background:#333;margin-left:22px"></div><div style="position:absolute;left:0;bottom:0;width:6px;height:${a.v/mx*100}%;background:#fc4;margin-left:20px"></div>`;
+  for(const pr of prices)g+=`<div style="position:absolute;left:30px;bottom:${pr/mx*100-2}%;color:${pr<=a.v?'#fc4':'#667'};font-size:11px;white-space:nowrap">&#9473; ${pr}</div>`;
+  g+=`<div style="position:absolute;left:30px;bottom:${a.v/mx*100}%;color:#fff;font-size:clamp(14px,2.4vw,22px);font-weight:700;white-space:nowrap">&#9664; ${a.v} ${a.n}</div>`;
+  h+=`<div style="position:absolute;left:0;top:20%;height:${H}%;width:180px">${g}</div>`}
+ if(vr=='G'){let sp='';const rings=Math.ceil(a.v/10);for(let i=0;i<a.v;i++){const r=26+((i/10)|0)*10,an=(i%10)/10*6.283+((i/10)|0)*.6;sp+=`<span style="position:absolute;left:${Math.cos(an)*r}px;top:${Math.sin(an)*r}px;width:4px;height:4px;background:#fc4;box-shadow:0 0 6px #fc4;transform:translate(-50%,-50%)"></span>`}
+  h+=`<div class="cnt" style="left:50%;top:50%;pointer-events:none">${sp}</div><div class="cnt gold" style="left:50%;top:calc(50% + ${34+rings*10}px);font-size:clamp(13px,2.2vw,20px)">${a.v} ${a.n}</div>`}
+ if(vr=='H'){const x=scr=='outpost'?80:36,y=scr=='outpost'?58:92;h+=`<div class="cnt" style="left:${x}%;top:calc(${y}% + 34px)"><div style="width:2px;height:12px;background:#8a93ab;margin:0 auto"></div><div class="pill gold" style="font-size:clamp(12px,2.2vw,20px)">${a.v} ${a.n}</div></div>`}
+ s.innerHTML=h;v.textContent=scr+' '+vr+': '+NAMES[vr]+'   [1-4 variant, o/h screen]'}
+onkeydown=e=>{if('12345678'.includes(e.key))vr='ABCDEFGH'['12345678'.indexOf(e.key)];if(e.key=='o')scr='outpost';if(e.key=='h')scr='hangar';draw()};draw();
+</script>

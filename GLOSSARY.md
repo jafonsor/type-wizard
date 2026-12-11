@@ -57,7 +57,7 @@ The state of one Enemy being the target of the typed letters. It begins when a k
 _Avoid_: Target, lock-on, selection
 
 **Typo**:
-A wrong character typed while an Enemy is Focused or during a Bomb Challenge, a letter in the wrong case included. It clears the Streak, the Rhythm and the Bonus. It puts a Focused Word in Lock, and sets off a Bomb at its lowest range. A character typed with no Focus and no matching Visible Word is not a Typo.
+A wrong character typed while an Enemy is Focused or during a Bomb Challenge, a letter in the wrong case included. It clears the Streak, the Rhythm and the Bonus. It puts a Focused Word in Lock. In a Bomb Challenge it animates the mistyped Word for a moment, then sets the Bomb off at its lowest range. A character typed with no Focus and no matching Visible Word is not a Typo.
 _Avoid_: Mistake, error
 
 **Keystroke**:
@@ -121,7 +121,7 @@ Bought at the Trader Outpost with the Round's Points, held until fired, and fire
 _Avoid_: EMP, nuke
 
 **Bomb Challenge**:
-The list of Words typed to fire a Bomb, while the field is paused. The words per minute of that typing sets the Bomb's range; a Typo ends it and sets the Bomb off at the lowest range.
+The list of Words typed to fire a Bomb, while the field is paused. The words per minute of that typing so far sets the Bomb's range, shown live from the first letters as the Charge shows its Step: it starts at the lowest, grows as the Player types faster and eases down when typing slows. A Typo animates the mistyped Word, then sets the Bomb off at the lowest range.
 _Avoid_: Activation challenge, minigame
 
 **Break**:
