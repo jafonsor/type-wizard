@@ -12,3 +12,5 @@ Spec: `../spec.md` C3. Brief: `../common-brief.md`.
 - [x] Geometry test (several aspects, narrow too) first red then green; one 600x400 screenshot; `tools/gates.sh <name>` passes.
 
 ## Comments
+
+Closed in 1f61627.
