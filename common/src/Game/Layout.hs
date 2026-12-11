@@ -55,13 +55,6 @@ module Game.Layout
   , pieceStart
   , pieceTravel
   , defaultAspect
-  , meterSquares
-  , meterSquareSize
-  , meterSquareGap
-  , meterWidth
-  , meterOffset
-  , bonusLabelOffset
-  , bonusLabelHeight
   , hudMargin
   , hudTextHeight
   , hudBigTextHeight
@@ -85,12 +78,6 @@ module Game.Layout
   , blinkDimAlpha
   , hitFlashAlpha
   , hitFlashTime
-  , meterGrowTime
-  , meterFlashTime
-  , meterEmptyTime
-  , labelPopTime
-  , labelPopScale
-  , typoFadeTime
   , cursorBarHeight
   , cursorRestHalfGap
   , cursorArmLength
@@ -274,28 +261,6 @@ pieceCount = 6
 defaultAspect :: Double
 defaultAspect = 16 / 9
 
--- | The Streak Meter: 'meterSquares' squares (whatever the group size), each
--- 'meterSquareSize' wide and tall with 'meterSquareGap' between two, centred
--- 'meterOffset' above the Player's centre. The filled share of the group lights
--- that share of the squares.
-meterSquares :: Int
-meterSquares = 10
-
-meterSquareSize, meterSquareGap, meterOffset :: Double
-meterSquareSize = 5 * fieldPixel
-meterSquareGap = 2 * fieldPixel
-meterOffset = 1.6
-
--- | The Streak Meter's width.
-meterWidth :: Double
-meterWidth = fromIntegral meterSquares * meterSquareSize + fromIntegral (meterSquares - 1) * meterSquareGap
-
--- | The "+N" label: its left edge sits this far to the right of the Player's
--- centre (past the squares' right end) at the squares' height; its text height.
-bonusLabelOffset, bonusLabelHeight :: Double
-bonusLabelOffset = meterWidth / 2 + 0.4
-bonusLabelHeight = 1
-
 -- | The HUD's distance from the screen edges and its text height, in the
 -- overlay's units ('hudViewHeight' from top to bottom). The text height is the
 -- bitmap font's 16 pixels, so that its pixels are the HUD's own.
@@ -374,19 +339,6 @@ blinkPeriod = 0.1
 blinkDimAlpha = 0.25
 hitFlashAlpha = 0.3
 hitFlashTime = 0.3
-
--- | Streak Meter animations (spec section 9), all linear: the fill grows over
--- 'meterGrowTime' per Kill; a group-completing Kill shows the bar full and
--- white for 'meterFlashTime', then empties it over 'meterEmptyTime', while the
--- "+N" label scales from 'labelPopScale' to 1 over 'labelPopTime'; a Typo
--- empties the bar and fades the label over 'typoFadeTime'.
-meterGrowTime, meterFlashTime, meterEmptyTime, labelPopTime, labelPopScale, typoFadeTime :: Double
-meterGrowTime = 0.1
-meterFlashTime = 0.15
-meterEmptyTime = 0.25
-labelPopTime = 0.2
-labelPopScale = 1.4
-typoFadeTime = 0.2
 
 -- | The Cursor (two square brackets around the Focused Enemy): each bar is
 -- 'cursorBarHeight' tall; at rest its centre line is 'cursorRestHalfGap' from

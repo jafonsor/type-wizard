@@ -69,7 +69,7 @@ gameCore ci = mdo
   -- are different events and may fire together. They apply in this order, so
   -- a Tick that spawns has the aspect of its frame.
   seedE <- performEvent (ciSeed ci <$ playAsked)
-  -- The Save changes because of the state (a Kill saves the Streak), so the
+  -- The Save changes because of the state (a Kill saves the Furthest Stage and Bolts), so the
   -- state hears of a change a propagation later, as it hears of a request for
   -- a Round: the same propagation would be a causality loop. The same goes for
   -- the newer-save flag, which derives from the Save slot.
@@ -98,7 +98,7 @@ gameCore ci = mdo
   playAsked <- delay 0 (() <$ ffilter (\a -> a == Play || a == PlayAgain) asked)
 
   -- A Kill, a Typo, a Stage reached or the Round's end just happened: persist
-  -- the Streak (and its Bonus), the Furthest Stage and a win.
+  -- the Furthest Stage, Bolts and a win (no Streak or Bonus: neither is saved).
   let progress = attachWithMaybe
         (\old new -> if S.progressChanged old new then Just (S.progressSave new) else Nothing)
         (current gameState) (updated gameState)

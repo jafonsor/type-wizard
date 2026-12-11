@@ -1,6 +1,6 @@
 -- | The world of the scene: everything the Camera moves over. In draw order:
 -- the background, the stars (one layer, a 'Group'), the Player (a 'Group' of
--- its hull and engine) and Streak Meter, all Enemy darts, then all Words (Draw
+-- its hull and engine) and Lives, all Enemy darts, then all Words (Draw
 -- Order: farthest from the Player first, nearest on top, ties by Enemy id, each
 -- over a see-through backing plate), then the Cursor (brackets around the
 -- Focused Enemy), then the kill animations.
@@ -13,12 +13,7 @@
 -- continuously) and the stars and the engine are still.
 --
 -- /Player side./ Right after the Player (before the Enemies) comes one
--- 'Group' at the Player: the Streak Meter (ten dim squares, @(Streak mod group)
--- / group@ of them lit in the 'shotColour' of the Streak, from the left; none
--- at 0), from Bonus 1 the "+N" label beside it, and the Lives under the
--- Player. These are animated from the state's records at @Frame.time@ (see
--- "Game.Meter"): the fill grows, flashes white and empties, the label pops or
--- fades. The
+-- 'Group' at the Player: the Lives under the Player. The
 -- Player's colour carries the Hit blink's alpha.
 module Game.Scene.World
   ( worldNodes
@@ -40,8 +35,8 @@ import Game.Scene.Paint
 import Game.Power (Power, reachAt)
 import Game.Settings (Settings (..))
 import Game.State
-  ( CursorAnim (..), Comet (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), LabelView (..), MeterView (..), Phase (..), PlusSign (..), StageStatus (..), Vec2 (..)
-  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, enemyBodySize, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, meterViewAt, playerAlphaAt, shotArrival, signEnd, signFlyStart )
+  ( CursorAnim (..), Comet (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), Phase (..), PlusSign (..), StageStatus (..), Vec2 (..)
+  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, enemyBodySize, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 -- | The world's nodes at the frame time, back to front, under a Camera with
 -- this centre and world height.
@@ -50,7 +45,7 @@ worldNodes cfg frame centre worldH st =
   [ Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (hexColour cfg.backgroundColour)
   , starNodes cfg centre worldH frame.viewport.aspect
   , playerNodes cfg frame.time st
-  ] <> reachNodes cfg st <> [ meterNodes cfg frame.time st | hudShown st ]
+  ] <> reachNodes cfg st <> [ playerSideNodes st | hudShown st ]
     <> map (enemyBody cfg frame.time st.playerPos) st.enemies
     <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
@@ -275,36 +270,10 @@ clamp01 = max 0 . min 1
 lerpV :: V2 -> V2 -> Float -> V2
 lerpV (V2 ax ay) (V2 bx bY) f = V2 (ax + (bx - ax) * f) (ay + (bY - ay) * f)
 
--- | What the Player carries, one 'Group' at the Player: the Streak Meter (ten
--- squares above it, as many lit as the share of the group the Streak has
--- filled), the Bonus label beside it and the Lives (one mark each, under it,
--- the lost ones outlined).
---
--- The meter is the 'MeterView' at the frame time ('meterViewAt'): the filled
--- share, white during a completion's flash, the label's scale (the Text
--- transform's scale, about its left anchor) and alpha (in its colours). A square
--- that is partly filled (the fill is growing or emptying) is lit that far from
--- its left edge.
-meterNodes :: Settings -> Double -> GameState -> Node
-meterNodes cfg t st = Group (at (v2 st.playerPos) 1 1) (tracks <> lit <> label <> livesNodes st)
-  where
-    view = meterViewAt st t
-    sq = realToFrac meterSquareSize :: Float
-    pitch = sq + realToFrac meterSquareGap
-    n = fromIntegral meterSquares :: Float
-    y = realToFrac meterOffset
-    xAt i = (fromIntegral i - (n - 1) / 2) * pitch
-    c = if view.mvWhite then Colour 1 1 1 1 else rampColour cfg view.mvGroup view.mvStreak
-    tracks = [ Square (at (V2 (xAt i) y) sq sq) trackColour | i <- [0 .. meterSquares - 1] ]
-    share i = max 0 (min 1 (realToFrac view.mvFill * n - fromIntegral i)) :: Float
-    lit = [ Square (at (V2 (xAt i - sq / 2 + sq * share i / 2) y) (sq * share i) sq) c
-          | i <- [0 .. meterSquares - 1], share i > 0 ]
-    label =
-      [ Text (Transform (V2 (realToFrac bonusLabelOffset) y) 0 (V2 s s)) AnchorLeft (realToFrac bonusLabelHeight)
-          [ (ch, Colour lr lg lb (realToFrac l.lvAlpha)) | ch <- '+' : show l.lvBonus ]
-      | Just l <- [view.mvLabel]
-      , let s = realToFrac l.lvScale
-            Colour lr lg lb _ = rampColour cfg view.mvGroup view.mvStreak ]
+-- | What the Player carries, one 'Group' at the Player: the Lives (one mark
+-- each, under it, the lost ones outlined).
+playerSideNodes :: GameState -> Node
+playerSideNodes st = Group (at (v2 st.playerPos) 1 1) (livesNodes st)
 
 -- | The Lives, centred under the Player: a white square for each kept Life and
 -- an outline (four bars a field pixel thick) for each lost one. The row holds

@@ -17,8 +17,7 @@
 -- * read when a record is made, which keeps it: the Shot and Plus Signs at a
 --   Kill ("Game.KillAnim"), the Camera slide and the Cursor at a change of Focus
 --   ("Game.Camera", "Game.Cursor"), the Grace Period at a Hit
---   ("Game.State.Hits"), the Streak Meter's animation at a Kill or Typo
---   ("Game.Meter");
+--   ("Game.State.Hits");
 -- * read when a Stage starts: the extra letters and the Extra Enemy letters
 --   (the plan of the Extra Enemies, "Game.State.Stage");
 -- * read at 'Start' only: Starting Lives and the Starting Stage.
@@ -32,13 +31,13 @@
 --   and Extra Enemies);
 -- * "Game.State.Stage": a Stage's Waves, the pace in force and how a Stage ends;
 -- * "Game.State.Typing": the typing table and which Words are Visible;
--- * "Game.State.Score": what a Kill and a Typo do, the Streak and the counters;
+-- * "Game.State.Score": what a Kill and a Typo do, the Streak, the Bonus and the counters;
 -- * "Game.State.Hits": Hits, Lives, the Grace Period and the Hit feedback;
 -- * "Game.State.Round": how a Round starts and ends, and banking;
 -- * "Game.Enemy": an Enemy and how it moves;
 -- * the start-time records the scene builder animates: "Game.Camera",
---   "Game.Cursor", "Game.KillAnim" (the Shot and the Plus Signs) and
---   "Game.Meter" (the Streak Meter).
+--   "Game.Cursor" and "Game.KillAnim" (the Shot and the Plus Signs); the
+--   Rhythm ("Game.Rhythm") is pure and read by "Game.State.Score".
 --
 -- /Blur./ 'Blur' sets 'paused' (Running only): Ticks then only move
 -- 'lastTime' forward (dt 0, no spawn, no movement, no Grace progress). 'Focus'
@@ -161,18 +160,10 @@ module Game.State
     -- * Cursor
   , CursorAnim (..)
   , cursorScaleAt
-    -- * Hit and Streak feedback
-  , MeterKind (..)
-  , MeterView (..)
-  , LabelView (..)
-  , MeterAnim (..)
-  , meterViewAt
-  , meterAnimEnd
+    -- * Hit feedback
   , playerAlphaAt
   , hitFlashAt
     -- * Scoring
-  , streakBonus
-  , meterFill
   , progressSave
   , progressChanged
     -- * Hits and Round end
@@ -187,13 +178,13 @@ import Game.Bomb (blastShown)
 import Game.Comet (burstShown, isKeystroke, otherKey)
 import Game.Charge (chargeAdvance, chargeRules, chargeStep, stepQuarter)
 import Game.Reach (reachAdvance)
+import Game.Rhythm (emptyRhythm)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
 import Game.Enemy (Comet (..), Enemy (..), HullShape (..), Mini (..), Slide (..), Vec2 (..), advance, isComet, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, plainEnemy, shownWords, isFrozen, isSliding)
 import Game.Heading (HeadingAnim (..), headingAt, turnToward)
 import Game.Layout (breakDelay, capitalsHintTime)
 import Game.KillAnim (Dying (..), KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
-import Game.Meter (LabelView (..), MeterAnim (..), MeterKind (..), MeterView (..), meterAnimEnd)
 import Game.Save (Save, Upgrade (..))
 import Game.Outpost (slowFactor)
 import Game.Settings (Settings (..))
@@ -203,7 +194,7 @@ import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, player
 import Game.Menu (menuShotEnd)
 import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
 import Game.State.Round (leaveToStart, startRound)
-import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, reachCue, streakBonus, wpm)
+import Game.State.Score (accuracy, correctChars, progressChanged, progressSave, reachCue, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
 import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planBolts, planComets, planExtras, planPowers, stageCleared, waveReached, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
@@ -214,9 +205,8 @@ data Input
   | Tab -- ^ clears Focus and Lock
   | Tick Double -- ^ the frame time in seconds (the rAF clock)
   | Start Seed Save
-    -- ^ the seed, and the saved progress carried in: the Streak (the Bonus
-    -- and the meter follow from it). The page reads it
-    -- from the app's @Dynamic Save@ when it fires this.
+    -- ^ the seed, and the saved progress carried in (Bolts, the Hangar; no Streak
+    -- or Bonus). The page reads it from the app's @Dynamic Save@ when it fires this.
   | Aspect Double
     -- ^ the view's width over height; where an Enemy spawns, the Camera's
     -- target and which Words are Visible depend on it. It is an input (not
@@ -332,11 +322,13 @@ tick ws now st = case st.stageStatus of
     clock = st.stageClock + dt
     waved = waveTimeAt cfg st.currentStage clock - waveTimeAt cfg st.currentStage st.stageClock
     pastLength = if lengthOver st { stageClock = clock } then clock - max st.stageClock (lengthAt st) else 0
+    charge' = chargeAdvance (chargeRules cfg) dt st.charge
     st' = st
       { lastTime = Just now
       , roundTime = st.roundTime + dt
       , stageClock = clock
-      , charge = chargeAdvance (chargeRules cfg) dt st.charge
+      , charge = charge'
+      , rhythm = if chargeStep charge' < chargeStep st.charge then emptyRhythm else st.rhythm
       , doubleLeft = max 0 (st.doubleLeft - dt)
       , reachCircles = reachAdvance dt (reachCue st) (stepQuarter (chargeStep st.charge)) st.reachCircles
       , sinceSpawn = st.sinceSpawn + waved + pastLength
@@ -351,9 +343,6 @@ expire now st = st
   , hitAt = liveHit now st
   , capsHintAt = case st.capsHintAt of
       Just h | now < h + capitalsHintTime -> Just h
-      _ -> Nothing
-  , meterAnim = case st.meterAnim of
-      Just a | now < meterAnimEnd a -> Just a
       _ -> Nothing
   , blast = case st.blast of
       Just b | blastShown now b -> Just b

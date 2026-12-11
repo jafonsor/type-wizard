@@ -18,6 +18,7 @@ import BoltTests (quiet)
 import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed, newChallenge)
 import Game.Charge (Charge (..))
 import Game.Comet (otherKey)
+import Game.Rhythm (Rhythm (..), emptyRhythm)
 import Game.Layout (hudViewHeight)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, verdict)
@@ -265,11 +266,11 @@ typoRows = TestLabel "a Typo" $ TestList
       st.challenge @?= Nothing
       fmap (.blRadius) st.blast @?= Just 5
 
-  , "the Typo counts for Accuracy and clears the Streak, Bonus and run first" ~: do
-      let st = step' (Key (wrongKey typoRound)) ((typoRound) { streak = 25, runKills = 25, longestStreak = 25 })
-      (st.streak, streakBonus st, st.runKills, st.longestStreak) @?= (0, 0, 0, 25)
+  , "the Typo counts for Accuracy and clears the Streak, Rhythm, Bonus and run first" ~: do
+      let st = step' (Key (wrongKey typoRound)) ((typoRound) { streak = 25, bonus = 2, rhythm = Rhythm 3 (Just 1), runKills = 25, longestStreak = 25 })
+      (st.streak, st.bonus, st.rhythm, st.runKills, st.longestStreak) @?= (0, 0, emptyRhythm, 0, 25)
       assertBool "accuracy below 100" (accuracy st < 100)
-      -- the Enemies it removed pay the Bonus of the cleared Streak: 1 Point each
+      -- the Enemies it removed pay the Bonus as cleared: 1 Point each
       st.roundPoints @?= 2
 
   , "a capital letter is a Typo, a symbol or other non-letter key is a Typo too, a modifier key alone is ignored" ~: do
@@ -288,12 +289,12 @@ typoRows = TestLabel "a Typo" $ TestList
 
 -- | A Challenge typed through, with its Enemies out of range (at 40 units).
 clean :: Double -> GameState
-clean gap = typeAll gap (step' Enter ((armed 1 [foe 0 40]) { streak = 5, charge = Charge 1.5 1.5 0 }))
+clean gap = typeAll gap (step' Enter ((armed 1 [foe 0 40]) { streak = 5, bonus = 2, charge = Charge 1.5 1.5 0 }))
 
 countRows :: Test
 countRows = TestLabel "counting" $ TestList
-  [ "each completed Word adds 1 to the Streak, the Longest Streak and the meter; no Points, no Kill, no Charge" ~: do
-      let start = (armed 1 [foe 0 40]) { streak = 5, charge = Charge 1.5 1.5 0 }
+  [ "each completed Word adds 1 to the Streak and the Longest Streak; no Points, no Kill, no Charge, and the Bonus and Rhythm stay" ~: do
+      let start = (armed 1 [foe 0 40]) { streak = 5, bonus = 2, charge = Charge 1.5 1.5 0 }
           fired = step' Enter start
           firstWord = T.unpack (top (wordsNow fired))
           one = foldl' (flip step') fired (map Key firstWord)
@@ -301,8 +302,7 @@ countRows = TestLabel "counting" $ TestList
       let st = clean 1
       (st.streak, st.runKills, st.longestStreak) @?= (15, 10, 10)
       (st.roundPoints, st.kills, st.charge, st.roundBolts) @?= (0, 0, Charge 1.5 1.5 0, 0)
-      streakBonus st @?= 1
-      assertBool "the meter's animation started" (st.meterAnim /= Nothing)
+      (st.bonus, st.rhythm) @?= (2, emptyRhythm)
       st.challenge @?= Nothing
 
   , "the Words count for Accuracy and words per minute, and the clock of the Round holds" ~: do
@@ -321,10 +321,10 @@ countRows = TestLabel "counting" $ TestList
       assertNear "wpm" (fromIntegral chars / 5 / (st.bombTime / 60)) (wpm st)
       assertBool "above 0" (wpm st > 0)
 
-  , "the Streak is saved when a Challenge changes it" ~: do
+  , "a Challenge changing the Streak changes nothing the save holds" ~: do
       let old = step' Enter (armed 1 [foe 0 40])
           new = foldl' (flip step') old (map Key (T.unpack (top (wordsNow old))))
-      progressChanged old new @?= True
+      progressChanged old new @?= False
       progressChanged old old @?= False
   ]
 
@@ -467,9 +467,9 @@ strings = map fst . texts
 
 -- The blast -------------------------------------------------------------------------
 
--- | Fires and types through at a speed, with these Enemies and the Round's Streak at 5.
+-- | Fires and types through at a speed, with these Enemies, the Round's Streak at 5 and its Bonus at 1.
 blasted :: Double -> [Enemy] -> GameState
-blasted gap es = typeAll gap (step' Enter ((armed 1 es) { streak = 5 }))
+blasted gap es = typeAll gap (step' Enter ((armed 1 es) { streak = 5, bonus = 1 }))
 
 blastRows :: Test
 blastRows = TestLabel "the blast" $ TestList
@@ -483,7 +483,7 @@ blastRows = TestLabel "the blast" $ TestList
       let big = blasted 0.1 [foe 0 20, enemyAt 1 (0, -24) "off", foe 2 27]
       map (.enemyId) big.enemies @?= [2]
 
-  , "a bombed Enemy pays 1 plus the Bonus read after the Challenge raised the Streak, and is not a Kill" ~: do
+  , "a bombed Enemy pays 1 plus the Bonus, and is not a Kill" ~: do
       let st = blasted 0.1 [foe 0 6, foe 1 7, foe 2 8]
       st.streak @?= 15
       st.roundPoints @?= 6
@@ -496,12 +496,12 @@ blastRows = TestLabel "the blast" $ TestList
 
   , "it pays like a Kill otherwise: More Points ranks, double Points and the fractions carried" ~: do
       let go = typeAll 0.1 . step' Enter
-          ranked = go ((armed 1 [foe 0 6, foe 1 7, foe 2 8, foe 3 9, foe 4 10]) { streak = 5, pointsRanks = 1 })
+          ranked = go ((armed 1 [foe 0 6, foe 1 7, foe 2 8, foe 3 9, foe 4 10]) { streak = 5, bonus = 1, pointsRanks = 1 })
       -- the Bonus is 1, so each pays 2 x 1.2 = 2.4: five pay 12
       (ranked.roundPoints, ranked.pointsRemainder) @?= (12, 0)
-      let doubled = go ((armed 1 [foe 0 6]) { streak = 5, doubleLeft = 5 })
+      let doubled = go ((armed 1 [foe 0 6]) { streak = 5, bonus = 1, doubleLeft = 5 })
       doubled.roundPoints @?= 4
-      let partial = go ((armed 1 [foe 0 6, foe 1 7]) { streak = 5, pointsRanks = 1 })
+      let partial = go ((armed 1 [foe 0 6, foe 1 7]) { streak = 5, bonus = 1, pointsRanks = 1 })
       -- 2.4 then 2.4 more: 2 Points and 0.4 kept, then 2 more and 0.8 kept
       (partial.roundPoints, partial.pointsRemainder) @?= (4, 4 / 5)
 
@@ -648,7 +648,7 @@ squaresOf = concatMap go
 placed :: Double -> Rect -> Rect
 placed = placedRect BreakMenu
 
--- | The ship, its Streak Meter, the Bonus label and the Lives, which the HUD does not scale (HUD units).
+-- | The ship and its Lives (and the room the old Streak Meter took), which the HUD does not scale (HUD units).
 shipFootprint :: Rect
 shipFootprint = Rect 0.75 (-0.25) 8.5 3.3
 

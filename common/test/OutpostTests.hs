@@ -14,7 +14,6 @@ import Game.Layout (hudViewHeight)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, verdict)
 import Game.Save (Save, emptySave)
-import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
@@ -364,9 +363,10 @@ effectRows = TestLabel "what a rank does" $ TestList
       -- five awards of 1 times 1, 1.2, 1.4, 1.6 and 2.0 (0, 1, 2, 3 and 5 ranks)
       map (sum . (`payoutsWith` 5)) [0, 1, 2, 3, 5] @?= [5, 6, 7, 8, 10]
 
-  , "More Points: it multiplies the Bonus too (Streak 9 carried in, group size 10: the Kill makes Streak 10, so an award of 2)" ~: do
-      (killWithIn tinyCfg 0 (emptySave { Sv.streak = 9 }) 1).roundPoints @?= 2
-      (killWithIn tinyCfg 5 (emptySave { Sv.streak = 9 }) 1).roundPoints @?= 4
+  , "More Points: it multiplies the Bonus too (Bonus 1: an award of 2, and 4 at 5 ranks)" ~: do
+      let withBonus ranks = foldl' (flip (step tinyCfg testWords . Key)) ((scoredRound tinyCfg emptySave [enemyAt 0 (6, 0) "cat"]) { bonus = 1, pointsRanks = ranks }) ("cat" :: String)
+      (withBonus 0).roundPoints @?= 2
+      (withBonus 5).roundPoints @?= 4
   ]
   where
     near :: Double -> Double -> Assertion
@@ -531,4 +531,4 @@ settingRows = TestLabel "settings" $ TestList
 
 -- | Never read: 'assertFailure' has already stopped the test.
 undefinedResult :: RoundResult
-undefinedResult = RoundResult 0 0 0 0 0 0 0 False 0 0 0 0 0
+undefinedResult = RoundResult 0 0 0 0 0 0 False 0 0 0 0 0

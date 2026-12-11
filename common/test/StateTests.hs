@@ -908,8 +908,9 @@ determinismTests = TestLabel "determinism" $ TestList
         | ((i, x, y), e) <- zip recordedLeft final.enemies ]
       -- the Stage reached, Kills, Points and Lives
       -- (more than the plain 90 since the Power Enemies: double Points doubles awards while it
-      -- runs; 103 since the Freeze and push back Powers, with all four kinds drawn the Round meets fewer of double Points)
-      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 50, 103, 100)
+      -- runs; 103 since the Freeze and push back Powers, with all four kinds drawn the Round meets fewer of double Points;
+      -- 34 since the Streak stopped paying: a Word pays 1 + Bonus and the scripted typing fills no Rhythm)
+      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 50, 34, 100)
 
   , "another seed gives another game" ~: do
       let a = runTicks tinyCfg testWords 1 0.05 1500

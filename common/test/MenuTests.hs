@@ -10,6 +10,7 @@ import Test.HUnit hiding (Node)
 
 import Game.Layout (hudViewHeight, menuControlHeight, menuControlWidth)
 import Game.Menu
+import Game.Rhythm (emptyRhythm)
 import Game.Save (Save (..), emptySave, newerSaveNotice)
 import Game.Summary (endedText)
 import Game.Scene
@@ -42,7 +43,7 @@ lostPage = step tinyCfg testWords (Tick 100) run { currentStage = 4, lives = 1, 
   where run = step tinyCfg testWords (Tick 50) (step tinyCfg testWords (Start 7 emptySave) initialState)
 
 bigResult :: RoundResult
-bigResult = RoundResult { resPoints = 12345678, resBolts = 0, resWpm = 123.4, resAccuracy = 100, resKills = 99999, resLongestStreak = 99999, resStreak = 99999, resWon = False, resStage = 18, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 }
+bigResult = RoundResult { resPoints = 12345678, resBolts = 0, resWpm = 123.4, resAccuracy = 100, resKills = 99999, resLongestStreak = 99999, resWon = False, resStage = 18, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 }
 
 -- | The start page: Idle, told the Save and whether the build has Settings, at
 -- the aspect 16 to 9, with a Tick so the ship has a clock.
@@ -215,7 +216,7 @@ typing = TestLabel "typing" $ TestList
       (st.streak, st.typos, st.correctKeys, st.wrongKeys, st.kills, st.roundTime) @?= (12, 1, 30, 2, 9, 50)
       accuracy st @?= accuracy breakPage
       wpm st @?= wpm breakPage
-      streakBonus st @?= streakBonus breakPage
+      st.bonus @?= breakPage.bonus
       let start = typeWord "pzzplay" (startPage True emptySave)
       (start.typos, start.correctKeys, start.wrongKeys, start.firstKeyAt, start.streak) @?= (0, 0, 0, Nothing, 0)
 
@@ -311,10 +312,10 @@ escapes = TestLabel "escape" $ TestList
       let sp = typeWord "pl" (startPage True emptySave)
       press Escape sp @?= sp
 
-  , "Escape in a Break abandons the Round: the start page again, the Streak and the page's progress kept" ~: do
+  , "Escape in a Break abandons the Round: the start page again, with no Streak, Bonus or Rhythm and the page's progress kept" ~: do
       let st = press Escape (typeWord "ne" breakPage)
       (st.phase, st.menuTyping, st.enemies) @?= (Idle, Nothing, [])
-      st.streak @?= 12
+      (st.streak, st.bonus, st.rhythm) @?= (0, 0, emptyRhythm)
       (press Escape breakPage).phase @?= Idle
 
   , "Escape leaves a Round in play and its Summary" ~: do
@@ -344,7 +345,7 @@ escapes = TestLabel "escape" $ TestList
       progressChanged run left @?= False
 
   , "what the page told the start page survives starting a Round and leaving it" ~: do
-      let sv = emptySave { furthestStage = Just 5, streak = 4 }
+      let sv = emptySave { furthestStage = Just 5, bolts = 4 }
           sp = startPage True sv
           run = step tinyCfg testWords (Start 3 sv) sp
           left = press Escape run
@@ -398,10 +399,11 @@ scene = TestLabel "scene" $ TestList
       let line = [ cs | (s, _, cs) <- textsOf ov, s == "Furthest Stage: Won" ]
       map nub line @?= [[goldColour]]
 
-  , "the start page has the title, Streak and Bonus, Reset progress, the hint line and the words" ~: do
-      let ov = (sceneAt (16 / 9) (startPage True emptySave { streak = 23, bonus = 2 })).sceneOverlay
+  , "the start page has the title, Reset progress, the hint line and the words, and no Streak or Bonus line" ~: do
+      let ov = (sceneAt (16 / 9) (startPage True emptySave)).sceneOverlay
           ss = strings ov
-      mapM_ (\w -> assertBool w (w `elem` ss)) ["TYPE", "WIZARD", "play", "settings", "Streak 23   Bonus 2", "Reset progress", "Type play, hangar or settings", "hangar", "Bolts 0"]
+      assertBool "no Streak or Bonus line" (not (any (isInfix "Streak") ss || any (isInfix "Bonus") ss))
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["TYPE", "WIZARD", "play", "settings", "Reset progress", "Type play, hangar or settings", "hangar", "Bolts 0"]
       assertBool "no Words: line" (not (any ("Words" `isPrefixOf'`) ss))
 
   , "the deployed build's start page has no settings word" ~: do
@@ -487,7 +489,7 @@ scene = TestLabel "scene" $ TestList
             sequence_ [ assertBool (str <> " in the window at asp " <> show asp <> ": " <> show (x0, x1) <> " of " <> show halfW) (x0 >= negate halfW - 1e-3 && x1 <= halfW + 1e-3)
                       | (x0, x1, str) <- spans ]
         | asp <- [0.5, 0.55, 0.7, 1, 16 / 9]
-        , st <- [startPage True emptySave { streak = 123456, bonus = 12345 }, breakPage { currentStage = 17 }, winningPage, summaryPage, lostPage { roundResult = Just bigResult }] ]
+        , st <- [startPage True emptySave { bolts = 123456 }, breakPage { currentStage = 17 }, winningPage, summaryPage, lostPage { roundResult = Just bigResult }] ]
   ]
   where
     isPrefixOf' p s = take (length p) s == p
@@ -559,7 +561,7 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
       let ov = (sceneAt (16 / 9) lostPage { savedProgress = emptySave { furthestStage = Just 4 } }).sceneOverlay
       strings ov @?=
         [ "Lost in Stage 4", "Furthest Stage: 4", "Points: 12", "Bolts: 0", "Words per minute: 0.0", "Accuracy: 100.0%"
-        , "Kills: 9", "Longest Streak: 0", "Streak: 5", "again", "start", "hangar", "Type again for a new Round, hangar or start" ]
+        , "Kills: 9", "Longest Streak: 0", "again", "start", "hangar", "Type again for a new Round, hangar or start" ]
       fmap endedText lostPage.roundResult @?= Just "Lost in Stage 4"
 
   , "the Summary's 18 Stages are lit up to the last one passed, in their colours" ~: do
@@ -575,7 +577,7 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
   , "a won Round's Summary says so, and the Furthest Stage as Won" ~: do
       let ov = (sceneAt (16 / 9) summaryPage { savedProgress = emptySave { furthestStage = Just 18, won = True } }).sceneOverlay
       take 2 (strings ov) @?= ["Round won", "Furthest Stage: Won"]
-      (strings ov !! 0, strings ov !! 9) @?= ("Round won", "again")
+      (strings ov !! 0, strings ov !! 8) @?= ("Round won", "again")
 
   , "again asks the page for a new Round, start leaves; typing or pressing" ~: do
       let again = typeWord "again" summaryPage

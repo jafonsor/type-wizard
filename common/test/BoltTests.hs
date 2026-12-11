@@ -128,7 +128,7 @@ awardRows = TestLabel "what a Bolt Enemy awards" $ TestList
       (st.roundBolts, st.roundPoints, st.kills, st.streak) @?= (1, 0, 1, 1)
 
   , "it awards what it would have given in Points: 1 plus the Bonus" ~: do
-      let st = type' quiet "cat" (withBolt quiet emptySave { Sv.streak = 29 } [boltCat 0 (6, 0)])
+      let st = type' quiet "cat" ((withBolt quiet emptySave [boltCat 0 (6, 0)]) { bonus = 3 })
       (st.roundBolts, st.roundPoints) @?= (4, 0)
 
   , "More Points count, and the Bolts have a remainder of their own: five awards of 1.2 pay 6 Bolts" ~: do
@@ -160,7 +160,7 @@ awardRows = TestLabel "what a Bolt Enemy awards" $ TestList
 nutRows :: Test
 nutRows = TestLabel "hex nuts" $ TestList
   [ "one hex nut per whole Bolt, and no Plus Sign" ~: do
-      let st = type' quiet "cat" (withBolt quiet emptySave { Sv.streak = 29 } [boltCat 0 (6, 0)])
+      let st = type' quiet "cat" ((withBolt quiet emptySave [boltCat 0 (6, 0)]) { bonus = 3 })
           ks = st.killAnims
       (map (.kaBolt) ks, map (length . (.kaSigns)) ks, map (.kaPoints) ks) @?= ([True], [4], [4])
       (activePlusSigns (maybe 0 id st.lastTime + 1) st, activeNuts (maybe 0 id st.lastTime + 1) st) @?= (0, 4)
@@ -171,7 +171,7 @@ nutRows = TestLabel "hex nuts" $ TestList
       (st.roundBolts, map (length . (.kaSigns)) st.killAnims, st.boltsRemainder) @?= (0, [0], 1 / 2)
 
   , "the HUD's Bolt count starts at the saved Bolts and follows the nuts: it rises as each lands" ~: do
-      let st = type' quiet "cat" (withBolt quiet emptySave { Sv.bolts = 40, Sv.streak = 29 } [boltCat 0 (6, 0)])
+      let st = type' quiet "cat" ((withBolt quiet emptySave { Sv.bolts = 40 } [boltCat 0 (6, 0)]) { bonus = 3 })
           k = case st.killAnims of { a : _ -> a; [] -> error "a Kill" }
           at' t = boltLine (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) t) st)
           landed = map at' [shotArrival k - 0.01, signEnd k (k.kaSigns !! 0) + 0.001, signEnd k (k.kaSigns !! 3) + 0.001]
@@ -198,7 +198,7 @@ nutRows = TestLabel "hex nuts" $ TestList
 savedRows :: Test
 savedRows = TestLabel "saved the moment they are earned" $ TestList
   [ "a Kill of a Bolt Enemy changes the saved progress, and it holds the Bolts the Round started with and those earned" ~: do
-      let st0 = withBolt quiet emptySave { Sv.bolts = 10, Sv.streak = 29 } [boltCat 0 (6, 0)]
+      let st0 = (withBolt quiet emptySave { Sv.bolts = 10 } [boltCat 0 (6, 0)]) { bonus = 3 }
           st = type' quiet "cat" st0
       progressChanged st0 st @?= True
       (progressSave st emptySave { Sv.bolts = 10 }).bolts @?= 14
@@ -230,7 +230,7 @@ savedRows = TestLabel "saved the moment they are earned" $ TestList
 summaryRows' :: Test
 summaryRows' = TestLabel "the Round Summary" $ TestList
   [ "the Summary shows the Bolts earned, second after the Points" ~: do
-      let st = lose quiet (type' quiet "cat" (withBolt quiet emptySave { Sv.streak = 29 } [boltCat 0 (6, 0)]))
+      let st = lose quiet (type' quiet "cat" ((withBolt quiet emptySave [boltCat 0 (6, 0)]) { bonus = 3 }))
       fmap (.resBolts) st.roundResult @?= Just 4
       fmap (take 2 . map (\(k, _, v) -> (k, v)) . summaryRows) st.roundResult @?= Just [("points", "0"), ("bolts", "4")]
       let sc = buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) st
@@ -275,7 +275,7 @@ settingRows = TestLabel "settings" $ TestList
       let d = defaultSettings
       (savedBoltsSet d d { savedBolts = 500 }, savedBoltsSet d { savedBolts = 500 } d { savedBolts = 70 }) @?= (Just 500, Just 70)
       (savedBoltsSet d { savedBolts = 500 } d, savedBoltsSet d d, savedBoltsSet d { savedBolts = 5 } d { savedBolts = 5 }) @?= (Nothing, Nothing, Nothing)
-      Sv.withBolts 500 emptySave { Sv.streak = 3 } @?= emptySave { Sv.streak = 3, Sv.bolts = 500 }
+      Sv.withBolts 500 emptySave { Sv.won = True } @?= emptySave { Sv.won = True, Sv.bolts = 500 }
       (Sv.withBolts (-4) emptySave).bolts @?= 0
       (Sv.withBolts 5000000000 emptySave).bolts @?= Sv.countCeiling
 

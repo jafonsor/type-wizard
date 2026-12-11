@@ -99,7 +99,7 @@ fieldTable defaults =
       "How long the Player is safe after a Hit; an Enemy still touching the Player when this ends Hits again."
       Rules (.gracePeriod) (\v s -> s {gracePeriod = v}) (const 0) (const 3600)
   , whole "streakGroupSize" "Streak group size"
-      "How many Kills without a Typo fill the Streak Meter and add 1 to the Bonus; lower means more Points."
+      "How many Kills without a Typo take a Shot's colour along its ramp from the first colour to the last."
       Rules (.streakGroupSize) (\v s -> s {streakGroupSize = v}) (const 1) (const 10000)
 
   , real "breather" "Breather (s)"
@@ -194,6 +194,18 @@ fieldTable defaults =
   , real "chargeSlide" "Sticky Fill slide (Steps/s)"
       "How fast the Sticky Fill closes on the Charge once its hold is over, in Steps a second beyond the drain; it eases in."
       Charge (.chargeSlide) (\v s -> s {chargeSlide = v}) (const 0) (const 100)
+  , real "rhythmFill" "Rhythm fill (s)"
+      "Seconds of steady typing that fill the Rhythm once; a full Rhythm pays its Bonus and starts again."
+      Charge (.rhythmFill) (\v s -> s {rhythmFill = v}) (const 0.5) (const 600)
+  , real "rhythmGap" "Rhythm gap (s)"
+      "The longest pause between two correct letters that still counts as steady typing; a longer one stops the Rhythm's fill."
+      Charge (.rhythmGap) (\v s -> s {rhythmGap = v}) (const 0.1) (const 60)
+  , whole "bonusFirst" "Rhythm Bonus, Charge Step 1"
+      "The Bonus a full Rhythm adds at Charge Step 1, rising in five even groups of Steps to the Step 20 value."
+      Charge (.bonusFirst) (\v s -> s {bonusFirst = v}) (const 0) (const 100)
+  , whole "bonusLast" "Rhythm Bonus, Charge Step 20"
+      "The Bonus a full Rhythm adds at Charge Step 20, the last of the five groups of Steps."
+      Charge (.bonusLast) (\v s -> s {bonusLast = v}) (const 0) (const 100)
   , real "doubleSecondsStep1" "Double Points, Charge Step 1 (s)"
       "Seconds of double Points from a Power Enemy killed at Charge Step 1, rising evenly to Step 20; more time adds."
       Powers (.doubleSecondsStep1) (\v s -> s {doubleSecondsStep1 = v}) (const 0) (const 600)
@@ -403,10 +415,10 @@ fieldTable defaults =
       "During Lock, the colour of the letter you must type next, and of the Cursor."
       (.letterLockColour) (\v s -> s {letterLockColour = v})
   , colour "shotStartColour" "Shot ramp start"
-      "The Shot, Plus Signs, Streak Meter and +N Bonus start at this colour and shift to the end one as the Streak grows."
+      "The Shot and Plus Signs start at this colour and shift to the end one as the Streak grows."
       (.shotStartColour) (\v s -> s {shotStartColour = v})
   , colour "shotEndColour" "Shot ramp end"
-      "The colour the Shot, Plus Signs, Streak Meter and +N Bonus reach once one Streak has filled the Meter 10 times."
+      "The colour the Shot and Plus Signs reach once the Streak has gone through ten Streak groups."
       (.shotEndColour) (\v s -> s {shotEndColour = v})
 
   , (whole "startingStage" "Starting Stage"

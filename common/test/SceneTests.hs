@@ -8,7 +8,7 @@ import Renderer.Internal (glyphAspect, spriteDirections, spritePixels)
 import Test.HUnit hiding (Node)
 
 import Game.Layout (dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
-import Game.Save (Save, emptySave)
+import Game.Save (emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
@@ -378,67 +378,14 @@ sceneTests = TestLabel "scene" $ TestList
       length (wordTexts (sceneOf defaultSettings st)) @?= 1
       length (enemySquares (sceneOf defaultSettings st)) @?= 1
 
-  , "the meter group follows the Player: ten dim 5-pixel squares, 2 pixels apart, centred 1.6 above its centre" ~:
-      case meterOf (scoredRound tinyCfg emptySave []) of
-        Just (Group (Transform p _ _) kids) -> do
-          p @?= V2 0 0
-          let tracks = take 10 [ (q, sz, c) | k <- kids, Just (q, sz, c) <- [squareAt k] ]
-          assertBool "centred 0.4375 apart" (and (zipWith (\(V2 x y, _, _) i -> abs (x - (fromIntegral i - 4.5) * 0.4375) < 1e-5 && y == 1.6) tracks [0 :: Int ..]))
-          assertBool "all 0.3125 and dim" (all (\(_, sz, c) -> sz == V2 0.3125 0.3125 && c == hexColour "#2a3140") tracks)
-        other -> assertFailure ("no meter group: " <> show other)
-
-  , "Streak 0: nothing lit, and no \"+N\" label" ~: do
-      litCount (scoredRound tinyCfg emptySave []) @?= 0
-      meterLabel (scoredRound tinyCfg emptySave []) @?= Nothing
-
-  , "the squares lit are ten times (Streak mod group) / group, from the left" ~: do
-      litCount (scoredRound tinyCfg (carried 4) []) @?= 4
-      assertBool "the first four places" (and (zipWith (\(V2 x y, _) i -> abs (x - (fromIntegral i - 4.5) * 0.4375) < 1e-5 && y == 1.6) (litSquares (scoredRound tinyCfg (carried 4) [])) [0 :: Int ..]))
-      litCount (scoredRound tinyCfg (carried 5) []) @?= 5
-      litCount (scoredRound tinyCfg (carried 29) []) @?= 9
-
-  , "whatever the group size, ten squares show the share filled" ~: do
-      let cfg g = tinyCfg { streakGroupSize = g }
-      litCount (scoredRound (cfg 4) (carried 3) []) @?= 8 -- 3/4 of ten squares: 7 whole and half of the eighth
-      litCount (scoredRound (cfg 4) (carried 4) []) @?= 0
-      litCount (scoredRound (cfg 20) (carried 10) []) @?= 5
-      litCount (scoredRound (cfg 20) (carried 19) []) @?= 10
-      length (meterTracks (scoredRound (cfg 4) emptySave [])) @?= 10
-      length (meterTracks (scoredRound (cfg 20) emptySave [])) @?= 10
-
-  , "a share that is not whole squares lights the last one part of the way from its left edge" ~: do
-      case litSquares (scoredRound tinyCfg { streakGroupSize = 4 } (carried 3) []) of
-        sqs@(_ : _) -> do
-          length sqs @?= 8
-          let (V2 x y, V2 w h) = last sqs
-          (w, h) @?= (0.15625, 0.3125)
-          assertBool "left aligned in the eighth square (its left edge is 0.9375)" (abs (x - 1.015625) < 1e-4)
-          y @?= 1.6
-        [] -> assertFailure "nothing lit"
-
-  , "the lit squares are in the Shot colour of the Streak" ~: do
-      meterFillColour (scoredRound tinyCfg (carried 5) []) @?= Just (hexColour "#4aa3ff")
-      meterFillColour (scoredRound tinyCfg (carried 55) []) @?= Just (shotColour defaultSettings 55)
-      meterFillColour (scoredRound tinyCfg (carried 55) []) /= meterFillColour (scoredRound tinyCfg (carried 5) []) @? "the colour moves along the ramp"
-
-  , "the \"+N\" label is hidden at Bonus 0 and shown from Bonus 1, right of the squares" ~: do
-      meterLabel (scoredRound tinyCfg (carried 9) []) @?= Nothing
-      case meterLabel (scoredRound tinyCfg (carried 10) []) of
-        Just (V2 x y, anchor, str) -> do
-          assertBool "right of the ten squares (they end at 2.125)" (x > 2.125)
-          y @?= 1.6
-          anchor @?= AnchorLeft
-          str @?= "+1"
-        Nothing -> assertFailure "no label at Bonus 1"
-      fmap (\(_, _, str) -> str) (meterLabel (scoredRound tinyCfg (carried 34) [])) @?= Just "+3"
-
-  , "a Typo hides the label and empties the meter" ~: do
-      let st = keys "cx" (scoredRound tinyCfg (carried 34) [enemyAt 0 (6, 0) "cat"])
-      meterLabel st @?= Nothing
-      litCount st @?= 0
+  , "there is no Streak Meter: what the Player carries is the Lives, all under it, and no text" ~: do
+      let st = (scoredRound tinyCfg emptySave []) { streak = 40, bonus = 3 }
+      assertBool "some Lives" (not (null (meterKids st)))
+      assertBool "only squares under the Player" (all (\k -> maybe False (\(V2 _ y, _, _) -> y < 0) (squareAt k)) (meterKids st))
+      assertBool "no text" (all (\k -> textOf k == Nothing) (meterKids st))
 
   , "the HUD: top-left \"Points\" above a large number, top-centre the Stage line, bottom-centre \"Streak N\"" ~: do
-      let st = (scoredRound tinyCfg emptySave { Sv.bolts = 321, Sv.streak = 12 } []) { roundPoints = 8 }
+      let st = (scoredRound tinyCfg emptySave { Sv.bolts = 321 } []) { roundPoints = 8, streak = 12 }
           sc = sceneOf defaultSettings st
           hud = [ (p, a, h, str) | n <- sc.sceneOverlay, Just (p, a, h, str, _) <- [textOf n] ]
       map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Charge", "Streak 12", "321", "Menu"]
@@ -712,45 +659,17 @@ isInfixOf' needle hay = any (\i -> take (length needle) (drop i hay) == needle) 
 
 -- Scoring display -------------------------------------------------------------
 
-carried :: Int -> Save
-carried n = emptySave { Sv.streak = n }
-
--- | The meter group: the node right after the Player.
+-- | What the Player carries: the node right after the Player (the Lives).
 meterOf :: GameState -> Maybe Node
 meterOf st = case (sceneOf defaultSettings st).sceneWorld of
   _ : _ : _ : g@(Group {}) : _ -> Just g
   _ -> Nothing
 
--- | The squares and texts inside the meter group (track first).
+-- | The nodes inside it.
 meterKids :: GameState -> [Node]
 meterKids st = case meterOf st of
   Just (Group _ kids) -> kids
   _ -> []
-
--- | The squares of the meter's row, tracks first (ten) and then the lit ones.
-meterRow :: GameState -> [(V2, V2, Colour)]
-meterRow st = [ (p, sz, c) | k <- meterKids st, Just (p@(V2 _ y), sz, c) <- [squareAt k], y == 1.6 ]
-
-meterTracks :: GameState -> [(V2, V2, Colour)]
-meterTracks = take 10 . meterRow
-
--- | The lit squares, as (centre, size); the last may be partly lit.
-litSquares :: GameState -> [(V2, V2)]
-litSquares st = [ (p, sz) | (p, sz, _) <- drop 10 (meterRow st) ]
-
-litCount :: GameState -> Int
-litCount = length . litSquares
-
-meterFillColour :: GameState -> Maybe Colour
-meterFillColour st = case drop 10 (meterRow st) of
-  (_, _, c) : _ -> Just c
-  [] -> Nothing
-
--- | The "+N" label: position, anchor, text.
-meterLabel :: GameState -> Maybe (V2, Anchor, String)
-meterLabel st = case [ (p, a, str) | n <- meterKids st, Just (p, a, _, str, _) <- [textOf n] ] of
-  x : _ -> Just x
-  [] -> Nothing
 
 near4 :: Colour -> Colour -> Bool
 near4 (Colour a b c d) (Colour a' b' c' d') = all (< (1e-5 :: Float)) [abs (a - a'), abs (b - b'), abs (c - c'), abs (d - d')]

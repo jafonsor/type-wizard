@@ -12,8 +12,7 @@
 -- its own 'Save' and writes nothing while staged.
 --
 -- Parameters (README "Staged URL"): @stage@, @lives@, @bolts@ (saved Bolts),
--- @seed@, @streak@, @bonus@ (as the Streak that makes it, when @streak@ is
--- missing), @upgrades@ (Hangar ranks, @maxLife:2,gracePeriod:1@), @bombs@,
+-- @seed@, @streak@ (the Streak, as data), @bonus@ (the Bonus), @upgrades@ (Hangar ranks, @maxLife:2,gracePeriod:1@), @bombs@,
 -- @comets@ (kinds bought this Round and unlocked, @shockwave,freeze:2@),
 -- @powers@ (@double@: double Points running), @caps@ (@on@: the Caps Lock line shows until the key shim reports otherwise), @points@ and @earned@ (the Round's
 -- Points and Bolts so far), @phase@ (@round@, @break@, @hangar@, @outpost@,
@@ -97,7 +96,7 @@ parseStaged cfg search = concatMap param (pairs search)
       k | k == keyBolts -> [ PBolts n | Just n <- [count countCeiling v] ]
       k | k == keySeed -> [ PSeed (fromInteger n) | Just n <- [readMaybe (T.unpack v) :: Maybe Integer], n >= 0, n <= toInteger (maxBound :: Word64) ]
       k | k == keyStreak -> [ PStreak n | Just n <- [count countCeiling v] ]
-      k | k == keyBonus -> [ PBonus n | Just n <- [count (countCeiling `div` max 1 cfg.streakGroupSize) v] ]
+      k | k == keyBonus -> [ PBonus n | Just n <- [count countCeiling v] ]
       k | k == keyUpgrades -> mapMaybe upgrade (T.splitOn (T.pack ",") v)
       k | k == keyBombs -> [ PBombs n | Just n <- [count cfg.bombsHeld v] ]
       k | k == keyComets -> mapMaybe comet (T.splitOn (T.pack ",") v)
@@ -205,7 +204,7 @@ picked ps = Picks
 -- | The state these parameters stage, with this seed unless @seed@ says one.
 -- The Round starts the usual way, at the Stage named, with a carried 'Save'
 -- made from the parameters (the page's own is not touched), and is then moved
--- to the phase and given the Lives, Bombs, Comets and so on. Values the game
+-- to the phase and given the Lives, Streak, Bonus, Bombs, Comets and so on. Values the game
 -- bounds are clamped here too: Lives to the Lives the Round has.
 stagedState :: Settings -> Words -> Word64 -> [Param] -> GameState
 stagedState cfg ws seed0 ps = (finish placed) { stagedWith = describeStaged ps }
@@ -213,16 +212,10 @@ stagedState cfg ws seed0 ps = (finish placed) { stagedWith = describeStaged ps }
     pk = picked ps
     stage = fromMaybe cfg.startingStage pk.pickStage
     seed = fromMaybe seed0 pk.pickSeed
-    group = max 1 cfg.streakGroupSize
-    streakN = case pk.pickStreak of
-      Just n -> n
-      Nothing -> maybe 0 (* group) pk.pickBonus
     ranks = Map.fromListWith (\_ new -> new) [ (u, n) | PUpgrade u n <- ps, n >= 1 ]
     comets = Map.fromListWith (\_ new -> new) [ (k, n) | PComet k n <- ps ]
     carried = emptySave
-      { streak = streakN
-      , bonus = streakN `div` group
-      , bolts = fromMaybe 0 pk.pickBolts
+      { bolts = fromMaybe 0 pk.pickBolts
       , hangar = Map.map (\n -> Owned n True) ranks
       , unlockedComets = Set.fromList (Map.keys comets)
       }
@@ -234,6 +227,8 @@ stagedState cfg ws seed0 ps = (finish placed) { stagedWith = describeStaged ps }
       { lives = case pk.pickLives of
           Just n -> max 1 (min started.maxLives n)
           Nothing -> started.lives
+      , streak = fromMaybe 0 pk.pickStreak
+      , bonus = fromMaybe 0 pk.pickBonus
       , bombs = fromMaybe 0 pk.pickBombs
       , cometsBought = comets
       , doubleLeft = if PDouble `elem` ps then doubleLongest cfg else 0

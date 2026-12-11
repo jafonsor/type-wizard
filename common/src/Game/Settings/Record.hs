@@ -90,6 +90,10 @@ data Settings = Settings
     -- Charge
   , chargeHold :: Double -- ^ seconds the Sticky Fill holds once the fill is below it
   , chargeSlide :: Double -- ^ how many Steps a second faster than the drain the Sticky Fill then slides down
+  , rhythmFill :: Double -- ^ seconds of steady typing that fill the Rhythm once
+  , rhythmGap :: Double -- ^ the longest gap between two correct letters that still counts as steady typing (s)
+  , bonusFirst :: Int -- ^ the Bonus a full Rhythm pays at Charge Step 1 (the Steps between go up in even groups)
+  , bonusLast :: Int -- ^ the Bonus a full Rhythm pays at Charge Step 20
     -- Powers
   , doubleSecondsStep1 :: Double -- ^ seconds of double Points at Charge Step 1 (the Steps between are even)
   , doubleSecondsStep20 :: Double -- ^ at Step 20

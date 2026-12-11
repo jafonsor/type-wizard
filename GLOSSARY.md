@@ -57,7 +57,7 @@ The state of one Enemy being the target of the typed letters. It begins when a k
 _Avoid_: Target, lock-on, selection
 
 **Typo**:
-A wrong character typed while an Enemy is Focused or during a Bomb Challenge, a letter in the wrong case included. It clears the Streak. It puts a Focused Word in Lock, and sets off a Bomb at its lowest range. A character typed with no Focus and no matching Visible Word is not a Typo.
+A wrong character typed while an Enemy is Focused or during a Bomb Challenge, a letter in the wrong case included. It clears the Streak, the Rhythm and the Bonus. It puts a Focused Word in Lock, and sets off a Bomb at its lowest range. A character typed with no Focus and no matching Visible Word is not a Typo.
 _Avoid_: Mistake, error
 
 **Keystroke**:
@@ -102,7 +102,7 @@ _Avoid_: Power-up, item
 
 **Charge**:
 A bar, kept through a Round, that each correct letter or symbol typed on an Enemy fills and that drains all the time, faster the higher it stands. It holds still during a Break and a Bomb Challenge.
-_Avoid_: Combo, energy, Streak, rhythm
+_Avoid_: Combo, energy, Streak
 
 **Charge Step**:
 One of the 20 equal parts of the Charge (8 letters each, the empty bar is Step 1): the one the Sticky Fill reaches. The higher it is, the farther a freeze or push back Power or a Comet's effect reaches and the longer a Power that doubles Points lasts. Renamed from Charge Level.
@@ -147,20 +147,20 @@ _Avoid_: Game, session, run
 ## Scoring
 
 **Streak**:
-The count of Words completed without a typo. A typo clears it. It carries over between Rounds and is not affected by death.
+The count of Words completed without a typo, from 0 at each Round start. A typo clears it. It is only data: it has no effect on Points, and it is not carried between Rounds or saved.
 _Avoid_: Combo, chain
 
 **Longest Streak**:
-The longest run of consecutive Words completed within the current Round, counted from 0 at Round start regardless of the Streak carried in.
+The longest run of consecutive Words completed within the current Round, counted from 0 at Round start.
 _Avoid_: Best streak, record
 
 **Bonus**:
-The +N added to the points of each completed Word, equal to the number of completed groups of 10 in the Streak. It is kept after death and cleared with the Streak.
+The +N added to the points of each completed Word: the sum of the Rhythm's payouts. A typo clears it. It is not carried between Rounds or saved.
 _Avoid_: Multiplier, combo level
 
-**Streak Meter**:
-The indicator next to the Player that fills over each group of 10 completed Words in the Streak. When it fills, the Bonus rises by one, and the meter then clears.
-_Avoid_: Progress bar, combo bar
+**Rhythm**:
+A hidden progress that fills while the Player keeps typing (each correct letter within 1.5 s of the last; one full fill takes 6 s of steady typing). It keeps its value when the Charge Step rises and is cleared when the Charge Step falls or on a typo. A full Rhythm pays Bonus +N, N growing with the Charge Step (+1 at Step 1 to +5 at Step 20), and starts again.
+_Avoid_: Streak bar
 
 **Points**:
 What a completed Word on an Enemy, or an Enemy removed by a Bomb, awards: 1 plus the Bonus. A Bomb Challenge's Words award none. They are spent at the Trader Outpost and end with the Round. A Bolt Enemy awards Bolts instead.

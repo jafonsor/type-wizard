@@ -13,7 +13,7 @@
 -- at its place along the Waves, lit once it has spawned. The strip ends, right of the
 -- last segment, in a hexagon that lights when the Boss has spawned. Bottom-centre the Charge ('chargeNodes': 40 squares, ten to a Level, in
 -- the Level's colour, the Sticky Fill faded, "Charge" to its left), above it "Streak N", and above that, in red, the capitals line
--- ("CAPS LOCK IS ON" or "HOLD SHIFT FOR CAPITALS", 'capsLineAt'). The Lives and the Streak Meter are
+-- ("CAPS LOCK IS ON" or "HOLD SHIFT FOR CAPITALS", 'capsLineAt'). The Lives are
 -- drawn with the field ("Game.Scene.World").
 --
 -- The Menu control is drawn just right of the Stage's line ('menuGap' from its

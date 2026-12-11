@@ -348,10 +348,10 @@ saving = TestLabel "saving" $ TestList
 
   , "the page's edit takes the ranks, switches and Bolts from the state and keeps the rest" ~: do
       let st = typeWord "Hull" (typeWord "hull" (hangarOf (saveWith 500 [])))
-          page = emptySave { streak = 7, bonus = 3, bolts = 500, furthestStage = Just 4, won = True }
+          page = emptySave { bolts = 500, furthestStage = Just 4, won = True }
           edited = hangarSaveEdit st page
       (edited.bolts, edited.hangar) @?= (475, Map.fromList [(MaxLife, Owned 1 False)])
-      (edited.streak, edited.bonus, edited.furthestStage, edited.won) @?= (7, 3, Just 4, True)
+      (edited.furthestStage, edited.won) @?= (Just 4, True)
 
   , "the Bolts of a Round are in the Hangar's Bolts the moment the Round is over" ~: do
       let sm = (summaryOf emptySave) { savedProgress = saveWith 90 [] }

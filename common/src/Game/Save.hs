@@ -1,12 +1,13 @@
--- | Saved progress (spec section 18): Streak, Bonus, Bolts, the Hangar's ranks
+-- | Saved progress (spec section 18): Bolts, the Hangar's ranks
 -- and switches, the unlocked Comet kinds, the Furthest Stage and whether a
 -- Round was ever won. These are saved state, not settings, and have their own
 -- key ('Game.Build.saveKey') and codec. Pure: the @localStorage@ access is in
 -- the frontend.
 --
 -- Version 2 is the current shape. Version 1 (Total Points, Streak, Bonus) is
--- migrated on load: Streak and Bonus are kept, the Total Points are dropped,
--- everything else starts empty. A record of a /newer/ version is not read
+-- migrated on load: all three are dropped, everything else starts empty. A
+-- version 2 record that still holds a @streak@ or @bonus@ (an older build wrote
+-- them) is read and the two are dropped: neither is saved any more. A record of a /newer/ version is not read
 -- ('FromNewerBuild'), and the 'SaveSlot' that holds it never offers text to
 -- store, so the build that cannot read it leaves it as it is.
 --
@@ -82,18 +83,13 @@ data Owned = Owned
   }
   deriving stock (Eq, Show)
 
--- | Whole numbers are non-negative. Bonus is stored, not derived: it is the
--- completed groups of the Streak at the group size in force when each group
--- completed, and that size is a setting that can change between sessions, so
--- it cannot be recomputed from the Streak on load.
+-- | Whole numbers are non-negative.
 --
 -- 'hangar' holds only owned Upgrades (rank 1 or more): an Upgrade not in it
 -- has rank 0 and no switch to speak of. 'furthestStage' is 'Nothing' before
 -- the first Round; 'Game.State.progressSave' writes it and 'won'.
 data Save = Save
-  { streak :: Int
-  , bonus :: Int
-  , bolts :: Int
+  { bolts :: Int
   , hangar :: Map Upgrade Owned
   , unlockedComets :: Set CometKind
   , cometsOff :: Set CometKind -- ^ the unlocked kinds whose switch is off (a kind not in it is on)
@@ -104,7 +100,7 @@ data Save = Save
 
 emptySave :: Save
 emptySave = Save
-  { streak = 0, bonus = 0, bolts = 0, hangar = Map.empty
+  { bolts = 0, hangar = Map.empty
   , unlockedComets = Set.empty, cometsOff = Set.empty, furthestStage = Nothing, won = False }
 
 currentVersion :: Int
@@ -157,9 +153,7 @@ cometOn k s = k `Set.member` s.unlockedComets && k `Set.notMember` s.cometsOff
 -- owned, so it is dropped), the Furthest Stage to 1 to 'stageCeiling'.
 clampSave :: Save -> Save
 clampSave s = Save
-  { streak = count s.streak
-  , bonus = count s.bonus
-  , bolts = count s.bolts
+  { bolts = count s.bolts
   , hangar = Map.mapMaybe owned s.hangar
   , unlockedComets = s.unlockedComets
   , cometsOff = s.cometsOff `Set.intersection` s.unlockedComets
@@ -174,8 +168,6 @@ clampSave s = Save
 saveToValue :: Save -> Value
 saveToValue s = object
   [ "version" .= currentVersion
-  , "streak" .= s.streak
-  , "bonus" .= s.bonus
   , "bolts" .= s.bolts
   , "hangar" .= object
       [ Key.fromText (upgradeKey u) .= object ["rank" .= o.rank, "on" .= o.switchedOn]
@@ -212,17 +204,15 @@ saveFromValue = \case
     | Just (Number v) <- KeyMap.lookup "version" o ->
         let d = toRealFloat v :: Double
         in if d == 2 then Loaded (clampSave (current o))
-           else if d == 1 then Loaded (migrated o)
+           else if d == 1 then Loaded migrated
            else if d > 2 then FromNewerBuild
            else Loaded emptySave
   _ -> Loaded emptySave
   where
-    -- Version 1: Streak and Bonus kept, the Total Points discarded.
-    migrated o = emptySave { streak = field "streak" o, bonus = field "bonus" o }
+    -- Version 1: the Total Points, Streak and Bonus are all dropped.
+    migrated = emptySave
     current o = Save
-      { streak = field "streak" o
-      , bonus = field "bonus" o
-      , bolts = field "bolts" o
+      { bolts = field "bolts" o
       , hangar = Map.fromList (mapMaybe (owned o) [minBound .. maxBound])
       , unlockedComets = kinds "comets" o
       , cometsOff = kinds "cometsOff" o

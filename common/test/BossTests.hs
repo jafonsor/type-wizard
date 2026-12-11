@@ -209,12 +209,12 @@ bossRows = TestLabel "the Boss" $ TestList
         ) [1 .. 8 :: Int]
 
   , "each completed Word pays like a Kill's Word and adds 1 to the Streak; the Kill count rises once, with the last, which removes it" ~: do
-      let c = cfg { streakGroupSize = 2 }
-          st0 = quiet c [bossAt 0 (20, 0) ["Aaa", "Bbb", "Ccc"] []]
+      let c = cfg
+          st0 = (quiet c [bossAt 0 (20, 0) ["Aaa", "Bbb", "Ccc"] []]) { bonus = 1 }
           st1 = typed c "Aaa" st0
           st = typed c "AaaBbbCcc" st0
-      (st1.streak, st1.roundPoints, st1.kills, length st1.enemies) @?= (1, 1, 0, 1)
-      (st.kills, st.enemies, st.streak, st.roundPoints) @?= (1, [], 3, 1 + 2 + 2)
+      (st1.streak, st1.roundPoints, st1.kills, length st1.enemies) @?= (1, 2, 0, 1)
+      (st.kills, st.enemies, st.streak, st.roundPoints) @?= (1, [], 3, 2 + 2 + 2)
       map (.kaDying) st.killAnims @?= [Staying, Staying, DyingHull Hexagon 3]
 
   , "a Boss's start letters count: no other Word of a Boss's list starts a letter a shown Word starts twice" ~: do

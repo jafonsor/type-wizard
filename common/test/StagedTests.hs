@@ -53,10 +53,11 @@ stagedTests = TestLabel "staged" $ TestList
       assertBool "seed changes the game" ((stage "?seed=7").rng /= (stage "?seed=8").rng)
       st.stagedWith @?= map pack ["stage=5", "lives=2", "streak=45", "bolts=33"]
 
-  , "bonus alone is the Streak that makes it" ~: do
+  , "bonus sets the Bonus, apart from the Streak" ~: do
       let st = stage "?bonus=3"
-      streakBonus st @?= 3
-      (stage "?bonus=3&streak=2").streak @?= 2
+      (st.bonus, st.streak) @?= (3, 0)
+      let both = stage "?bonus=3&streak=2"
+      (both.bonus, both.streak) @?= (3, 2)
 
   , "upgrades are Hangar ranks that count in the Round" ~: do
       let st = stage "?upgrades=maxLife:2,gracePeriod:1"

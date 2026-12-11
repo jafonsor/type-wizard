@@ -183,9 +183,9 @@ doubleRows = TestLabel "double Points" $ TestList
       (type' hold "cat" st1).roundPoints @?= 1 + 2
 
   , "it doubles the Bonus and More Points as well, and keeps their fractions" ~: do
-      let st0 = (held [enemyAt 0 (6, 0) "cat", enemyAt 1 (7, 0) "cat"]) { doubleLeft = 5, pointsRanks = 1, streak = 9 }
+      let st0 = (held [enemyAt 0 (6, 0) "cat", enemyAt 1 (7, 0) "cat"]) { doubleLeft = 5, pointsRanks = 1, bonus = 1 }
           st = type' hold "cat" st0
-      -- the Streak is 10: Bonus 1, (1 + 1) x 1.2 x 2 = 4.8
+      -- Bonus 1: (1 + 1) x 1.2 x 2 = 4.8
       (st.roundPoints, st.pointsRemainder) @?= (4, 4 / 5)
 
   , "it doubles a Bolt Enemy's Bolts" ~: do

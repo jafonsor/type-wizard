@@ -46,7 +46,7 @@ goldColour :: Colour
 goldColour = Colour 1 0.82 0.25 1
 
 -- | The start page: the 18 Stages in a line with the Furthest Stage under
--- them, the title either side of the ship, the words, Streak and Bonus, the
+-- them, the title either side of the ship, the words, the
 -- "Reset progress" control, the capitals line and the hint line.
 startNodes :: Settings -> Frame -> GameState -> [Node]
 startNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
@@ -66,15 +66,13 @@ startNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
     title =
       [ textLine AnchorRight (-2.5) titleY itemTextHeight plain "TYPE"
       , textLine AnchorLeft 2.5 titleY itemTextHeight plain "WIZARD" ]
-    streakLine = textLine AnchorCentre 0 streakLineY hudTextHeight plain
-      ("Streak " <> show sv.streak <> "   Bonus " <> show sv.bonus)
     reset =
       framed resetRect (if st.resetArmed then red else muted)
       <> [ textLine AnchorCentre resetRect.rectX resetRect.rectY hudTextHeight (if st.resetArmed then red else muted)
              (if st.resetArmed then "Really reset?" else "Reset progress") ]
     notice = [ textLine AnchorCentre 0 (startNoticeY - fromIntegral n * startNoticeStep) hudTextHeight red (T.unpack line)
              | st.saveNewer, (n, line) <- zip [0 :: Int ..] newerSaveNoticeLines ]
-    nodes = cells <> furthest <> notice <> title <> concatMap (itemNodes cfg st) (startItems st.settingsWord) <> [streakLine] <> reset
+    nodes = cells <> furthest <> notice <> title <> concatMap (itemNodes cfg st) (startItems st.settingsWord) <> reset
       <> [ textLine AnchorCentre 0 startBoltsY hudTextHeight goldColour ("Bolts " <> show sv.bolts) ]
       <> [ textLine AnchorCentre 0 startCapsY hudTextHeight red msg | Just msg <- [capsLineAt st frame.time] ]
       <> [ textLine AnchorCentre 0 startHintY hudTextHeight muted (T.unpack (hintLine StartMenu st.settingsWord 0)) ]

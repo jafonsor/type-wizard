@@ -328,12 +328,12 @@ under jp dbl e = (scoredRound hold emptySave [e { enemyJackpot = jp }]) { double
 
 payRows :: Test
 payRows = TestLabel "what is awarded" $ TestList
-  [ "an Enemy under a Jackpot awards twice what it would, one not under it the usual, and the Streak's Bonus is doubled too" ~: do
+  [ "an Enemy under a Jackpot awards twice what it would, one not under it the usual, and the Bonus is doubled too" ~: do
       let cat = enemyAt 0 (6, 0) "cat"
       (type' hold "cat" (under 5 0 cat)).roundPoints @?= 2
       (type' hold "cat" (under 0 0 cat)).roundPoints @?= 1
-      -- a Streak of 9 makes the Word's award 2 (Bonus 1), so 4 under the Jackpot
-      (type' hold "cat" (under 5 0 cat) { streak = 9 }).roundPoints @?= 4
+      -- a Bonus of 1 makes the Word's award 2, so 4 under the Jackpot
+      (type' hold "cat" (under 5 0 cat) { bonus = 1 }).roundPoints @?= 4
 
   , "Bolts are doubled too: a Bolt Enemy awards twice the Bolts" ~: do
       let bolt = (enemyAt 0 (6, 0) "cat") { enemyBolt = True }
@@ -354,8 +354,8 @@ payRows = TestLabel "what is awarded" $ TestList
       (type' hold "!ab" prior).roundPoints @?= 2
 
   , "bombed Points are doubled under the Jackpot" ~: do
-      -- the Challenge's 10 Words raise the Streak to 10, so a bombed Enemy pays 1 + Bonus 1
-      let bombed jp = payBombedFor (under jp 0 (enemyAt 0 (6, 0) "cat"))
+      -- a bombed Enemy pays 1 + Bonus 1
+      let bombed jp = payBombedFor ((under jp 0 (enemyAt 0 (6, 0) "cat")) { bonus = 1 })
       (bombed 5).roundPoints @?= 4
       (bombed 0).roundPoints @?= 2
   ]
@@ -373,12 +373,12 @@ payRows = TestLabel "what is awarded" $ TestList
 
 stackRows :: Test
 stackRows = TestLabel "the Jackpot and double Points" $ TestList
-  [ "they stack to four times, either alone gives two, and the factors of More Points and the Streak keep their place" ~: do
+  [ "they stack to four times, either alone gives two, and the factors of More Points and the Bonus keep their place" ~: do
       let cat = enemyAt 0 (6, 0) "cat"
-          pay jp dbl sk = (type' hold "cat" ((under jp dbl cat) { streak = sk })).roundPoints
+          pay jp dbl bn = (type' hold "cat" ((under jp dbl cat) { bonus = bn })).roundPoints
       (pay 0 0 0, pay 5 0 0, pay 0 5 0, pay 5 5 0) @?= (1, 2, 2, 4)
-      -- a Streak of 9: the award is 2 before doubling
-      (pay 0 0 9, pay 5 0 9, pay 0 5 9, pay 5 5 9) @?= (2, 4, 4, 8)
+      -- a Bonus of 1: the award is 2 before doubling
+      (pay 0 0 1, pay 5 0 1, pay 0 5 1, pay 5 5 1) @?= (2, 4, 4, 8)
 
   , "four times for Bolts as well, and a Bolt Enemy under only one still two" ~: do
       let bolt = (enemyAt 0 (6, 0) "cat") { enemyBolt = True }

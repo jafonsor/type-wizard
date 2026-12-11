@@ -407,30 +407,28 @@ sliding' = isSliding
 
 payRows :: Test
 payRows = TestLabel "payment" $ TestList
-  [ "each completed Word adds 1 to the Streak, pays the Kill's Points and fires a Shot, and the Mini-boss stays" ~: do
-      let c = cfg { streakGroupSize = 2 }
-          st0 = quiet c [miniAt 0 (20, 0) ["aaa", "bbb", "ccc"] []]
+  [ "each completed Word adds 1 to the Streak, pays the Kill's Points (1 + Bonus) and fires a Shot, and the Mini-boss stays" ~: do
+      let c = cfg
+          st0 = (quiet c [miniAt 0 (20, 0) ["aaa", "bbb", "ccc"] []]) { bonus = 1 }
           st1 = typed c "aaa" st0
           st2 = typed c "bbb" st1
-      (st1.streak, st1.roundPoints, st1.kills, length st1.enemies, length st1.killAnims) @?= (1, 1, 0, 1, 1)
-      (st2.streak, st2.roundPoints, st2.kills, length st2.enemies, length st2.killAnims) @?= (2, 1 + 2, 0, 1, 2)
+      (st1.streak, st1.roundPoints, st1.kills, length st1.enemies, length st1.killAnims) @?= (1, 2, 0, 1, 1)
+      (st2.streak, st2.roundPoints, st2.kills, length st2.enemies, length st2.killAnims) @?= (2, 2 + 2, 0, 1, 2)
       (st1.runKills, st2.runKills, st2.longestStreak) @?= (1, 2, 2)
       map (.kaDying) st2.killAnims @?= [Staying, Staying]
-      map (.kaPoints) st2.killAnims @?= [1, 2]
+      map (.kaPoints) st2.killAnims @?= [2, 2]
       st1.focus @?= NoFocus
 
   , "the Kill count rises once, with the last Word, which removes it and pays too" ~: do
-      let c = cfg { streakGroupSize = 2 }
-          st = typed c "aaabbbccc" (quiet c [miniAt 0 (20, 0) ["aaa", "bbb", "ccc"] []])
-      (st.kills, st.enemies, st.streak, st.roundPoints) @?= (1, [], 3, 1 + 2 + 2)
+      let c = cfg
+          st = typed c "aaabbbccc" (quiet c [miniAt 0 (20, 0) ["aaa", "bbb", "ccc"] []]) { bonus = 1 }
+      (st.kills, st.enemies, st.streak, st.roundPoints) @?= (1, [], 3, 2 + 2 + 2)
       map (.kaDying) st.killAnims @?= [Staying, Staying, DyingHull Diamond 3]
       st.focus @?= NoFocus
 
-  , "the Bonus is read after the Word has added to the Streak, as for any Kill" ~: do
-      let c = cfg { streakGroupSize = 3 }
-          st = typed c "aaabbb" (quiet c [miniAt 0 (20, 0) ["aaa", "bbb", "ccc"] []]) { streak = 1 }
-      -- the second Word takes the Streak from 2 to 3: 1 + 1 Points
-      (st.streak, st.roundPoints) @?= (3, 1 + 2)
+  , "each Word pays 1 + Bonus whatever the Streak is, as for any Kill" ~: do
+      let st = typed cfg "aaabbb" (quiet cfg [miniAt 0 (20, 0) ["aaa", "bbb", "ccc"] []]) { streak = 40, bonus = 2 }
+      (st.streak, st.roundPoints) @?= (42, 3 + 3)
 
   , "a Typo in a Word of the list clears the Streak and Locks it, and the Word stays to be typed" ~: do
       let st0 = (quiet cfg [miniAt 0 (20, 0) ["aaa", "bbb"] []]) { streak = 5 }

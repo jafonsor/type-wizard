@@ -53,9 +53,9 @@ import Game.Heading (HeadingAnim, restingHeading)
 import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
 import Game.Layout (defaultAspect)
 import Game.Menu (MenuAction, MenuKind, MenuShot, MenuTyping)
-import Game.Meter (MeterAnim)
 import Game.Power (Power)
 import Game.Reach (Reach, emptyReach)
+import Game.Rhythm (Rhythm, emptyRhythm)
 import Game.Save (CometKind, Save, Upgrade (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.Words (Bag, Words, drawWord, fullBag)
@@ -183,14 +183,12 @@ data GameState = GameState
   , wrongKeys :: Int -- ^ Focused Typos plus wrong letters while Locked
   , typos :: Int -- ^ Typos this Round (not the wrong letters while Locked)
   , kills :: Int
-  , streak :: Int -- ^ consecutive Kills, carried in at @Start@; a Typo clears it
+  , streak :: Int -- ^ the Words completed without a Typo, 0 at @Start@ (only data: no effect on Points, not carried or saved); a Typo clears it
+  , bonus :: Int -- ^ the Bonus: the sum of the Rhythm's payouts, added to each Word's points (@1 + Bonus@); cleared by a Typo, 0 at @Start@
+  , rhythm :: Rhythm -- ^ the hidden Rhythm ("Game.Rhythm"): filled by steady typing, cleared by a Typo or a fall of the Charge Step
   , roundPoints :: Int -- ^ Points earned this Round
   , runKills :: Int -- ^ consecutive Kills this Round (0 at @Start@, cleared by a Typo)
   , longestStreak :: Int -- ^ the longest 'runKills' this Round
-  , groupCompletedAt :: Maybe Double
-    -- ^ 'roundTime' of the latest Kill that completed a group (the meter then
-    -- reads empty again: full-then-clears). A Typo clears it. The animation
-    -- reads it; the state itself only records it.
   , roundTime :: Double -- ^ seconds of Round time (sum of the clamped Tick steps)
   , firstKeyAt :: Maybe Double -- ^ 'roundTime' at the first Keystroke
   , pointsSpent :: Int -- ^ Points spent at the Trader Outpost this Round (the HUD counts 'roundPoints' less these; the Round Summary counts all earned)
@@ -238,8 +236,6 @@ data GameState = GameState
   , hitAt :: Maybe Double
     -- ^ the Tick clock at the latest Hit (start-time record of the Hit feedback:
     -- the Player's blink and the red flash are evaluated from it)
-  , meterAnim :: Maybe MeterAnim
-    -- ^ the Streak Meter's current animation record (see "Game.Meter")
   , animRng :: Rng
     -- ^ the generator for the Plus Signs' random places, derived from the
     -- Round's seed; separate from 'rng' so animations never change the Words
@@ -285,7 +281,6 @@ data RoundResult = RoundResult
   , resAccuracy :: Double
   , resKills :: Int
   , resLongestStreak :: Int
-  , resStreak :: Int
   , resWon :: Bool -- ^ the Round was won (Stage 18 cleared) and not lost
   , resStage :: Int -- ^ the Stage it ended in: the one it was lost in, or 18 when won
   , resLifeRanks :: Int -- ^ the ranks of Maximum Life bought at the Trader Outpost
@@ -335,10 +330,11 @@ initialState = GameState
   , typos = 0
   , kills = 0
   , streak = 0
+  , bonus = 0
+  , rhythm = emptyRhythm
   , roundPoints = 0
   , runKills = 0
   , longestStreak = 0
-  , groupCompletedAt = Nothing
   , roundTime = 0
   , firstKeyAt = Nothing
   , pointsSpent = 0
@@ -372,7 +368,6 @@ initialState = GameState
   , capsLock = False
   , capsHintAt = Nothing
   , hitAt = Nothing
-  , meterAnim = Nothing
   , animRng = Rng (mkSMGen 0)
   , savedProgress = emptySave
   , saveNewer = False

@@ -19,7 +19,7 @@
 --   Settings page, and again at each change of the Save). Typing the word
 --   @play@ (or pressing it) makes the state ask for a Round ('S.menuRequest'),
 --   and the page then fires @Start seed save@ with a clock-derived seed and
---   the app's current 'Save' (the carried-in Streak), a moment later (one
+--   the app's current 'Save', a moment later (one
 --   propagation after the request, so the state's own update does not feed
 --   back into its inputs). The word @again@ of the Round Summary does the same;
 -- * the key shim (@static/src/js/keys.js@) listens to @keydown@ on @window@
@@ -34,14 +34,13 @@
 --   built 'Scene' on every frame.
 --
 -- Scoring is persisted from here: each new state in which a Kill or a Typo
--- just happened fires one @Save -> Save@ edit (the Streak and its Bonus) that
+-- just happened fires one @Save -> Save@ edit (the Furthest Stage and Bolts) that
 -- the page switch applies to the app's @Dynamic Save@ and stores; so does each
 -- change the Hangar makes (a rank bought, a switch, ranks cut: @hangarSeq@).
 --
 -- /Round end./ At 0 Lives the Phase is Over and the Round Summary is drawn on
 -- the canvas; a won Round shows the winning screen first ("Game.State.Menus").
--- The Round's Points end with the Round: nothing is saved at its end (the
--- Streak and Bonus were saved per Kill or Typo). The word @again@ re-fires
+-- The Round's Points end with the Round: nothing is saved at its end. The word @again@ re-fires
 -- @Start@ with a fresh seed and the current 'Save'; @start@ and Escape are the
 -- state's own: they bring the start page back on the same canvas.
 --
@@ -97,7 +96,7 @@ import Game.State qualified as S
 import Game.Words (Words)
 import Renderer
 
--- | What the page hands out: edits of the app's 'Save' (the Streak after a
+-- | What the page hands out: edits of the app's 'Save' (the progress after a
 -- Kill or Typo), and the requests of the start page that are not the canvas's
 -- own: open the Settings page (local build) and reset the saved progress.
 data GameOut t = GameOut

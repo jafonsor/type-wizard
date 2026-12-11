@@ -98,7 +98,6 @@ module Game.Menu
   , startLineY
   , furthestY
   , titleY
-  , streakLineY
   , startHintY
   , startCapsY
   , breakMessageY
@@ -451,8 +450,7 @@ cardRect item
 
 -- | The gap between the arc's bottom edge ('arcAnchor') and the top edge of
 -- the Trader Outpost's upper side card, and how far under the ship's middle
--- that top edge ends as the scale goes to 0 (clear of the ship, its Streak
--- Meter, Lives and Bonus label).
+-- that top edge ends as the scale goes to 0 (clear of the ship and its Lives).
 sideArcGap, shipClearance :: Double
 sideArcGap = 0.2
 shipClearance = 2
@@ -491,7 +489,7 @@ belowMargin = 0.5
 
 -- | How far the Trader Outpost's side cards move down as the scale goes to 0 (the
 -- Hangar's do not): their top edge goes from just under the arc to just under
--- the ship, its Streak Meter, Lives and Bonus label, which the HUD draws
+-- the ship and its Lives, which the HUD draws
 -- unscaled (and negative: down).
 sideDrop :: MenuKind -> Double
 sideDrop BreakMenu = negate (arcAnchor - sideArcGap + shipClearance)
@@ -639,15 +637,14 @@ menuControlRect = Rect
   menuControlWidth menuControlHeight
 
 -- | The start page's rows (menu units, centre y): the 18 Stages and the cells'
--- size, the Furthest Stage under them, the title, Streak and Bonus, the hint
+-- size, the Furthest Stage under them, the title, the hint
 -- line and, above it, the capitals line.
-startCellSize, startCellGap, startLineY, furthestY, titleY, streakLineY, startHintY, startCapsY :: Double
+startCellSize, startCellGap, startLineY, furthestY, titleY, startHintY, startCapsY :: Double
 startCellSize = 0.7
 startCellGap = 0.25
 startLineY = 11.2
 furthestY = 9.8
 titleY = 0
-streakLineY = -7
 startHintY = -12
 startCapsY = -10.8
 

@@ -202,6 +202,7 @@ library
                       Game.Scene
                       Game.Settings
                       Game.State
+                      Game.Rhythm
                       Game.Summary
                       Game.Words
 
@@ -212,7 +213,6 @@ library
                       Game.Enemy
                       Game.Heading
                       Game.KillAnim
-                      Game.Meter
                       Game.Scene.Challenge
                       Game.Scene.Hud
                       Game.Scene.Hull
@@ -283,6 +283,7 @@ test-suite common-test
                       RingTests
                       SaveTests
                       SceneTests
+                      RhythmTests
                       ScoringTests
                       StageTests
                       StateTests
