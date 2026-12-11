@@ -235,7 +235,7 @@ payBombed e st = st
     (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e True st.streak paid (unRng st.animRng)
 
 -- | What an Enemy's award is multiplied by (amendment A4): 2 while double Points
--- runs and the Enemy is inside the reach circle now ('inReach'), and 2 again
+-- runs and the Enemy is inside the Focus circle now ('inReach'), and 2 again
 -- while the Enemy is under a Jackpot, so both make 4.
 doubling :: GameState -> Enemy -> Rational
 doubling st e = (if st.doubleLeft > 0 && inReach st e then 2 else 1) * (if e.enemyJackpot > 0 then 2 else 1)

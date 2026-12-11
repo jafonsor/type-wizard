@@ -162,7 +162,7 @@ data GameState = GameState
     -- ^ seconds of double Points left (0 when none runs): every award is doubled
     -- while it is above 0; it runs down in the Ticks of a Stage in play and ends at the Break
   , reachCircles :: Reach
-    -- ^ the reach circles' fade (see "Game.Reach"): moved on in each Tick of a Stage
+    -- ^ the Focus circle's fade (see "Game.Reach"): moved on in each Tick of a Stage
     -- in play, and put out at the Break
   , nextEnemyId :: Int
   , currentStage :: Int

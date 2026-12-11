@@ -4,6 +4,7 @@ module Game.Rhythm
   ( Rhythm (..)
   , emptyRhythm
   , rhythmLetter
+  , fullRhythm
   , bonusAtStep
   , Payout (..)
   , payoutFlight
@@ -35,6 +36,10 @@ bonusAtStep cfg k = cfg.bonusFirst + ((cfg.bonusLast - cfg.bonusFirst) * group) 
     groups = 5
     group = (max 1 (min stepCount k) - 1) `div` (stepCount `div` groups)
 
+-- | The fill that pays: the setting, held to its own minimum of 0.5 s.
+fullRhythm :: Settings -> Double
+fullRhythm cfg = max 0.5 cfg.rhythmFill
+
 -- | A correct letter at this Round time, with the Charge Step after it: the
 -- Rhythm after it and the Bonus it paid. The letter fills the Rhythm by the time
 -- since the last correct letter when that is no more than 'rhythmGap'; a longer
@@ -42,7 +47,7 @@ bonusAtStep cfg k = cfg.bonusFirst + ((cfg.bonusLast - cfg.bonusFirst) * group) 
 -- fill that reaches 'rhythmFill' pays 'bonusAtStep' and starts again from 0.
 rhythmLetter :: Settings -> Double -> Int -> Rhythm -> (Rhythm, Int)
 rhythmLetter cfg t k r
-  | fill' >= max 0.1 cfg.rhythmFill = (Rhythm 0 (Just t), bonusAtStep cfg k)
+  | fill' >= fullRhythm cfg = (Rhythm 0 (Just t), bonusAtStep cfg k)
   | otherwise = (Rhythm fill' (Just t), 0)
   where
     fill' = r.rhFill + case r.rhLast of

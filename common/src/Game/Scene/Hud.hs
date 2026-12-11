@@ -30,7 +30,7 @@ module Game.Scene.Hud
 import Renderer
 
 import Game.Charge (Charge (..), chargeStep, stepCount, stepQuarter)
-import Game.Rhythm (Payout (..), Rhythm (..), payoutArrival, payoutFlight)
+import Game.Rhythm (Payout (..), Rhythm (..), payoutArrival, payoutEnd, payoutFlight, fullRhythm)
 import Game.Layout
 import Game.Comet (freezeCometLongest, jackpotLongest)
 import Game.Power (Power (..), doubleLongest)
@@ -195,7 +195,7 @@ chargeNodes cfg frame st =
     -- the Rhythm's glow behind the middle: by the fill, halved while the Player
     -- has stopped typing for longer than the gap; a payout flashes it for the
     -- length of the +N's flight
-    fullFill = max 0.1 cfg.rhythmFill
+    fullFill = fullRhythm cfg
     stalled = maybe False (\l -> st.roundTime - l > cfg.rhythmGap) st.rhythm.rhLast
     byFill = realToFrac (max 0 (min 1 (st.rhythm.rhFill / fullFill))) * 0.55 * (if stalled then 0.5 else 1) :: Float
     flash = maximum (0 : [ realToFrac (1 - (t - po.poStart) / payoutFlight) | po <- st.bonusPayouts, t >= po.poStart, t < po.poStart + payoutFlight ]) :: Float
@@ -211,7 +211,7 @@ chargeNodes cfg frame st =
     -- for a moment after one lands
     shown = st.bonus - sum [ po.poAmount | po <- st.bonusPayouts, t < payoutArrival po ]
     counterText = "Bonus " <> show (max 0 shown)
-    landed = any (\po -> t >= payoutArrival po && t < payoutArrival po + 0.3) st.bonusPayouts
+    landed = any (\po -> t >= payoutArrival po && t < payoutEnd po) st.bonusPayouts
     counterCol = if landed then hexColour "#f2c14a" else textCol
     -- a payout's +N: from the middle to the counter, easing
     counterX = negate barW / 2 - labelGap - 0.25

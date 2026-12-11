@@ -400,7 +400,7 @@ fieldTable defaults =
   , real "shakeTime" "Menu shake time (s)"
       "How long a menu Enemy shakes when its word is typed but cannot be bought."
       Animation (.shakeTime) (\v s -> s {shakeTime = v}) (const 0) (const 60)
-  , real "rangeFade" "Range circle fade (s)"
+  , real "rangeFade" "Focus circle fade (s)"
       "How long the Focus circle takes to fade out after a Typo or a Tab."
       Animation (.rangeFade) (\v s -> s {rangeFade = v}) (const 0.01) (const 60)
   , real "starHueEase" "Star hue ease (s)"

@@ -207,7 +207,7 @@ clearField st
   | st.currentStage >= stageCount = winRound st
   | otherwise = st { stageStatus = Cleared 0 }
 
--- | The Break opens: Focus, the Grace Period, the reach circles and what is left of
+-- | The Break opens: Focus, the Grace Period, the Focus circle and what is left of
 -- double Points end (Lives, Points and the Streak carry over).
 openBreak :: GameState -> GameState
 openBreak st = st { stageStatus = InBreak, doubleLeft = 0, reachCircles = st.reachCircles { rcShown = 0 }, focus = NoFocus, graceStart = Nothing, cursor = Nothing, menuTyping = Nothing }

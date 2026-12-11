@@ -74,7 +74,7 @@ stepDrain :: Int -> Double
 stepDrain k = stepSpeed k / 12
 
 -- | The quarter of the bar a Step is in, 1 to 4 (five Steps each): what the HUD's
--- colours and the reach circles' four rings still follow.
+-- colours and the Focus circle's four rings still follow.
 stepQuarter :: Int -> Int
 stepQuarter k = (max 1 (min stepCount k) - 1) `div` 5 + 1
 
