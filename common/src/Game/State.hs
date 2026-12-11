@@ -193,7 +193,7 @@ import Game.Settings (Settings (..))
 import Game.State.Bombs (bombKey, bombTick, canFire, fireBomb)
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
-import Game.Menu (blastEnd, menuShotEnd)
+import Game.Menu (blastEnd, menuShotEnd, shakeEnd)
 import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
 import Game.State.Round (leaveToStart, startRound)
 import Game.State.Score (accuracy, correctChars, progressChanged, progressSave, wpm)
@@ -352,6 +352,7 @@ expire now st = st
   , bonusPayouts = filter ((> now) . payoutEnd) st.bonusPayouts
   , menuShots = filter ((> now) . menuShotEnd) st.menuShots
   , menuBlasts = filter ((> now) . blastEnd) st.menuBlasts
+  , menuShakes = filter ((> now) . shakeEnd) st.menuShakes
   , hitAt = liveHit now st
   , capsHintAt = case st.capsHintAt of
       Just h | now < h + capitalsHintTime -> Just h

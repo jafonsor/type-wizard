@@ -24,6 +24,12 @@ module Game.Menu
   , MenuShot (..)
   , menuShotEnd
   , MenuBlast (..)
+  , MenuShake (..)
+  , shakeTime
+  , shakeEnd
+  , shakeOffset
+  , Label (..)
+  , labelText
   , explodeReturnTime
   , blastEnd
   , blastedAt
@@ -205,6 +211,45 @@ blastEnd b = b.mbStart + explodeReturnTime
 -- | Is this word's Enemy gone (exploding) at this time?
 blastedAt :: Double -> [MenuBlast] -> Text -> Bool
 blastedAt t bs w = any (\b -> b.mbWord == w && t >= b.mbStart && t < blastEnd b) bs
+
+-- | A word typed that cannot be bought (or is unavailable): its Enemy shakes.
+data MenuShake = MenuShake
+  { mkWord :: Text
+  , mkStart :: Double
+  }
+  deriving stock (Eq, Show)
+
+-- | How long the shake error lasts, in seconds (fixed, not a setting).
+shakeTime :: Double
+shakeTime = 0.3
+
+-- | When a shake is over.
+shakeEnd :: MenuShake -> Double
+shakeEnd k = k.mkStart + shakeTime
+
+-- | How far the Enemy of this word is shifted sideways at a time (menu units).
+shakeOffset :: Double -> [MenuShake] -> Text -> Double
+shakeOffset t ks w = sum
+  [ shakeReach * (1 - u) * sin (2 * pi * shakeWaves * u)
+  | k <- ks, k.mkWord == w, t >= k.mkStart, t < shakeEnd k
+  , let u = (t - k.mkStart) / shakeTime ]
+
+-- | The widest swing of a shake (menu units) and how many waves it has.
+shakeReach, shakeWaves :: Double
+shakeReach = 0.4
+shakeWaves = 5
+
+-- | What stands in place of the price of an item that is not for sale.
+data Label = LMaxed | LOwned | LFull | LHeld Int Int
+  deriving stock (Eq, Show)
+
+-- | The label's text.
+labelText :: Label -> String
+labelText = \case
+  LMaxed -> "maxed"
+  LOwned -> "owned"
+  LFull -> "full"
+  LHeld n m -> "held " <> show n <> "/" <> show m
 
 -- | How far a menu Enemy's sprite floats along the line to the ship, at a time,
 -- for the item of this index (the offsets are out of step): a slow sine of

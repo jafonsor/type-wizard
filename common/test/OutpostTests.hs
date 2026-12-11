@@ -71,8 +71,12 @@ strings = map fst . texts . overlay
 -- | The two states are the same; when they are not, the message names the
 -- fields of their text that differ (a state is too long to read whole).
 sameState :: String -> GameState -> GameState -> Assertion
-sameState what a b = assertBool (what <> " changed: " <> show diff) (a == b)
+sameState what a0 b0 = assertBool (what <> " changed: " <> show diff) (a == b)
   where
+    -- a word that cannot be done only shakes its Enemy (checked in DisabledTests)
+    -- and the ship turns to the word's first letter
+    a = a0 { menuShakes = [] }
+    b = b0 { menuShakes = [], heading = a0.heading }
     diff = [ (x, y) | (x, y) <- zip (pieces a) (pieces b), x /= y ]
     pieces = splitOn ", " . show
     splitOn d t = case breakOn d t of
@@ -108,13 +112,12 @@ cards = TestLabel "cards" $ TestList
 
   , "a card that cannot be bought says why where the price stands" ~: do
       let ss = strings (breakWith 5 3)
-      assertBool "too few Points (hull)" ("Too few Points" `elem` ss)
-      assertBool "no empty Life (repair)" ("No empty Life" `elem` ss)
-      assertBool "no price" (not (any ("20 Points" `isInfixOf`) ss))
+      assertBool "the price stays (hull)" ("20 Points" `elem` ss)
+      assertBool "full (repair)" ("full" `elem` ss)
       let ranked = (breakWith 500 3) { lifeRanks = 3 }
-      assertBool "all ranks bought" ("All ranks bought" `elem` strings ranked)
-      assertBool "no empty Life even with the money" ("No empty Life" `elem` strings ranked)
-      assertBool "Too few Points for the repair, not No empty Life" ("Too few Points" `elem` strings (breakWith 5 1))
+      assertBool "maxed" ("maxed" `elem` strings ranked)
+      assertBool "full even with the money" ("full" `elem` strings ranked)
+      assertBool "the repair's price, not full, when a Life is empty" ("20 Points" `elem` strings (breakWith 5 1))
 
   , "the price on a card follows what was bought" ~: do
       let st = typeWord "hull" (breakWith 100 3)
@@ -173,10 +176,9 @@ buying = TestLabel "buying" $ TestList
       sameState "typeWord 'repair' full" (typeWord "repair" full) full
       sameState "clickCard Repair full" (clickCard Repair full) full
 
-  , "a half-typed word of a card that cannot be bought does not start" ~: do
+  , "a card that cannot be bought still takes its letters: its word stays typable" ~: do
       let poor = breakWith 15 2
-      (typeWord "hu" poor).menuTyping @?= Nothing
-      (typeWord "re" poor).heading @?= poor.heading
+      fmap (.mtTyped) (typeWord "hu" poor).menuTyping @?= Just 2
 
   , "buying is no Keystroke: no counter moves, the Streak stays, and it stays in the Break" ~: do
       let st = breakWith 100 2
@@ -246,7 +248,7 @@ repairRules = TestLabel "repair" $ TestList
       verdict cfg (Stock 100 2 3 0 0 0 0 0 0 0 Set.empty Map.empty) Repair @?= Nothing
       let two = typeWord "repair" (typeWord "repair" (breakWith 1000 1))
       (two.lives, two.restores) @?= (3, 2)
-      typeWord "repair" two @?= two
+      sameState "a third repair" (typeWord "repair" two) two
 
   , "costs 20 Points plus 10 per restore bought" ~: do
       [ price cfg (Stock 0 0 3 0 n 0 0 0 0 0 Set.empty Map.empty) Repair | n <- [0 .. 3] ] @?= ([20, 30, 40, 50] :: [Int])
@@ -278,7 +280,7 @@ otherRules = TestLabel "ward, drag and loot" $ TestList
           let st = iterate (typeWord word) (breakWith 100000 3) !! 8
           (rank st, st.pointsSpent) @?= (5, 20 + 30 + 40 + 50 + 60)
           verdict cfg (stockOf st) item @?= Just FullyRanked
-          assertBool "All ranks bought" ("All ranks bought" `elem` strings st)
+          assertBool "maxed" ("maxed" `elem` strings st)
           sameState "typed again" (typeWord word st) st
           sameState "clicked again" (clickCard item st) st
 

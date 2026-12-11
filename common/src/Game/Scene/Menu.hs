@@ -114,6 +114,32 @@ dimColour = hexColour "#7d8590"
 wordWhite :: Colour
 wordWhite = hexColour "#ffffff"
 
+-- | How bright an item's Enemy is drawn (amendment A9): as it is, muted to 40% grey
+-- when the Player cannot pay for it, or dimmed when it is not for sale (maxed, owned,
+-- full, held).
+data Tone = Bright | Muted | Dimmed
+  deriving stock (Eq)
+
+-- | A colour as the tone draws it.
+toneColour :: Tone -> Colour -> Colour
+toneColour = \case
+  Bright -> id
+  Muted -> const (withAlpha 0.4 dimColour)
+  Dimmed -> const dimColour
+
+-- | The tone of an Enemy by what stops its purchase: nothing, the money, or anything else.
+toneOf :: Bool -> Bool -> Tone
+toneOf buyable poor
+  | buyable = Bright
+  | poor = Muted
+  | otherwise = Dimmed
+
+-- | An Enemy's nodes shifted sideways by its shake.
+shaken :: Frame -> GameState -> T.Text -> [Node] -> [Node]
+shaken frame st w ns = case shakeOffset frame.time st.menuShakes w of
+  0 -> ns
+  dx -> [Group (Transform (V2 (f dx) 0) 0 (V2 1 1)) ns]
+
 -- | How an item's Enemy looks (amendment A8): a Power Enemy (a dart in a ring of
 -- its colour with its icon above), a Comet (a round head with its icon, its trail
 -- away from the ship) or a supply pod with the item's own icon.
@@ -130,8 +156,8 @@ priceDy = -2.5
 smallHeight = 0.8
 
 -- | The sprite of an item's Enemy, floating, or its blast.
-spriteNodes :: Settings -> Frame -> GameState -> Int -> Rect -> T.Text -> Look -> Bool -> [Node]
-spriteNodes cfg frame st idx r word look lit = case [ b | b <- st.menuBlasts, b.mbWord == word, t >= b.mbStart, t < blastEnd b ] of
+spriteNodes :: Settings -> Frame -> GameState -> Int -> Rect -> T.Text -> Look -> Tone -> [Node]
+spriteNodes cfg frame st idx r word look tone = case [ b | b <- st.menuBlasts, b.mbWord == word, t >= b.mbStart, t < blastEnd b ] of
   b : _ -> burst ((t - b.mbStart) / explodeReturnTime)
   [] -> sprite
   where
@@ -140,7 +166,7 @@ spriteNodes cfg frame st idx r word look lit = case [ b | b <- st.menuBlasts, b.
     off = floatOffset t idx
     cx = r.rectX + dx * off
     cy = r.rectY + dy * off
-    hot c = if lit then c else dimColour
+    hot = toneColour tone
     toward = directionOf (atan2 dy dx)
     sprite = case look of
       PowerLook p ->
@@ -154,8 +180,8 @@ spriteNodes cfg frame st idx r word look lit = case [ b | b <- st.menuBlasts, b.
         in [ Group (Transform (V2 (x * (1 - k')) (y * (1 - k'))) 0 (V2 k' k'))
                [ cometNodes k c (realToFrac (atan2 dy dx)) (hot (cometColour k)) True (hexColour cfg.backgroundColour) ] ]
       PodLook item ->
-        framed (Rect cx (cy + spriteDy + 0.15) 5 1.5) (if lit then Colour 0.48 0.54 0.66 1 else dimColour)
-        <> cardIcon cfg item cx (cy + spriteDy + 0.15) lit
+        framed (Rect cx (cy + spriteDy + 0.15) 5 1.5) (hot (Colour 0.48 0.54 0.66 1))
+        <> cardIcon cfg item cx (cy + spriteDy + 0.15) tone
     -- the blast: sparks flying out from the sprite's middle and fading
     burst u =
       [ Square (at (V2 (f (r.rectX + d * cos a)) (f (r.rectY + spriteDy + d * sin a))) (f (0.22 * (1 - u))) (f (0.22 * (1 - u))))
@@ -168,12 +194,12 @@ spriteNodes cfg frame st idx r word look lit = case [ b | b <- st.menuBlasts, b.
 -- and says why where the price stands.
 cardNodes :: Settings -> Frame -> GameState -> Item -> [Node]
 cardNodes cfg frame st item =
-  ringSlot BreakMenu frame r
-    ( spriteNodes cfg frame st idx r word.itemWord look buyable
-    <> wordNode cfg st word.itemWord word.itemX word.itemY (if buyable then wordWhite else dimColour)
+  ringSlot BreakMenu frame r $ shaken frame st word.itemWord
+    ( spriteNodes cfg frame st idx r word.itemWord look tone
+    <> wordNode cfg st word.itemWord word.itemX word.itemY (toneColour tone wordWhite)
     <> [ line nameDy dimColour nameText
        , line effectDy dimColour effect
-       , line priceDy (if buyable then goldColour else red) priceText ] )
+       , line priceDy (if forSale then goldColour else dimColour) priceText ] )
   where
     r = cardRect item
     idx = fromEnum item
@@ -183,6 +209,9 @@ cardNodes cfg frame st item =
     stock = stockOf st
     verdictNow = verdict cfgNow stock item
     buyable = verdictNow == Nothing
+    -- the price stays at normal brightness while the Player could still buy it
+    forSale = verdictNow `elem` [Nothing, Just NotEnoughPoints]
+    tone = toneOf buyable (verdictNow == Just NotEnoughPoints)
     word = cardItem item
     line dy col str = textLine AnchorCentre cx (cy + dy) smallHeight col str
     look = case item of
@@ -192,10 +221,10 @@ cardNodes cfg frame st item =
       _ -> PodLook item
     priceText = case verdictNow of
       Nothing -> show (price cfgNow stock item) ++ " Points"
-      Just NotEnoughPoints -> "Too few Points"
-      Just FullyRanked -> "All ranks bought"
-      Just NoEmptyLife -> "No empty Life"
-      Just HoldingMax -> "Holding the most"
+      Just NotEnoughPoints -> show (price cfgNow stock item) ++ " Points"
+      Just FullyRanked -> labelText LMaxed
+      Just NoEmptyLife -> labelText LFull
+      Just HoldingMax -> labelText (LHeld stock.stBombs cfgNow.bombsHeld)
       Just NotUnlocked
         | Just k <- cometOf item, k `Set.member` st.savedProgress.unlockedComets -> "Off in Hangar"
         | otherwise -> "Unlock in Hangar"
@@ -232,30 +261,29 @@ cardTexts cfgNow ranksNow = \case
               in if n == fromIntegral (round n :: Int) then show (round n :: Int) else show n
 
 -- | A card's icon, centred at this place, dimmed when its item cannot be bought.
-cardIcon :: Settings -> Item -> Double -> Double -> Bool -> [Node]
-cardIcon cfg item cx iconY buyable = case item of
+cardIcon :: Settings -> Item -> Double -> Double -> Tone -> [Node]
+cardIcon cfg item cx iconY tone = case item of
   Hull -> [filledAt (cx - 1.4), filledAt cx] <> outlineAt (cx + 1.4)
-          <> [ textLine AnchorCentre (cx + 1.4) iconY hudTextHeight (if buyable then plain else dim) "+" ]
-  Repair -> outlineAt (cx - 1.1) <> [ textLine AnchorCentre cx iconY hudTextHeight (if buyable then plain else dim) ">", filledAt (cx + 1.1) ]
+          <> [ textLine AnchorCentre (cx + 1.4) iconY hudTextHeight (toneColour tone (plain)) "+" ]
+  Repair -> outlineAt (cx - 1.1) <> [ textLine AnchorCentre cx iconY hudTextHeight (toneColour tone (plain)) ">", filledAt (cx + 1.1) ]
   -- the Player blinking: its square, dimmed, then whole again
   Ward -> [filledAt (cx - 1.4)] <> outlineAt cx <> [filledAt (cx + 1.4)]
   -- a dart with the arrows of its slowing
-  Drag -> [ Sprite (at (V2 (f (cx - 0.9)) (f iconY)) 0.9 0.9) Dart (directionOf pi) (if buyable then lifeColour else dim)
-          , textLine AnchorCentre (cx + 0.9) iconY hudTextHeight (if buyable then plain else dim) "<<" ]
-  Bomb -> [ bombIcon True (V2 (f cx) (f iconY)) 0.125 (if buyable then bombColour else dim) ]
-  ShockwaveItem -> [ powerIcon PushBack (V2 (f cx) (f iconY)) 0.125 (if buyable then cometColour Shockwave else dim) ]
-  FreezeItem -> [ powerIcon P.Freeze (V2 (f cx) (f iconY)) 0.125 (if buyable then cometColour Freeze else dim) ]
-  JackpotItem -> [ powerIcon P.DoublePoints (V2 (f cx) (f iconY)) 0.125 (if buyable then cometColour Jackpot else dim) ]
-  Loot -> [ textLine AnchorCentre (cx - 1.5) iconY hudTextHeight (if buyable then goldColour else dim) "+1"
-          , textLine AnchorCentre cx iconY hudTextHeight (if buyable then goldColour else dim) "+1"
-          , textLine AnchorCentre (cx + 1.5) iconY hudTextHeight (if buyable then goldColour else dim) "+1" ]
+  Drag -> [ Sprite (at (V2 (f (cx - 0.9)) (f iconY)) 0.9 0.9) Dart (directionOf pi) (toneColour tone (lifeColour))
+          , textLine AnchorCentre (cx + 0.9) iconY hudTextHeight (toneColour tone (plain)) "<<" ]
+  Bomb -> [ bombIcon True (V2 (f cx) (f iconY)) 0.125 (toneColour tone (bombColour)) ]
+  ShockwaveItem -> [ powerIcon PushBack (V2 (f cx) (f iconY)) 0.125 (toneColour tone (cometColour Shockwave)) ]
+  FreezeItem -> [ powerIcon P.Freeze (V2 (f cx) (f iconY)) 0.125 (toneColour tone (cometColour Freeze)) ]
+  JackpotItem -> [ powerIcon P.DoublePoints (V2 (f cx) (f iconY)) 0.125 (toneColour tone (cometColour Jackpot)) ]
+  Loot -> [ textLine AnchorCentre (cx - 1.5) iconY hudTextHeight (toneColour tone (goldColour)) "+1"
+          , textLine AnchorCentre cx iconY hudTextHeight (toneColour tone (goldColour)) "+1"
+          , textLine AnchorCentre (cx + 1.5) iconY hudTextHeight (toneColour tone (goldColour)) "+1" ]
   where
     plain = hexColour cfg.letterDefaultColour
-    dim = hexColour "#7d8590"
     sq = 0.9 :: Double
-    filledAt x = Square (at (V2 (f x) (f iconY)) (f sq) (f sq)) (if buyable then lifeColour else dim)
-    outlineAt x = [ Square (at (V2 (f x) (f (iconY + sy * (sq - th) / 2))) (f sq) (f th)) (if buyable then lifeColour else dim) | sy <- [-1, 1] ]
-                  <> [ Square (at (V2 (f (x + sx * (sq - th) / 2)) (f iconY)) (f th) (f (sq - 2 * th))) (if buyable then lifeColour else dim) | sx <- [-1, 1] ]
+    filledAt x = Square (at (V2 (f x) (f iconY)) (f sq) (f sq)) (toneColour tone (lifeColour))
+    outlineAt x = [ Square (at (V2 (f x) (f (iconY + sy * (sq - th) / 2))) (f sq) (f th)) (toneColour tone (lifeColour)) | sy <- [-1, 1] ]
+                  <> [ Square (at (V2 (f (x + sx * (sq - th) / 2)) (f iconY)) (f th) (f (sq - 2 * th))) (toneColour tone (lifeColour)) | sx <- [-1, 1] ]
     th = 1 / 16 * 2 :: Double
 
 -- | The winning screen: "Round won" over the ship, which 18 darts, one in each
@@ -343,11 +371,11 @@ switchNodes cfg st swRect sw on =
 -- Bolts, or its switch once unlocked, or why it cannot be unlocked yet.
 hangarCometCard :: Settings -> Frame -> GameState -> CometKind -> [Node]
 hangarCometCard cfg frame st k =
-  ringSlot HangarMenu frame r
-    ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r word.itemWord (CometLook k) (buyable || unlocked)
-    <> wordNode cfg st word.itemWord word.itemX word.itemY (if buyable || unlocked then wordWhite else dimColour)
+  ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r word.itemWord (CometLook k) tone
+    <> wordNode cfg st word.itemWord word.itemX word.itemY (toneColour tone wordWhite)
     <> [ line nameDy dimColour name, line effectDy dimColour effect ]
-    <> (if unlocked then switchNodes cfg st (hangarCometSwitchRect k) (hangarCometSwitchItem k) on else [ line priceDy (if buyable then goldColour else red) status ]) )
+    <> (if unlocked then switchNodes cfg st (hangarCometSwitchRect k) (hangarCometSwitchItem k) on else [ line priceDy goldColour status ]) )
   where
     cfgNow = st.liveSettings
     sv = st.savedProgress
@@ -358,23 +386,22 @@ hangarCometCard cfg frame st k =
     verdictNow = Hangar.unlockVerdict cfgNow sv k
     unlocked = verdictNow == Just Hangar.AlreadyUnlocked
     buyable = verdictNow == Nothing
+    tone = if unlocked then Bright else toneOf buyable True
     word = hangarUnlockItem k
     line dy col str = textLine AnchorCentre cx (cy + dy) smallHeight col str
     (name, effect) = cardTexts cfgNow 0 item
-    status = case verdictNow of
-      Nothing -> show cfgNow.cometUnlockPrice ++ " Bolts"
-      _ -> "Too few Bolts"
+    status = show cfgNow.cometUnlockPrice ++ " Bolts"
     on = cometOn k sv
 
 -- | One Power's Enemy in the Hangar (amendment A6): its word, name, effect and the
 -- price in Bolts, or the switch once owned, or why it cannot be unlocked yet.
 hangarPowerCard :: Settings -> Frame -> GameState -> Power -> [Node]
 hangarPowerCard cfg frame st p =
-  ringSlot HangarMenu frame r
-    ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r word.itemWord (PowerLook p) (buyable || unlocked)
-    <> wordNode cfg st word.itemWord word.itemX word.itemY (if buyable then wordWhite else dimColour)
+  ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r word.itemWord (PowerLook p) tone
+    <> wordNode cfg st word.itemWord word.itemX word.itemY (toneColour tone wordWhite)
     <> [ line nameDy dimColour name, line effectDy dimColour effect ]
-    <> (if unlocked then switchNodes cfg st (hangarPowerSwitchRect p) (hangarPowerSwitchItem p) on else [ line priceDy (if buyable then goldColour else red) status ]) )
+    <> (if unlocked then switchNodes cfg st (hangarPowerSwitchRect p) (hangarPowerSwitchItem p) on else [ line priceDy goldColour status ]) )
   where
     sv = st.savedProgress
     r = hangarPowerRect p
@@ -383,6 +410,7 @@ hangarPowerCard cfg frame st p =
     verdictNow = Hangar.unlockPowerVerdict sv p
     unlocked = verdictNow == Just Hangar.AlreadyUnlocked
     buyable = verdictNow == Nothing
+    tone = if unlocked then Bright else toneOf buyable True
     word = hangarPowerUnlockItem p
     line dy col str = textLine AnchorCentre cx (cy + dy) smallHeight col str
     (name, effect) = case p of
@@ -390,9 +418,7 @@ hangarPowerCard cfg frame st p =
       P.Freeze -> ("Freeze", "Stops Enemies")
       P.PushBack -> ("Push back", "Pushes Enemies")
       P.DoublePoints -> ("Double Points", "Doubles Points")
-    status = case verdictNow of
-      Nothing -> show (Hangar.powerPrice p) ++ " Bolts"
-      _ -> "Too few Bolts"
+    status = show (Hangar.powerPrice p) ++ " Bolts"
     on = powerOn p sv
 
 -- | One Upgrade's Enemy in the Hangar. One whose next rank cannot be bought is dimmed
@@ -400,13 +426,13 @@ hangarPowerCard cfg frame st p =
 -- (in the place of its effect line, which the price takes the place of).
 hangarCard :: Settings -> Frame -> GameState -> Upgrade -> [Node]
 hangarCard cfg frame st u =
-  ringSlot HangarMenu frame r
-    ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r word.itemWord (PodLook item) buyable
-    <> wordNode cfg st word.itemWord word.itemX word.itemY (if buyable then wordWhite else dimColour)
+  ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r word.itemWord (PodLook item) tone
+    <> wordNode cfg st word.itemWord word.itemX word.itemY (toneColour tone wordWhite)
     <> [ line nameDy dimColour (name ++ " " ++ show owned ++ "/" ++ show limit) ]
     <> (if owned > 0
-          then [ line effectDy (if buyable then goldColour else red) priceText ] <> switchNodes cfg st (hangarSwitchRect u) (hangarSwitchItem u) on
-          else [ line effectDy dimColour effect, line priceDy (if buyable then goldColour else red) priceText ]) )
+          then [ line effectDy priceColour priceText ] <> switchNodes cfg st (hangarSwitchRect u) (hangarSwitchItem u) on
+          else [ line effectDy dimColour effect, line priceDy priceColour priceText ]) )
   where
     cfgNow = st.liveSettings
     sv = st.savedProgress
@@ -418,14 +444,16 @@ hangarCard cfg frame st u =
     limit = Hangar.maxRank cfgNow u
     verdictNow = Hangar.verdict cfgNow sv u
     buyable = verdictNow == Nothing
+    tone = toneOf buyable (verdictNow == Just Hangar.NotEnoughBolts)
+    priceColour = if buyable || verdictNow == Just Hangar.NotEnoughBolts then goldColour else dimColour
     word = hangarBuyItem u
     line dy col str = textLine AnchorCentre cx (cy + dy) smallHeight col str
     (name, effect0) = cardTexts cfgNow 0 item
     effect = if item == Hull then "+" ++ show cfgNow.lifePerRank ++ " Life, filled" else effect0
     priceText = case verdictNow of
-      Nothing -> show (Hangar.rankPrice cfgNow owned) ++ " Bolts"
-      Just Hangar.NotEnoughBolts -> "Too few Bolts"
-      Just _ -> "All ranks bought"
+      Just Hangar.FullyRanked -> labelText LMaxed
+      Just Hangar.AlreadyUnlocked -> labelText LOwned
+      _ -> show (Hangar.rankPrice cfgNow owned) ++ " Bolts"
     on = upgradeOn u sv
 
 -- | The height a slot's word is drawn at: the one given, or less for a word

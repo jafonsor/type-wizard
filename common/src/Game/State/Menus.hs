@@ -93,20 +93,30 @@ stockOf st = Stock
 -- shows, and typing its word does nothing).
 menuItems :: MenuKind -> GameState -> [MenuItem]
 menuItems kind st = case kind of
-  BreakMenu -> [ i | i <- breakItems, available i ]
-  HangarMenu -> [ i | i <- hangarItems, available i ]
+  BreakMenu -> breakItems
+  HangarMenu -> [ i | i <- hangarItems, shown i.itemAction ]
   _ -> itemsOf kind st.settingsWord
   where
     sv = st.savedProgress
-    available i = case i.itemAction of
-      Buy item -> canBuy st.liveSettings (stockOf st) item
-      HangarBuy u -> Hangar.canBuy st.liveSettings sv u
+    -- a switch is there only once its item is owned; an unlock word only until it is
+    shown = \case
       HangarSwitch u -> ownedRank u sv > 0
       HangarCometSwitch k -> k `Set.member` sv.unlockedComets
-      HangarUnlock k -> Hangar.canUnlock st.liveSettings sv k
       HangarPowerSwitch p -> p `Set.member` sv.ownedPowers
-      HangarUnlockPower p -> Hangar.canUnlockPower sv p
+      HangarUnlock k -> k `Set.notMember` sv.unlockedComets
+      HangarUnlockPower p -> p `Set.notMember` sv.ownedPowers
       _ -> True
+
+-- | Can this word's action be done now? A word of an Enemy that cannot be bought
+-- can still be typed, and then shakes its Enemy instead (spec A9).
+actionAvailable :: GameState -> MenuAction -> Bool
+actionAvailable st = \case
+  Buy item -> canBuy st.liveSettings (stockOf st) item
+  HangarBuy u -> Hangar.canBuy st.liveSettings sv u
+  HangarUnlock k -> Hangar.canUnlock st.liveSettings sv k
+  HangarUnlockPower p -> Hangar.canUnlockPower sv p
+  _ -> True
+  where sv = st.savedProgress
 
 -- | Buys an item the Round can afford: the price leaves the Points, and a hull
 -- adds its Lives to the maximum (they arrive empty) while a repair fills one.
@@ -165,8 +175,14 @@ turnTo i st = st { heading = turnToward (fromMaybe 0 st.lastTime) (itemAngle i) 
 
 -- | What a finished word does.
 finish :: GameState -> MenuAction -> GameState
-finish st action = act (blasting (shoot st)) action
+finish st action
+  | not (actionAvailable st action) = shaken
+  | otherwise = act (blasting (shoot st)) action
   where
+    -- an Enemy that cannot be bought shakes: no Shot, no cost, the word resets
+    shaken = case [ i.itemWord | Just k <- [menuKind st], i <- itemsOf k False, i.itemAction == action ] of
+      w : _ -> st { menuTyping = Nothing, menuShakes = st.menuShakes <> [MenuShake w (fromMaybe 0 st.lastTime)] }
+      [] -> st { menuTyping = Nothing }
     -- a purchase blasts its Enemy when the Shot arrives; it returns 'explodeReturnTime' later
     blasting s = case (menuKind s, buys action) of
       (Just k, True) | w : _ <- [ i.itemWord | i <- itemsOf k False, i.itemAction == action ] ->

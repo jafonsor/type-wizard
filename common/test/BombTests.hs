@@ -123,7 +123,7 @@ buyRows = TestLabel "buying" $ TestList
       (st.bombs, st.pointsSpent, st.bombsBought) @?= (2, 65, 2)
       let again = typeWord "bomb" st
       (again.bombs, again.pointsSpent) @?= (2, 65)
-      assertBool "Holding the most" ("Holding the most" `elem` strings (overlay st))
+      assertBool "held 2/2" ("held 2/2" `elem` strings (overlay st))
 
   , "the price follows the Bombs bought, not the Bombs held: a fired Bomb leaves room, and the next costs more" ~: do
       let st = typeWord "bomb" ((inBreak 200) { bombs = 0, bombsBought = 1, pointsSpent = 25 })

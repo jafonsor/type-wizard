@@ -136,7 +136,7 @@ unlockRows = TestLabel "the Hangar unlocks it" $ TestList
   , "with too few Bolts the word does nothing, and the card says so" ~: do
       let st = hangarOf (saveOf 39 False)
       (word "shockwave" st).savedProgress @?= st.savedProgress
-      assertBool "too few" ("Too few Bolts" `elem` texts (buildScene defaultSettings frame st).sceneOverlay)
+      assertBool "the price stays, no message" (let ts = texts (buildScene defaultSettings frame st).sceneOverlay in "40 Bolts" `elem` ts && not ("Too few Bolts" `elem` ts))
 
   , "a click on its card unlocks it" ~: do
       let r = hangarCometRect Shockwave
@@ -164,11 +164,11 @@ plannedUnder sv = planComets (breakOf sv 0) { cometsBought = Map.fromList [(Shoc
 
 switchRows :: Test
 switchRows = TestLabel "the Hangar's switches for the kinds" $ TestList
-  [ "a kind switched off is not sold: the Outpost leaves it out, says why, and typing it buys nothing" ~: do
+  [ "a kind switched off is not sold: the Outpost leaves it out, says why, and typing it only shakes it" ~: do
       let st = breakOf (offOf [Freeze]) 1000
       verdict defaultSettings (stockOf st) FreezeItem @?= Just NotUnlocked
       verdict defaultSettings (stockOf st) ShockwaveItem @?= Nothing
-      assertBool "not offered" (T.pack "freeze" `notElem` map itemWord (menuItems BreakMenu st))
+      assertBool "typable, to shake" (T.pack "freeze" `elem` map itemWord (menuItems BreakMenu st))
       assertBool "offered" (T.pack "shockwave" `elem` map itemWord (menuItems BreakMenu st))
       let after = word "freeze" st
       (after.pointsSpent, after.cometsBought) @?= (0, Map.empty)

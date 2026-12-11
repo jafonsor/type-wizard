@@ -140,13 +140,12 @@ buying = TestLabel "buying ranks" $ TestList
       map (\u -> ownedRank u (boltsAfter (T.unpack (upgradeWord u)) 9).savedProgress) [minBound .. maxBound]
         @?= [2, 3, 3, 3]
 
-  , "with too few Bolts the word does nothing: no Bolts spent, no rank, the ship does not turn" ~: do
+  , "with too few Bolts the word does nothing but shake: no Bolts spent, no rank" ~: do
       let st = hangarOf (saveWith 19 [])
           after = typeWord "hull" st
       after.savedProgress @?= st.savedProgress
-      after.heading @?= st.heading
       after.hangarSeq @?= st.hangarSeq
-      menuItems HangarMenu st `shouldNotContain` ["hull", "ward", "drag", "loot"]
+      assertBool "it shook" (not (null after.menuShakes))
 
   , "the whole Hangar of the four Upgrades costs 790 Bolts" ~: do
       let st = foldl' (flip typeWord) (hangarOf (saveWith 790 [])) (concat (zipWith replicate [2, 3, 3, 3] ["hull", "ward", "drag", "loot"]))
@@ -181,9 +180,10 @@ buying = TestLabel "buying ranks" $ TestList
       assertBool "Bolts" ("Bolts 70" `elem` ss)
       assertBool "price" ("25 Bolts" `elem` ss)
       let poor = strings (hangarOf (saveWith 10 []))
-      assertBool "too few" ("Too few Bolts" `elem` poor)
+      assertBool "the price stays" ("25 Bolts" `elem` poor)
+      assertBool "no message" (not ("Too few Bolts" `elem` poor))
       let full = strings (hangarOf (saveWith 10 [(MaxLife, 2, True)]))
-      assertBool "all ranks" ("All ranks bought" `elem` full)
+      assertBool "maxed" ("maxed" `elem` full)
 
   , "the start page shows the Bolts under hangar" ~: do
       let ss = texts (overlay (startPage (saveWith 321 [])))
