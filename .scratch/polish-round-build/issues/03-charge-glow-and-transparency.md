@@ -20,4 +20,4 @@ Stronger Rhythm glow that stays inside its Step; the bar fades over Enemies.
 
 Shot of Steps 1, 10, 20 (600x400, bar cropped): `03-shots/glow-steps-1-10-20.png`.
 
-Closing commit: PENDING
+Closing commit: 908ac8b Charge bar: glow clipped to the current Step's cell and stronger, bar fades over Enemies (chargeBehindOpacity, chargeFade)
