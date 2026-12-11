@@ -83,10 +83,6 @@ glowSumAt t st = sum [ a | (_, _, _, _, Colour _ _ _ a) <- glowAt t st ]
 glowSum :: GameState -> Float
 glowSum st = sum [ a | (_, _, _, _, Colour _ _ _ a) <- glowAt 12.5 st ]
 
--- | The alpha the glow squares leave at a point (each over the one below).
-composite :: Float -> GameState -> Double -> Float
-composite x st t = 1 - product [ 1 - a | (l, r, b, u, Colour _ _ _ a) <- glowAt t st, l <= x, x <= r, b <= lensY, lensY <= u ]
-
 texts :: [Node] -> [(String, Transform, Anchor)]
 texts ns = [ (map fst cs, tr, a) | Text tr a _ cs <- ns ]
 
@@ -196,9 +192,11 @@ glowRows = TestLabel "glow" $ TestList
         , slide <- ([0, 0.3] :: [Double])
         , (what0, rh, po, t) <- [ ("full Rhythm", Rhythm (fullRhythm defaultSettings) (Just 0), [], 12.5), ("flash", Rhythm 0 (Just 12), [Payout 12 3 5], 12.1) ]
         , let what = what0 <> " at Step " <> show stepNo <> ", slide " <> show slide ]
-  , "the glow is stronger than before: a full Rhythm leaves the middle of the Step at over 85% glow" ~: do
+  , "the glow is a border round the current Step: a full Rhythm draws it at over 75% alpha, and nothing fills the middle of the cell" ~: do
       let st = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm (fullRhythm defaultSettings) (Just 0) }
-      assertBool ("composite " <> show (composite 0 st 12.5)) (composite 0 st 12.5 > 0.85)
+          rects = glowAt 12.5 st
+      assertBool "a bright border" (maximum [ a | (_, _, _, _, Colour _ _ _ a) <- rects ] > 0.75)
+      assertBool "a frame is thin" (and [ r - l < 0.2 || t - b < 0.2 | (l, r, b, t, _) <- rects ])
   ]
 
 flyRows :: Test

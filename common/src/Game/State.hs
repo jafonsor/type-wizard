@@ -274,7 +274,7 @@ stepRules settings ws input st = case input of
   Tick now | st.phase == Running -> expire now (tick ws now st)
   Tick now | st.phase == Idle -> expire now st { lastTime = Just now } -- the start page: time for the ship's turns
   Tick now | st.phase == Over -> expire now (overTick now st) -- finish the animations behind the screens, time the Summary of a won Round
-  Space True | st.phase == Running, st.paused -> st -- inert: it wakes nothing and is not remembered
+  Space True | st.phase == Running, st.paused -> (wake st) { spaceHeld = True } -- the first press wakes the Round and starts the Speed-up at once
   Key _ | st.phase == Running, st.paused -> wake st
   Enter | st.phase == Running, st.paused -> wake st
   Tab | st.phase == Running, st.paused -> wake st

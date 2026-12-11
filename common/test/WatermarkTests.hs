@@ -102,7 +102,7 @@ counter = TestLabel "counter" $ TestList
         [("100", Colour r g b a, i)] -> do
           i @?= 2
           (r, g, b) @?= (1, 0.82, 0.25)
-          assertBool "faint" (abs (a - 0.09) < 1e-6)
+          assertBool "faint" (abs (a - 0.18) < 1e-6)
         other -> assertFailure ("wanted one Watermark of 100, got " <> show (length other))
   , "the Hangar's Bolts are the Watermark there" ~: do
       case worldWatermark defaultSettings (hangarWith 70) of

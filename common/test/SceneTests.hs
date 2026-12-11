@@ -7,7 +7,7 @@ import Renderer
 import Renderer.Internal (glyphAspect, spriteDirections, spritePixels)
 import Test.HUnit hiding (Node)
 
-import Game.Layout (chargeLensOffset, hudMargin, dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
+import Game.Layout (chargeLensHeight, chargeLensOffset, hudMargin, dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
 import Game.Charge (Charge (..))
 import Game.Rhythm (Payout (..), Rhythm (..))
 import Game.Save (emptySave)
@@ -96,7 +96,7 @@ sceneTests = TestLabel "scene" $ TestList
             [ do
                 assertBool "small, square, 2 or 4 pixels" (w == h && w `elem` [realToFrac starSize, realToFrac starBigSize])
                 (r, g, b) @?= (r0, g0, b0)
-                assertBool "dimmer than full, never invisible" (a >= 0.45 && a <= 1)
+                assertBool "dimmer than full, never invisible" (a >= 0.15 && a <= 1)
             | Just (_, V2 w h, Colour r g b a) <- map squareAt stars
             , let Colour r0 g0 b0 _ = hexColour defaultSettings.starColour ]
           assertBool "all of them are Squares" (all (maybe False (const True) . squareAt) stars)
@@ -113,14 +113,16 @@ sceneTests = TestLabel "scene" $ TestList
       assertBool "about one star per cell" (all (\(cfg, asp) -> perUnit cfg asp < 2 / (starCell * starCell) && perUnit cfg asp > 0.5 / (starCell * starCell))
         [(defaultSettings, 16 / 9), (defaultSettings { worldHeight = 70 }, 16 / 9), (defaultSettings, 1)])
 
-  , "the stars are fixed in the world: the same star is at the same place whatever the Camera shows, and none moves with time" ~: do
+  , "the stars are fixed in the world: the same star is at the same place whatever the Camera shows; they drift away from the Player with time" ~: do
       let starsAt t st = case (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) t) st).sceneWorld of
             _ : Group _ stars : _ -> [ p | Square (Transform p _ _) _ <- stars ]
             _ -> []
           shifted = stateWithTwoStages { camera = (stateWithTwoStages.camera) { caStart = 0, caFrom = Vec2 5 0, caTarget = Vec2 5 0 } }
           here = starsAt 12.5 stateWithTwoStages
           there = starsAt 12.5 shifted
-      starsAt 12.5 stateWithTwoStages @?= starsAt 99 stateWithTwoStages
+      assertBool "they move with time" (starsAt 12.5 stateWithTwoStages /= starsAt 13.5 stateWithTwoStages)
+      let moved = [ sqrt ((ax - qx) ^ (2 :: Int) + (ay - qy) ^ (2 :: Int)) | (V2 ax ay, V2 qx qy) <- zip (starsAt 12.5 stateWithTwoStages) (starsAt 12.6 stateWithTwoStages) ]
+      assertBool "slowly: nearly all under half a unit in a tenth of a second" (length (filter (< 0.5) moved) * 10 >= length moved * 9)
       assertBool "the views overlap" (length (filter (`elem` here) there) > length here `div` 2)
       assertBool "the Camera shows other stars at the edge" (here /= there)
 
@@ -348,9 +350,11 @@ sceneTests = TestLabel "scene" $ TestList
   , "an empty field draws only the background, stars, Player and the meter group" ~:
       length (sceneOf defaultSettings (roundWith [])).sceneWorld @?= 4
 
-  , "the scene is a fresh value for each frame (same state, any frame)" ~:
-      buildScene defaultSettings frame stateWithTwoStages
-        @?= buildScene defaultSettings frame { time = 99 } stateWithTwoStages
+  , "the scene is a fresh value for each frame (same state, any frame)" ~: do
+      -- (the stars drift with the clock, the rest of the scene does not)
+      let noStars sc = sc { sceneWorld = take 1 sc.sceneWorld <> drop 2 sc.sceneWorld }
+      noStars (buildScene defaultSettings frame stateWithTwoStages)
+        @?= noStars (buildScene defaultSettings frame { time = 99 } stateWithTwoStages)
 
   , "letters: the first k of the Focused Word are typed-coloured, the rest default" ~:
       assertEqual "colours" [typed, typed, deflt, deflt] (focusColours (keys "ca" fourLetters) 0)
@@ -518,7 +522,7 @@ sceneTests = TestLabel "scene" $ TestList
                 (control, others0) = partition (inside . snd) items
                 -- the Charge (strip, lens, glow, label, Bonus counter, the +N in flight) is one block,
                 -- its parts on one another by design: all of it lies below the Streak line
-                chargeY = negate halfH + realToFrac hudMargin + realToFrac chargeLensOffset + 0.25
+                chargeY = negate halfH + realToFrac hudMargin + realToFrac chargeLensOffset + realToFrac chargeLensHeight / 2
                 (chargeParts, others) = partition (\(_, (_, _, y0, _)) -> y0 < chargeY) others0
                 block = ( minimum [ x0 | (_, (x0, _, _, _)) <- chargeParts ], maximum [ x1 | (_, (_, x1, _, _)) <- chargeParts ]
                         , minimum [ y0 | (_, (_, _, y0, _)) <- chargeParts ], maximum [ y1 | (_, (_, _, _, y1)) <- chargeParts ] )

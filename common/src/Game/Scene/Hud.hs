@@ -245,9 +245,23 @@ chargeNodes cfg frame st =
     cellR = xOf (fromIntegral (chargeStep st.charge)) - gap
     glow
       | g <= 0.003 || cellR - cellL < 1e-3 = []
-      | otherwise =
-          [ Square (at (V2 ((cellL + cellR) / 2) lensY) ((cellR - cellL) * sc) (lensH * sc)) (withAlpha (g * a) glowCol)
-          | (sc, a) <- [(1, 0.45), (0.7, 0.6), (0.4, 0.8)] ]
+      | otherwise = concat
+          [ frameNodes off th (g * a) | (off, th, a) <- glowLayers ]
+    -- a frame of the current Step's cell, @th@ thick and @off@ in from its edge
+    glowLayers :: [(Float, Float, Float)]
+    glowLayers = [(0, 0.05 * k, 1), (0.05 * k, 0.04 * k, 0.5), (0.09 * k, 0.04 * k, 0.22)]
+    frameNodes :: Float -> Float -> Float -> [Node]
+    frameNodes off th a =
+      let w = cellR - cellL
+          cx = (cellL + cellR) / 2
+          hw = w / 2 - off - th / 2
+          hh = lensH / 2 - off - th / 2
+          col = withAlpha a glowCol
+      in if hw <= 0 || hh <= 0 then [] else
+          [ Square (at (V2 cx (lensY + hh)) (w - 2 * off) th) col
+          , Square (at (V2 cx (lensY - hh)) (w - 2 * off) th) col
+          , Square (at (V2 (cx - hw) lensY) th (lensH - 2 * off - 2 * th)) col
+          , Square (at (V2 (cx + hw) lensY) th (lensH - 2 * off - 2 * th)) col ]
     withAlpha a (Colour r gg b _) = Colour r gg b a
     -- the Bonus counter: the Bonus less the payouts that have not landed, in gold
     -- for a moment after one lands

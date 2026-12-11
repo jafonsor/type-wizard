@@ -45,7 +45,7 @@ import Game.State
 worldNodes :: Settings -> Frame -> V2 -> Float -> GameState -> [Node]
 worldNodes cfg frame centre worldH st =
   [ Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (hexColour cfg.backgroundColour)
-  , starNodes cfg (if rangeShown st then Just st.reachCircles.rcHue else Nothing) (if speedUp st then Just (frame.time, v2 st.playerPos) else Nothing) centre worldH frame.viewport.aspect
+  , starNodes cfg (if rangeShown st then Just st.reachCircles.rcHue else Nothing) (frame.time, v2 st.playerPos) (speedUp st) centre worldH frame.viewport.aspect
   ]
     -- the lower Words of the lists are below everything but the background and the stars (polish round A4)
     <> concatMap (lowerWordNodes cfg st) (wordsFarthestFirst st)
@@ -101,8 +101,8 @@ watermarkNodes cfg frame worldH st = case amount of
 -- green-tinted streak along the line to the Player, and slides towards the Player
 -- over and over, so the stars rush to the centre; it is no memory, so the stars
 -- are as they were the moment the Speed-up ends.
-starNodes :: Settings -> Maybe Double -> Maybe (Double, V2) -> V2 -> Float -> Float -> Node
-starNodes cfg hue rush (V2 cx cy) worldH asp = Group (at (V2 0 0) 1 1) (map star cells)
+starNodes :: Settings -> Maybe Double -> (Double, V2) -> Bool -> V2 -> Float -> Float -> Node
+starNodes cfg hue (clock, V2 px py) rushing (V2 cx cy) worldH asp = Group (at (V2 0 0) 1 1) (map star cells)
   where
     cell = realToFrac starCell :: Float
     halfH = worldH / 2 + cell
@@ -113,9 +113,18 @@ starNodes cfg hue rush (V2 cx cy) worldH asp = Group (at (V2 0 0) 1 1) (map star
     Colour r g b _ = case hue of
       Nothing -> hexColour cfg.starColour
       Just h -> let Colour hr hg hb _ = hueColour h in Colour (hr * 0.55) (hg * 0.55) (hb * 0.55) 1
-    star (i, j) = case rush of
-      Nothing -> Square (at spot size size) (Colour r g b alpha)
-      Just (clock, V2 px py) ->
+    star (i, j)
+      | not rushing =
+          -- always flying forward: each star drifts slowly away from the Player and fades in and out
+          let V2 sx sy = spot
+              dx = sx - px
+              dy = sy - py
+              dist = max 0.001 (sqrt (dx * dx + dy * dy))
+              u = let w = realToFrac clock * 0.08 + unit 4 in w - fromIntegral (floor w :: Int)
+              travel = u * 3 * cell
+              fade = 0.35 + 0.65 * sin (pi * u)
+          in Square (at (V2 (sx + dx / dist * travel) (sy + dy / dist * travel)) size size) (Colour r g b (alpha * fade))
+      | otherwise =
         let V2 sx sy = spot
             dx = px - sx
             dy = py - sy
