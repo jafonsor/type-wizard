@@ -125,7 +125,7 @@ The list of Words typed to fire a Bomb, while the field is paused. The words per
 _Avoid_: Activation challenge, minigame
 
 **Speed-up**:
-Holding Space during a Round: it freezes the Charge, stops the Rhythm Bonus clock, ignores typing and moves Enemies faster (a setting, 3 times by default) and streams the stars away from the Player as streaks, much faster than their drift (a setting, 12 times by default). The Charge is then framed in green.
+Holding Space during a Round: it freezes the Charge, stops the Rhythm Bonus clock, ignores typing and moves Enemies faster (a setting, 3 times by default) and streams the stars away from the Player as streaks, much faster than their drift (a setting, 12 times by default). The Charge's bar (its lens and strip, not its text) is then framed in green.
 _Avoid_: Warp, fast-forward, pause
 
 **Break**:
@@ -163,7 +163,7 @@ The +N added to the points of each completed Word: the sum of the Rhythm's payou
 _Avoid_: Multiplier, combo level
 
 **Rhythm**:
-A hidden progress that fills while the Player keeps typing (each correct letter within 1.5 s of the last; one full fill takes 6 s of steady typing). It keeps its value when the Charge Step rises and is cleared when the Charge Step falls or on a typo. Its glow is a border round the current Charge Step's rectangle that throbs slowly, brighter and wider as the Rhythm fills. A full Rhythm pays Bonus +N, N growing with the Charge Step (+1 at Step 1 to +5 at Step 20), and starts again.
+A hidden progress that fills while the Player keeps typing (each correct letter within 1.5 s of the last; one full fill takes 6 s of steady typing). It keeps its value when the Charge Step rises and is cleared when the Charge Step falls or on a typo. Its progress shows as a border drawn round the current Charge Step's rectangle, clockwise from the top-left corner, whole when the Rhythm is full; the border's glow throbs slowly. A full Rhythm pays Bonus +N, N growing with the Charge Step (+1 at Step 1 to +5 at Step 20), and starts again.
 _Avoid_: Streak bar
 
 **Points**:

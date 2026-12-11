@@ -1,6 +1,6 @@
 # Charge resets on a Typo, a throbbing Step border, a Speed-up that shows
 
-**Status:** ready to slice into implementation tickets (grilled 2026-12-11, no open decisions)
+**Status:** implemented (tickets 01 to 03); amendment B2 (tickets 04 to 06) from the owner's follow-up of 2026-12-11, ready for implementation
 
 Amends [the polish-round spec](../polish-round/spec.md) (A3 Charge bar glow, A6 Spacebar speed-up) and, through it, [streak-charge-and-menus](../streak-charge-and-menus/spec.md). Where they disagree, this wins. Vocabulary is in [GLOSSARY.md](../../GLOSSARY.md), already edited for this spec.
 
@@ -43,3 +43,24 @@ Amends [the polish-round spec](../polish-round/spec.md) (A3 Charge bar glow, A6 
 3. **Speed-up look** (A3): `starNodes` rush branch, `rushStarFactor`, `spaceSpeedFactor` default, the freeze frame in `speedUpFrame`; `SpeedUpTests`, `HudTests`.
 
 Each ticket ends with one 600x400 screenshot of its screen, `tools/gates.sh`, and the wasm smoke at the end of the spec (AGENTS.md).
+
+## C. Amendment (owner's follow-up, 2026-12-11)
+
+Not grilled; the owner said the glow is good. Assumptions are marked and are the owner's to correct.
+
+### C1. The Step border is the Rhythm's progress (replaces how A2 grows the border)
+
+- The border round the current Step's rectangle is drawn as a progress: it grows along the perimeter, clockwise from the top-left corner, in proportion to the Rhythm's fill, and is the whole rectangle exactly when the Rhythm is full, which is when the Bonus is gained (the payout and its white flash follow, then it starts again from nothing).
+- The throbbing glow and halo of A2 stay as they are (the owner likes them), drawn on the part of the border that is filled. Border thickness no longer grows with the fill (assumption: full thickness from the first pixel). A stall still halves the glow; a Typo clears the Rhythm so the border empties.
+
+### C2. Space works on the first press
+
+- The first press of Space starts the Speed-up, every time. The owner reports it only works when pressed twice. The cause is not known: the implementer reproduces it first (key shim in `static/src/js/keys.js`, `Game.State` `Space`/`wake`/`windowFocused`, a focused button swallowing Space, a Round just started, a stale pause) and fixes the cause, test first.
+
+### C3. The freeze frame is round the bar only
+
+- The green frame of a Speed-up encloses only the lens and the whole strip of 20 Steps, not the "Charge" label, the Bonus counter or the Streak line (assumption: a small gap round the lens and strip, the strip's full width). `chargeBarRect` (what the veil under Enemies uses) is not changed.
+
+### C4. Tickets
+
+04 Space on the first press, 05 freeze frame round the bar only, 06 border as progress. Glossary: Rhythm and Speed-up entries updated with this.
