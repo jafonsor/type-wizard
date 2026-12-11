@@ -104,6 +104,8 @@ menuItems kind st = case kind of
       HangarSwitch u -> ownedRank u sv > 0
       HangarCometSwitch k -> k `Set.member` sv.unlockedComets
       HangarUnlock k -> Hangar.canUnlock st.liveSettings sv k
+      HangarPowerSwitch p -> p `Set.member` sv.ownedPowers
+      HangarUnlockPower p -> Hangar.canUnlockPower sv p
       _ -> True
 
 -- | Buys an item the Round can afford: the price leaves the Points, and a hull
@@ -141,7 +143,8 @@ hangarChanged edit st = st { savedProgress = edit st.savedProgress, hangarSeq = 
 -- changed it: the Hangar's ranks, switches and the Bolts they cost are the
 -- state's.
 hangarSaveEdit :: GameState -> Save -> Save
-hangarSaveEdit st sv = sv { hangar = st.savedProgress.hangar, bolts = st.savedProgress.bolts, unlockedComets = st.savedProgress.unlockedComets, cometsOff = st.savedProgress.cometsOff }
+hangarSaveEdit st sv = sv { hangar = st.savedProgress.hangar, bolts = st.savedProgress.bolts, unlockedComets = st.savedProgress.unlockedComets, cometsOff = st.savedProgress.cometsOff
+  , ownedPowers = st.savedProgress.ownedPowers, powersOff = st.savedProgress.powersOff }
 
 -- | Cuts the saved ranks above the maximum in force, with no refund, and tells
 -- the page when it did. Run after every input, so lowering a maximum cuts at
@@ -186,6 +189,8 @@ act st = \case
   HangarSwitch u -> hangarChanged (Hangar.switchUpgrade u) st
   HangarCometSwitch k -> hangarChanged (Hangar.switchComet k) st
   HangarUnlock k -> hangarChanged (Hangar.unlockComet st.liveSettings k) st
+  HangarPowerSwitch p -> hangarChanged (Hangar.switchPower p) st
+  HangarUnlockPower p -> hangarChanged (`Hangar.unlockPower` p) st
   a -> st { menuTyping = Nothing, menuRequest = Just a, menuSeq = st.menuSeq + 1 }
 
 -- | A press at these fractions of the window (from its left and its top) on

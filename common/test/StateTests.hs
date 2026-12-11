@@ -2,11 +2,13 @@ module StateTests (stateTests, testWords, runTicks, tinyCfg, quietStages, spawnE
 
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (nub, sort, sortOn)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Test.HUnit
 
-import Game.Save (emptySave)
+import Game.Power (builtPowers)
+import Game.Save (Save (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings, stageLettersAt)
 import Game.State
 import TestSupport (typeNext)
@@ -949,7 +951,7 @@ climb = climbWith climbWords
 
 -- | 'climb' with a word list.
 climbWith :: Words -> Seed -> ([(Int, Text, Int, Double, Double)], GameState)
-climbWith ws seed = go 0 (step climbCfg ws (Start seed emptySave) initialState)
+climbWith ws seed = go 0 (step climbCfg ws (Start seed emptySave { ownedPowers = Set.fromList builtPowers }) initialState)
   where
     go :: Int -> GameState -> ([(Int, Text, Int, Double, Double)], GameState)
     go i st

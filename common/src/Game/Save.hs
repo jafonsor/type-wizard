@@ -26,12 +26,14 @@ module Game.Save
   , currentVersion
   , upgradeKey
   , cometKey
+  , powerKey
   , rankCeiling
   , stageCeiling
   , countCeiling
   , ownedRank
   , upgradeOn
   , cometOn
+  , powerOn
   , withBolts
   , clampSave
   , encodeSave
@@ -65,6 +67,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8, encodeUtf8)
 
+import Game.Power (Power)
+import Game.Power qualified as P
+
 -- | The four Upgrades the Hangar sells (spec section 8): Maximum Life, Grace
 -- Period, slower Enemy movement and More Points.
 data Upgrade = MaxLife | GracePeriod | SlowerEnemies | MorePoints
@@ -93,6 +98,8 @@ data Save = Save
   , hangar :: Map Upgrade Owned
   , unlockedComets :: Set CometKind
   , cometsOff :: Set CometKind -- ^ the unlocked kinds whose switch is off (a kind not in it is on)
+  , ownedPowers :: Set Power -- ^ the Powers unlocked in the Hangar (none in a save made before they were sold)
+  , powersOff :: Set Power -- ^ the owned Powers whose switch is off (a Power not in it is on)
   , furthestStage :: Maybe Int
   , won :: Bool -- ^ a Round was ever won
   }
@@ -101,7 +108,8 @@ data Save = Save
 emptySave :: Save
 emptySave = Save
   { bolts = 0, hangar = Map.empty
-  , unlockedComets = Set.empty, cometsOff = Set.empty, furthestStage = Nothing, won = False }
+  , unlockedComets = Set.empty, cometsOff = Set.empty
+  , ownedPowers = Set.empty, powersOff = Set.empty, furthestStage = Nothing, won = False }
 
 currentVersion :: Int
 currentVersion = 2
@@ -119,6 +127,14 @@ cometKey = \case
   Shockwave -> "shockwave"
   Freeze -> "freeze"
   Jackpot -> "jackpot"
+
+-- | The key of each Power in the stored record, and the word that unlocks it in the Hangar.
+powerKey :: Power -> Text
+powerKey = \case
+  P.Restore -> "heal"
+  P.Freeze -> "chill"
+  P.PushBack -> "push"
+  P.DoublePoints -> "double"
 
 -- | The widest Hangar rank the save holds. The maximum Hangar ranks are
 -- settings (spec section 17) and cut what is above them with no refund, so
@@ -148,6 +164,11 @@ upgradeOn u s = maybe False (.switchedOn) (Map.lookup u s.hangar)
 cometOn :: CometKind -> Save -> Bool
 cometOn k s = k `Set.member` s.unlockedComets && k `Set.notMember` s.cometsOff
 
+-- | Whether the Power can be drawn for a Stage: unlocked in the Hangar and its
+-- switch not off.
+powerOn :: Power -> Save -> Bool
+powerOn p s = p `Set.member` s.ownedPowers && p `Set.notMember` s.powersOff
+
 -- | Every value brought into what the save can hold: counts to 0 to
 -- 'countCeiling', ranks to 1 to 'rankCeiling' (an Upgrade of rank 0 is not
 -- owned, so it is dropped), the Furthest Stage to 1 to 'stageCeiling'.
@@ -157,6 +178,8 @@ clampSave s = Save
   , hangar = Map.mapMaybe owned s.hangar
   , unlockedComets = s.unlockedComets
   , cometsOff = s.cometsOff `Set.intersection` s.unlockedComets
+  , ownedPowers = s.ownedPowers
+  , powersOff = s.powersOff `Set.intersection` s.ownedPowers
   , furthestStage = min stageCeiling <$> (s.furthestStage >>= \n -> if n >= 1 then Just n else Nothing)
   , won = s.won
   }
@@ -174,6 +197,8 @@ saveToValue s = object
       | (u, o) <- Map.toList s.hangar ]
   , "comets" .= map cometKey (Set.toList s.unlockedComets)
   , "cometsOff" .= map cometKey (Set.toList s.cometsOff)
+  , "powers" .= map powerKey (Set.toList s.ownedPowers)
+  , "powersOff" .= map powerKey (Set.toList s.powersOff)
   , "furthestStage" .= s.furthestStage
   , "won" .= s.won
   ]
@@ -216,6 +241,8 @@ saveFromValue = \case
       , hangar = Map.fromList (mapMaybe (owned o) [minBound .. maxBound])
       , unlockedComets = kinds "comets" o
       , cometsOff = kinds "cometsOff" o
+      , ownedPowers = powers "powers" o
+      , powersOff = powers "powersOff" o
       , furthestStage = case KeyMap.lookup "furthestStage" o of
           Just (Number n) -> wholeCount (toRealFloat n)
           _ -> Nothing
@@ -223,6 +250,9 @@ saveFromValue = \case
       }
     kinds name o = case KeyMap.lookup name o of
       Just (Array xs) -> Set.fromList [ k | String n <- toList xs, k <- [minBound .. maxBound], cometKey k == n ]
+      _ -> Set.empty
+    powers name o = case KeyMap.lookup name o of
+      Just (Array xs) -> Set.fromList [ p | String n <- toList xs, p <- [minBound .. maxBound], powerKey p == n ]
       _ -> Set.empty
     owned o u = case KeyMap.lookup "hangar" o >>= \case { Object h -> KeyMap.lookup (Key.fromText (upgradeKey u)) h; _ -> Nothing } of
       Just (Object e) -> Just (u, Owned { rank = field "rank" e, switchedOn = KeyMap.lookup "on" e /= Just (Bool False) })

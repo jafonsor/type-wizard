@@ -132,7 +132,9 @@ rules :: Test
 rules = TestLabel "rules" $ TestList
   [ "every word of a menu starts with a different character, case counted" ~: do
       let firsts = map (T.head . itemWord)
-      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, breakItems, winningItems, summaryItems, hangarItems]
+      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, breakItems, winningItems, summaryItems]
+      -- the Hangar's Powers (heal, double) share a first letter with an Upgrade (hull, drag) and are told apart by the second
+      length (nub (map (T.take 2 . itemWord) hangarItems)) @?= length hangarItems
 
   , "typing a word's letters in order finishes it with its action; the first letter alone selects it" ~: do
       let items = startItems True
@@ -379,8 +381,8 @@ scene = TestLabel "scene" $ TestList
 
   , "a place high and far out is the arc in the Trader Outpost and a side in the Hangar" ~: do
       menuGroup BreakMenu (-30, 10) @?= ArcGroup
-      menuGroup HangarMenu (-30, 10) @?= LeftGroup
-      menuGroup HangarMenu (30, -10) @?= RightGroup
+      menuGroup HangarMenu (-40, 10) @?= LeftGroup
+      menuGroup HangarMenu (40, -10) @?= RightGroup
       menuGroup BreakMenu (0, -10) @?= BelowGroup
 
   , "the Furthest Stage lights the cells up to it in the Stage colours, and says its number" ~: do

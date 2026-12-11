@@ -35,7 +35,7 @@ import Game.Hangar qualified as Hangar
 import Game.Outpost (upgradeItem)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
-import Game.Save (CometKind (..), Save (..), Upgrade (..), cometOn, newerSaveNoticeLines, ownedRank, upgradeOn)
+import Game.Save (CometKind (..), Save (..), Upgrade (..), cometOn, powerOn, newerSaveNoticeLines, ownedRank, upgradeOn)
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State (GameState (..), RoundResult (..), capsLineAt, stockOf)
@@ -262,7 +262,8 @@ hangarNodes :: Settings -> Frame -> GameState -> [Node]
 hangarNodes cfg frame st =
   ringGroups HangarMenu sd (\g ->
     concatMap (hangarCard cfg st) [ u | u <- [minBound .. maxBound], ringGroupOf HangarMenu (hangarCardRect u) == g ]
-    <> concatMap (hangarCometCard cfg st) [ k | k <- builtComets, ringGroupOf HangarMenu (hangarCometRect k) == g ])
+    <> concatMap (hangarCometCard cfg st) [ k | k <- builtComets, ringGroupOf HangarMenu (hangarCometRect k) == g ]
+    <> concatMap (hangarPowerCard cfg st) [ p | p <- P.builtPowers, ringGroupOf HangarMenu (hangarPowerRect p) == g ])
   <> [ Group (Transform (V2 dx dy) 0 (V2 s s)) lower ]
   where
     sd = menuScale HangarMenu (realToFrac frame.viewport.aspect)
@@ -308,6 +309,47 @@ hangarCometCard cfg st k =
     on = cometOn k sv
     sw = hangarCometSwitchItem k
     swRect = hangarCometSwitchRect k
+    colour = if on then plain else dim
+    switch =
+      framed swRect colour
+      <> wordNodes cfg st sw.itemWord sw.itemX sw.itemY hudTextHeight colour
+      <> [ Square (at (V2 (f (swRect.rectX + 2.5)) (f swRect.rectY)) 2.2 0.5) colour
+         , Square (at (V2 (f (swRect.rectX + (if on then 3.3 else 1.7))) (f swRect.rectY)) 0.9 0.9) (if on then lifeColour else dim) ]
+
+-- | One Power's card in the Hangar (amendment A6): its word, icon, name, effect
+-- and the price in Bolts, or the switch once owned, or why it cannot be unlocked yet.
+hangarPowerCard :: Settings -> GameState -> Power -> [Node]
+hangarPowerCard cfg st p =
+  framed r (if buyable || unlocked then plain else dim)
+  <> wordNodes cfg st word.itemWord word.itemX word.itemY itemTextHeight (if buyable then plain else dim)
+  <> [ powerIcon p (V2 (f cx) (f (cy + 0.4))) 0.125 (if buyable || unlocked then powerColour p else dim) ]
+  <> [ line (-0.75) (if buyable || unlocked then plain else dim) name
+     , line (-1.8) (if buyable || unlocked then plain else dim) effect
+     ]
+  <> (if unlocked then switch else [ line (-2.85) (if buyable then goldColour else red) status ])
+  where
+    sv = st.savedProgress
+    r = hangarPowerRect p
+    cx = r.rectX
+    cy = r.rectY
+    verdictNow = Hangar.unlockPowerVerdict sv p
+    unlocked = verdictNow == Just Hangar.AlreadyUnlocked
+    buyable = verdictNow == Nothing
+    word = hangarPowerUnlockItem p
+    plain = hexColour cfg.letterDefaultColour
+    dim = hexColour "#7d8590"
+    line dy col str = textLine AnchorCentre cx (cy + dy) hudTextHeight col str
+    (name, effect) = case p of
+      P.Restore -> ("Restore a Life", "Fills one Life")
+      P.Freeze -> ("Freeze", "Stops Enemies")
+      P.PushBack -> ("Push back", "Pushes Enemies")
+      P.DoublePoints -> ("Double Points", "Doubles Points")
+    status = case verdictNow of
+      Nothing -> show (Hangar.powerPrice p) ++ " Bolts"
+      _ -> "Too few Bolts"
+    on = powerOn p sv
+    sw = hangarPowerSwitchItem p
+    swRect = hangarPowerSwitchRect p
     colour = if on then plain else dim
     switch =
       framed swRect colour

@@ -1,12 +1,14 @@
 -- | Bolt Enemies (spec sections 4, 7 and 18): the Stage's marked
 -- Enemies, what they award, how the Bolts are kept and shown.
-module BoltTests (boltTests, cfg, start, rounds, spawnedIn', stageOf, quiet, type', lose) where
+module BoltTests (boltTests, cfg, start, allPowers, rounds, spawnedIn', stageOf, quiet, type', lose) where
 
 import Data.List (nub, sort)
+import Data.Set qualified as Set
 import Data.Text qualified as T
 import Renderer
 import Test.HUnit hiding (Node)
 
+import Game.Power (builtPowers)
 import Game.Save (Save, emptySave)
 import Game.Save qualified as Sv
 import Game.Scene (buildScene)
@@ -31,7 +33,11 @@ cfg = defaultSettings
   , extraLettersMin = 3, extraLettersMax = 3 }
 
 start :: Settings -> Seed -> GameState
-start c seed = step c testWords (Start seed emptySave) initialState
+start c seed = step c testWords (Start seed allPowers) initialState
+
+-- | A save that owns every Power, as the tests of Power Enemies need.
+allPowers :: Save
+allPowers = emptySave { Sv.ownedPowers = Set.fromList builtPowers }
 
 -- | The states of a Round of 0.1 s Ticks in which every Enemy is Killed after
 -- each step (each state is as the step made it, before the Kill); Enter ends

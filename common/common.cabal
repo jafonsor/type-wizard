@@ -280,6 +280,7 @@ test-suite common-test
                       MiniBossTests
                       OutpostTests
                       PowerTests
+                      PowerUnlockTests
                       RingTests
                       SaveTests
                       SceneTests

@@ -98,7 +98,7 @@ import System.Random.SplitMix (SMGen, nextDouble, splitSMGen)
 
 import Game.Comet (builtComets, drawCometKinds)
 import Game.Power (Power, builtPowers)
-import Game.Save (CometKind, Save (..))
+import Game.Save (CometKind, Save (..), powerOn)
 import Game.Reach (emptyReach)
 import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stageLettersAt, stageMinisAt, stagePaceAt)
 import Game.State.Core
@@ -303,18 +303,20 @@ draws limit g = let (u, g') = nextDouble g in limit * u : draws limit g'
 planPowers :: GameState -> GameState
 planPowers st = st { powerPlan = zip moments kinds, powerBag = bag }
   where
-    n = if null builtPowers then 0 else max 0 (min 1000 st.liveSettings.powerEnemies)
+    -- only the Powers owned in the Hangar and switched on are drawn; none, none spawn
+    owned = [ p | p <- builtPowers, powerOn p st.savedProgress ]
+    n = if null owned then 0 else max 0 (min 1000 st.liveSettings.powerEnemies)
     (gMoments, gKinds) = splitSMGen (fst (splitSMGen (unRng st.rng)))
     moments = sort (take n (draws (momentLimit st 6) gMoments))
-    (kinds, bag) = drawKinds n st.powerBag gKinds
+    (kinds, bag) = drawKinds owned n (filter (`elem` owned) st.powerBag) gKinds
 
--- | The next Powers of the shuffled sets, and what is left of the set in use.
-drawKinds :: Int -> [Power] -> SMGen -> ([Power], [Power])
-drawKinds k bag g
+-- | The next Powers of the shuffled sets of the owned kinds, and what is left of the set in use.
+drawKinds :: [Power] -> Int -> [Power] -> SMGen -> ([Power], [Power])
+drawKinds owned k bag g
   | k <= 0 = ([], bag)
   | otherwise = case bag of
-      [] -> let (set, g') = shuffle builtPowers g in drawKinds k set g'
-      p : rest -> let (more, bag') = drawKinds (k - 1) rest g in (p : more, bag')
+      [] -> let (set, g') = shuffle owned g in drawKinds owned k set g'
+      p : rest -> let (more, bag') = drawKinds owned (k - 1) rest g in (p : more, bag')
 
 -- | The items in a random order.
 shuffle :: [a] -> SMGen -> ([a], SMGen)

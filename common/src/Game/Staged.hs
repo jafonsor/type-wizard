@@ -218,6 +218,8 @@ stagedState cfg ws seed0 ps = (finish placed) { stagedWith = describeStaged ps }
       { bolts = fromMaybe 0 pk.pickBolts
       , hangar = Map.map (\n -> Owned n True) ranks
       , unlockedComets = Set.fromList (Map.keys comets)
+        -- a staged Round is a place to look at things: every Power is owned, as before the Hangar sold them
+      , ownedPowers = Set.fromList P.builtPowers
       }
     started = step cfg { startingStage = stage } ws (Start seed carried) initialState
     points = fromMaybe 0 pk.pickPoints

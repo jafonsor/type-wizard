@@ -64,7 +64,7 @@ typed = type' hold
 
 -- | A Save with this many Bolts and Shockwave unlocked or not.
 saveOf :: Int -> Bool -> Save
-saveOf b unlocked = emptySave { Sv.bolts = b, Sv.unlockedComets = if unlocked then Set.fromList [Shockwave] else Set.empty }
+saveOf b unlocked = emptySave { Sv.bolts = b, Sv.ownedPowers = Set.fromList P.builtPowers, Sv.unlockedComets = if unlocked then Set.fromList [Shockwave] else Set.empty }
 
 step' :: Input -> GameState -> GameState
 step' = step hold testWords
@@ -142,7 +142,8 @@ unlockRows = TestLabel "the Hangar unlocks it" $ TestList
   , "a click on its card unlocks it" ~: do
       let r = hangarCometRect Shockwave
           st = hangarOf (saveOf 100 False)
-          st' = step' (Press (0.5 + r.rectX / (hudViewHeight * st.viewAspect)) (0.5 - r.rectY / hudViewHeight)) st
+          (px, py) = placeUnit HangarMenu st.viewAspect (r.rectX, r.rectY)
+          st' = step' (Press (0.5 + px / (hudViewHeight * st.viewAspect)) (0.5 - py / hudViewHeight)) st
       Set.toList st'.savedProgress.unlockedComets @?= [Shockwave]
 
   , "the card shows the price, then Unlocked" ~: do
@@ -252,7 +253,7 @@ buyRows = TestLabel "the Trader Outpost sells it" $ TestList
   , "its word starts with a character no other word of the Break or the Hangar starts with" ~: do
       let firsts items = map (T.head . itemWord) items
       length (nub (firsts breakItems)) @?= length breakItems
-      length (nub (firsts hangarItems)) @?= length hangarItems
+      length (nub (map (T.take 2 . itemWord) hangarItems)) @?= length hangarItems
   ]
 
 -- The Word -----------------------------------------------------------------------------

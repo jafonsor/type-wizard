@@ -34,6 +34,8 @@ module Game.Menu
   , hangarSwitchItem
   , hangarUnlockItem
   , hangarCometSwitchItem
+  , hangarPowerUnlockItem
+  , hangarPowerSwitchItem
   , cometSwitchWord
   , hangarBackItem
   , upgradeWord
@@ -59,6 +61,8 @@ module Game.Menu
   , hangarSwitchRect
   , hangarCometRect
   , hangarCometSwitchRect
+  , hangarPowerRect
+  , hangarPowerSwitchRect
   , hangarCardW
   , hangarCardH
   , hangarCardY
@@ -123,7 +127,8 @@ import Data.Maybe (fromMaybe)
 
 import Game.Comet (builtComets)
 import Game.Outpost (Item (..), upgradeItem)
-import Game.Save (CometKind, Upgrade (..), cometKey)
+import Game.Power (Power, builtPowers)
+import Game.Save (CometKind, Upgrade (..), cometKey, powerKey)
 import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlWidth, menuGap, stageBlockWidth)
 
 -- | The menus on the canvas: the start page, the Break, the winning screen, the
@@ -137,13 +142,14 @@ data MenuKind = StartMenu | BreakMenu | WinningMenu | SummaryMenu | HangarMenu
 -- for the start page; the Hangar's are 'OpenHangar', 'HangarBack' (return to
 -- where it was opened from), 'HangarBuy' (the next permanent rank of an
 -- Upgrade), 'HangarSwitch' (an owned Upgrade off or on) and 'HangarUnlock' (a
--- Comet kind) and 'HangarCometSwitch' (an unlocked Comet kind off or on); the rest are for
+-- Comet kind) and 'HangarCometSwitch' (an unlocked Comet kind off or on),
+-- 'HangarUnlockPower' (a Power) and 'HangarPowerSwitch' (an owned Power off or on); the rest are for
 -- the page (start a Round, play again, open the Settings page, clear the saved
 -- progress).
 data MenuAction
   = Play | PlayAgain | OpenSettings | Next | Buy Item | ShowSummary | ToStart | ResetProgress
   | OpenHangar | HangarBack | HangarBuy Upgrade | HangarSwitch Upgrade | HangarUnlock CometKind
-  | HangarCometSwitch CometKind
+  | HangarCometSwitch CometKind | HangarUnlockPower Power | HangarPowerSwitch Power
   deriving stock (Eq, Show)
 
 -- | A word of a menu and where it stands, in the menu's own units.
@@ -252,6 +258,8 @@ hangarItems =
   <> [ hangarBuyItem u | u <- [minBound .. maxBound] ]
   <> [ hangarCometSwitchItem k | k <- builtComets ]
   <> [ hangarUnlockItem k | k <- builtComets ]
+  <> [ hangarPowerSwitchItem p | p <- builtPowers ]
+  <> [ hangarPowerUnlockItem p | p <- builtPowers ]
   <> [ hangarBackItem ]
 
 -- | The word that buys the next rank of an Upgrade in the Hangar, at the top of its card.
@@ -273,6 +281,16 @@ hangarUnlockItem k = MenuItem (cometKey k) (HangarUnlock k) r.rectX (r.rectY + h
 -- the kind's word capitalised.
 hangarCometSwitchItem :: CometKind -> MenuItem
 hangarCometSwitchItem k = switchItem (cometSwitchWord k) (HangarCometSwitch k) (hangarCometSwitchRect k)
+
+-- | The word that unlocks a Power, at the top of its card: its key (@heal@,
+-- @chill@, @push@, @double@).
+hangarPowerUnlockItem :: Power -> MenuItem
+hangarPowerUnlockItem p = MenuItem (powerKey p) (HangarUnlockPower p) r.rectX (r.rectY + hangarCometWordDy)
+  where r = hangarPowerRect p
+
+-- | The word that switches an owned Power, at the foot of its card: its key capitalised.
+hangarPowerSwitchItem :: Power -> MenuItem
+hangarPowerSwitchItem p = switchItem (capitalised (powerKey p)) (HangarPowerSwitch p) (hangarPowerSwitchRect p)
 
 -- | A switch's word, on its rectangle: 'switchWordDx' left of its middle.
 switchItem :: Text -> MenuAction -> Rect -> MenuItem
@@ -333,6 +351,8 @@ typeKey items c = \case
   Just t -> case [ i | i <- items, i.itemWord == t.mtWord ] of
     i : _
       | T.index i.itemWord t.mtTyped == c -> advance i t.mtTyped
+      -- a word that shares the typed letters and goes on with this one takes over
+      | not t.mtLocked, j : _ <- [ j | j <- items, T.take t.mtTyped j.itemWord == T.take t.mtTyped t.mtWord, T.length j.itemWord > t.mtTyped, T.index j.itemWord t.mtTyped == c ] -> advance j t.mtTyped
       | otherwise -> (Just t { mtLocked = True }, Nothing)
     [] -> (Nothing, Nothing)
   where
@@ -366,7 +386,7 @@ cardWordDy = 3.0
 -- Hangar (either side of the ship), as a distance from the middle.
 breakSideX, hangarSideX :: Double
 breakSideX = 17
-hangarSideX = 21.5
+hangarSideX = (fromIntegral hangarArcCount * (hangarCometW + cardGap) - cardGap) / 2 + cardGap + hangarCardW / 2
 
 -- | The Hangar's cards share the ring (spec section 16): the four Upgrades'
 -- cards stand two down each side of the ship, in the order of 'Upgrade' (the
@@ -388,6 +408,10 @@ hangarCometH = 6.8
 hangarCometY = 5.8
 hangarCometWordDy = 2.3
 
+-- | The cards of the arc: the Comet kinds, then the Powers (spec A6: 7).
+hangarArcCount :: Int
+hangarArcCount = length builtComets + length builtPowers
+
 -- | The title's row under the ship, which holds @back@ on its left and the
 -- Bolts on its right, and the hint line under it.
 hangarBackX, hangarBoltsX, hangarTitleY, hangarHintY :: Double
@@ -404,8 +428,15 @@ hangarCardRect u = Rect (if i < 2 then -hangarSideX else hangarSideX) (if even i
 -- | The place of a Comet kind's card in the Hangar: the cards of the kinds built
 -- stand in a row centred over the ship.
 hangarCometRect :: CometKind -> Rect
-hangarCometRect k = Rect ((fromIntegral i - (fromIntegral (length builtComets) - 1) / 2) * (hangarCometW + cardGap)) hangarCometY hangarCometW hangarCometH
-  where i = fromMaybe 0 (elemIndex k builtComets)
+hangarCometRect k = arcRect (fromMaybe 0 (elemIndex k builtComets))
+
+-- | The place of a Power's card: in the arc after the Comet kinds.
+hangarPowerRect :: Power -> Rect
+hangarPowerRect p = arcRect (length builtComets + fromMaybe 0 (elemIndex p builtPowers))
+
+-- | The place of the arc's @i@th card, the row centred over the ship.
+arcRect :: Int -> Rect
+arcRect i = Rect ((fromIntegral i - (fromIntegral hangarArcCount - 1) / 2) * (hangarCometW + cardGap)) hangarCometY hangarCometW hangarCometH
 
 -- | The switches at the foot of a Hangar card: their width, and how far under
 -- the card's centre each stands and how high it is (an Upgrade's, a Comet kind's).
@@ -420,6 +451,11 @@ cometSwitchH = 1.0
 hangarCometSwitchRect :: CometKind -> Rect
 hangarCometSwitchRect k = Rect r.rectX (r.rectY - cometSwitchDy) switchW cometSwitchH
   where r = hangarCometRect k
+
+-- | The place of a Power's switch, at the foot of its card.
+hangarPowerSwitchRect :: Power -> Rect
+hangarPowerSwitchRect p = Rect r.rectX (r.rectY - cometSwitchDy) switchW cometSwitchH
+  where r = hangarPowerRect p
 
 -- | The place of an Upgrade's switch, at the foot of its card: where a click
 -- switches it.
@@ -561,6 +597,8 @@ itemRect i | HangarBuy u <- i.itemAction = hangarCardRect u
 itemRect i | HangarSwitch u <- i.itemAction = hangarSwitchRect u
 itemRect i | HangarCometSwitch k <- i.itemAction = hangarCometSwitchRect k
 itemRect i | HangarUnlock k <- i.itemAction = hangarCometRect k
+itemRect i | HangarPowerSwitch p <- i.itemAction = hangarPowerSwitchRect p
+itemRect i | HangarUnlockPower p <- i.itemAction = hangarPowerRect p
 itemRect i = Rect i.itemX i.itemY (fromIntegral (T.length i.itemWord) * glyphAdvance * itemTextHeight + itemMarginW) (itemTextHeight + itemMarginH)
 
 -- | The item under a point of the menu's units, if any.
@@ -597,7 +635,7 @@ menuScale kind aspect = max 0.01 (minimum (1 : limits))
         , side (breakSideX + cardWidth / 2)
         , breakMinScale ]
       HangarMenu ->
-        [ hw / ((fromIntegral (length builtComets) * (hangarCometW + cardGap) - cardGap) / 2)
+        [ hw / ((fromIntegral hangarArcCount * (hangarCometW + cardGap) - cardGap) / 2)
         , side (hangarSideX + hangarCardW / 2) ]
       _ -> [ aspect * hudViewHeight / menuWidth kind ]
 

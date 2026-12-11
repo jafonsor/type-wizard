@@ -13,6 +13,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as T
 import Test.HUnit
 
+import Game.Power (Power (DoublePoints, Restore))
 import Game.Save
 
 upgrades :: [Upgrade]
@@ -39,6 +40,7 @@ full = Save
   , hangar = Map.fromList [(MaxLife, Owned 2 True), (MorePoints, Owned 3 False)]
   , unlockedComets = Set.fromList [Shockwave, Jackpot]
   , cometsOff = Set.fromList [Jackpot]
+  , ownedPowers = Set.fromList [Restore, DoublePoints], powersOff = Set.fromList [DoublePoints]
   , furthestStage = Just 12, won = True }
 
 -- | A version 1 record: Total Points 100, Streak 7, Bonus 2.
@@ -49,7 +51,8 @@ saveTests :: Test
 saveTests = TestLabel "save" $ TestList
   [ "the empty save has no Bolts, ranks, unlocks, Furthest Stage or win" ~:
       emptySave @?= Save { bolts = 0, hangar = Map.empty
-                         , unlockedComets = Set.empty, cometsOff = Set.empty, furthestStage = Nothing, won = False }
+                         , unlockedComets = Set.empty, cometsOff = Set.empty
+                         , ownedPowers = Set.empty, powersOff = Set.empty, furthestStage = Nothing, won = False }
   , "a record with no switches (an older save) has every kind on" ~: do
       let s = load "{\"version\":2,\"comets\":[\"freeze\"]}"
       (cometOn Freeze s, cometOn Shockwave s) @?= (True, False)

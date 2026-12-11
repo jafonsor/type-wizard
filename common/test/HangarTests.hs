@@ -259,9 +259,10 @@ switches = TestLabel "switches" $ TestList
       assertBool "locked kind has none" ("Jackpot" `notElem` ss)
 
   , "the switch word starts with a different character from every other word of the Hangar" ~: do
-      let firsts = map (T.head . itemWord) hangarItems
-      length firsts @?= 15
-      length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] firsts) @?= 15
+      -- (the Powers' words share a first letter with an Upgrade's and differ in the second)
+      let firsts = map (T.take 2 . itemWord) hangarItems
+      length firsts @?= 23
+      length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] firsts) @?= 23
 
   , "a switched-off Upgrade is drawn off, an owned one on, an unowned one 'Not owned'" ~: do
       let ss = strings (hangarOf (saveWith 0 [(MaxLife, 1, False), (GracePeriod, 1, True)]))
@@ -436,7 +437,7 @@ drawn = TestLabel "drawn" $ TestList
       let wide = buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) (hangarOf (saveWith 1000 [(MaxLife, 1, True)]))
           tall = buildScene defaultSettings (Frame (Viewport 400 900 (4 / 9)) 20) (hangarOf (saveWith 1000 [(MaxLife, 1, True)]))
       assertBool "scaled down when tall" (menuScale HangarMenu (4 / 9) < 1)
-      assertBool "wide near full size" (menuScale HangarMenu (16 / 9) > 0.85 && menuScale HangarMenu 3 == 1)
+      assertBool "wide near full size" (menuScale HangarMenu (16 / 9) > 0.5 && menuScale HangarMenu 4 == 1)
       assertBool "something drawn" (not (null wide.sceneOverlay) && not (null tall.sceneOverlay))
   ]
   where
