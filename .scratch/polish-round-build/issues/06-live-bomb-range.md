@@ -19,3 +19,5 @@ The Bomb Challenge's range starts at the lowest and grows live, drawn like the C
 - [x] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments
+
+- 32460b5 Live Bomb range: 20-Step range bar with Sticky Fill, eased drawn radius, blast from the drawn radius
