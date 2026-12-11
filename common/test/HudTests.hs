@@ -11,7 +11,7 @@ import Test.HUnit hiding (Node)
 
 import Game.Charge (Charge (..), chargeStep, lensEase, stepQuarter)
 import Game.Layout (chargeLensHeight, chargeLensOffset, chargeLensPitch, chargeStripOffset, hudMargin, hudViewHeight)
-import Game.Rhythm (Payout (..), Rhythm (..), payoutArrival, payoutEnd)
+import Game.Rhythm (Payout (..), Rhythm (..), emptyRhythm, fullRhythm, payoutArrival, payoutEnd)
 import Game.Save (emptySave)
 import Game.Scene (buildScene, hexColour)
 import Game.Settings (defaultSettings)
@@ -67,12 +67,25 @@ cells = reverse . foldl' add [] . pieces
       | l - gr < 0.01 = (gl, max gr r, cs <> [c]) : gs
       | otherwise = (l, r, [c]) : g : gs
 
--- | The glow: squares behind the lens's middle, wider and taller than a Step.
-glows :: [Node] -> [Colour]
-glows ns = [ c | Square (Transform (V2 x y) _ (V2 w h)) c <- ns, near x 0, near y lensY, w > pitch + 0.1, h > realToFrac chargeLensHeight + 0.1 ]
+-- | The glow: the squares the Rhythm adds to the HUD (those that are not there
+-- with an empty Rhythm and no payout), as (left, right, bottom, top, colour),
+-- at this time.
+glowAt :: Double -> GameState -> [(Float, Float, Float, Float, Colour)]
+glowAt t st =
+  [ (x - w / 2, x + w / 2, y - h / 2, y + h / 2, c)
+  | n@(Square (Transform (V2 x y) _ (V2 w h)) c) <- overlayAt t (16 / 9) st, n `notElem` without ]
+  where without = overlayAt t (16 / 9) st { rhythm = emptyRhythm, bonusPayouts = [] }
 
-glowAlpha :: [Node] -> Float
-glowAlpha ns = sum [ a | Colour _ _ _ a <- glows ns ]
+glowSumAt :: Double -> GameState -> Float
+glowSumAt t st = sum [ a | (_, _, _, _, Colour _ _ _ a) <- glowAt t st ]
+
+-- | The glow's total alpha at the time of 'overlay'.
+glowSum :: GameState -> Float
+glowSum st = sum [ a | (_, _, _, _, Colour _ _ _ a) <- glowAt 12.5 st ]
+
+-- | The alpha the glow squares leave at a point (each over the one below).
+composite :: Float -> GameState -> Double -> Float
+composite x st t = 1 - product [ 1 - a | (l, r, b, u, Colour _ _ _ a) <- glowAt t st, l <= x, x <= r, b <= lensY, lensY <= u ]
 
 texts :: [Node] -> [(String, Transform, Anchor)]
 texts ns = [ (map fst cs, tr, a) | Text tr a _ cs <- ns ]
@@ -153,21 +166,39 @@ stripRows = TestLabel "strip" $ TestList
 glowRows :: Test
 glowRows = TestLabel "glow" $ TestList
   [ "no glow with an empty Rhythm; it grows with the Rhythm's fill" ~: do
-      let at f = glowAlpha (overlay ((withCharge (Charge 4.5 4.5 0)) { rhythm = Rhythm f (Just 0) }))
+      let at f = glowSum (((withCharge (Charge 4.5 4.5 0)) { rhythm = Rhythm f (Just 0) }))
       at 0 @?= 0
       assertBool "a little" (at 1 > 0)
       assertBool "more" (at 3 > at 1)
       assertBool "most just before full" (at 5.9 > at 3)
   , "a glow stalls (dimmer) when the Player has stopped typing for longer than the gap" ~: do
       let st = (withCharge (Charge 4.5 4.5 0)) { rhythm = Rhythm 3 (Just 0), roundTime = 0.5 }
-      assertBool "stalled is dimmer" (glowAlpha (overlay st { roundTime = 5 }) < glowAlpha (overlay st))
+      assertBool "stalled is dimmer" (glowSum (st { roundTime = 5 }) < glowSum (st))
   , "a full Rhythm flashes: the glow is at its brightest just after a payout, then falls back with the Rhythm" ~: do
       let st = (withCharge (Charge 4.5 4.5 0)) { rhythm = Rhythm 0 (Just 12), bonusPayouts = [Payout 12 3 5], bonus = 3 }
-          glowAt t = glowAlpha (overlayAt t (16 / 9) st)
-      assertBool "flash beats the nearly full Rhythm" (glowAt 12.1 > glowAlpha (overlay ((withCharge (Charge 4.5 4.5 0)) { rhythm = Rhythm 5.9 (Just 0) })))
-      glowAt 12.5 > 0 @? "still a glow of the flash at 0.5 s"
-      glowAt 12.1 > glowAt 12.5 @? "falling"
-      glowAt 14 @?= 0
+          gAt t = glowSumAt t st
+      assertBool "flash beats the nearly full Rhythm" (gAt 12.1 > glowSum (((withCharge (Charge 4.5 4.5 0)) { rhythm = Rhythm 5.9 (Just 0) })))
+      gAt 12.5 > 0 @? "still a glow of the flash at 0.5 s"
+      gAt 12.1 > gAt 12.5 @? "falling"
+      gAt 14 @?= 0
+  , "the glow and the full-Rhythm flash stay inside the current Step's own cell, at Steps 1, 10 and 20, even with the lens still sliding" ~:
+      sequence_
+        [ do let st = (withCharge (Charge s s 0)) { lensAt = s - slide, rhythm = rh, bonusPayouts = po, bonus = 3 }
+                 probe = realToFrac slide * pitch
+                 cell = [ (l, r) | (l, r, _) <- cells (overlayAt t (16 / 9) st), l <= probe, probe <= r ]
+                 rects = glowAt t st
+             assertBool (what <> ": a glow is drawn") (not (null rects))
+             case cell of
+               [(l, r)] -> assertBool (what <> ": inside the cell " <> show (l, r) <> " but " <> show rects)
+                             (and [ gl >= l - 1e-4 && gr <= r + 1e-4 && gb >= lensY - realToFrac chargeLensHeight / 2 - 1e-4 && gt <= lensY + realToFrac chargeLensHeight / 2 + 1e-4 | (gl, gr, gb, gt, _) <- rects ])
+               other -> assertFailure (what <> ": one cell expected at the mark: " <> show other)
+        | (stepNo, s) <- ([(1, 0.5), (10, 9.5), (20, 19.5)] :: [(Int, Double)])
+        , slide <- ([0, 0.3] :: [Double])
+        , (what0, rh, po, t) <- [ ("full Rhythm", Rhythm (fullRhythm defaultSettings) (Just 0), [], 12.5), ("flash", Rhythm 0 (Just 12), [Payout 12 3 5], 12.1) ]
+        , let what = what0 <> " at Step " <> show stepNo <> ", slide " <> show slide ]
+  , "the glow is stronger than before: a full Rhythm leaves the middle of the Step at over 85% glow" ~: do
+      let st = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm (fullRhythm defaultSettings) (Just 0) }
+      assertBool ("composite " <> show (composite 0 st 12.5)) (composite 0 st 12.5 > 0.85)
   ]
 
 flyRows :: Test
@@ -203,7 +234,7 @@ alwaysRows = TestLabel "shown with no Power" $ TestList
       length [ () | (str, _, _) <- texts ns, str `elem` ["Charge", "Bonus 7", "Streak 4"] ] @?= 3
       length [ () | Square (Transform (V2 _ y) _ _) _ <- ns, near y stripY ] @?= 20
       assertBool "lens cells" (length (cells ns) > 2)
-      assertBool "glow" (glowAlpha ns > 0)
+      assertBool "glow" (glowSum st > 0)
   ]
 
 stateRows :: Test

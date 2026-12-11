@@ -178,6 +178,7 @@ import Data.Maybe (fromMaybe)
 
 import Game.Bomb (blastShown)
 import Game.Comet (burstShown, isKeystroke, otherKey)
+import Game.ChargeVeil (chargeBehind, veilEase)
 import Game.Charge (Charge (..), chargeAdvance, chargeRules, chargeStep, lensEase)
 import Game.Reach (reachAdvance)
 import Game.Rhythm (emptyRhythm, payoutEnd)
@@ -244,7 +245,7 @@ step :: Settings -> Words -> Input -> GameState -> GameState
 step settings ws input st = cutSavedRanks (followCursor (turnShip st (retarget st new)))
   where
     current = st { liveSettings = settings }
-    new = easeLens input current (stepRules settings ws input current)
+    new = easeVeil input current (easeLens input current (stepRules settings ws input current))
 
 -- | A Tick of a Round in play moves the HUD's lens on toward the Sticky Fill's
 -- top by the clamped step ('lensEase'); nothing else moves it.
@@ -253,6 +254,14 @@ easeLens (Tick now) old new
   | old.phase == Running, not old.paused, Just prev <- old.lastTime =
       new { lensAt = lensEase (max 0 (min old.liveSettings.maxTickDt (now - prev))) new.charge.chSticky old.lensAt }
 easeLens _ _ new = new
+
+-- | A Tick of a Round in play moves the Charge bar's fade toward whether an Enemy
+-- body or Word is behind it ('veilEase'); nothing else moves it.
+easeVeil :: Input -> GameState -> GameState -> GameState
+easeVeil (Tick now) old new
+  | old.phase == Running, not old.paused, Just prev <- old.lastTime =
+      new { chargeVeil = veilEase old.liveSettings (max 0 (min old.liveSettings.maxTickDt (now - prev))) (chargeBehind new) old.chargeVeil }
+easeVeil _ _ new = new
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of

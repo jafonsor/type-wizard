@@ -190,6 +190,7 @@ data GameState = GameState
   , rhythm :: Rhythm -- ^ the hidden Rhythm ("Game.Rhythm"): filled by steady typing, cleared by a Typo or a fall of the Charge Step
   , bonusPayouts :: [Payout] -- ^ the Rhythm's bonusPayouts whose @+N@ is still flying or has just landed on the HUD's Bonus counter; cleared by a Typo
   , lensAt :: Double -- ^ where the HUD's Charge lens is centred, in Steps: eases toward the Sticky Fill's top in the Ticks of a Stage in play
+  , chargeVeil :: Double -- ^ how far the Charge bar has faded because an Enemy body or Word is behind it, 0 (opaque) to 1 (at its behind opacity): moves at 1 over the chargeFade setting in the Ticks of a Round in play
   , roundPoints :: Int -- ^ Points earned this Round
   , runKills :: Int -- ^ consecutive Kills this Round (0 at @Start@, cleared by a Typo)
   , longestStreak :: Int -- ^ the longest 'runKills' this Round
@@ -343,6 +344,7 @@ initialState = GameState
   , rhythm = emptyRhythm
   , bonusPayouts = []
   , lensAt = 0
+  , chargeVeil = 0
   , roundPoints = 0
   , runKills = 0
   , longestStreak = 0

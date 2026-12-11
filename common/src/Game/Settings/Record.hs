@@ -157,6 +157,8 @@ data Settings = Settings
   , playerColour :: Text
   , backgroundColour :: Text
   , wordPlateOpacity :: Double -- ^ of a Word's backing plate (background colour), 0 to 1
+  , chargeBehindOpacity :: Double -- ^ the percent opacity of the Charge bar while an Enemy body or Word is behind it
+  , chargeFade :: Double -- ^ seconds the Charge bar takes to fade to or from that opacity
   , counterOpacity :: Double -- ^ of the Watermark (the Points or Bolts number behind the ship), 0 to 1
   , starColour :: Text
   , letterDefaultColour :: Text

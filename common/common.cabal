@@ -188,6 +188,7 @@ library
                       Game.Bomb
                       Game.Build
                       Game.Charge
+                      Game.ChargeVeil
                       Game.Clock
                       Game.Staged
                       Game.Comet
@@ -280,6 +281,7 @@ test-suite common-test
                       LiveSettingsTests
                       DisabledTests
                       WatermarkTests
+                      ChargeFadeTests
                       ExtraPowerTests
                       LookTests
                       MenuTests

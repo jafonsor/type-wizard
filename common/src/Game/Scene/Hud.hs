@@ -29,6 +29,7 @@ module Game.Scene.Hud
 
 import Renderer
 
+import Game.ChargeVeil qualified as V
 import Game.Charge (Charge (..), chargeStep, stepCount, stepQuarter)
 import Game.Rhythm (Payout (..), Rhythm (..), payoutArrival, payoutEnd, payoutFlight, fullRhythm)
 import Game.Layout
@@ -51,9 +52,9 @@ hudNodes cfg frame st =
   <> [ Square (Transform (V2 (miniX i) (top - h - sg - 0.1 - markSize * 0.75)) (pi / 4) (V2 markSize markSize)) (if i < st.minisSpawned then stageCol else trackColour)
      | i <- [0 .. minis - 1] ]
   <> [ hexagonMark (V2 hexX (top - h - sg / 2 - 0.1)) hexSize (if st.bossSpawned then stageCol else trackColour) ]
-  <> chargeNodes cfg frame st
+  <> fadeNodes veilAlpha (chargeNodes cfg frame st)
   <> timerNodes cfg frame st
-  <> [ line AnchorCentre 0 streakY h ("Streak " <> show st.streak) ]
+  <> fadeNodes veilAlpha [ line AnchorCentre 0 streakY h ("Streak " <> show st.streak) ]
   <> boltsAndBombs
   <> menuControlNodes cfg
   <> (if st.stageStatus == InBreak && st.phase == Running then breakNodes cfg frame st else [])
@@ -64,6 +65,7 @@ hudNodes cfg frame st =
     halfW = halfH * frame.viewport.aspect
     m = realToFrac hudMargin
     h = realToFrac hudTextHeight
+    veilAlpha = V.chargeAlpha cfg st.chargeVeil
     sg = 0.25
     top = halfH - m
     left = negate halfW + m
@@ -120,6 +122,20 @@ hudNodes cfg frame st =
     withColour (Text tr a ht cs) col = Text tr a ht [ (ch, col) | (ch, _) <- cs ]
     withColour n _ = n
 
+-- | The nodes at this share of their opacity (as they are when it is 1).
+fadeNodes :: Float -> [Node] -> [Node]
+fadeNodes a ns
+  | a >= 1 = ns
+  | otherwise = map go ns
+  where
+    go n = case n of
+      Group t cs -> Group t (map go cs)
+      Square t c -> Square t (dim c)
+      Triangle t c -> Triangle t (dim c)
+      Sprite t s d c -> Sprite t s d (dim c)
+      Text t an ht cs -> Text t an ht [ (ch, dim c) | (ch, c) <- cs ]
+    dim (Colour r g b al) = Colour r g b (al * a)
+
 -- | The Bomb places' pixel and the distance between two places.
 bombPixel, bombPitch :: Float
 bombPixel = 0.125
@@ -140,8 +156,8 @@ bombPitch = 1.4
 chargeNodes :: Settings -> Frame -> GameState -> [Node]
 chargeNodes cfg frame st =
   [ Text (Transform (V2 (negate barW / 2 - labelGap) stripY) 0 (V2 1 1)) AnchorRight h [ (ch, textCol) | ch <- "Charge" ] ]
-  <> glow
   <> concatMap cellNodes [0 .. stepCount - 1]
+  <> glow
   <> [ Square (at (V2 0 lensY) 0.08 (lensH + 0.3)) (Colour 1 1 1 0.9) ]
   <> concatMap stripNode [0 .. stepCount - 1]
   <> [ Text (Transform (V2 (negate barW / 2 - labelGap) lensY) 0 (V2 1 1)) AnchorRight h [ (ch, counterCol) | ch <- counterText ] ]
@@ -192,20 +208,26 @@ chargeNodes cfg frame st =
       [ Square (at (V2 (negate stripW / 2 + (fromIntegral i + 0.5) * sp) stripY) (sp * 0.8) (if i + 1 == chargeStep st.charge then realToFrac chargeStripHeight else 0.6 * realToFrac chargeStripHeight))
           (if mid < fill then stepColour (i + 1) else if mid < sticky then dimmed (stepColour (i + 1)) else trackColour) ]
       where mid = fromIntegral i + 0.5
-    -- the Rhythm's glow behind the middle: by the fill, halved while the Player
-    -- has stopped typing for longer than the gap; a payout flashes it for the
-    -- length of the +N's flight
+    -- the Rhythm's glow over the current Step's own cell, never past it: by the
+    -- fill, halved while the Player has stopped typing for longer than the gap;
+    -- a payout flashes it for the length of the +N's flight. Three layers of the
+    -- cell, each smaller and brighter than the last, so it falls off outward.
     fullFill = fullRhythm cfg
     stalled = maybe False (\l -> st.roundTime - l > cfg.rhythmGap) st.rhythm.rhLast
-    byFill = realToFrac (max 0 (min 1 (st.rhythm.rhFill / fullFill))) * 0.55 * (if stalled then 0.5 else 1) :: Float
+    byFill = realToFrac (max 0 (min 1 (st.rhythm.rhFill / fullFill))) * 0.8 * (if stalled then 0.5 else 1) :: Float
     flash = maximum (0 : [ realToFrac (1 - (t - po.poStart) / payoutFlight) | po <- st.bonusPayouts, t >= po.poStart, t < po.poStart + payoutFlight ]) :: Float
     g = max byFill flash
-    glowCol = if flash > byFill then Colour 1 1 1 1 else stepColour (chargeStep st.charge)
+    glowCol
+      | flash > byFill = Colour 1 1 1 1
+      | otherwise = let Colour r gr b _ = stepColour (chargeStep st.charge) in Colour (0.5 + r / 2) (0.5 + gr / 2) (0.5 + b / 2) 1
+    -- the current Step's cell on the lens: as 'cellNodes' draws it
+    cellL = xOf (fromIntegral (chargeStep st.charge - 1))
+    cellR = xOf (fromIntegral (chargeStep st.charge)) - gap
     glow
-      | g <= 0.003 = []
+      | g <= 0.003 || cellR - cellL < 1e-3 = []
       | otherwise =
-          [ Square (at (V2 0 lensY) (p + 0.9) (lensH + 0.5)) (withAlpha (g * 0.5) glowCol)
-          , Square (at (V2 0 lensY) (p + 0.4) (lensH + 0.2)) (withAlpha g glowCol) ]
+          [ Square (at (V2 ((cellL + cellR) / 2) lensY) ((cellR - cellL) * sc) (lensH * sc)) (withAlpha (g * a) glowCol)
+          | (sc, a) <- [(1, 0.45), (0.7, 0.6), (0.4, 0.8)] ]
     withAlpha a (Colour r gg b _) = Colour r gg b a
     -- the Bonus counter: the Bonus less the payouts that have not landed, in gold
     -- for a moment after one lands
@@ -223,27 +245,16 @@ chargeNodes cfg frame st =
         u = realToFrac (age / payoutFlight) :: Float
         ease = u * u * (3 - 2 * u)
 
--- | The gap between the label (or the Bonus counter) and the bar, and the room
--- the counter is given on the left (nine letters: "Bonus 999") so that the lens's
--- size does not change as the Bonus grows.
-chargeLabelGap, chargeCounterRoom :: Float
-chargeLabelGap = 0.5
-chargeCounterRoom = 9 * realToFrac (glyphAdvance * hudTextHeight)
+-- | The gap between the label (or the Bonus counter) and the bar, and the bar's
+-- width at full size ("Game.ChargeVeil" has the sums).
+chargeLabelGap, chargeFullWidth :: Float
+chargeLabelGap = realToFrac V.chargeLabelGap
+chargeFullWidth = realToFrac V.chargeFullWidth
 
 -- | How much a narrow window shrinks the Charge's lens and strip (1 at full size,
 -- at least 0.1): the bar and the counter must fit.
 chargeShrink :: Frame -> Float
-chargeShrink frame = max 0.1 (min 1 (room / fullW))
-  where
-    halfW = realToFrac hudViewHeight / 2 * frame.viewport.aspect
-    room = 2 * (halfW - realToFrac hudMargin - chargeCounterRoom - chargeLabelGap)
-    fullW = chargeFullWidth
-
--- | The bar's width at full size (the lens shows Steps up to 'chargeLensReach' either
--- side of its middle, and a Step is half a Step wide again past that; the strip is
--- as wide), and as the window leaves it.
-chargeFullWidth :: Float
-chargeFullWidth = 2 * (realToFrac chargeLensReach + 0.5) * realToFrac chargeLensPitch
+chargeShrink frame = realToFrac (V.chargeShrinkAt (realToFrac frame.viewport.aspect))
 
 chargeBarWidth :: Frame -> Float
 chargeBarWidth frame = chargeFullWidth * chargeShrink frame

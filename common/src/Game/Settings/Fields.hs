@@ -412,6 +412,12 @@ fieldTable defaults =
   , real "unaffordablePercent" "Unaffordable opacity (%)"
       "How opaque a menu Enemy is when the Player cannot pay for its item; 100 shows it like any other."
       Animation (.unaffordablePercent) (\v s -> s {unaffordablePercent = v}) (const 0) (const 100)
+  , real "chargeBehindOpacity" "Charge bar behind Enemies (%)"
+      "How much of the Charge bar still shows while an Enemy or a Word is behind it; 100 never fades it."
+      Animation (.chargeBehindOpacity) (\v s -> s {chargeBehindOpacity = v}) (const 0) (const 100)
+  , real "chargeFade" "Charge bar fade time (s)"
+      "How many seconds the Charge bar takes to fade as an Enemy or a Word comes behind it or leaves; 0 is at once."
+      Animation (.chargeFade) (\v s -> s {chargeFade = v}) (const 0) (const 5)
   , real "counterOpacity" "Counter opacity"
       "How faint the huge Points (Trader Outpost) or Bolts (Hangar) number behind the ship is: 0 is invisible, 1 is solid gold."
       Animation (.counterOpacity) (\v s -> s {counterOpacity = v}) (const 0) (const 1)
