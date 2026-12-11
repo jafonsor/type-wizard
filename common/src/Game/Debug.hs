@@ -80,7 +80,7 @@ stateSummary st = object
       [ "words" .= c.bcWords, "done" .= c.bcDone, "typed" .= c.bcTyped, "chars" .= c.bcChars
       , "started" .= c.bcStarted, "elapsed" .= c.bcElapsed, "speed" .= challengeSpeed c
       , "radius" .= blastRadius st.liveSettings st.currentStage (challengeSpeed c) ]) st.challenge
-  , "blast" .= fmap (\b -> object ["start" .= b.blStart, "radius" .= b.blRadius]) st.blast
+  , "blast" .= fmap (\b -> object ["start" .= b.blStart, "radius" .= b.blRadius, "from" .= b.blFrom]) st.blast
   , "doubleLeft" .= st.doubleLeft
   , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "radius" .= st.reachCircles.rcRadius, "hue" .= st.reachCircles.rcHue, "range" .= rangeShown st ]
   , "charge" .= object [ "fill" .= st.charge.chFill, "sticky" .= st.charge.chSticky, "below" .= st.charge.chBelow, "step" .= chargeStep st.charge ]

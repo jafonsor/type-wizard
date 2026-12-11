@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** none
 
 # Live Bomb range
@@ -11,11 +11,11 @@ The Bomb Challenge's range starts at the lowest and grows live, drawn like the C
 
 ## Acceptance criteria
 
-- [ ] The range is 5 at 0 or 1 letters and follows the running wpm through the 20 Steps.
-- [ ] The circle and a 20-Step bar with Sticky Fill show the lagged value; the live wpm number replaces the old line.
-- [ ] The drawn radius eases and never jumps; a fall lags by the hold and slide.
-- [ ] The blast uses the lagged Step radius at the last key and starts from the drawn radius.
-- [ ] Nothing moves before the first key; a window away holds the clock.
-- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
+- [x] The range is 5 at 0 or 1 letters and follows the running wpm through the 20 Steps.
+- [x] The circle and a 20-Step bar with Sticky Fill show the lagged value; the live wpm number replaces the old line.
+- [x] The drawn radius eases and never jumps; a fall lags by the hold and slide.
+- [x] The blast uses the lagged Step radius at the last key and starts from the drawn radius.
+- [x] Nothing moves before the first key; a window away holds the clock.
+- [x] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

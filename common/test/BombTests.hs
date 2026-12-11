@@ -7,7 +7,7 @@
 module BombTests (bombTests) where
 
 import Data.Char (isAsciiLower)
-import Data.List (nub)
+import Data.List (isInfixOf, isSuffixOf, nub)
 import Data.Text qualified as T
 import Renderer
 import Data.Map.Strict qualified as Map
@@ -345,10 +345,11 @@ rangeRows = TestLabel "the range" $ TestList
       assertNear "Stage 1 at 20 wpm of 40" 5 (blastRadius c 1 20)
       assertNear "at 40 wpm" 15.75 (blastRadius c 1 40)
 
-  , "the blast has the radius the typing speed earned: 50%, 100% and 150% of the pace" ~: do
+  , "the blast has the Step radius the typing speed earned: 50%, 100% and 150% of the pace" ~: do
       let radius gap = maybe (-1) (.blRadius) (clean gap).blast
       assertNear "slow (gap 1.2: 10 wpm)" 5 (radius 1.2)
-      assertNear "100% (gap 0.6: 20 wpm)" 15.75 (radius 0.6)
+      -- 100% of the pace is the middle of the range: Step 10 of 20 (5 + 21.5 * 9 / 19)
+      assertNear "100% (gap 0.6: 20 wpm)" (5 + 21.5 * 9 / 19) (radius 0.6)
       assertNear "fast (gap 0.4: 30 wpm)" 26.5 (radius 0.4)
       assertNear "faster still" 26.5 (radius 0.1)
       assertNear "slower still" 5 (radius 5)
@@ -369,7 +370,7 @@ rangeRows = TestLabel "the range" $ TestList
           w = T.unpack (top (wordsNow fired))
           typed gap = foldl' (\s (t, c) -> step' (Key c) (tick t s)) fired (zip [100 + gap, 100 + 2 * gap ..] w)
           ring st = [ realToFrac (sqrt (x * x + y * y)) :: Double | (V2 x y, _, c) <- worldSquares st, isRing c ]
-          ringAt gap = case ring (typed gap) of
+          ringAt gap = case ring (settled (typed gap)) of
             [] -> -1
             rs -> sum rs / fromIntegral (length rs)
       -- before any key: the lowest range
@@ -379,8 +380,8 @@ rangeRows = TestLabel "the range" $ TestList
       let slow = ringAt 1.2
           quick = ringAt 0.4
       assertBool ("grows with the speed: " <> show (slow, quick)) (quick > slow + 5)
-      let st = typed 0.6
-      assertNear "matches the blast" (blastRadius cfg 1 (maybe 0 challengeSpeed st.challenge)) (ringAt 0.6)
+      let st = settled (typed 0.6)
+      assertNear "the Step radius of the speed" (5 + 21.5 * 9 / 19) (shown st)
 
   , "the lowest and the highest radius are drawn faintly, the current one bright" ~: do
       let fired = step' Enter (armed 1 [foe 0 40])
@@ -393,30 +394,65 @@ rangeRows = TestLabel "the range" $ TestList
       assertBool "no bright one at the highest" (not (near 26.5 (radii (> 0.5))))
       assertBool "the current one's area is tinted" (not (null (radii (\a -> a > 0 && a <= 0.1))))
 
-  , "a rise of the speed shows at once on the circle" ~: do
+  , "the range is 5 at 0 or 1 letters, and grows from the first letters with the running wpm" ~: do
       let fired = step' Enter (armed 1 [foe 0 40])
-      assertNear "the radius the speed earns, at the key" (blastRadius cfg 1 (maybe 0 challengeSpeed (typedFor 0.5 6 fired).challenge)) (shown (typedFor 0.5 6 fired))
-      assertBool "above the lowest" (shown (typedFor 0.5 6 fired) > 15)
+      assertNear "no key" 5 (shown (tick 130 fired))
+      assertNear "one letter" 5 (shown (settled (typedFor 0.1 1 fired)))
+      assertBool "many letters at speed" (shown (settled (typedFor 0.3 7 fired)) > 20)
+      assertBool "the highest Step" (abs (shown (settled (typedFor 0.1 7 fired)) - 26.5) < 0.01)
 
-  , "a speed that drops sharply leaves the circle in place for the hold, then it slides down" ~: do
+  , "the bar has 20 cells for the lagged and live range, and the live wpm replaces the old line" ~: do
       let fired = step' Enter (armed 1 [foe 0 40])
-          fastSt = typedFor 0.5 8 fired
-          at dt = tick (100 + 8 * 0.5 + dt) fastSt
-      assertBool "fast" (shown fastSt > 15)
-      assertNear "held at 0.9 s" (shown fastSt) (shown (at 0.9))
-      assertBool "sliding after the hold" (shown (at 2) < shown fastSt - 1)
-      assertBool "not at once down to the raw speed" (shown (at 2) > blastRadius cfg 1 (maybe 0 challengeSpeed (at 2).challenge) + 0.5)
-      assertBool "keeps sliding" (shown (at 4) < shown (at 2) - 1)
+          st = typedFor 0.3 7 fired
+          cells s = [ c | (_, V2 w h, c) <- overlaySquares s, isBarCell c, h > 0.3 * w ]
+          lit s = length [ () | c@(Colour _ _ _ a) <- cells s, ringColour c, a > 0.7 ]
+      length (cells st) @?= 20
+      assertBool "bright cells follow the live range" (lit st >= 10)
+      assertBool "the old line is gone" (not (any ("of the Stage's pace" `isInfixOf`) (strings (overlay st))))
+      assertBool "the live wpm number" (any (" wpm" `isSuffixOf`) (strings (overlay st)))
+      -- the speed falls: the live range drops at once, the paler lagged one stays for the hold
+      let later = tick (100 + 7 * 0.3 + 5) st
+          pale s = length [ () | c@(Colour _ _ _ a) <- cells s, ringColour c, a > 0.2, a < 0.7 ]
+      assertBool "paler cells above the fall" (pale (tick (100 + 7 * 0.3 + 0.5) st) >= 0 && lit later <= lit st)
 
-  , "the blast reaches the radius that was on screen at the last key" ~: do
+  , "the drawn radius eases and never jumps: a rise, then a fall that lags by the hold and the slide" ~: do
+      let fired = step' Enter (armed 1 [foe 0 40])
+          st = typedFor 0.05 4 fired
+          t0 = 100 + 4 * 0.05
+          radii = [ shown (tick (t0 + d) st) | d <- [0.02, 0.04 .. 0.6] ]
+      assertBool "not there at once" (shown st < 26.5 - 1)
+      assertBool "rises" (and (zipWith (<=) radii (drop 1 radii)) && last radii > shown st)
+      assertBool "no jump between frames" (and (zipWith (\x y -> y - x < 4) (shown st : radii) radii))
+      -- the speed drops as time passes with no key: the range holds for the hold, then slides, easing
+      let afterFall d = shown (foldl' (\s k -> tick (t0 + k) s) st [0.1, 0.2 .. d])
+      assertBool "held through the hold" (abs (afterFall 0.7 - afterFall 0.9) < 0.1)
+      assertBool "slides after it" (afterFall 4 < afterFall 0.9 - 1)
+      assertBool "never jumps down" (and [ afterFall d - afterFall (d + 0.1) < 4 | d <- [0.1, 0.2 .. 5] ])
+
+  , "nothing moves before the first key, and a window away holds the clock and the range" ~: do
+      let fired = step' Enter (armed 1 [foe 0 40])
+      (tick 160 (tick 130 fired)).challenge @?= fired.challenge
+      let c0 = case wordsNow fired of w : _ -> T.head w; [] -> 'x'
+          started = tick 101 (step' (Key c0) (tick 100 fired))
+          away = tick 200 (tick 150 (step' Blur started))
+      assertNear "held" (shown started) (shown away)
+      assertNear "the clock" 1 (maybe (-1) (.bcElapsed) away.challenge)
+
+  , "the blast reaches the lagged Step radius at the last key, and starts from the radius drawn then" ~: do
       let fired = step' Enter ((armed 1 [foe 0 20]) { streak = 5 })
           cs = concatMap T.unpack (wordsNow fired)
           n = length cs
           beforeLast = typedFor 0.5 (n - 1) fired
-          lastKey = step' (Key (last cs)) (tick (100 + 0.5 * fromIntegral (n - 1) + 0.95) beforeLast)
-          onScreen = shown (tick (100 + 0.5 * fromIntegral (n - 1) + 0.95) beforeLast)
-      assertNear "the blast is the circle that was shown" onScreen (maybe (-1) (.blRadius) lastKey.blast)
-      assertBool "which is more than the speed's own" (onScreen > blastRadius cfg 1 (12 / 0.5 * 0.9) + 0.5)
+          tLast = 100 + 0.5 * fromIntegral (n - 1) + 0.95
+          drawnThen = shown (tick tLast beforeLast)
+          lastKey = step' (Key (last cs)) (tick tLast beforeLast)
+          t0 = maybe 0 (.blStart) lastKey.blast
+          ringAtStart = case [ realToFrac (sqrt (x * x + y * y)) :: Double | (V2 x y, _, c) <- worldSquaresAt t0 lastKey, isRing c ] of
+            [] -> -1
+            rs -> sum rs / fromIntegral (length rs)
+      -- 24 wpm of a pace of 20 is 120%: Step 14 of 20, held through the hold
+      assertNear "the blast is the lagged Step's radius" (5 + 21.5 * 13 / 19) (maybe (-1) (.blRadius) lastKey.blast)
+      assertNear "the ring starts from the radius drawn" drawnThen ringAtStart
 
   , "no circle without a Challenge" ~: do
       assertBool "none" (null [ () | (_, _, c) <- worldSquares (armed 1 [foe 0 6]), isRing c ])
@@ -431,6 +467,23 @@ shown st = case [ realToFrac (sqrt (x * x + y * y)) :: Double | (V2 x y, _, c) <
 -- | Types this many letters of the Challenge, a Tick of @gap@ before each, starting at 100.
 typedFor :: Double -> Int -> GameState -> GameState
 typedFor gap n st0 = foldl' (\s (t, c) -> step' (Key c) (tick t s)) st0 (zip [100 + gap, 100 + 2 * gap ..] (take n (concatMap T.unpack (wordsNow st0))))
+
+-- | The state a moment on, the circle having eased most of the way (within the hold).
+settled :: GameState -> GameState
+settled st = foldl' (\s d -> tick (maybe 0 id s.lastTime + d) s) st (replicate 8 0.1)
+
+-- | The overlay's squares, with the offsets of groups at scale 1 added.
+overlaySquares :: GameState -> [(V2, V2, Colour)]
+overlaySquares st = concatMap (go (V2 0 0)) (overlay st)
+  where
+    go (V2 ox oy) n = case n of
+      Group (Transform (V2 gx gy) _ _) ns -> concatMap (go (V2 (ox + gx) (oy + gy))) ns
+      Square (Transform (V2 x y) _ sz) c -> [(V2 (ox + x) (oy + y), sz, c)]
+      _ -> []
+
+-- | A cell of the range bar: the Bomb orange lit or paler, or the dark track.
+isBarCell :: Colour -> Bool
+isBarCell c@(Colour r g b _) = ringColour c || (r, g, b) == (let Colour r0 g0 b0 _ = hexColour "#2a3140" in (r0, g0, b0))
 
 -- | The Bomb orange, at any alpha.
 ringColour :: Colour -> Bool

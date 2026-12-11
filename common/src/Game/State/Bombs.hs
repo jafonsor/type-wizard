@@ -14,9 +14,10 @@
 -- next key only wakes it). The clock runs from the first key and its time joins
 -- the Round's for words per minute ('typingTime').
 --
--- /The circle./ The radius drawn is the Challenge's 'bcShown' bar ('Game.Bomb'):
--- the Charge's Sticky Fill logic on the speed, set at each key and each Tick
--- of the clock, and the blast uses the radius shown at the last key.
+-- /The circle./ The range is the Challenge's 'bcShown' bar of 20 Steps ('Game.Bomb'):
+-- the Charge's Sticky Fill logic on the speed's Step, set at each key and each Tick
+-- of the clock; the drawn radius eases to the lagged Step's, and the blast uses
+-- that Step's radius at the last key, starting from the radius drawn.
 --
 -- /Typing./ A letter is a Keystroke: right, it counts for Accuracy and words per
 -- minute but fills no Charge; at a Word's last letter the Word is done and the
@@ -55,10 +56,11 @@ canFire st =
 fireBomb :: Words -> GameState -> GameState
 fireBomb ws st
   | not (canFire st) = st
-  | null c.bcWords = blastAt (blastRadius cfg st.currentStage 0) fired
+  | null c.bcWords = blastAt lowestR (blastRadius cfg st.currentStage 0) fired
   | otherwise = fired { challenge = Just c }
   where
     cfg = st.liveSettings
+    lowestR = cfg.bombRadiusMin
     (c, g) = newChallenge cfg ws (unRng st.animRng)
     fired = st { bombs = st.bombs - 1, focus = NoFocus, animRng = Rng g, capsHintAt = Nothing }
 
@@ -70,13 +72,13 @@ bombKey k st = case st.challenge of
     Nothing -> st
     Just w
       | T.index w ch.bcTyped == k -> right ch w
-      | otherwise -> blastAt lowest (bombTypo st) { challenge = Nothing }
+      | otherwise -> blastAt ch.bcDrawn lowest (bombTypo st) { challenge = Nothing }
   where
     cfg = st.liveSettings
     lowest = cfg.bombRadiusMin
     right ch w
       | ch'.bcTyped < T.length w = (correctBomb st) { challenge = Just ch' }
-      | ch'.bcDone + 1 >= length ch'.bcWords = blastAt (shownRadius cfg done) (bombWord (correctBomb st)) { challenge = Nothing }
+      | ch'.bcDone + 1 >= length ch'.bcWords = blastAt ch.bcDrawn (shownRadius cfg done) (bombWord (correctBomb st)) { challenge = Nothing }
       | otherwise = (bombWord (correctBomb st)) { challenge = Just done }
       where
         ch' = shownSet cfg st.currentStage ch { bcStarted = True, bcTyped = ch.bcTyped + 1, bcChars = ch.bcChars + 1 }
@@ -98,10 +100,10 @@ bombTick now st = st
 
 -- | The Bomb goes off with this radius: every ordinary Enemy whose centre is
 -- within it is removed and paid; a Mini-boss or Boss stays.
-blastAt :: Double -> GameState -> GameState
-blastAt radius st = (foldl' (flip payBombed) st hit)
+blastAt :: Double -> Double -> GameState -> GameState
+blastAt from radius st = (foldl' (flip payBombed) st hit)
   { challenge = Nothing
-  , blast = Just (Blast (fromMaybe 0 st.lastTime) radius)
+  , blast = Just (Blast (fromMaybe 0 st.lastTime) radius from)
   }
   where
     (hit, _) = partition (\e -> not (isMini e) && distanceToPlayer st e <= radius) st.enemies

@@ -22,7 +22,8 @@ module Game.Scene.Challenge
 import Data.Text qualified as T
 import Renderer
 
-import Game.Bomb (Challenge (..), challengeSpeed, shownRadius, speedPercent)
+import Game.Bomb (Challenge (..), challengeSpeed)
+import Game.Charge (Charge (..), stepCount)
 import Game.Layout (glyphAdvance, hudTextHeight, hudViewHeight)
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
@@ -64,6 +65,12 @@ wordsAnchor, statsAnchor :: Double
 wordsAnchor = lowRowY - wordHeight / 2
 statsAnchor = statsY + 1
 
+-- | The range bar: its row, the pitch of its 20 cells and their height.
+barY, cellPitch, barHeight :: Double
+barY = statsY - 2.2
+cellPitch = 0.9
+barHeight = 0.5
+
 statsY, hintY, capsY, titleY :: Double
 statsY = -4
 hintY = -11.4
@@ -92,14 +99,25 @@ challengeNodes cfg frame st ch =
       | otherwise = [ line AnchorCentre x y wordHeight (hexColour "#a8aeb8") (T.unpack w) ]
       where (x, y) = wordPlace n i
     speed = challengeSpeed ch
-    radius = shownRadius st.liveSettings ch
-    pct = round (speedPercent st.liveSettings st.currentStage speed) :: Int
     lower =
-      [ line AnchorCentre 0 statsY 2 plain (show (round speed :: Int) <> " wpm")
-      , line AnchorCentre 0 (statsY - 1.8) hudTextHeight (hexColour "#a8aeb8")
-          (show pct <> "% of the Stage's pace, range " <> show (fromIntegral (round (radius * 10) :: Int) / 10 :: Double) <> " units") ]
+      [ line AnchorCentre 0 statsY 2 plain (show (round speed :: Int) <> " wpm") ]
+      <> concatMap (cell ch) [0 .. stepCount - 1]
       <> [ line AnchorCentre 0 capsY hudTextHeight (Colour 1 0.2 0.2 1) msg | Just msg <- [capsLineAt st frame.time] ]
       <> [ line AnchorCentre 0 hintY hudTextHeight (hexColour "#a8aeb8") "A Typo sets it off at the lowest range" ]
+
+-- | The range bar under the speed: 20 Steps like the Charge's, the live range lit
+-- (the fill) and the lagged range paler (the Sticky Fill), the rest dark.
+cell :: Challenge -> Int -> [Node]
+cell ch i = [ Square (at (V2 (f x) (f barY)) (f (cellPitch * 0.8)) (f barHeight)) col ]
+  where
+    x = (fromIntegral i - fromIntegral (stepCount - 1) / 2) * cellPitch
+    col
+      | mid < fillOf = bombColour
+      | mid < stickyOf = let Colour r g b _ = bombColour in Colour r g b 0.4
+      | otherwise = trackColour
+    mid = fromIntegral i + 0.5 :: Double
+    fillOf = ch.bcShown.chFill
+    stickyOf = max fillOf ch.bcShown.chSticky
 
 f :: Double -> Float
 f = realToFrac

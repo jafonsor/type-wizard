@@ -27,7 +27,7 @@ import Data.Text qualified as T
 import Renderer
 
 import Game.Layout
-import Game.Bomb (Blast (..), blastShown, blastTime, shownRadius)
+import Game.Bomb (Blast (..), Challenge (..), blastShown, blastTime)
 import Game.Comet (Burst (..), burstShown, burstTime)
 import Game.Power (Power (..))
 import Game.Reach (Reach (..), hueColour, otherWordsAlpha)
@@ -60,7 +60,7 @@ worldNodes cfg frame centre worldH st =
         Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (Colour 0.02 0.025 0.04 0.62)
           : [ rangeRing bombColour st.playerPos cfg.bombRadiusMin 0.4 0 1
             , rangeRing bombColour st.playerPos cfg.bombRadiusMax 0.4 0 1
-            , rangeRing bombColour st.playerPos (shownRadius cfg ch) 1 1 1 ]
+            , rangeRing bombColour st.playerPos ch.bcDrawn 1 1 1 ]
       Nothing -> []
 
 -- | The Watermark (polish round A5): the Points of the Trader Outpost or the Bolts
@@ -169,7 +169,7 @@ blastNodes t st = case st.blast of
   Just b | blastShown t b ->
     let p = max 0 (min 1 ((t - b.blStart) / blastTime))
         grow = 1 - (1 - min 1 (p * 3)) ^ (2 :: Int)
-    in [ rangeRing bombColour st.playerPos (b.blRadius * grow) (1 - p * p) (1 - p) 2 ]
+    in [ rangeRing bombColour st.playerPos (b.blFrom + (b.blRadius - b.blFrom) * grow) (1 - p * p) (1 - p) 2 ]
   _ -> []
 
 -- | The bursts of the Comet effects fired lately (spec section 13: the reach is

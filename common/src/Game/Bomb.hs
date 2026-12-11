@@ -14,11 +14,12 @@
 -- characters after the first, over five, per minute of that clock: the words
 -- per minute of the Challenge so far, 0 until a second character is typed.
 --
--- /The circle./ The radius drawn follows the Charge bar's Sticky Fill
--- ("Game.Charge"): the speed's radius is the fill (the range from the lowest to
--- the highest radius spread over the bar's four Levels, with no drain), so a rise
--- shows at once, and a fall holds for the Sticky Fill's hold, then slides down
--- with its easing and rate. The blast uses the radius shown at the last key.
+-- /The circle./ The range snaps to the 20 Charge Steps ('speedStep': Step 1 is the
+-- lowest radius, Step 20 the highest) and is a bar like the Charge's: the speed's
+-- Step is the fill (with no drain), so a rise shows at once, and a fall holds for
+-- the Sticky Fill's hold, then slides down with its easing and rate. The radius
+-- drawn ('bcDrawn') eases to the lagged Step's radius and never jumps. The blast
+-- uses the lagged Step's radius at the last key and starts from the radius drawn.
 --
 -- /Radius./ In percent of the Stage's pace ('Game.Settings.stagePaceAt'): at
 -- @bombSpeedMin@ or below the radius is @bombRadiusMin@, at @bombSpeedMax@ or
@@ -34,6 +35,9 @@ module Game.Bomb
   , blastTime
   , blastShown
   , shownRadius
+  , speedStep
+  , stepRadius
+  , stepFill
   , shownSet
   , shownAdvance
   ) where
@@ -42,7 +46,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import System.Random.SplitMix (SMGen, nextInteger)
 
-import Game.Charge (Charge (..), ChargeRules (..), chargeAdvance, chargeRules, chargeSet, emptyCharge, stepCount)
+import Game.Charge (Charge (..), ChargeRules (..), chargeAdvance, chargeRules, chargeSet, chargeStep, emptyCharge, lensEase, stepCount, stepLerp)
 import Game.Settings (Settings (..), stagePaceAt)
 import Game.Words (Words, bucket)
 
@@ -54,7 +58,8 @@ data Challenge = Challenge
   , bcChars :: Int -- ^ the correct characters typed in all
   , bcStarted :: Bool -- ^ the first key was typed: the clock runs
   , bcElapsed :: Double -- ^ seconds of the clock
-  , bcShown :: Charge -- ^ the range circle's radius as a bar: the speed's radius is the fill, the circle drawn the Sticky Fill
+  , bcShown :: Charge -- ^ the range as a bar of the 20 Steps: the speed's Step is the fill, the lagged Step the Sticky Fill
+  , bcDrawn :: Double -- ^ the radius drawn, in units: it eases towards the lagged Step's radius
   }
   deriving stock (Eq, Show)
 
@@ -62,6 +67,7 @@ data Challenge = Challenge
 data Blast = Blast
   { blStart :: Double
   , blRadius :: Double
+  , blFrom :: Double -- ^ the radius that was drawn when it went off: the ring starts here
   }
   deriving stock (Eq, Show)
 
@@ -77,8 +83,9 @@ blastShown t b = t < b.blStart + blastTime
 -- than @bombWords@ when the list does not hold that many distinct Words of the
 -- lengths.
 newChallenge :: Settings -> Words -> SMGen -> (Challenge, SMGen)
-newChallenge cfg ws g0 = (Challenge picked 0 0 0 False 0 emptyCharge, g')
+newChallenge cfg ws g0 = (Challenge picked 0 0 0 False 0 (chargeSet (stepFill 1) emptyCharge) lowest, g')
   where
+    lowest = cfg.bombRadiusMin
     lo = max 1 (min cfg.bombLettersMin cfg.bombLettersMax)
     hi = max cfg.bombLettersMin cfg.bombLettersMax
     lengths = [ n | n <- [lo .. hi], not (null (bucket ws n)) ]
@@ -125,22 +132,39 @@ blastRadius cfg stage speed = cfg.bombRadiusMin + (cfg.bombRadiusMax - cfg.bombR
       | hi <= lo = if pct >= hi then 1 else 0
       | otherwise = max 0 (min 1 ((pct - lo) / (hi - lo)))
 
--- | The radius the circle shows, in units: the Sticky Fill of the Challenge's bar.
+-- | The Charge Step a speed reaches, 1 to 20: the radius the speed earns
+-- ('blastRadius') spread over the 20 Steps, the Step it has reached (Step 20
+-- only at the highest radius).
+speedStep :: Settings -> Int -> Double -> Int
+speedStep cfg stage speed = max 1 (min stepCount (1 + floor (share * fromIntegral (stepCount - 1) + 1e-9)))
+  where
+    lo = cfg.bombRadiusMin
+    hi = cfg.bombRadiusMax
+    share
+      | hi <= lo = 0
+      | otherwise = (blastRadius cfg stage speed - lo) / (hi - lo)
+
+-- | The radius of a Step, in units: Step 1 is the lowest, Step 20 the highest.
+stepRadius :: Settings -> Int -> Double
+stepRadius cfg = stepLerp cfg.bombRadiusMin cfg.bombRadiusMax
+
+-- | The bar's fill for a Step: the middle of its cell.
+stepFill :: Int -> Double
+stepFill k = fromIntegral k - 0.5
+
+-- | The radius of the lagged Step (the Sticky Fill's), in units: what the circle
+-- eases towards and what the blast uses.
 shownRadius :: Settings -> Challenge -> Double
-shownRadius cfg c = cfg.bombRadiusMin + (cfg.bombRadiusMax - cfg.bombRadiusMin) * c.bcShown.chSticky / fromIntegral stepCount
+shownRadius cfg c = stepRadius cfg (chargeStep c.bcShown)
 
 -- | The bar's fill follows the speed so far (a rise shows at once).
 shownSet :: Settings -> Int -> Challenge -> Challenge
-shownSet cfg stage c = c { bcShown = chargeSet (fromIntegral stepCount * share) c.bcShown }
-  where
-    share
-      | hi <= lo = 0
-      | otherwise = (blastRadius cfg stage (challengeSpeed c) - lo) / (hi - lo)
-    lo = cfg.bombRadiusMin
-    hi = cfg.bombRadiusMax
+shownSet cfg stage c = c { bcShown = chargeSet (stepFill (speedStep cfg stage (challengeSpeed c))) c.bcShown }
 
 -- | The bar after this many seconds of the Challenge's clock: the Charge's hold
--- and slide, with no drain.
+-- and slide, with no drain; the drawn radius eases towards the lagged Step's.
 shownAdvance :: Settings -> Double -> Challenge -> Challenge
-shownAdvance cfg dt c = c { bcShown = chargeAdvance rules dt c.bcShown }
-  where rules = (chargeRules cfg) { crDrains = replicate stepCount 0 }
+shownAdvance cfg dt c = c' { bcDrawn = lensEase dt (shownRadius cfg c') c.bcDrawn }
+  where
+    rules = (chargeRules cfg) { crDrains = replicate stepCount 0 }
+    c' = c { bcShown = chargeAdvance rules dt c.bcShown }
