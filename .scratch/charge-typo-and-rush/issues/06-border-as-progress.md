@@ -12,3 +12,5 @@ Spec: `../spec.md` C1. Brief: `../common-brief.md`.
 - [ ] Tests first red then green (fraction at 0, 0.25, 0.5, 1 gives the right covered length and start corner); one 600x400 screenshot at about half fill; README updated; `tools/gates.sh <name>` passes.
 
 ## Comments
+
+Closed by commit dc57b59 The Step border is the Rhythm's progress, drawn clockwise from the top-left corner at a fixed thickness (ticket 06 of charge-typo-and-rush)
