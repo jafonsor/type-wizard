@@ -73,9 +73,13 @@ hudNodes cfg frame st =
       | speedUp st = [ Square (Transform (V2 cx cy) 0 (V2 w t)) rushGreen | (cx, cy, w, t) <- [(mx, y0, x1 - x0 + bar, bar), (mx, y1, x1 - x0 + bar, bar), (x0, my, bar, y1 - y0 + bar), (x1, my, bar, y1 - y0 + bar)] ]
       | otherwise = []
       where
-        (l, r, b, tp) = V.chargeBarRect (realToFrac frame.viewport.aspect)
-        -- the frame's inner edge stands a small gap outside the bar's rectangle
-        (x0, x1, y0, y1) = (realToFrac l - gap - bar / 2, realToFrac r + gap + bar / 2, realToFrac b - gap - bar / 2, realToFrac tp + gap + bar / 2) :: (Float, Float, Float, Float)
+        -- the lens and the strip only (not the "Charge" label, the Bonus counter or the Streak
+        -- line): the strip's full width, from the strip's bottom to the lens's top
+        halfBar = chargeBarWidth frame / 2
+        stripBottom = negate halfH + m + realToFrac chargeStripOffset - realToFrac chargeStripHeight / 2
+        lensTop = negate halfH + m + realToFrac chargeLensOffset + realToFrac chargeLensHeight / 2
+        -- the frame's inner edge stands a small gap outside that rectangle
+        (x0, x1, y0, y1) = (negate halfBar - gap - bar / 2, halfBar + gap + bar / 2, stripBottom - gap - bar / 2, lensTop + gap + bar / 2) :: (Float, Float, Float, Float)
         (mx, my) = ((x0 + x1) / 2, (y0 + y1) / 2)
         -- fixed look constants: the frame's thickness and its gap to the bar, in HUD units
         bar = 0.1 :: Float

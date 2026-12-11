@@ -12,7 +12,7 @@ import Test.HUnit hiding (Node)
 
 import Game.Bomb (Challenge (..))
 import Game.Charge (Charge (..))
-import Game.Layout (hudViewHeight, starSize)
+import Game.Layout (chargeLensHeight, chargeLensOffset, chargeStreakOffset, chargeStripHeight, chargeStripOffset, hudMargin, hudTextHeight, hudViewHeight, starSize)
 import Game.ChargeVeil (chargeBarRect)
 import Game.Rhythm (Rhythm (..))
 import Game.Save (emptySave)
@@ -89,7 +89,7 @@ chargeRows = TestLabel "charge" $ TestList
           colours ns = [ c | n <- ns, c <- inRectColours inRect n ]
           gray (Colour cr cg cb _) = abs (cr - cg) < 1e-4 && abs (cg - cb) < 1e-4
       assertBool "coloured when free" (not (all gray (colours (ov st))))
-      assertBool "all gray when held" (all gray (colours (ov (held st))))
+      assertBool "all gray when held, but the green frame" (all gray (filter (/= rushGreen) (colours (ov (held st)))))
       assertBool "something is drawn there" (not (null (colours (ov (held st)))))
       assertBool "a rectangle is drawn around it: more nodes" (length (ov (held st)) >= length (ov st) + 4)
   ]
@@ -208,22 +208,30 @@ lookRows = TestLabel "look" $ TestList
       assertBool "the last step is about a tenth of the head's alpha" (and [ abs (alphaOf c - 0.1 * alphaOf a) < 1e-4 && alphaOf b > alphaOf c | (a, b, c) <- triples streaks, alphaOf a > 0 ])
   , "big stars are only brighter: same thickness, more alpha at the head" ~: do
       assertBool "all one thickness" (length (nubOrd [ y | (Transform _ _ (V2 _ y), _) <- streaks ]) == 1)
-  , "the Charge's freeze frame is rushGreen, 0.1 thick, opaque, round the whole bar with a gap" ~: do
-      let frame = Frame (Viewport 1600 900 (16 / 9)) 12.5
-          ov s = (buildScene cfg frame s).sceneOverlay
+  , "the Charge's freeze frame is rushGreen, 0.1 thick, opaque, round the lens and the strip only, with a gap" ~: do
+      let frameFor asp = Frame (Viewport 1600 900 asp) 12.5
+          ov asp s = (buildScene cfg (frameFor (realToFrac asp)) s).sceneOverlay
           st = held live { bonus = 4, streak = 7 }
           greens ns = [ (p, sc) | Square (Transform p _ sc) c <- ns, c == rushGreen ]
-          gs = greens (ov st)
-          (l, r, b, t) = chargeBarRect live.viewAspect
-      length gs @?= 4
-      null (greens (ov live)) @? "none when free"
-      assertBool "0.1 thick" (all (\(_, V2 w h) -> min w h == 0.1) gs)
-      let inner = ( minimum [ x + w / 2 | (V2 x _, V2 w h) <- gs, h > w ]
-                  , maximum [ x - w / 2 | (V2 x _, V2 w h) <- gs, h > w ]
-                  , minimum [ y + h / 2 | (V2 _ y, V2 w h) <- gs, w > h ]
-                  , maximum [ y - h / 2 | (V2 _ y, V2 w h) <- gs, w > h ] )
-          (il, ir, ib, it) = inner
-      assertBool ("encloses with a gap: " <> show (inner, (l, r, b, t))) (realToFrac l - il > 0.01 && ir - realToFrac r > 0.01 && realToFrac b - ib > 0.01 && it - realToFrac t > 0.01)
+          lensTop = negate hudViewHeight / 2 + hudMargin + chargeLensOffset + chargeLensHeight / 2
+          stripBottom = negate hudViewHeight / 2 + hudMargin + chargeStripOffset - chargeStripHeight / 2
+          streakBottom = negate hudViewHeight / 2 + hudMargin + chargeStreakOffset - hudTextHeight / 2
+      null (greens (ov (16 / 9) live)) @? "none when free"
+      mapM_ (\asp -> do
+        let gs = greens (ov asp st)
+            (_, r, _, _) = chargeBarRect asp
+            barW = 2 * r
+            inner = ( minimum [ x + w / 2 | (V2 x _, V2 w h) <- gs, h > w ]
+                    , maximum [ x - w / 2 | (V2 x _, V2 w h) <- gs, h > w ]
+                    , minimum [ y + h / 2 | (V2 _ y, V2 w h) <- gs, w > h ]
+                    , maximum [ y - h / 2 | (V2 _ y, V2 w h) <- gs, w > h ] )
+            (il, ir, ib, it) = inner
+            msg = show (asp, inner, barW)
+        length gs @?= 4
+        assertBool "0.1 thick" (all (\(_, V2 w h) -> min w h == 0.1) gs)
+        assertBool ("encloses the strip's full width with a small gap: " <> msg) (realToFrac il < negate barW / 2 - 0.01 && realToFrac il > negate barW / 2 - 0.4 && realToFrac ir > barW / 2 + 0.01 && realToFrac ir < barW / 2 + 0.4)
+        assertBool ("encloses the lens and the strip: " <> msg) (realToFrac ib < stripBottom - 0.01 && realToFrac it > lensTop + 0.01)
+        assertBool ("leaves the Streak line outside: " <> msg) (realToFrac it < streakBottom)) [16 / 9, 1.3, 0.8, 0.5]
   ]
   where
     frameAt t = Frame (Viewport 1600 900 (16 / 9)) t
