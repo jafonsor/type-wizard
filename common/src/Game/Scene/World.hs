@@ -37,7 +37,7 @@ import Game.Save (Save (..))
 import Game.Settings (Settings (..))
 import Game.State
   ( CursorAnim (..), Comet (..), Enemy (..), Focus (..), focusInfo, rangeShown, GameState (..), KillAnim (..), Phase (..), PlusSign (..), StageStatus (..), Vec2 (..)
-  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, enemyBodySize, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, playerAlphaAt, shotArrival, signEnd, signFlyStart )
+  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, enemyBodySize, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, playerAlphaAt, shotArrival, signEnd, signFlyStart, wordVisible )
 
 -- | The world's nodes at the frame time, back to front, under a Camera with
 -- this centre and world height.
@@ -47,6 +47,7 @@ worldNodes cfg frame centre worldH st =
   , starNodes cfg (if rangeShown st then Just st.reachCircles.rcHue else Nothing) centre worldH frame.viewport.aspect
   ] <> watermarkNodes cfg frame worldH st
     <> [ playerNodes cfg frame.time st ] <> reachNodes st <> focusLineNodes st <> [ playerSideNodes frame.time st | hudShown st ]
+    <> concatMap (lowerWordNodes cfg st) (wordsFarthestFirst st)
     <> map (\e -> enemyBody cfg frame.time st.playerPos (restoreFocused st e) e) st.enemies
     <> concatMap (wordNodes cfg st.focus (rangeShown st)) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
@@ -396,9 +397,24 @@ wordsFarthestFirst st = sortBy (comparing (Down . distanceKey st) <> comparing (
 -- others under it 'miniWordLine' apart at 'miniLowerAlpha' of the opacity and
 -- never typed-coloured, and under the last a small square in the Stage's colour
 -- for each Word still hidden.
+--
+-- Only the top Word and the squares are here; the others are 'lowerWordNodes'.
 wordNodes :: Settings -> Focus -> Bool -> Enemy -> [Node]
-wordNodes cfg foc dimOthers e = concat (zipWith one [0 :: Int ..] (shownWords e)) <> hidden
+wordNodes cfg foc dimOthers e = fst (wordLayers cfg foc dimOthers e)
+
+-- | The Words of a list below its top one, drawn below everything else (polish
+-- round A4) and not at all while the top Word is not Visible.
+lowerWordNodes :: Settings -> GameState -> Enemy -> [Node]
+lowerWordNodes cfg st e
+  | wordVisible st e = snd (wordLayers cfg st.focus (rangeShown st) e)
+  | otherwise = []
+
+-- | The nodes of an Enemy's Words: the top Word with the squares for the hidden
+-- ones, and the Words below the top one.
+wordLayers :: Settings -> Focus -> Bool -> Enemy -> ([Node], [Node])
+wordLayers cfg foc dimOthers e = (concat (take 1 ones) <> hidden, concat (drop 1 ones))
   where
+    ones = zipWith one [0 :: Int ..] (shownWords e)
     V2 x y = v2 e.enemyPos
     Colour r g b _ = hexColour cfg.backgroundColour
     -- while the Player types (a Focus or a Lock) and the range displays show, the other Enemies' Words dim

@@ -5,7 +5,7 @@
 module MiniBossTests (miniBossTests, firstMini, miniCfg, miniOf, roundOf) where
 
 import Data.Char (toLower)
-import Data.List (nub, sort)
+import Data.List (nub, sort, sortOn)
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -449,7 +449,13 @@ sceneAt' t = buildScene cfg (Frame (Viewport 1600 900 (16 / 9)) t)
 -- | The Enemy bodies (one for each Enemy: after the background, the stars, the
 -- Player and its meter) and everything after them.
 bodiesAndWords :: Int -> Scene -> ([Node], [Node])
-bodiesAndWords n sc = splitAt n (drop 4 sc.sceneWorld)
+bodiesAndWords n sc = (take n bodies, [ x | x <- rest, not (isBody x) ] <> drop n bodies)
+  where
+    rest = drop 4 sc.sceneWorld
+    bodies = filter isBody rest
+    isBody (Group _ _) = True
+    isBody (Sprite {}) = True
+    isBody _ = False
 
 squaresOf :: Node -> [(V2, V2, Colour)]
 squaresOf (Group _ ns) = [ (p, sz, c) | Square (Transform p _ sz) c <- ns ]
@@ -490,13 +496,13 @@ drawRows = TestLabel "drawing" $ TestList
   , "the Words stack under the hull: the top centred 0.72 below its lower edge, 1.1 apart, the two below at 45% opacity" ~: do
       let st = quiet cfg [miniAt 0 (10, 5) ["aaa", "bbb", "ccc"] [4, 4]]
           (_, rest) = bodiesAndWords 1 (sceneAt' 100 st)
-          ts = texts rest
+          ts = sortOn (\(_, s, _) -> s) (texts rest)
       map (\(V2 x y, s, _) -> (x, round' (y - 5), s)) ts @?= [(10, round' (negate 1.52), "aaa"), (10, round' (negate 2.62), "bbb"), (10, round' (negate 3.72), "ccc")]
       map (\(_, _, cs) -> maximum [ a | Colour _ _ _ a <- cs ]) ts @?= [1, 0.45, 0.45]
 
   , "typed and Lock colours show on the top Word only" ~: do
       let st = typed cfg "aa" (quiet cfg [miniAt 0 (10, 10) ["aaa", "aab", "aac"] []])
-          ts = texts (snd (bodiesAndWords 1 (sceneAt' 100 st)))
+          ts = sortOn (\(_, s, _) -> s) (texts (snd (bodiesAndWords 1 (sceneAt' 100 st))))
           typedC = hexColour cfg.letterTypedColour
           colours = [ [ c | Colour r g b _ <- cs, let c = Colour r g b 1 ] | (_, _, cs) <- ts ]
       take 2 (first colours) @?= [typedC, typedC]
@@ -511,14 +517,31 @@ drawRows = TestLabel "drawing" $ TestList
       assertBool "under the third Word (3.72 below the hull's centre and a little more)" (all (\(V2 _ y, _) -> y < 5 - 3.72 - 0.5) small)
       length [ () | Square (Transform _ _ (V2 w _)) _ <- snd (bodiesAndWords 1 (sceneAt' 100 none)), abs (w - realToFrac miniSquareSize) < 1e-6 ] @?= 0
 
-  , "Draw Order: bodies below all Words, and the Words of a list are ordered by the Enemy's distance" ~: do
+  , "Draw Order: the Words below a list's top one are drawn below the bodies and every other Word; the top Words keep the distance order" ~: do
       let near' = miniAt 0 (8, 0) ["aaa", "bbb"] []
           far' = miniAt 1 (14, 0) ["ccc", "ddd"] []
           sc = sceneAt' 100 (quiet cfg [near', far', plainEnemy 2 (Vec2 11 0) "eee" 1])
+          world = drop 4 sc.sceneWorld
           (bodies, rest) = bodiesAndWords 3 sc
           order = [ s | (_, s, _) <- texts rest ]
+          at s = length (takeWhile (\n -> s `notElem` [ w | (_, w, _) <- texts [n] ]) world)
+          firstBody = length (takeWhile (\n -> case n of { Group _ _ -> False; Sprite {} -> False; _ -> True }) world)
       length bodies @?= 3
-      order @?= ["ccc", "ddd", "eee", "aaa", "bbb"]
+      order @?= ["ddd", "bbb", "ccc", "eee", "aaa"]
+      assertBool "the lower Words come before every body" (at "ddd" < firstBody && at "bbb" < firstBody)
+      assertBool "and the top Words after them" (all (> firstBody) [at "ccc", at "eee", at "aaa"])
+
+  , "the Words below the top one are not drawn while the top Word is not Visible, and are once it is" ~: do
+      let c = cfg { stageSpeeds = replicate 18 0.01 }
+          lowerTexts y = [ s | (_, s, _) <- texts (snd (bodiesAndWords 1 (sceneAt' 100 (quiet c [miniAt 0 (0, y) ["aaa", "bbb", "ccc"] []])))) ]
+      filter (/= "aaa") (lowerTexts 19.55) @?= []
+      lowerTexts 19.0 @?= ["bbb", "ccc", "aaa"]
+
+  , "the squares for hidden Words are drawn as before, also while the top Word is not Visible" ~: do
+      let c = cfg { stageSpeeds = replicate 18 0.01 }
+          smalls y = length [ () | Square (Transform _ _ (V2 w _)) _ <- snd (bodiesAndWords 1 (sceneAt' 100 (quiet c [miniAt 0 (0, y) ["aaa", "bbb", "ccc"] [4, 4]]))), abs (w - realToFrac miniSquareSize) < 1e-6 ]
+      smalls 19.0 @?= 2
+      smalls 19.55 @?= 2
 
   , "the Cursor surrounds the hull and grows with it" ~: do
       let st = typed cfg "a" (quiet cfg [miniAt 0 (10, 5) ["aaa", "bbb"] []])
