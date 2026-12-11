@@ -18,3 +18,4 @@ The mistyped Word shakes and flashes red for 0.6 s, the range eases down, then t
 - [x] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments
+- 32a2e9e Bomb Challenge Typo animation: 0.6 s shake and red flash, range eases to the lowest, then the blast; keys ignored during the beat
