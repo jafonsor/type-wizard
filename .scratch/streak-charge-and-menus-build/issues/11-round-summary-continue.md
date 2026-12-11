@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** 02
 
 # Round Summary with one continue
@@ -11,9 +11,11 @@ Remove the winning screen; Round Summary opens 1 s after the Stage 18 Boss Kill 
 
 ## Acceptance criteria
 
-- [ ] A Stage 18 Boss Kill opens the Round Summary 1 s later.
-- [ ] There is no `again`, `hangar` or `start` word.
-- [ ] Enter does nothing on every menu; Escape on the start page does nothing.
-- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
+- [x] A Stage 18 Boss Kill opens the Round Summary 1 s later.
+- [x] There is no `again`, `hangar` or `start` word.
+- [x] Enter does nothing on every menu; Escape on the start page does nothing.
+- [x] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments
+
+Closing commit: dcc7458
