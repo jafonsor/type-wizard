@@ -20,3 +20,5 @@ Hold Space: Enemies and stars faster, Charge frozen and gray, typing ignored, on
 - [x] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments
+
+38fd49b Spacebar Speed-up: hold Space for faster Enemies and stars, frozen gray Charge, typing ignored (spaceSpeedFactor)
