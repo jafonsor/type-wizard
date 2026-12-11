@@ -79,7 +79,7 @@ layout = TestLabel "layout" $ TestList
                   [ placedRect BreakMenu asp (Rect 0 breakHintY 20 1)
                   , placedRect BreakMenu asp (Rect 0 breakMessageY 11 1.4)
                   , placedRect BreakMenu asp (Rect breakNextX breakNextY 6 2)
-                  , placedRect BreakMenu asp (Rect breakInfoX breakPointsY 6 1)
+                  , placedRect BreakMenu asp (Rect 0 counterWordY 3 0.8)
                   , placedRect BreakMenu asp (Rect breakInfoX breakLivesY 6 1) ]
             length cards @?= 13
             assertBool (name <> ": one over the ship") (any (\r -> r.rectX == 0 || abs r.rectX < 1e-6) (filter (\r -> r.rectY > 3) cards))
@@ -101,7 +101,7 @@ layout = TestLabel "layout" $ TestList
                 halfW = asp * hudViewHeight / 2
                 inside =
                   [ placedRect HangarMenu asp (Rect hangarBackX hangarTitleY 6 2)
-                  , placedRect HangarMenu asp (Rect hangarBoltsX hangarTitleY 6.6 1)
+                  , placedRect HangarMenu asp (Rect 0 counterWordY 3 0.8)
                   , placedRect HangarMenu asp (Rect 0 hangarHeadingY 8 1.4)
                   , placedRect HangarMenu asp (Rect 0 hangarHintY 17 1) ]
             length cards @?= 11

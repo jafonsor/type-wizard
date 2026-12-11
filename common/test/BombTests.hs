@@ -596,8 +596,8 @@ hudRows = TestLabel "the HUD and the Challenge screen" $ TestList
 
   , "a Break leaves the Points, the Bolts and the Bomb places out" ~: do
       let ss = strings (overlay (inBreak 50))
-      assertBool "no Points label" ("Points" `notElem` ss)
-      assertBool "Points under the ship" ("Points 50" `elem` ss)
+      assertBool "the small Points word under the ship" ("Points" `elem` ss)
+      assertBool "no Points line" ("Points 50" `notElem` ss)
 
   , "during a Challenge the HUD gives way to its screen: the title, the Words in two rows, a Typo note" ~: do
       let st = step' Enter (armed 1 [foe 0 6])

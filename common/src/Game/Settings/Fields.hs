@@ -412,7 +412,9 @@ fieldTable defaults =
   , real "unaffordablePercent" "Unaffordable opacity (%)"
       "How opaque a menu Enemy is when the Player cannot pay for its item; 100 shows it like any other."
       Animation (.unaffordablePercent) (\v s -> s {unaffordablePercent = v}) (const 0) (const 100)
-
+  , real "counterOpacity" "Counter opacity"
+      "How faint the huge Points (Trader Outpost) or Bolts (Hangar) number behind the ship is: 0 is invisible, 1 is solid gold."
+      Animation (.counterOpacity) (\v s -> s {counterOpacity = v}) (const 0) (const 1)
   , real "maxTickDt" "Longest tick (s)"
       "The most time the Round can advance in one screen update; a longer gap slows play, and higher allows bigger jumps."
       Timing (.maxTickDt) (\v s -> s {maxTickDt = v}) (const 0.001) (const 10)

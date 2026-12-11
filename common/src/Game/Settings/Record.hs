@@ -157,6 +157,7 @@ data Settings = Settings
   , playerColour :: Text
   , backgroundColour :: Text
   , wordPlateOpacity :: Double -- ^ of a Word's backing plate (background colour), 0 to 1
+  , counterOpacity :: Double -- ^ of the Watermark (the Points or Bolts number behind the ship), 0 to 1
   , starColour :: Text
   , letterDefaultColour :: Text
   , letterTypedColour :: Text

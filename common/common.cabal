@@ -279,6 +279,7 @@ test-suite common-test
                       HudTests
                       LiveSettingsTests
                       DisabledTests
+                      WatermarkTests
                       ExtraPowerTests
                       LookTests
                       MenuTests

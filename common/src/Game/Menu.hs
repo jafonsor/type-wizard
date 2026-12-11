@@ -86,6 +86,7 @@ module Game.Menu
   , summaryContinueY
   , breakLivesY
   , breakPointsY
+  , counterWordY
   , breakNextY
   , breakNextX
   , breakInfoX
@@ -620,6 +621,13 @@ breakHintY = -2.6
 breakNextY = 0
 breakInfoX = -12
 breakNextX = 12
+
+-- | The small word under the ship's centre (menu units) that names the Watermark:
+-- @Points@ on the Trader Outpost, @Bolts@ in the Hangar. The Lives hang
+-- under the ship and the hint line stands 2.6 (the Hangar's 2.9) below it, so the
+-- word stands below the hint.
+counterWordY :: Double
+counterWordY = -4
 
 -- | The margin a word's click place has beyond its text, across and down.
 itemMarginW, itemMarginH :: Double

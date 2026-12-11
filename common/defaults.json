@@ -241,6 +241,7 @@
   "starHueEase": 2,
   "otherWordsPercent": 70,
   "unaffordablePercent": 40,
+  "counterOpacity": 0.09,
 
   "maxTickDt": 0.1,
 

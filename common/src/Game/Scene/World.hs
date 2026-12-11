@@ -33,6 +33,7 @@ import Game.Power (Power (..))
 import Game.Reach (Reach (..), hueColour, otherWordsAlpha)
 import Game.Scene.Hull (cometNodes, frozenHexagon, hexNut, hullNodes, jackpotDiamonds, powerIcon, powerRing)
 import Game.Scene.Paint
+import Game.Save (Save (..))
 import Game.Settings (Settings (..))
 import Game.State
   ( CursorAnim (..), Comet (..), Enemy (..), Focus (..), focusInfo, rangeShown, GameState (..), KillAnim (..), Phase (..), PlusSign (..), StageStatus (..), Vec2 (..)
@@ -44,8 +45,8 @@ worldNodes :: Settings -> Frame -> V2 -> Float -> GameState -> [Node]
 worldNodes cfg frame centre worldH st =
   [ Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (hexColour cfg.backgroundColour)
   , starNodes cfg (if rangeShown st then Just st.reachCircles.rcHue else Nothing) centre worldH frame.viewport.aspect
-  , playerNodes cfg frame.time st
-  ] <> reachNodes st <> focusLineNodes st <> [ playerSideNodes frame.time st | hudShown st ]
+  ] <> watermarkNodes cfg frame worldH st
+    <> [ playerNodes cfg frame.time st ] <> reachNodes st <> focusLineNodes st <> [ playerSideNodes frame.time st | hudShown st ]
     <> map (\e -> enemyBody cfg frame.time st.playerPos (restoreFocused st e) e) st.enemies
     <> concatMap (wordNodes cfg st.focus (rangeShown st)) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
@@ -60,6 +61,30 @@ worldNodes cfg frame centre worldH st =
             , rangeRing bombColour st.playerPos cfg.bombRadiusMax 0.4 0 1
             , rangeRing bombColour st.playerPos (shownRadius cfg ch) 1 1 1 ]
       Nothing -> []
+
+-- | The Watermark (polish round A5): the Points of the Trader Outpost or the Bolts
+-- of the Hangar as a huge faint gold number centred on the ship, drawn right after
+-- the stars so everything else, the ship included, is over it. Its size follows the
+-- window width (32% of it, from 120 to 420 pixels, as the prototype did), cut down
+-- when the digits would be wider than the window. It is a 'Text' of the world, so it
+-- is never typed. Nothing outside the Outpost and the Hangar.
+watermarkNodes :: Settings -> Frame -> Float -> GameState -> [Node]
+watermarkNodes cfg frame worldH st = case amount of
+  Nothing -> []
+  Just n ->
+    let digits = show (max 0 n)
+        fontPx = max 120 (min 420 (0.32 * frame.viewport.width))
+        tall = 0.8 * fontPx * worldH / max 1 frame.viewport.height
+        -- a glyph is half as wide as it is tall
+        wide = 0.9 * worldH * frame.viewport.aspect / (0.5 * fromIntegral (length digits))
+        V2 px py = v2 st.playerPos
+    in [ Text (Transform (V2 px py) 0 (V2 1 1)) AnchorCentre (min tall wide)
+           [ (c, Colour 1 0.82 0.25 (realToFrac cfg.counterOpacity)) | c <- digits ] ]
+  where
+    amount
+      | Just _ <- st.hangarFrom = Just st.savedProgress.bolts
+      | st.stageStatus == InBreak, st.phase == Running = Just (st.roundPoints - st.pointsSpent)
+      | otherwise = Nothing
 
 -- | The stars: one 'Group' of 'Square's. The world is cut into cells of
 -- 'starCell'; each cell holds one star, its place in the cell, size (one in

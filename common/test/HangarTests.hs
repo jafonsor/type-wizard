@@ -161,7 +161,7 @@ buying = TestLabel "buying ranks" $ TestList
 
   , "the cards show the Bolts under the ship and the price or the reason" ~: do
       let ss = strings (hangarOf (saveWith 70 []))
-      assertBool "Bolts" ("Bolts 70" `elem` ss)
+      assertBool "Bolts word, the amount is the Watermark" ("Bolts" `elem` ss && "Bolts 70" `notElem` ss)
       assertBool "price" ("25 Bolts" `elem` ss)
       let poor = strings (hangarOf (saveWith 10 []))
       assertBool "the price stays" ("25 Bolts" `elem` poor)
@@ -406,7 +406,7 @@ drawn :: Test
 drawn = TestLabel "drawn" $ TestList
   [ "the Hangar draws a card word for each Upgrade, back, the title and the hint" ~: do
       let ss = strings (hangarOf (saveWith 1000 []))
-      mapM_ (\w -> assertBool w (w `elem` ss)) ["[hull]", "[ward]", "[drag]", "[loot]", "[back]", "Hangar", "Bolts 1000"]
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["[hull]", "[ward]", "[drag]", "[loot]", "[back]", "Hangar", "Bolts"]
 
   , "a word being typed shows its letters in the typed colour" ~: do
       let st = typeWord "wa" (hangarOf (saveWith 1000 []))

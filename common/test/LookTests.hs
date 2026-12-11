@@ -6,6 +6,7 @@
 module LookTests (lookTests) where
 
 import Data.List (isPrefixOf, nub)
+import Data.Maybe (isNothing)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Renderer
@@ -95,9 +96,8 @@ strings = map (.fString) . flatTexts
 overlaps :: Rect -> Rect -> Bool
 overlaps a b = abs (a.rectX - b.rectX) < (a.rectW + b.rectW) / 2 && abs (a.rectY - b.rectY) < (a.rectH + b.rectH) / 2
 
-white, dimmed :: Colour
+white :: Colour
 white = hexColour "#ffffff"
-dimmed = hexColour "#7d8590"
 
 -- Brackets ----------------------------------------------------------------------
 
@@ -123,9 +123,7 @@ brackets = TestLabel "brackets" $ TestList
       case textNamed "[ward]" ns of
         Nothing -> assertFailure "no [ward]"
         Just t -> assertBool "an untouched word is white" (all (== white) t.fColours)
-      case textNamed "Points 100" ns of
-        Nothing -> assertFailure "no Points line"
-        Just t -> assertBool "the Points line is dimmed" (all (== dimmed) t.fColours)
+      assertBool "the Points line is gone, the word Points stands in gold" (isNothing (textNamed "Points 100" ns) && fmap (.fColours) (textNamed "Points" ns) == Just (replicate 6 goldColour))
   ]
 
 -- Circle ------------------------------------------------------------------------

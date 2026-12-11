@@ -663,7 +663,7 @@ hangarCardRows = TestLabel "the Hangar's cards" $ TestList
         [ do
             let rs = [ placedHangar asp (hangarCardRect u) | u <- [minBound .. maxBound] ] <> [ placedHangar asp (hangarCometRect k) | k <- builtComets ]
                 back = placedHangar asp (Rect hangarBackX hangarTitleY 6 2)
-                bolts = placedHangar asp (Rect hangarBoltsX hangarTitleY 6.6 1)
+                bolts = placedHangar asp (Rect 0 counterWordY 3 0.8)
                 hint = placedHangar asp (Rect 0 hangarHintY 17 1)
                 halfW = asp * hudViewHeight / 2
             assertBool ("title row clear of the cards at " <> show asp) (not (any (overlaps back) rs || any (overlaps bolts) rs || any (overlaps hint) rs))

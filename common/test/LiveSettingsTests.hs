@@ -164,7 +164,7 @@ hangarKeys = ["hangarLifeRanks", "hangarGraceRanks", "hangarSlowerRanks", "hanga
 -- | The menu Enemies' and the Focus circle's looks, read at each draw and each Tick
 -- ("LookTests", "DisabledTests", "FocusTests").
 lookKeys :: [Text]
-lookKeys = ["explodeReturnTime", "floatPixels", "shakeTime", "rangeFade", "starHueEase", "otherWordsPercent", "unaffordablePercent"]
+lookKeys = ["explodeReturnTime", "floatPixels", "shakeTime", "rangeFade", "starHueEase", "otherWordsPercent", "unaffordablePercent", "counterOpacity"]
 
 -- | The Bolt Enemies' settings ("BoltTests"): the number is read when a Stage starts,
 -- and the saved Bolts are never read by the Round.

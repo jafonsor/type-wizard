@@ -93,7 +93,7 @@ breakNodes cfg frame st =
         [ (0, breakMessageY, 1.4, stageColour cfg st.currentStage, "Stage " <> show st.currentStage <> " cleared")
         , (0, breakHintY, hudTextHeight, dimColour, T.unpack (hintLine BreakMenu False st.currentStage))
         , (breakInfoX, breakLivesY, hudTextHeight, dimColour, "Lives " <> show st.lives <> " of " <> show st.maxLives)
-        , (breakInfoX, breakPointsY, hudTextHeight, dimColour, "Points " <> show (st.roundPoints - st.pointsSpent)) ] ]
+        , (0, counterWordY, smallHeight, goldColour, "Points") ] ]
   <> concat [ placedAt BreakMenu frame (i.itemX, i.itemY) (itemNodes cfg st i) | i <- breakItemsFor cards, i.itemAction == Next ]
   where cards = outpostCards st.savedProgress
 
@@ -180,8 +180,7 @@ spriteNodes cfg frame st idx r word look tone = case [ b | b <- st.menuBlasts, b
         in [ Group (Transform (V2 (x * (1 - k')) (y * (1 - k'))) 0 (V2 k' k'))
                [ cometNodes k c (realToFrac (atan2 dy dx)) (hot (cometColour k)) True (hexColour cfg.backgroundColour) ] ]
       PodLook item ->
-        framed (Rect cx (cy + spriteDy + 0.15) 5 1.5) (hot (Colour 0.48 0.54 0.66 1))
-        <> cardIcon cfg item cx (cy + spriteDy + 0.15) tone
+        cardIcon cfg item cx (cy + spriteDy + 0.15) tone
     -- the blast: sparks flying out from the sprite's middle and fading
     burst u =
       [ Square (at (V2 (f (r.rectX + d * cos a)) (f (r.rectY + spriteDy + d * sin a))) (f (0.22 * (1 - u))) (f (0.22 * (1 - u))))
@@ -348,7 +347,7 @@ hangarNodes cfg frame st =
   <> concat
     [ placedAt HangarMenu frame (x, y) [textLine AnchorCentre x y h col str]
     | (x, y, h, col, str) <-
-        [ (hangarBoltsX, hangarTitleY, hudTextHeight, goldColour, "Bolts " <> show st.savedProgress.bolts)
+        [ (0 :: Double, counterWordY, smallHeight, goldColour, "Bolts")
         , (0, hangarHeadingY, 1.4, dimColour, "Hangar")
         , (0, hangarHintY, hudTextHeight, dimColour, T.unpack (hintLine HangarMenu False 0)) ] ]
   <> placedAt HangarMenu frame (hangarBackItem.itemX, hangarBackItem.itemY) (itemNodes cfg st hangarBackItem)

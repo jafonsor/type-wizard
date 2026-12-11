@@ -137,7 +137,7 @@ cards = TestLabel "cards" $ TestList
           yOf s = let V2 _ y = at' s in y
       assertBool "message over the ship" (yOf "Stage 3 cleared" > 1.5)
       assertBool "Lives left of the ship" (xOf "Lives 2 of 3" < -5)
-      assertBool "Points left of the ship, under the Lives" (xOf "Points 40" < -5 && yOf "Points 40" < yOf "Lives 2 of 3")
+      assertBool "the word Points under the ship's centre, clear of the hint" (abs (xOf "Points") < 0.01 && yOf "Points" < -1.6 && yOf "Points" > yOf "Type a word to buy, or next for Stage 4" - 2.3)
       assertBool "next right of the ship" (xOf "[next]" > 5)
       assertBool "hint under the ship" (yOf "Type a word to buy, or next for Stage 4" < -1.9)
 

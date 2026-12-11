@@ -35,6 +35,7 @@ import HitTests (hitTests)
 import HudTests (hudTests)
 import LiveSettingsTests (liveSettingsTests)
 import DisabledTests (disabledTests)
+import WatermarkTests (watermarkTests)
 import ExtraPowerTests (extraPowerTests)
 import LookTests (lookTests)
 import MenuTests (menuTests)
@@ -56,7 +57,7 @@ import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests, miniBossTests, capitalsTests, bossTests, menuTests, outpostTests, hangarTests, boltTests, chargeTests, powerTests, freezeTests, bombTests, cometTests, freezeJackpotTests, ringTests, clockTests, stagedTests, rhythmTests, powerUnlockTests, hudTests, focusTests, lookTests, disabledTests, extraPowerTests])
+  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests, miniBossTests, capitalsTests, bossTests, menuTests, outpostTests, hangarTests, boltTests, chargeTests, powerTests, freezeTests, bombTests, cometTests, freezeJackpotTests, ringTests, clockTests, stagedTests, rhythmTests, powerUnlockTests, hudTests, focusTests, lookTests, disabledTests, extraPowerTests, watermarkTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field
@@ -84,9 +85,9 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 18 numbers of the Stage table in seven columns, 109 other numbers and 14 colours" ~: do
+  , "there are 18 numbers of the Stage table in seven columns, 110 other numbers and 14 colours" ~: do
       let nums = [ f | f <- fields, Num _ <- [f.fieldSpec] ]
-      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (126, 109)
+      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (126, 110)
       length [ () | f <- fields, Colour _ <- [f.fieldSpec] ] @?= 14
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "every field has a description (ADR 0005)" ~:
@@ -209,6 +210,13 @@ settingsTests = TestLabel "settings" $ TestList
       (num "wordPlateOpacity").integral @?= False
       defaultSettings.wordPlateOpacity @?= 0.5
       fieldBounds (num "wordPlateOpacity") defaultSettings @?= (0, 1)
+  , "the counterOpacity setting: an Animation number, default 0.09, range 0 to 1, with a description" ~: do
+      let f = field "counterOpacity"
+      (f.fieldLabel, f.fieldGroup) @?= ("Counter opacity", Animation)
+      assertBool "described" (not (T.null f.fieldDescription))
+      (num "counterOpacity").integral @?= False
+      defaultSettings.counterOpacity @?= 0.09
+      fieldBounds (num "counterOpacity") defaultSettings @?= (0, 1)
   , "a stored record without wordPlateOpacity loads with the default, keeping the rest" ~:
       decodeSettings "{\"startingLives\":5}"
         @?= (edit "startingLives" 5 defaultSettings) { wordPlateOpacity = 0.5 }
