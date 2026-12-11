@@ -2,7 +2,10 @@
 module TestSupport
   ( typeNext
   , placedRect
+  , worldAfterShip
   ) where
+
+import Renderer (Node (..))
 
 import Game.Menu (MenuKind, Rect (..), menuScale, placeUnit)
 
@@ -21,3 +24,12 @@ placedRect kind asp r = Rect x y (s * r.rectW) (s * r.rectH)
   where
     s = menuScale kind asp
     (x, y) = placeUnit kind asp (r.rectX, r.rectY)
+
+-- | A scene's world without the background, the stars, the ship and its meter: the
+-- lower Words of the lists (drawn first, below everything) and then what follows
+-- the ship.
+worldAfterShip :: [Node] -> [Node]
+worldAfterShip w = lower <> drop 2 after
+  where
+    (lower, after) = span notShip (drop 2 w)
+    notShip n = case n of { Group _ _ -> False; Sprite {} -> False; _ -> True }

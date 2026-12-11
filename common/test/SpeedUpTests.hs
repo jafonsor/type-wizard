@@ -147,6 +147,11 @@ inertRows = TestLabel "inert" $ TestList
           over = live { phase = Over, overScreen = SummaryScreen }
       sameWhenHeld idle [Tick 100.1, Key 'h', Key 'a']
       sameWhenHeld over [Tick 100.1, Key 'c']
+  , "Space pressed while paused does not wake the Round, and nothing moves" ~: do
+      let p = press Focus (press Blur live)
+          woken = press (Space True) p
+      woken.paused @?= True
+      sameWhenHeld p [Tick 100.1]
   , "while paused it does not move anything" ~: do
       let p = press Blur live
       sameWhenHeld p [Tick 100.1]

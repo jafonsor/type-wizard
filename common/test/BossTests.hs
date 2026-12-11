@@ -14,7 +14,7 @@ import Game.Save (Save (..), emptySave)
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings, stagePaceAt)
 import Game.State
-import TestSupport (typeNext)
+import TestSupport (typeNext, worldAfterShip)
 import Game.Summary (endedText)
 import Game.Words (Words, mkWords)
 import StateTests (handPlaced, typeOut)
@@ -357,7 +357,7 @@ squaresOf _ = []
 -- | The hull's pixels of a state with one Boss: after the background, the stars,
 -- the Player and its meter come the bodies.
 hullOf :: Double -> GameState -> [(V2, V2, Colour)]
-hullOf t st = concatMap squaresOf (take 1 [ g | g@(Group _ _) <- drop 4 (sceneAt t st).sceneWorld ])
+hullOf t st = concatMap squaresOf (take 1 [ g | g@(Group _ _) <- worldAfterShip (sceneAt t st).sceneWorld ])
 
 drawRows :: Test
 drawRows = TestLabel "drawing" $ TestList
@@ -412,7 +412,7 @@ drawRows = TestLabel "drawing" $ TestList
 
   , "the Words stack under the hull as a Mini-boss's do: the top centred 0.72 below its lower edge, 1.1 apart, the two below at 45%" ~: do
       let st = quiet cfg [bossAt 0 (10, 5) ["Aaa", "Bbb", "Ccc"] [4, 4]]
-          texts = [ (p, map fst cs, map snd cs) | Text (Transform p _ _) _ _ cs <- drop 5 (sceneAt 0 st).sceneWorld ]
+          texts = [ (p, map fst cs, map snd cs) | Text (Transform p _ _) _ _ cs <- worldAfterShip (sceneAt 0 st).sceneWorld ]
           rounded x = fromIntegral (round (x * 1000) :: Int) / 1000 :: Float
       map (\(V2 x y, s, _) -> (x, rounded (y - 5), s)) texts @?= [(10, rounded (negate 3.52), "Bbb"), (10, rounded (negate 4.62), "Ccc"), (10, rounded (negate 2.42), "Aaa")]
       map (\(_, _, cs) -> maximum [ a | Colour _ _ _ a <- cs ]) texts @?= [0.45, 0.45, 1]

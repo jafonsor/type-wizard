@@ -56,6 +56,23 @@ behindRows = TestLabel "behind" $ TestList
           wordOnly = bodyAt (x, t + enemySize / 2 + 0.1)
       not (chargeBehind (withEnemies [clearAbove])) @? "Word and body above"
       chargeBehind (withEnemies [wordOnly]) @? "Word reaches into the bar"
+  , "a lower Word of a list is not behind the bar while the list's top Word is not Visible (it is not drawn)" ~: do
+      -- a 4-unit view: the bar covers a good part of it, and the lower Words of a list reach down to it
+      let cfg4 = tinyCfg { worldHeight = 4 }
+          list y = (bodyAt (0, y)) { enemyWord = T.pack "top"
+                                   , enemyMini = Just Mini { mbLater = map T.pack ["aaa", "bbb", "ccc", "ddd"], mbToShow = [], mbDone = 0, mbTotal = 5, mbSpeed = 1, mbSlide = Nothing, mbBoss = False } }
+          stAt y = scoredRound cfg4 emptySave [list y]
+          hidden = [ y | y <- [3, 3.05 .. 14], let st = stAt y, not (wordVisible st (list y)) ]
+          wrong = [ y | y <- hidden, chargeBehind (stAt y) ]
+      assertBool "some placements hide the top Word" (not (null hidden))
+      assertBool ("no hidden list counts: " <> show (take 3 wrong)) (null wrong)
+  , "a lower Word of a list counts once the top Word is Visible" ~: do
+      let cfg4 = tinyCfg { worldHeight = 4 }
+          e = (bodyAt (0, 0.5)) { enemyWord = T.pack "top"
+                                , enemyMini = Just Mini { mbLater = map T.pack ["aaa", "bbb", "ccc", "ddd"], mbToShow = [], mbDone = 0, mbTotal = 5, mbSpeed = 1, mbSlide = Nothing, mbBoss = False } }
+          st = scoredRound cfg4 emptySave [e]
+      wordVisible st e @? "top Word Visible"
+      chargeBehind st @? "behind"
   ]
 
 -- | The veil after Ticks of this length with something behind the whole time.

@@ -421,9 +421,9 @@ fieldTable defaults =
   , real "chargeFade" "Charge bar fade time (s)"
       "How many seconds the Charge bar takes to fade as an Enemy or a Word comes behind it or leaves; 0 is at once."
       Animation (.chargeFade) (\v s -> s {chargeFade = v}) (const 0) (const 5)
-  , real "counterOpacity" "Counter opacity"
-      "How faint the huge Points (Trader Outpost) or Bolts (Hangar) number behind the ship is: 0 is invisible, 1 is solid gold."
-      Animation (.counterOpacity) (\v s -> s {counterOpacity = v}) (const 0) (const 1)
+  , real "counterOpacity" "Counter opacity (%)"
+      "How faint the huge Points (Trader Outpost) or Bolts (Hangar) number behind the ship is: 0 is invisible, 100 is solid gold."
+      Animation (.counterOpacity) (\v s -> s {counterOpacity = v}) (const 0) (const 100)
   , real "maxTickDt" "Longest tick (s)"
       "The most time the Round can advance in one screen update; a longer gap slows play, and higher allows bigger jumps."
       Timing (.maxTickDt) (\v s -> s {maxTickDt = v}) (const 0.001) (const 10)

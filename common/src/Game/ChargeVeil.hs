@@ -16,6 +16,7 @@ import Game.Enemy (Enemy (..), Vec2 (..), enemyBodySize, enemyWordOffset, shownW
 import Game.Layout
 import Game.Settings (Settings (..))
 import Game.State.Core (GameState (..), cameraNow)
+import Game.State.Typing (wordVisible)
 import Data.Text qualified as T
 
 -- | The gap between the label (or the Bonus counter) and the bar, and the room
@@ -66,9 +67,10 @@ chargeBehind st = any behindBar st.enemies
     body e = let (w, h) = enemyBodySize e in (e.enemyPos.vx, e.enemyPos.vy, w, h)
     -- the plates of the shown Words, the top one 'enemyWordOffset' below the
     -- Enemy and each other one 'miniWordLine' lower
+    -- (the Words below the top one are not drawn while the top one is not Visible)
     words' e =
       [ (e.enemyPos.vx, e.enemyPos.vy - enemyWordOffset e - fromIntegral i * miniWordLine, pw, ph)
-      | (i, w) <- zip [0 :: Int ..] (shownWords e), let (pw, ph) = wordPlateSize (T.length w) ]
+      | (i, w) <- zip [0 :: Int ..] (shownWords e), i == 0 || wordVisible st e, let (pw, ph) = wordPlateSize (T.length w) ]
 
 -- | The veil after @dt@ seconds: toward 1 while something is behind, toward 0
 -- while not, by @dt@ over the 'chargeFade' setting (at once when that is 0).

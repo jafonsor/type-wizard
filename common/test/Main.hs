@@ -219,13 +219,13 @@ settingsTests = TestLabel "settings" $ TestList
       (num "spaceSpeedFactor").integral @?= False
       defaultSettings.spaceSpeedFactor @?= 2
       fieldBounds (num "spaceSpeedFactor") defaultSettings @?= (1, 10)
-  , "the counterOpacity setting: an Animation number, default 0.09, range 0 to 1, with a description" ~: do
+  , "the counterOpacity setting: an Animation number, default 9, range 0 to 100, with a description" ~: do
       let f = field "counterOpacity"
-      (f.fieldLabel, f.fieldGroup) @?= ("Counter opacity", Animation)
+      (f.fieldLabel, f.fieldGroup) @?= ("Counter opacity (%)", Animation)
       assertBool "described" (not (T.null f.fieldDescription))
       (num "counterOpacity").integral @?= False
-      defaultSettings.counterOpacity @?= 0.09
-      fieldBounds (num "counterOpacity") defaultSettings @?= (0, 1)
+      defaultSettings.counterOpacity @?= 9
+      fieldBounds (num "counterOpacity") defaultSettings @?= (0, 100)
   , "a stored record without wordPlateOpacity loads with the default, keeping the rest" ~:
       decodeSettings "{\"startingLives\":5}"
         @?= (edit "startingLives" 5 defaultSettings) { wordPlateOpacity = 0.5 }

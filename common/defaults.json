@@ -244,7 +244,7 @@
   "spaceSpeedFactor": 2,
   "chargeBehindOpacity": 35,
   "chargeFade": 0.2,
-  "counterOpacity": 0.09,
+  "counterOpacity": 9,
 
   "maxTickDt": 0.1,
 

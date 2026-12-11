@@ -276,7 +276,7 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("cursorSnapTime", (0, 60)), ("cursorSnapScale", (0, 100)), ("cursorPulseAmount", (0, 10))
               , ("cursorPulsePeriod", (0.01, 60))
               , ("explodeReturnTime", (0, 60)), ("floatPixels", (0, 100)), ("shakeTime", (0, 60)), ("rangeFade", (0.01, 60)), ("starHueEase", (0.1, 60))
-              , ("otherWordsPercent", (0, 100)), ("unaffordablePercent", (0, 100)), ("spaceSpeedFactor", (1, 10)), ("chargeBehindOpacity", (0, 100)), ("chargeFade", (0, 5)), ("counterOpacity", (0, 1))
+              , ("otherWordsPercent", (0, 100)), ("unaffordablePercent", (0, 100)), ("spaceSpeedFactor", (1, 10)), ("chargeBehindOpacity", (0, 100)), ("chargeFade", (0, 5)), ("counterOpacity", (0, 100))
               , ("maxTickDt", (0.001, 10))
               , ("wordPlateOpacity", (0, 1)), ("startingStage", (1, 18)), ("savedBolts", (0, 1000000000)) ]
     , "the Round the next two play has Kills, a Lock on show and Hits (at ordinary values)" ~: do

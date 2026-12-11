@@ -17,7 +17,7 @@ import Game.Save (emptySave)
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings, stageLettersAt, stagePaceAt, stageSpeedAt)
 import Game.State
-import TestSupport (typeNext)
+import TestSupport (typeNext, worldAfterShip)
 import Game.Words (Words, mkWords)
 import StateTests (handPlaced)
 
@@ -451,7 +451,7 @@ sceneAt' t = buildScene cfg (Frame (Viewport 1600 900 (16 / 9)) t)
 bodiesAndWords :: Int -> Scene -> ([Node], [Node])
 bodiesAndWords n sc = (take n bodies, [ x | x <- rest, not (isBody x) ] <> drop n bodies)
   where
-    rest = drop 4 sc.sceneWorld
+    rest = worldAfterShip sc.sceneWorld
     bodies = filter isBody rest
     isBody (Group _ _) = True
     isBody (Sprite {}) = True
@@ -521,7 +521,7 @@ drawRows = TestLabel "drawing" $ TestList
       let near' = miniAt 0 (8, 0) ["aaa", "bbb"] []
           far' = miniAt 1 (14, 0) ["ccc", "ddd"] []
           sc = sceneAt' 100 (quiet cfg [near', far', plainEnemy 2 (Vec2 11 0) "eee" 1])
-          world = drop 4 sc.sceneWorld
+          world = worldAfterShip sc.sceneWorld
           (bodies, rest) = bodiesAndWords 3 sc
           order = [ s | (_, s, _) <- texts rest ]
           at s = length (takeWhile (\n -> s `notElem` [ w | (_, w, _) <- texts [n] ]) world)
@@ -530,6 +530,12 @@ drawRows = TestLabel "drawing" $ TestList
       order @?= ["ddd", "bbb", "ccc", "eee", "aaa"]
       assertBool "the lower Words come before every body" (at "ddd" < firstBody && at "bbb" < firstBody)
       assertBool "and the top Words after them" (all (> firstBody) [at "ccc", at "eee", at "aaa"])
+      -- below everything: only the background and the stars (the first two nodes) are lower than them
+      let everything = sc.sceneWorld
+          afterStars = drop 2 everything
+          firstOther = length (takeWhile (\n -> case n of { Group _ _ -> False; Sprite {} -> False; _ -> True }) afterStars)
+          lowerAt s = length (takeWhile (\n -> s `notElem` [ w | (_, w, _) <- texts [n] ]) afterStars)
+      assertBool "the lower Words are before the ship, circles and bodies" (all (\s -> lowerAt s < firstOther) ["bbb", "ddd"])
 
   , "the Words below the top one are not drawn while the top Word is not Visible, and are once it is" ~: do
       let c = cfg { stageSpeeds = replicate 18 0.01 }

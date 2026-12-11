@@ -160,7 +160,7 @@ data Settings = Settings
   , spaceSpeedFactor :: Double -- ^ how many times faster Enemies and stars move while Space is held (a Speed-up)
   , chargeBehindOpacity :: Double -- ^ the percent opacity of the Charge bar while an Enemy body or Word is behind it
   , chargeFade :: Double -- ^ seconds the Charge bar takes to fade to or from that opacity
-  , counterOpacity :: Double -- ^ of the Watermark (the Points or Bolts number behind the ship), 0 to 1
+  , counterOpacity :: Double -- ^ of the Watermark (the Points or Bolts number behind the ship), as a percentage, 0 to 100
   , starColour :: Text
   , letterDefaultColour :: Text
   , letterTypedColour :: Text

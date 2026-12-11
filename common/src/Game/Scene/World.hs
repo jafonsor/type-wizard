@@ -32,6 +32,7 @@ import Game.Comet (Burst (..), burstShown, burstTime)
 import Game.Power (Power (..))
 import Game.Reach (Reach (..), hueColour, otherWordsAlpha)
 import Game.Scene.Hull (cometNodes, frozenHexagon, hexNut, hullNodes, jackpotDiamonds, powerIcon, powerRing)
+import Game.Scene.Menu (goldColour)
 import Game.Scene.Paint
 import Game.Save (Save (..))
 import Game.Settings (Settings (..))
@@ -45,9 +46,11 @@ worldNodes :: Settings -> Frame -> V2 -> Float -> GameState -> [Node]
 worldNodes cfg frame centre worldH st =
   [ Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (hexColour cfg.backgroundColour)
   , starNodes cfg (if rangeShown st then Just st.reachCircles.rcHue else Nothing) (if speedUp st then Just (frame.time, v2 st.playerPos) else Nothing) centre worldH frame.viewport.aspect
-  ] <> watermarkNodes cfg frame worldH st
-    <> [ playerNodes cfg frame.time st ] <> speedUpRing frame.time st <> reachNodes st <> focusLineNodes st <> [ playerSideNodes frame.time st | hudShown st ]
+  ]
+    -- the lower Words of the lists are below everything but the background and the stars (polish round A4)
     <> concatMap (lowerWordNodes cfg st) (wordsFarthestFirst st)
+    <> watermarkNodes cfg frame worldH st
+    <> [ playerNodes cfg frame.time st ] <> speedUpRing frame.time st <> reachNodes st <> focusLineNodes st <> [ playerSideNodes frame.time st | hudShown st ]
     <> map (\e -> enemyBody cfg frame.time st.playerPos (restoreFocused st e) e) st.enemies
     <> concatMap (wordNodes cfg st.focus (rangeShown st)) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
@@ -79,8 +82,9 @@ watermarkNodes cfg frame worldH st = case amount of
         -- a glyph is half as wide as it is tall
         wide = 0.9 * worldH * frame.viewport.aspect / (0.5 * fromIntegral (length digits))
         V2 px py = v2 st.playerPos
+        Colour gr gg gb _ = goldColour
     in [ Text (Transform (V2 px py) 0 (V2 1 1)) AnchorCentre (min tall wide)
-           [ (c, Colour 1 0.82 0.25 (realToFrac cfg.counterOpacity)) | c <- digits ] ]
+           [ (c, Colour gr gg gb (realToFrac cfg.counterOpacity / 100)) | c <- digits ] ]
   where
     amount
       | Just _ <- st.hangarFrom = Just st.savedProgress.bolts

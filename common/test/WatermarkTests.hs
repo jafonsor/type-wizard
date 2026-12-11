@@ -115,7 +115,7 @@ counter = TestLabel "counter" $ TestList
       assertEqual "start page" [] (worldWatermark defaultSettings (press (Tick 10) initialState))
       assertEqual "in a Stage" [] (worldWatermark defaultSettings ((outpost 100) { stageStatus = Fighting }))
   , "counterOpacity is the Watermark's alpha" ~: do
-      case worldWatermark defaultSettings { counterOpacity = 0.5 } (outpost 100) of
+      case worldWatermark defaultSettings { counterOpacity = 50 } (outpost 100) of
         [(_, Colour _ _ _ a, _)] -> assertBool "half" (abs (a - 0.5) < 1e-6)
         _ -> assertFailure "no Watermark"
   , "the Watermark is never typable: it is no word of the menu" ~: do
