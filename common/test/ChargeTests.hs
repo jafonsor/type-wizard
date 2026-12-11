@@ -7,7 +7,9 @@ import Renderer
 import Test.HUnit hiding (Node)
 
 import Game.Charge
-import Game.Save (emptySave)
+import Game.Power (Power (..))
+import Game.Rhythm (emptyRhythm)
+import Game.Save (CometKind (Shockwave), emptySave)
 import Game.Scene (buildScene)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
@@ -159,14 +161,25 @@ stateRows = TestLabel "in a Round" $ TestList
       let st = keys "ca" round1
       near "fill" (2 * letter) st.charge.chFill
       near "sticky" (2 * letter) st.charge.chSticky
-  , "a Typo costs nothing beyond the letter not filling it, and Locked letters fill when right" ~: do
-      let st = keys "cx" round1
-      near "typo" letter st.charge.chFill
-      near "typo, sticky" letter st.charge.chSticky
-      st.wrongKeys @?= 1
-      let locked = keys "xx" st
-      near "still locked" letter locked.charge.chFill
-      near "then the right one" (2 * letter) (keys "a" locked).charge.chFill
+  , "a Typo empties the fill at once; the Sticky Fill stays and slides down by the usual rule" ~: do
+      let st = keys "cax" round1
+      near "typo, fill" 0 st.charge.chFill
+      near "typo, sticky" (2 * letter) st.charge.chSticky
+      let later = foldl' (flip tickTo) st [11, 12 .. 40]
+      assertBool "the Sticky Fill slides down" (later.charge.chSticky < 2 * letter)
+  , "a Typo on a Power Enemy's Word and on a Comet's empties it too" ~: do
+      let power = (enemyAt 0 (6, 0) "cat") { enemyPower = Just Freeze }
+          comet = (enemyAt 0 (6, 0) "cat") { enemyComet = Just (Comet Shockwave False) }
+      mapM_ (\e -> near "fill" 0 (keys "cax" (step cfg testWords (Tick 10) (scoredRound cfg emptySave [e]))).charge.chFill) [power, comet]
+  , "a wrong letter while Locked, Tab and a key with no Focus do not empty it" ~: do
+      let st = keys "cax" round1
+      (step cfg testWords Tab (round1 { charge = Charge 0.5 0.5 0 })).charge @?= Charge 0.5 0.5 0
+      (keys "z" round1 { charge = Charge 0.5 0.5 0 }).charge @?= Charge 0.5 0.5 0
+      (keys "x" (st { charge = Charge 0.5 0.5 0 })).charge @?= Charge 0.5 0.5 0
+      near "right letter after lock" letter (keys "t" st).charge.chFill
+  , "the Rhythm, Streak and Bonus still clear on a Typo" ~: do
+      let st = keys "cax" round1 { streak = 7, bonus = 2 }
+      (st.streak, st.bonus, st.rhythm) @?= (0, 0, emptyRhythm)
   , "a letter that starts no Word fills nothing" ~: (keys "z" round1).charge @?= emptyCharge
   , "a Kill's last letter fills it too" ~: near "three letters" (3 * letter) (keys "cat" round1).charge.chFill
   , "time drains it in a Round in play" ~: do

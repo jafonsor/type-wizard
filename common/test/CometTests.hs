@@ -320,11 +320,11 @@ keyRows = TestLabel "symbols are Keystrokes" $ TestList
       let done = typed "!ab" (heldWith 0 [comet 0 (6, 0) "!ab"])
       (done.streak, done.runKills, done.correctKeys, done.wrongKeys) @?= (1, 1, 3, 0)
 
-  , "each symbol fills the Charge like a letter, a wrong one does not" ~: do
+  , "each symbol fills the Charge like a letter, a wrong one empties it" ~: do
       let st0 = heldWith 0 [comet 0 (6, 0) "!ab"]
           fill s = s.charge.chFill
       assertBool "grows" (fill (typed "!ab" st0) > fill (typed "!" st0) && fill (typed "!" st0) > 0)
-      assertBool "a Typo adds nothing" (fill (typed "!%" st0) == fill (typed "!" st0))
+      assertBool "a Typo empties it" (fill (typed "!%" st0) == 0)
 
   , "the Words per minute count the symbols" ~: do
       let st = step' (Tick 102) $ typed "ab" (step' (Tick 101) (typed "!" (step' (Tick 100) (heldWith 0 [comet 0 (10, 0) "!ab"]))))

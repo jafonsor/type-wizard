@@ -285,6 +285,7 @@ typoRows = TestLabel "a Typo" $ TestList
       st.blast @?= Nothing
       map (.enemyId) st.enemies @?= [0, 1, 2]
       (st.streak, st.bonus, st.rhythm, st.typos) @?= (0, 0, emptyRhythm, 1)
+      st.charge @?= typoRound.charge
       fmap ((.tyTime) <$>) (fmap (.bcTypo) st.challenge) @?= Just (Just 0)
       -- 0.5 s on it is still going, 0.6 s on it goes off
       assertBool "still on at 0.5 s" ((tick 100.5 st).challenge /= Nothing)

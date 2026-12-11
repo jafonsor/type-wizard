@@ -37,7 +37,7 @@ module Game.State.Score
 import Control.Applicative ((<|>))
 import Data.Maybe (fromMaybe)
 
-import Game.Charge (chargeAdd, chargeRules, chargeStep)
+import Game.Charge (chargeAdd, chargeRules, chargeSet, chargeStep)
 import Game.Comet (Burst (..), cometReachAt, freezeCometAt, jackpotAt, shockwavePushAt)
 import Game.Enemy (Comet (..), Enemy (..), Mini (..), Slide (..), Vec2 (..))
 import Data.Map.Strict qualified as Map
@@ -171,13 +171,16 @@ payWord removed e st = st
 
 -- | A Typo at letter k of Enemy i: the Word locks, expecting the same letter,
 -- and the Streak (so the Bonus and the meter) clears at once, and the Enemy
--- loses its Power, if it had one (a Bolt Enemy keeps its mark). @longestStreak@
+-- loses its Power, if it had one (a Bolt Enemy keeps its mark). The Charge's fill
+-- drops to 0 at once; the Sticky Fill stays and slides down by the usual rule
+-- (the Bomb Challenge's Typo, 'bombTypo', leaves the Charge alone). @longestStreak@
 -- keeps the best run so far.
 onTypo :: Int -> Int -> GameState -> GameState
 onTypo i k st = (clearStreak st)
   { enemies = [ if e.enemyId == i then e { enemyPower = Nothing, enemyComet = fmap (\c -> c { cometSpoiled = True }) e.enemyComet } else e | e <- st.enemies ]
   , focus = Locked i k
   , typos = st.typos + 1
+  , charge = chargeSet 0 st.charge
   }
 
 -- | The Streak, the Rhythm and the Bonus clear at once.
