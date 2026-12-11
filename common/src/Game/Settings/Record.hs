@@ -74,6 +74,9 @@ data Settings = Settings
   , hangarPrice3 :: Int -- ^ the Bolts of the third
   , bombPrice :: Int -- ^ the Points of the first Bomb of a Round
   , bombStep :: Int -- ^ what each Bomb already bought this Round adds to its price
+  , extraPrice1 :: Int -- ^ the Points of the first extra Power Enemy bought in a Break
+  , extraPrice2 :: Int -- ^ the Points of the second
+  , extraPrice3 :: Int -- ^ the Points of the third (a Break buys no more than these three)
   , cometKindPrice :: Int -- ^ the Points of a Comet kind, once a Round
   , cometRankPrice :: Int -- ^ the Points of the first rank of a Comet kind
   , cometRankStep :: Int -- ^ what each rank of that kind already bought adds to its price

@@ -200,7 +200,7 @@ switchRows = TestLabel "the Hangar's switches for the kinds" $ TestList
 
 stock :: Int -> Bool -> Maybe Int -> Stock
 stock pts unlocked bought =
-  Stock pts 3 3 0 0 0 0 0 0 0 (if unlocked then Set.fromList [Shockwave] else Set.empty) (maybe Map.empty (Map.singleton Shockwave) bought)
+  Stock pts 3 3 0 0 0 0 0 0 0 (if unlocked then Set.fromList [Shockwave] else Set.empty) (maybe Map.empty (Map.singleton Shockwave) bought) Set.empty 0
 
 buyRows :: Test
 buyRows = TestLabel "the Trader Outpost sells it" $ TestList
@@ -251,7 +251,8 @@ buyRows = TestLabel "the Trader Outpost sells it" $ TestList
 
   , "its word starts with a character no other word of the Break or the Hangar starts with" ~: do
       let firsts items = map (T.head . itemWord) items
-      length (nub (firsts breakItems)) @?= length breakItems
+      length (nub (map (T.take 2 . itemWord) breakItems)) @?= length breakItems
+      length (nub (firsts (filter ((`notElem` ["heals", "doubles"]) . itemWord) breakItems))) @?= length breakItems - 2
       length (nub (map (T.take 2 . itemWord) hangarItems)) @?= length hangarItems
   ]
 

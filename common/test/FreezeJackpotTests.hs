@@ -151,7 +151,7 @@ unlockRows = TestLabel "the Hangar unlocks them" $ TestList
 -- Buying ------------------------------------------------------------------------------
 
 stock :: Int -> [CometKind] -> [(CometKind, Int)] -> Stock
-stock pts unlocked bought = Stock pts 3 3 0 0 0 0 0 0 0 (Set.fromList unlocked) (Map.fromList bought)
+stock pts unlocked bought = Stock pts 3 3 0 0 0 0 0 0 0 (Set.fromList unlocked) (Map.fromList bought) Set.empty 0
 
 buyRows :: Test
 buyRows = TestLabel "the Trader Outpost sells them" $ TestList
@@ -539,14 +539,14 @@ shipFootprint :: Rect
 shipFootprint = Rect 0.75 (-0.25) 8.5 3.3
 
 cardRows :: Test
-cardRows = TestLabel "the Trader Outpost's nine cards" $ TestList
-  [ "nine Enemies on the ring, each word starting differently from the others, from next and from the Hangar's" ~: do
-      length ([minBound .. maxBound] :: [Item]) @?= 9
+cardRows = TestLabel "the Trader Outpost's cards" $ TestList
+  [ "thirteen Enemies on the ring, each word starting differently from the others, from next and from the Hangar's" ~: do
+      length ([minBound .. maxBound] :: [Item]) @?= 13
       let ws = map itemWord breakItems
-      length (nub (map T.head ws)) @?= length ws
+      length (nub (map (T.take 2) ws)) @?= length ws
       all (`elem` ws) ["freeze", "jackpot"] @?= True
-      -- the ring: nine different places
-      length (nub [ ((cardRect i).rectX, (cardRect i).rectY) | i <- [minBound .. maxBound] ]) @?= 9
+      -- the ring: thirteen different places
+      length (nub [ ((cardRect i).rectX, (cardRect i).rectY) | i <- [minBound .. maxBound] ]) @?= 13
 
   , "no two cards touch, none touches the ship, they are inside the window and under the Stage line, at the default and narrow windows" ~: do
       sequence_

@@ -231,7 +231,7 @@ miniDue st = st.minisSpawned < stageMinisAt cfg stage
 -- | The next Stage starts (the word @next@ in a Break), with its clock at 0 and its first
 -- Enemy due at once. There is none after Stage 18, which ends in a win.
 advanceStage :: GameState -> GameState
-advanceStage st = planComets $ planPowers $ planBolts $ planExtras st
+advanceStage st = (\s -> s { extraPowers = [] }) $ planComets $ planPowers $ planBolts $ planExtras st
   { currentStage = min stageCount (st.currentStage + 1)
   , stageClock = 0
   , sinceSpawn = 0
@@ -299,15 +299,22 @@ draws :: Double -> SMGen -> [Double]
 draws limit g = let (u, g') = nextDouble g in limit * u : draws limit g'
 
 -- | Plans the Stage's Power Enemies (see /Power Enemies/): @powerEnemies@
--- moments, soonest first, each with the next Power of the shuffled sets.
+-- moments, soonest first, each with the next Power of the shuffled sets, and
+-- the extra ones bought at the Trader Outpost's Break before it ('extraPowers').
 planPowers :: GameState -> GameState
-planPowers st = st { powerPlan = zip moments kinds, powerBag = bag }
+planPowers st = st { powerPlan = sortOn fst (zip moments kinds <> zip extraMoments bought), powerBag = bag }
   where
     -- only the Powers owned in the Hangar and switched on are drawn; none, none spawn
     owned = [ p | p <- builtPowers, powerOn p st.savedProgress ]
     n = if null owned then 0 else max 0 (min 1000 st.liveSettings.powerEnemies)
     (gMoments, gKinds) = splitSMGen (fst (splitSMGen (unRng st.rng)))
-    moments = sort (take n (draws (momentLimit st 6) gMoments))
+    -- the extra Power Enemies bought in the Break go on top, each at a moment of
+    -- its own drawn after the regular ones (so nothing bought moves the regular two)
+    -- and of a kind still owned and on
+    bought = [ p | p <- st.extraPowers, p `elem` owned ]
+    allMoments = draws (momentLimit st 6) gMoments
+    moments = sort (take n allMoments)
+    extraMoments = take (length bought) (drop n allMoments)
     (kinds, bag) = drawKinds owned n (filter (`elem` owned) st.powerBag) gKinds
 
 -- | The next Powers of the shuffled sets of the owned kinds, and what is left of the set in use.

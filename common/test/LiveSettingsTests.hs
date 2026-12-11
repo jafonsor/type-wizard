@@ -154,7 +154,7 @@ miniKeys =
 
 -- | The Trader Outpost's settings, read at the purchase ("OutpostTests").
 outpostKeys :: [Text]
-outpostKeys = ["lifePerRank", "outpostLifeRanks", "gracePerRank", "outpostGraceRanks", "slowerPerRank", "outpostSlowerRanks", "pointsPerRank", "outpostPointsRanks", "upgradeRankPrice", "upgradeRankStep", "restorePrice", "restoreStep", "bombPrice", "bombStep"]
+outpostKeys = ["lifePerRank", "outpostLifeRanks", "gracePerRank", "outpostGraceRanks", "slowerPerRank", "outpostSlowerRanks", "pointsPerRank", "outpostPointsRanks", "upgradeRankPrice", "upgradeRankStep", "restorePrice", "restoreStep", "bombPrice", "bombStep", "extraPrice1", "extraPrice2", "extraPrice3"]
 
 -- | The Hangar's settings, read at the purchase, and the maximum also at each input
 -- (a lowered maximum cuts the saved ranks) and at @Start@ (the ranks that count) ("HangarTests").

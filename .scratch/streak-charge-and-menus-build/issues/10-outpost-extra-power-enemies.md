@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** 05, 08, 09
 
 # Outpost: extra Power Enemies
@@ -11,10 +11,10 @@ Four cards (heals, chills, pushes, doubles), 3 per Break at 15/25/40, spawn next
 
 ## Acceptance criteria
 
-- [ ] No card for a kind not owned or switched off.
-- [ ] Prices step 15, 25, 40.
-- [ ] The fourth purchase is refused (`held 3/3`) whatever the kind.
-- [ ] Bought Enemies spawn in the next Stage only and do not carry; the 2 regular ones stay.
-- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
+- [x] No card for a kind not owned or switched off.
+- [x] Prices step 15, 25, 40.
+- [x] The fourth purchase is refused (`held 3/3`) whatever the kind.
+- [x] Bought Enemies spawn in the next Stage only and do not carry; the 2 regular ones stay.
+- [x] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

@@ -255,7 +255,9 @@ words' :: Test
 words' = TestLabel "words" $ TestList
   [ "the words on a screen start with different characters (case counted): the Break's, the start page's and the Summary's" ~: do
       let firsts ws = map (T.take 1 . (.itemWord)) ws
-      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) ([breakItems, startItems True, summaryItems] :: [[MenuItem]])
+      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) ([startItems True, summaryItems] :: [[MenuItem]])
+      -- the Break's extra Power Enemies (heals, doubles) are told apart from hull and drag by the second letter
+      length (nub (map (T.take 2 . (.itemWord)) breakItems)) @?= length breakItems
       -- the Hangar's Powers share a first letter with an Upgrade and are told apart by the second (as before)
       length (nub (map (T.take 2 . (.itemWord)) hangarItems)) @?= length hangarItems
       assertBool "the words are bare letters, the brackets are drawn" (all (not . ("[" `isPrefixOf`) . T.unpack . (.itemWord)) (breakItems <> hangarItems))

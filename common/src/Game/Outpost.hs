@@ -36,18 +36,24 @@ module Game.Outpost
   , itemUpgrade
   , cometOf
   , itemOfComet
+  , extraOf
+  , extraCap
+  , itemOfExtra
   ) where
 
+import Data.Maybe (listToMaybe)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 
+import Game.Power (Power)
+import Game.Power qualified as P
 import Game.Save (CometKind (..), Upgrade (..))
 import Game.Settings (Settings (..))
 
 -- | The items on sale.
-data Item = Hull | Ward | Drag | Loot | Repair | Bomb | ShockwaveItem | FreezeItem | JackpotItem
+data Item = Hull | Ward | Drag | Loot | Repair | Bomb | ShockwaveItem | FreezeItem | JackpotItem | HealItem | ChillItem | PushItem | DoubleItem
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | What the Round holds, as the Trader Outpost reads it.
@@ -64,6 +70,8 @@ data Stock = Stock
   , stBombsBought :: Int -- ^ Bombs bought this Round
   , stUnlocked :: Set CometKind -- ^ the Comet kinds unlocked in the Hangar
   , stComets :: Map CometKind Int -- ^ the Comet kinds bought this Round, each with the ranks bought of it
+  , stPowers :: Set Power -- ^ the Powers owned in the Hangar and switched on
+  , stExtras :: Int -- ^ extra Power Enemies bought this Break
   }
   deriving stock (Eq, Show)
 
@@ -76,6 +84,9 @@ price :: Settings -> Stock -> Item -> Int
 price cfg st = \case
   Repair -> cfg.restorePrice + cfg.restoreStep * st.stRestores
   Bomb -> cfg.bombPrice + cfg.bombStep * st.stBombsBought
+  item | Just _ <- extraOf item -> case drop st.stExtras (extraPrices cfg) of
+    p : _ -> p
+    [] -> maybe 0 id (listToMaybe (reverse (extraPrices cfg)))
   item | Just k <- cometOf item ->
     if Map.member k st.stComets then cfg.cometRankPrice + cfg.cometRankStep * ranksOf st item else cfg.cometKindPrice
   item -> cfg.upgradeRankPrice + cfg.upgradeRankStep * ranksOf st item
@@ -93,6 +104,7 @@ ranksOf st = \case
   ShockwaveItem -> Map.findWithDefault 0 Shockwave st.stComets
   FreezeItem -> Map.findWithDefault 0 Freeze st.stComets
   JackpotItem -> Map.findWithDefault 0 Jackpot st.stComets
+  _ -> 0
 
 -- | The most of an item a Round buys, if it has a limit (a restore is limited
 -- only by the empty Lives).
@@ -107,6 +119,7 @@ rankLimit cfg = \case
   ShockwaveItem -> Just cfg.cometRanks
   FreezeItem -> Just cfg.cometRanks
   JackpotItem -> Just cfg.cometRanks
+  _ -> Nothing
 
 -- | 'Nothing' when the item can be bought now, else why not (the limit before
 -- the money, as the card says the thing that cannot change first).
@@ -116,8 +129,18 @@ verdict cfg st item
   | Just limit <- rankLimit cfg item, started st item, ranksOf st item >= limit = Just FullyRanked
   | item == Repair, st.stLives >= st.stMaxLives = Just NoEmptyLife
   | item == Bomb, st.stBombs >= cfg.bombsHeld = Just HoldingMax
+  | Just p <- extraOf item, p `Set.notMember` st.stPowers = Just NotUnlocked
+  | Just _ <- extraOf item, st.stExtras >= extraCap cfg = Just HoldingMax
   | st.stPoints < price cfg st item = Just NotEnoughPoints
   | otherwise = Nothing
+
+-- | The Points of the first, second and third extra Power Enemy bought in a Break.
+extraPrices :: Settings -> [Int]
+extraPrices cfg = [cfg.extraPrice1, cfg.extraPrice2, cfg.extraPrice3]
+
+-- | The most extra Power Enemies a Break buys, shared across the kinds (one for each price).
+extraCap :: Settings -> Int
+extraCap = length . extraPrices
 
 -- | Do the ranks of the item count yet? Always, but for a Comet kind not bought
 -- (its first purchase is the kind, which no limit on ranks stops).
@@ -175,3 +198,21 @@ itemOfComet = \case
   Shockwave -> Just ShockwaveItem
   Freeze -> Just FreezeItem
   Jackpot -> Just JackpotItem
+
+-- | The Power an item of the Trader Outpost buys an extra Enemy of; the other
+-- items are none.
+extraOf :: Item -> Maybe Power
+extraOf = \case
+  HealItem -> Just P.Restore
+  ChillItem -> Just P.Freeze
+  PushItem -> Just P.PushBack
+  DoubleItem -> Just P.DoublePoints
+  _ -> Nothing
+
+-- | The item that buys an extra Enemy of a Power.
+itemOfExtra :: Power -> Item
+itemOfExtra = \case
+  P.Restore -> HealItem
+  P.Freeze -> ChillItem
+  P.PushBack -> PushItem
+  P.DoublePoints -> DoubleItem

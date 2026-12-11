@@ -302,6 +302,15 @@ fieldTable defaults =
   , whole "bombStep" "Bomb price step (Points)"
       "What each Bomb already bought this Round adds to the price of the next one."
       Prices (.bombStep) (\v s -> s {bombStep = v}) (const 0) (const 1000000)
+  , whole "extraPrice1" "Extra Power Enemy 1 price (Points)"
+      "What the first extra Power Enemy bought in a Break costs at the Trader Outpost, in the Round's Points."
+      Prices (.extraPrice1) (\v s -> s {extraPrice1 = v}) (const 0) (const 1000000)
+  , whole "extraPrice2" "Extra Power Enemy 2 price (Points)"
+      "What the second extra Power Enemy bought in a Break costs at the Trader Outpost, in the Round's Points."
+      Prices (.extraPrice2) (\v s -> s {extraPrice2 = v}) (const 0) (const 1000000)
+  , whole "extraPrice3" "Extra Power Enemy 3 price (Points)"
+      "What the third extra Power Enemy bought in a Break costs at the Trader Outpost, in the Round's Points."
+      Prices (.extraPrice3) (\v s -> s {extraPrice3 = v}) (const 0) (const 1000000)
   , whole "cometKindPrice" "Comet kind price (Points)"
       "What a Comet kind costs at the Trader Outpost, in the Round's Points, once a Round, after it is unlocked in the Hangar."
       Prices (.cometKindPrice) (\v s -> s {cometKindPrice = v}) (const 0) (const 1000000)

@@ -11,7 +11,9 @@
 -- ('toMenuUnits').
 --
 -- /Words./ Every word of a menu starts with a different character (case
--- counts), so the first letter typed names the word ('typeKey'). A wrong
+-- counts), so the first letter typed names the word ('typeKey'), but the Break's
+-- @heals@ and @doubles@ and the Hangar's Powers, which share a first letter with
+-- another word and go on with a different second. A wrong
 -- letter locks it, as in the field: the expected letter shows red and nothing
 -- moves until it is typed. Typing in a menu counts towards nothing: no Streak,
 -- Bonus, words per minute or Accuracy, and a wrong letter costs nothing.
@@ -323,6 +325,10 @@ cardWord = \case
   ShockwaveItem -> "shockwave"
   FreezeItem -> "freeze"
   JackpotItem -> "jackpot"
+  HealItem -> "heals"
+  ChillItem -> "chills"
+  PushItem -> "pushes"
+  DoubleItem -> "doubles"
 
 -- | The winning screen's word: @summary@.
 winningItems :: [MenuItem]
@@ -460,14 +466,14 @@ inRect r (x, y) = abs (x - r.rectX) <= r.rectW / 2 && abs (y - r.rectY) <= r.rec
 -- | The ring (amendment A8): the Trader Outpost's and the Hangar's items are
 -- Enemies on an ellipse round the ship, 'ringRx' wide and 'ringRy' high, one to
 -- each item, evenly spaced along its length with a gap under the ship (so the
--- one at the top stands over the ship). An Enemy's slot is 'slotW' wide and
+-- one at the top stands over the ship; the gap is that of nine Enemies at least). An Enemy's slot is 'slotW' wide and
 -- 'slotH' high: its sprite at the top, its word below that, then its name, its
 -- effect and its price.
 ringRx, ringRy, slotW, slotH :: Double
 ringRx = 21
 ringRy = 7.3
-slotW = 7.2
-slotH = 6
+slotW = 6
+slotH = 5.6
 
 -- | The places of the @n@ Enemies of a ring, from the left of the gap under the
 -- ship clockwise (round to the top and down the right).
@@ -480,9 +486,12 @@ ringTable :: [[(Double, Double)]]
 ringTable = [ computeRing n | n <- [0 .. 16] ]
 
 computeRing :: Int -> [(Double, Double)]
-computeRing n = [ at' ((fromIntegral k + 0.5) * total / fromIntegral n) | k <- [0 .. n - 1] ]
+computeRing n = [ at' (gap + fromIntegral k * (total - 2 * gap) / fromIntegral (max 1 (n - 1))) | k <- [0 .. n - 1] ]
   where
     steps = 720 :: Int
+    -- the ship's side of the gap: half a step of nine, and no less for a ring of more (so the
+    -- two Enemies nearest the gap keep clear of the Streak line under the ship)
+    gap = max (total / (2 * fromIntegral n)) (total / 18)
     pts = [ (negate ringRx * sin t, negate ringRy * cos t) | i <- [0 .. steps], let t = 2 * pi * fromIntegral i / fromIntegral steps ]
     lens = scanl (+) 0 (zipWith (\(x0, y0) (x1, y1) -> sqrt ((x1 - x0) ^ (2 :: Int) + (y1 - y0) ^ (2 :: Int))) pts (drop 1 pts))
     total = last lens
@@ -595,7 +604,7 @@ breakLivesY, breakPointsY, breakMessageY, breakHintY, breakNextY, breakInfoX, br
 breakLivesY = 0.6
 breakPointsY = -0.6
 breakMessageY = 3
-breakHintY = -2.9
+breakHintY = -2.6
 breakNextY = 0
 breakInfoX = -12
 breakNextX = 12

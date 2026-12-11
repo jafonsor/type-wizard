@@ -32,8 +32,8 @@ import Data.Set qualified as Set
 import Game.Hangar qualified as Hangar
 import Game.Heading (turnToward)
 import Game.Menu
-import Game.Outpost (Item (..), Stock (..), canBuy, price)
-import Game.Save (CometKind (..), Save (..), cometOn, ownedRank)
+import Game.Outpost (Item (..), Stock (..), canBuy, extraOf, price)
+import Game.Save (CometKind (..), Save (..), cometOn, ownedRank, powerOn)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Round (leaveToStart)
@@ -86,6 +86,8 @@ stockOf st = Stock
   , stBombsBought = st.bombsBought
   , stUnlocked = Set.filter (`cometOn` st.savedProgress) st.savedProgress.unlockedComets
   , stComets = st.cometsBought
+  , stPowers = Set.filter (`powerOn` st.savedProgress) st.savedProgress.ownedPowers
+  , stExtras = length st.extraPowers
   }
 
 -- | The words of a menu that can be typed or clicked now: in the Break, an
@@ -93,11 +95,15 @@ stockOf st = Stock
 -- shows, and typing its word does nothing).
 menuItems :: MenuKind -> GameState -> [MenuItem]
 menuItems kind st = case kind of
-  BreakMenu -> breakItems
+  BreakMenu -> [ i | i <- breakItems, cardShown i.itemAction ]
   HangarMenu -> [ i | i <- hangarItems, shown i.itemAction ]
   _ -> itemsOf kind st.settingsWord
   where
     sv = st.savedProgress
+    -- an extra Power Enemy has its card only while its Power is owned and on
+    cardShown = \case
+      Buy item | Just p <- extraOf item -> powerOn p sv
+      _ -> True
     -- a switch is there only once its item is owned; an unlock word only until it is
     shown = \case
       HangarSwitch u -> ownedRank u sv > 0
@@ -133,6 +139,8 @@ buyItem item st
       ShockwaveItem -> spent { cometsBought = bought Shockwave }
       FreezeItem -> spent { cometsBought = bought Freeze }
       JackpotItem -> spent { cometsBought = bought Jackpot }
+      _ | Just p <- extraOf item -> spent { extraPowers = st.extraPowers <> [p] }
+      _ -> spent
   where
     cfg = st.liveSettings
     stock = stockOf st

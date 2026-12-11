@@ -28,7 +28,7 @@ import Renderer
 import Game.Comet (builtComets, freezeCometAt, jackpotAt, shockwavePushAt)
 import Game.Layout (glyphAdvance, hudTextHeight, hudViewHeight, spriteSize)
 import Game.Menu
-import Game.Outpost (Item (..), Stock (..), cometOf, itemOfComet, ranksOf, rankLimit, price, verdict, WhyNot (..))
+import Game.Outpost (Item (..), Stock (..), cometOf, extraCap, extraOf, itemOfComet, ranksOf, rankLimit, price, verdict, WhyNot (..))
 import Game.Scene.Hull (bombIcon, cometNodes, powerIcon, powerRing)
 import Game.Power (Power (PushBack))
 import Game.Power qualified as P
@@ -87,7 +87,7 @@ startNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
 -- type. The ship and the rest of the HUD are drawn under it.
 breakNodes :: Settings -> Frame -> GameState -> [Node]
 breakNodes cfg frame st =
-  concat [ cardNodes cfg frame st i | i <- [minBound .. maxBound] ]
+  concat [ cardNodes cfg frame st i | i <- [minBound .. maxBound], maybe True (`powerOn` st.savedProgress) (extraOf i) ]
   <> concat
     [ placedAt BreakMenu frame (x, y) [textLine AnchorCentre x y h col str]
     | (x, y, h, col, str) <-
@@ -218,13 +218,16 @@ cardNodes cfg frame st item =
       ShockwaveItem -> CometLook Shockwave
       FreezeItem -> CometLook Freeze
       JackpotItem -> CometLook Jackpot
+      _ | Just p <- extraOf item -> PowerLook p
       _ -> PodLook item
     priceText = case verdictNow of
       Nothing -> show (price cfgNow stock item) ++ " Points"
       Just NotEnoughPoints -> show (price cfgNow stock item) ++ " Points"
       Just FullyRanked -> labelText LMaxed
       Just NoEmptyLife -> labelText LFull
-      Just HoldingMax -> labelText (LHeld stock.stBombs cfgNow.bombsHeld)
+      Just HoldingMax
+        | Just _ <- extraOf item -> labelText (LHeld stock.stExtras (extraCap cfgNow))
+        | otherwise -> labelText (LHeld stock.stBombs cfgNow.bombsHeld)
       Just NotUnlocked
         | Just k <- cometOf item, k `Set.member` st.savedProgress.unlockedComets -> "Off in Hangar"
         | otherwise -> "Unlock in Hangar"
@@ -255,6 +258,10 @@ cardTexts cfgNow ranksNow = \case
   Loot -> ("More Points", "+" ++ shown cfgNow.pointsPerRank ++ "% Points")
   Repair -> ("Repair", "Fills one Life")
   Bomb -> ("Bomb", "Blasts a circle")
+  HealItem -> ("Heal Enemy", "+1 next Stage")
+  ChillItem -> ("Freeze Enemy", "+1 next Stage")
+  PushItem -> ("Push Enemy", "+1 next Stage")
+  DoubleItem -> ("Double Enemy", "+1 next Stage")
   where
     shown :: Double -> String
     shown v = let n = fromIntegral (round (v * 100) :: Int) / 100 :: Double
@@ -275,6 +282,11 @@ cardIcon cfg item cx iconY tone = case item of
   ShockwaveItem -> [ powerIcon PushBack (V2 (f cx) (f iconY)) 0.125 (toneColour tone (cometColour Shockwave)) ]
   FreezeItem -> [ powerIcon P.Freeze (V2 (f cx) (f iconY)) 0.125 (toneColour tone (cometColour Freeze)) ]
   JackpotItem -> [ powerIcon P.DoublePoints (V2 (f cx) (f iconY)) 0.125 (toneColour tone (cometColour Jackpot)) ]
+  -- the extra Power Enemies show their Power Enemy look, not a pod
+  HealItem -> []
+  ChillItem -> []
+  PushItem -> []
+  DoubleItem -> []
   Loot -> [ textLine AnchorCentre (cx - 1.5) iconY hudTextHeight (toneColour tone (goldColour)) "+1"
           , textLine AnchorCentre cx iconY hudTextHeight (toneColour tone (goldColour)) "+1"
           , textLine AnchorCentre (cx + 1.5) iconY hudTextHeight (toneColour tone (goldColour)) "+1" ]

@@ -191,8 +191,6 @@ buying = TestLabel "buying ranks" $ TestList
         ([V2 hx hy], [V2 bx bY]) -> assertBool "under" (abs (hx - bx) < 0.01 && bY < hy)
         other -> assertFailure ("not drawn: " <> show other)
   ]
-  where
-    shouldNotContain items bad = assertBool ("offered: " <> show items) (not (any (`elem` bad) (map (T.unpack . itemWord) items)))
 
 -- Switches ------------------------------------------------------------------------
 

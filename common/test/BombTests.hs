@@ -101,7 +101,7 @@ held st = (st.stageClock, st.roundTime, st.graceStart, graceRemaining st, st.cha
 -- Buying ----------------------------------------------------------------------------
 
 stockWith :: Int -> Int -> Int -> Stock
-stockWith points bombsHeld' bought = Stock points 3 3 0 0 0 0 0 bombsHeld' bought Set.empty Map.empty
+stockWith points bombsHeld' bought = Stock points 3 3 0 0 0 0 0 bombsHeld' bought Set.empty Map.empty Set.empty 0
 
 -- | A Round in its Break holding this many Points.
 inBreak :: Int -> GameState
@@ -660,10 +660,10 @@ aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 21 / 9, 3]
 
 cardRows :: Test
 cardRows = TestLabel "the Break's cards" $ TestList
-  [ "nine cards, each word starting differently from the others and from next" ~: do
-      length ([minBound .. maxBound] :: [Item]) @?= 9
+  [ "thirteen cards, each word starting differently from the others and from next (the first two letters, as extra Power Enemies share one with hull and drag)" ~: do
+      length ([minBound .. maxBound] :: [Item]) @?= 13
       let ws = map itemWord breakItems
-      length (nub (map T.head ws)) @?= length ws
+      length (nub (map (T.take 2) ws)) @?= length ws
       "bomb" `elem` ws @?= True
 
   , "no two cards touch and none touches the ship, at the default and narrow windows" ~: do
@@ -703,7 +703,7 @@ cardRows = TestLabel "the Break's cards" $ TestList
                     assertNear ("x of " <> show item) ex (realToFrac x)
                     assertNear ("y of " <> show item) ey (realToFrac y)
                   [] -> assertFailure ("no word " <> show item)
-              | item <- [minBound .. maxBound] ]
+              | item <- [minBound .. maxBound], item `notElem` [HealItem, ChillItem, PushItem, DoubleItem] ]
         | asp <- [16 / 9, 0.5] ]
 
   , "a click on each card's screen place buys it, at the default and a narrow window" ~: do

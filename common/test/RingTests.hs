@@ -81,7 +81,7 @@ layout = TestLabel "layout" $ TestList
                   , placedRect BreakMenu asp (Rect breakNextX breakNextY 6 2)
                   , placedRect BreakMenu asp (Rect breakInfoX breakPointsY 6 1)
                   , placedRect BreakMenu asp (Rect breakInfoX breakLivesY 6 1) ]
-            length cards @?= 9
+            length cards @?= 13
             assertBool (name <> ": one over the ship") (any (\r -> r.rectX == 0 || abs r.rectX < 1e-6) (filter (\r -> r.rectY > 3) cards))
             assertBool (name <> ": some under the ship") (any (\r -> r.rectY < -3) cards)
             assertBool (name <> ": no two Enemies touch") (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] cards, (j, b) <- zip [0 ..] cards, i < j ])

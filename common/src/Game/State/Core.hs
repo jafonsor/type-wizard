@@ -205,6 +205,9 @@ data GameState = GameState
   , pointsRanks :: Int -- ^ ranks of More Points bought at the Trader Outpost this Round
   , bombs :: Int -- ^ Bombs held (bought at the Trader Outpost; the unused ones end with the Round)
   , bombsBought :: Int -- ^ Bombs bought at the Trader Outpost this Round
+  , extraPowers :: [Power]
+    -- ^ the extra Power Enemies bought in this Break, in the order bought: they spawn in
+    -- the next Stage and are cleared as it starts ("Game.State.Stage.advanceStage")
   , challenge :: Maybe Challenge
     -- ^ the Bomb Challenge being typed (spec section 14): while there is one the
     -- field is held ("Game.State.Bombs")
@@ -355,6 +358,7 @@ initialState = GameState
   , pointsRanks = 0
   , bombs = 0
   , bombsBought = 0
+  , extraPowers = []
   , challenge = Nothing
   , bombTime = 0
   , blast = Nothing

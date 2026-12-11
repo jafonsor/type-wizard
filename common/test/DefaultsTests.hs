@@ -265,6 +265,7 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("upgradeRankPrice", (0, 1000000))
               , ("upgradeRankStep", (0, 1000000)), ("restorePrice", (0, 1000000)), ("restoreStep", (0, 1000000))
               , ("bombPrice", (0, 1000000)), ("bombStep", (0, 1000000))
+              , ("extraPrice1", (0, 1000000)), ("extraPrice2", (0, 1000000)), ("extraPrice3", (0, 1000000))
               , ("cometKindPrice", (0, 1000000)), ("cometRankPrice", (0, 1000000)), ("cometRankStep", (0, 1000000)), ("cometUnlockPrice", (0, 1000000))
               , ("hangarPrice1", (0, 1000000)), ("hangarPrice2", (0, 1000000)), ("hangarPrice3", (0, 1000000)) ]
             <> [ ("worldHeight", (4, 200)), ("cameraTimeConstant", (0, 60)), ("cameraInset", (0, 100))

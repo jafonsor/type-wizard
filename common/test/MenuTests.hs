@@ -132,7 +132,9 @@ rules :: Test
 rules = TestLabel "rules" $ TestList
   [ "every word of a menu starts with a different character, case counted" ~: do
       let firsts = map (T.head . itemWord)
-      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, breakItems, winningItems, summaryItems]
+      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, winningItems, summaryItems]
+      -- the Break's extra Power Enemies (heals, doubles) share a first letter with hull and drag and are told apart by the second
+      length (nub (map (T.take 2 . itemWord) breakItems)) @?= length breakItems
       -- the Hangar's Powers (heal, double) share a first letter with an Upgrade (hull, drag) and are told apart by the second
       length (nub (map (T.take 2 . itemWord) hangarItems)) @?= length hangarItems
 
