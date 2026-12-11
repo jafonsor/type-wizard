@@ -21,11 +21,6 @@ You implement ONE ticket of the fun-mechanics plan. The ticket is your contract.
 - Do NOT tick the acceptance criteria or change the ticket's `Status:`. The reviewer does that.
 - Update the README so it describes the code as it now is (remove text your change makes false).
 
-## Mutation checks
-- Before the gates, write down one mutant per acceptance criterion (the decisive rule, broken on purpose) and run them as one batch with `tools/mutate.sh` (README "Mutation checks"). Run it with `run_in_background` and wait for `DONE`.
-- A `SURVIVED` mutant means a weak test: strengthen it and re-run only that mutant. A `BUILD-ERROR` proves nothing: fix the mutant.
-- Do not start more batches than that: the reviewer re-runs only the mutants it doubts.
-
 ## Overlap
 - If you move or add a HUD line or a menu word, check at narrow windows that it overlaps nothing (the Streak line landed on the Break menu's `next` once). Say what widths you checked.
 
@@ -39,7 +34,7 @@ You implement ONE ticket of the fun-mechanics plan. The ticket is your contract.
 - Reach the state by URL, never by playing. Use a staged URL on the `tools/dev.sh` page (README "Staged URL": `?phase=outpost&points=N`, `?phase=hangar&upgrades=...`, `?stage=N&spawn=...`, `&speed=N`). Take the shot with `node tools/smoke.mjs '<url>' --shot file.png`: it waits for the state, shoots and fails on console errors, in seconds. One call for each window size (1280x720, 900x500, 600x400, 420x820).
 - Never edit `common/defaults.json` (or any tracked file) to make a state easier to reach. If no URL parameter reaches the state you need, stop and say so in the report; do not write a script that plays the game until the state happens.
 - A script that drives Chrome (only for a step a URL cannot stage, such as typing a card's Word) starts from a staged URL, reads the Words from the hook and types them. Each step (page ready, a typed Word, the result on screen) is a bounded poll of at most 2 s, and a result of a typed Word shows in under 1 s; on a miss it prints the hook's state and exits 1, so a failure costs seconds. Overall deadline 30 s. It never loops until something happens.
-- Long jobs (`tools/mutate.sh`, `tools/gates.sh`) start with `run_in_background`; wait once on their `END`/`DONE` file with a capped `timeout N` loop. Do not poll in a series of short waits.
+- Long jobs (`tools/gates.sh`) start with `run_in_background`; wait once on their `END`/`DONE` file with a capped `timeout N` loop. Do not poll in a series of short waits.
 - Keep scripts and screenshots under `.scratch/<effort>/issues/NN-.../`, not the scratchpad. LOOK at the screenshots you take. Kill any server and Chrome you started.
 - Report what you actually observed, and say plainly what you could not verify.
 
@@ -51,7 +46,7 @@ You implement ONE ticket of the fun-mechanics plan. The ticket is your contract.
 
 ## Your final report (it is the only thing returned)
 1. Commit hash and subject.
-2. The exact gate commands you ran and their results (case counts, warning search), and the mutant table (mutant, KILLED by which test or SURVIVED and what you did).
+2. The exact gate commands you ran and their results (case counts, warning search).
 3. A table: acceptance criterion → the test or mechanism that proves it.
 4. Browser verification: what you drove and saw.
 5. Every ambiguity, contradiction with the plan, judgement call and anything unfinished.
