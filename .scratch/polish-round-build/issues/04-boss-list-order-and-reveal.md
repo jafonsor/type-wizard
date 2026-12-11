@@ -17,3 +17,5 @@ Lower Words go below everything and stay hidden until the top Word is Visible.
 - [x] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments
+
+Closing commit: e6394b8 Mini-boss and Boss lists: lower Words drawn below everything and only while the top Word is Visible
