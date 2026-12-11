@@ -53,7 +53,7 @@ hudNodes cfg frame st =
      | i <- [0 .. minis - 1] ]
   <> [ hexagonMark (V2 hexX (top - h - sg / 2 - 0.1)) hexSize (if st.bossSpawned then stageCol else trackColour) ]
   <> grayed (fadeNodes veilAlpha (chargeNodes cfg frame st))
-  <> speedUpFrame
+  <> fadeNodes veilAlpha speedUpFrame
   <> timerNodes cfg frame st
   <> grayed (fadeNodes veilAlpha [ line AnchorCentre 0 streakY h ("Streak " <> show st.streak) ])
   <> boltsAndBombs
@@ -70,14 +70,16 @@ hudNodes cfg frame st =
     -- a Speed-up: the Charge is disabled, every colour of it a shade of gray, in a rectangle
     grayed = if speedUp st then mapColours grayOf else id
     speedUpFrame
-      | speedUp st = [ Square (Transform (V2 cx cy) 0 (V2 w t)) frameCol | (cx, cy, w, t) <- [(mx, y0, x1 - x0, bar), (mx, y1, x1 - x0, bar), (x0, my, bar, y1 - y0), (x1, my, bar, y1 - y0)] ]
+      | speedUp st = [ Square (Transform (V2 cx cy) 0 (V2 w t)) frameCol | (cx, cy, w, t) <- [(mx, y0, x1 - x0 + bar, bar), (mx, y1, x1 - x0 + bar, bar), (x0, my, bar, y1 - y0 + bar), (x1, my, bar, y1 - y0 + bar)] ]
       | otherwise = []
       where
         (l, r, b, tp) = V.chargeBarRect (realToFrac frame.viewport.aspect)
-        (x0, x1, y0, y1) = (realToFrac l, realToFrac r, realToFrac b, realToFrac tp) :: (Float, Float, Float, Float)
+        -- the frame's inner edge stands a small gap outside the bar's rectangle
+        (x0, x1, y0, y1) = (realToFrac l - gap - bar / 2, realToFrac r + gap + bar / 2, realToFrac b - gap - bar / 2, realToFrac tp + gap + bar / 2) :: (Float, Float, Float, Float)
         (mx, my) = ((x0 + x1) / 2, (y0 + y1) / 2)
-        bar = 0.06 :: Float
-        frameCol = Colour 0.55 0.55 0.55 0.8
+        bar = 0.1 :: Float
+        gap = 0.15 :: Float
+        frameCol = rushGreen
     sg = 0.25
     top = halfH - m
     left = negate halfW + m

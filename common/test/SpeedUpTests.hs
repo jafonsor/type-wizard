@@ -3,13 +3,16 @@
 -- Bonus clock), ignores typing, and does all this only on the live field.
 module SpeedUpTests (speedUpTests) where
 
+import Data.Containers.ListUtils (nubOrd)
+import Data.List (maximumBy)
+import Data.Ord (comparing)
 import Data.Text qualified as T
 import Renderer
 import Test.HUnit hiding (Node)
 
 import Game.Bomb (Challenge (..))
 import Game.Charge (Charge (..))
-import Game.Layout (hudViewHeight)
+import Game.Layout (hudViewHeight, starSize)
 import Game.ChargeVeil (chargeBarRect)
 import Game.Rhythm (Rhythm (..))
 import Game.Save (emptySave)
@@ -22,6 +25,10 @@ import TypingTests (enemyAt)
 
 speedUpTests :: Test
 speedUpTests = TestLabel "the Speed-up" $ TestList [moveRows, chargeRows, typingRows, inertRows, lookRows, settingRows]
+
+-- | The Player's ring green.
+rushGreen :: Colour
+rushGreen = Colour 0.35 1 0.55 1
 
 cfg :: Settings
 cfg = tinyCfg { spaceSpeedFactor = 3 }
@@ -159,25 +166,61 @@ inertRows = TestLabel "inert" $ TestList
 
 lookRows :: Test
 lookRows = TestLabel "look" $ TestList
-  [ "stars streak short and green-tinted, a ring pulses round the Player, release returns all at once" ~: do
-      let frame t = Frame (Viewport 1600 900 (16 / 9)) t
-          world s t = (buildScene cfg (frame t) s).sceneWorld
-          free = world live 12.5
-          fast = world (held live) 12.5
-          back = world (press (Space False) (held live)) 12.5
-      assertBool "world changes while held" (free /= fast)
-      back @?= free
-      let rotated = [ () | Group _ ns <- fast, Square (Transform _ rot _) _ <- ns, rot /= 0 ]
-      assertBool "the stars are streaks" (not (null rotated))
-      let greenish = [ () | Group _ ns <- fast, Square _ (Colour cr cg cb _) <- ns, cg > cr + 0.05, cg > cb + 0.05 ]
-      assertBool "green-tinted" (not (null greenish))
-      assertBool "a ring is added (more nodes)" (length fast > length free)
-      assertBool "the ring pulses" (world (held live) 12.5 /= world (held live) 12.55)
+  [ "stars stream away from the Player as streaks along the drift's lines, release returns all at once" ~: do
+      let back = world cfg (held live) 12.5
+      back /= free @? "world changes while held"
+      world cfg (press (Space False) (held live)) 12.5 @?= free
+      assertBool "a ring is added (more nodes)" (length (world cfg (held live) 12.5) > length free)
+      assertBool "the ring pulses" (world cfg (held live) 12.5 /= world cfg (held live) 12.55)
+      let (px, py) = (realToFrac live.playerPos.vx, realToFrac live.playerPos.vy)
+          off (Transform (V2 x y) rot _) = abs (sin (rot - atan2 (y - py) (x - px)))
+      assertBool "each streak points away from the Player" (all (\(Transform p r s, _) -> off (Transform p r s) < 1e-3) streaks)
+  , "every streak is one thickness (the small star), the length is the same for all and follows rushStarFactor" ~: do
+      let thick = nubOrd [ y | (Transform _ _ (V2 _ y), _) <- streaks ]
+          lens = nubOrd [ x | (Transform _ _ (V2 x _), _) <- streaks ]
+          lens24 = nubOrd [ x | (Transform _ _ (V2 x _), _) <- streaksWith (cfg { rushStarFactor = 24 }) ]
+      thick @?= [realToFrac starSize]
+      length lens @?= 1
+      length lens24 @?= 1
+      case (lens, lens24) of
+        ([a], [b]) -> assertBool ("doubled: " <> show (a, b)) (abs (b - 2 * a) < 1e-4)
+        _ -> assertFailure "one length each"
+  , "each star has a tail of 2 or 3 steps fading to nothing" ~: do
+      let n = length streaks
+      length (starGroup free) * 3 @?= n
+      let alphas = nubOrd [ a | (_, Colour _ _ _ a) <- streaks ]
+      assertBool "the tail is fainter than the head" (length alphas > 1)
+  , "big stars are only brighter: same thickness, more alpha at the head" ~: do
+      assertBool "all one thickness" (length (nubOrd [ y | (Transform _ _ (V2 _ y), _) <- streaks ]) == 1)
+  , "the Charge's freeze frame is rushGreen, 0.1 thick, opaque, round the whole bar with a gap" ~: do
+      let frame = Frame (Viewport 1600 900 (16 / 9)) 12.5
+          ov s = (buildScene cfg frame s).sceneOverlay
+          st = held live { bonus = 4, streak = 7 }
+          greens ns = [ (p, sc) | Square (Transform p _ sc) c <- ns, c == rushGreen ]
+          gs = greens (ov st)
+          (l, r, b, t) = chargeBarRect live.viewAspect
+      length gs @?= 4
+      null (greens (ov live)) @? "none when free"
+      assertBool "0.1 thick" (all (\(_, V2 w h) -> min w h == 0.1) gs)
+      let inner = ( minimum [ x + w / 2 | (V2 x _, V2 w h) <- gs, h > w ]
+                  , maximum [ x - w / 2 | (V2 x _, V2 w h) <- gs, h > w ]
+                  , minimum [ y + h / 2 | (V2 _ y, V2 w h) <- gs, w > h ]
+                  , maximum [ y - h / 2 | (V2 _ y, V2 w h) <- gs, w > h ] )
+          (il, ir, ib, it) = inner
+      assertBool ("encloses with a gap: " <> show (inner, (l, r, b, t))) (realToFrac l - il > 0.01 && ir - realToFrac r > 0.01 && realToFrac b - ib > 0.01 && it - realToFrac t > 0.01)
   ]
+  where
+    frameAt t = Frame (Viewport 1600 900 (16 / 9)) t
+    world c s t = (buildScene c (frameAt t) s).sceneWorld
+    free = world cfg live 12.5
+    streaksWith c = [ (tr, col) | Square tr col <- starGroup (world c (held live) 12.5) ]
+    starGroup w = maximumBy (comparing length) ([] : [ ns | Group _ ns <- w ])
+    streaks = streaksWith cfg
 
 settingRows :: Test
 settingRows = TestLabel "setting" $ TestList
-  [ "spaceSpeedFactor: default 2, range 1 to 10, with a description" ~: do
-      defaultSettings.spaceSpeedFactor @?= 2
+  [ "spaceSpeedFactor: default 3, range 1 to 10; rushStarFactor: default 12, range 1 to 50" ~: do
+      defaultSettings.spaceSpeedFactor @?= 3
+      defaultSettings.rushStarFactor @?= 12
       hudViewHeight > 0 @? "keeps the import used"
   ]

@@ -2,6 +2,7 @@
 -- come from the settings or are fixed, and the placing of a node.
 module Game.Scene.Paint
   ( hexColour
+  , rushGreen
   , stageColour
   , shotColour
   , rampColour
@@ -132,3 +133,7 @@ hexColour t = case T.unpack t of
     byte h l = case readHex [h, l] of
       [(n :: Int, "")] -> Just (fromIntegral n / 255)
       _ -> Nothing
+
+-- | The green of a Speed-up: the stars' tint, the ring round the Player and the Charge's frame.
+rushGreen :: Colour
+rushGreen = Colour 0.35 1 0.55 1

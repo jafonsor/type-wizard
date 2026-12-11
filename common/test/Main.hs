@@ -87,9 +87,9 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 18 numbers of the Stage table in seven columns, 116 other numbers and 14 colours" ~: do
+  , "there are 18 numbers of the Stage table in seven columns, 117 other numbers and 14 colours" ~: do
       let nums = [ f | f <- fields, Num _ <- [f.fieldSpec] ]
-      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (126, 116)
+      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (126, 117)
       length [ () | f <- fields, Colour _ <- [f.fieldSpec] ] @?= 14
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "every field has a description (ADR 0005)" ~:
@@ -212,12 +212,12 @@ settingsTests = TestLabel "settings" $ TestList
       (num "wordPlateOpacity").integral @?= False
       defaultSettings.wordPlateOpacity @?= 0.5
       fieldBounds (num "wordPlateOpacity") defaultSettings @?= (0, 1)
-  , "the spaceSpeedFactor setting: an Animation number, default 2, range 1 to 10, with a description" ~: do
+  , "the spaceSpeedFactor setting: an Animation number, default 3, range 1 to 10, with a description" ~: do
       let f = field "spaceSpeedFactor"
       f.fieldGroup @?= Animation
       assertBool "described, in one sentence" (not (T.null f.fieldDescription))
       (num "spaceSpeedFactor").integral @?= False
-      defaultSettings.spaceSpeedFactor @?= 2
+      defaultSettings.spaceSpeedFactor @?= 3
       fieldBounds (num "spaceSpeedFactor") defaultSettings @?= (1, 10)
   , "the counterOpacity setting: an Animation number, default 18, range 0 to 100, with a description" ~: do
       let f = field "counterOpacity"
