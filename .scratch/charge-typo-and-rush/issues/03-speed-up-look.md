@@ -15,3 +15,7 @@ Spec: `../spec.md` A3. Brief: `../common-brief.md`.
 - [x] Tests seen failing first; settings in defaults.json, Settings page, README, LiveSettingsTests; update `SpeedUpTests`; `tools/gates.sh` passes; one 600x400 screenshot of a Speed-up.
 
 ## Comments
+
+## Comments
+
+Closed by b29a629.
