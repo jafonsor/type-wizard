@@ -40,6 +40,8 @@ Keep the git flow simple. The implementer works directly on the integration bran
 
 Each implementer works test-first (the `tdd` skill): for each acceptance criterion it writes the test, runs it and sees it fail for the right reason, then writes the code and sees it pass, and lists the criteria with their red-then-green evidence in its report. This overrides the review step of `/implement-spec` that breaks the rules again.
 
-Before closing a ticket the orchestrator skims `git show --stat` and reads the diff when the report names a deviation. An implementer that moves or adds a HUD line or a menu word checks overlap at narrow windows (`common-brief.md`, "Overlap").
+Before closing a ticket the orchestrator skims `git show --stat` and reads the diff when the report names a deviation. An implementer that moves or adds a HUD line or a menu word checks overlap at narrow windows (`common-brief.md`, "Overlap"). When you write a common brief, give the implementer one screenshot per screen, at 600x400 only (`--size 600x400`), never the same screen at several window sizes: every image read stays in the context, and the geometry tests cover the other widths.
 
 Each implementer runs `tools/gates.sh` once, when its ticket is done. After the last ticket, run it once on the integration branch, before and after the code-review fixes.
+
+The last step of a spec, after the code-review fixes and the final `tools/gates.sh`, is the one `nix build` of the deployed binary (README "Builds"): `nix build .#haskell-nix --cores 4 -L > $TMPDIR/nix-build.log 2>&1`, with the output to a file so the compile logs never enter the context. Run it with `run_in_background` and `git add -N` any new file first. Read the log (its tail) only if the exit code is not 0. This is the one exception to "never `nix build`" in "Builds"; the loop and the gates stay on cabal.
