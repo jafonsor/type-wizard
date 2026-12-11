@@ -29,13 +29,9 @@ wonRound = step wonCfg testWords (Tick 100) (step wonCfg testWords (Start 7 empt
 wonCfg :: Settings
 wonCfg = tinyCfg { startingStage = 18 }
 
--- | The winning screen: a Tick a second after the win.
-winningPage :: GameState
-winningPage = press (Tick 101) wonRound
-
--- | The Round Summary of the won Round.
+-- | The Round Summary of the won Round: a Tick a second after the win.
 summaryPage :: GameState
-summaryPage = typeWord "summary" winningPage
+summaryPage = press (Tick 101) wonRound
 
 -- | A Round lost in Stage 4 with a Streak: the Summary shows at once.
 lostPage :: GameState
@@ -132,7 +128,7 @@ rules :: Test
 rules = TestLabel "rules" $ TestList
   [ "every word of a menu starts with a different character, case counted" ~: do
       let firsts = map (T.head . itemWord)
-      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, winningItems, summaryItems]
+      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, summaryItems]
       -- the Break's extra Power Enemies (heals, doubles) share a first letter with hull and drag and are told apart by the second
       length (nub (map (T.take 2 . itemWord) breakItems)) @?= length breakItems
       -- the Hangar's Powers (heal, double) share a first letter with an Upgrade (hull, drag) and are told apart by the second
@@ -285,7 +281,7 @@ clicks = TestLabel "clicks" $ TestList
       (two.resetArmed, two.menuRequest, two.menuSeq) @?= (False, Just ResetProgress, 1)
       (pressAt StartMenu two c).resetArmed @?= True
 
-  , "the Menu control of the HUD leaves a Round (and the second before the winning screen) for the start page; no screen after has one" ~: do
+  , "the Menu control of the HUD leaves a Round (and the second before the Summary of a won Round) for the start page; no screen after has one" ~: do
       let run = step tinyCfg testWords (Tick 200) (step tinyCfg testWords (Start 3 emptySave) initialState)
           at p = press (uncurry Press (toFr run.viewAspect p)) run
           inside = (menuControlRect.rectX, menuControlRect.rectY)
@@ -295,7 +291,7 @@ clicks = TestLabel "clicks" $ TestList
       (at (0, 0)).phase @?= Running
       let ctl s = (press (uncurry Press (toFr run.viewAspect inside)) run { phase = Over, overScreen = s }).phase
       ctl (WinWait 199.5) @?= Idle
-      ctl WinningScreen @?= Over
+      ctl SummaryScreen @?= Over
       ctl SummaryScreen @?= Over
 
   , "a press resumes a paused Round and is not a click on anything" ~: do
@@ -494,7 +490,7 @@ scene = TestLabel "scene" $ TestList
             sequence_ [ assertBool (str <> " in the window at asp " <> show asp <> ": " <> show (x0, x1) <> " of " <> show halfW) (x0 >= negate halfW - 1e-3 && x1 <= halfW + 1e-3)
                       | (x0, x1, str) <- spans ]
         | asp <- [0.5, 0.55, 0.7, 1, 16 / 9]
-        , st <- [startPage True emptySave { bolts = 123456 }, breakPage { currentStage = 17 }, winningPage, summaryPage, lostPage { roundResult = Just bigResult }] ]
+        , st <- [startPage True emptySave { bolts = 123456 }, breakPage { currentStage = 17 }, summaryPage, lostPage { roundResult = Just bigResult }] ]
   ]
   where
     isPrefixOf' p s = take (length p) s == p
@@ -503,30 +499,30 @@ scene = TestLabel "scene" $ TestList
     tails' s@(_ : r) = s : tails' r
     hexColourOf = hexColour
 
--- The winning screen and the Round Summary ---------------------------------------
+-- The Round Summary ---------------------------------------
 
 endScreens :: Test
-endScreens = TestLabel "winning screen and Round Summary" $ TestList
-  [ "killing the Boss of Stage 18 wins: the field stands for a second, then the winning screen opens" ~: do
+endScreens = TestLabel "Round Summary" $ TestList
+  [ "killing the Boss of Stage 18 wins: the field stands for a second, then the Round Summary opens" ~: do
       (wonRound.phase, wonRound.overScreen) @?= (Over, WinWait 100)
       menuKind wonRound @?= Nothing
       (press (Tick 100.99) wonRound).overScreen @?= WinWait 100
-      (press (Tick 101) wonRound).overScreen @?= WinningScreen
-      (press (Tick 150) wonRound).overScreen @?= WinningScreen
+      (press (Tick 101) wonRound).overScreen @?= SummaryScreen
+      (press (Tick 150) wonRound).overScreen @?= SummaryScreen
+      menuKind summaryPage @?= Just SummaryMenu
       -- the field is shown with the HUD until then
       assertBool "the HUD" ("Points" `elem` strings (sceneAt (16 / 9) (press (Tick 100.5) wonRound)).sceneOverlay)
       assertBool "no title yet" ("Round won" `notElem` strings (sceneAt (16 / 9) (press (Tick 100.5) wonRound)).sceneOverlay)
 
   , "during the second nothing is typed" ~: do
       let st = press (Tick 100.5) wonRound
-      typeWord "summary" st @?= st
+      typeWord "continue" st @?= st
       press Enter st @?= st
 
-  , "the winning screen says Round won, rings the ship with 18 darts in the Stage colours and offers summary" ~: do
-      let ov = (sceneAt (16 / 9) winningPage).sceneOverlay
+  , "a won Round's Summary says Round won over the ship, which 18 darts, one in each Stage's colour, ring" ~: do
+      let ov = (sceneAt (16 / 9) summaryPage).sceneOverlay
           darts = [ (p, d, c) | Sprite (Transform p _ _) Dart d c <- concatMap flat' ov ]
       assertBool "title" ("Round won" `elem` strings ov)
-      assertBool "the word" ("[summary]" `elem` strings ov)
       length darts @?= 18
       length (nub [ c | (_, _, c) <- darts ]) @?= 6
       length (nub [ p | (p, _, _) <- darts ]) @?= 18
@@ -534,31 +530,41 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
       length (nub [ round (1000 * sqrt (x * x + y * y)) :: Int | (V2 x y, _, _) <- darts ]) @?= 1
       -- each in the colour of its Stage: three Stages to a colour, in order
       map (\(_, _, c) -> c) darts @?= map (\n -> stageColour defaultSettings n) [1 .. 18]
-      menuKind winningPage @?= Just WinningMenu
-      assertBool "no meter or Lives behind it" (length (sceneAt (16 / 9) winningPage).sceneWorld == 3)
+      assertBool "no meter or Lives behind it" (length (sceneAt (16 / 9) summaryPage).sceneWorld == 3)
 
-  , "the word summary opens the Round Summary; the ship turns to it; Enter does nothing" ~: do
-      let half = typeWord "su" winningPage
-      half.menuTyping @?= Just (MenuTyping "summary" 2 False)
-      press Enter half @?= half
-      (typeWord "summary" winningPage).overScreen @?= SummaryScreen
-      (typeWord "summary" winningPage).menuTyping @?= Nothing
-      (typeWord "summary" winningPage).phase @?= Over
-      (typeWord "x" winningPage).menuTyping @?= Nothing
-      -- a wrong letter locks it, as on every menu
-      (typeWord "sx" winningPage).menuTyping @?= Just (MenuTyping "summary" 1 True)
-      (press Tab (typeWord "sx" winningPage)).menuTyping @?= Nothing
-      (pressAt WinningMenu winningPage (0, -6.5)).overScreen @?= SummaryScreen
+  , "a lost Round's Summary has no ring of darts" ~: do
+      let darts = [ () | Sprite _ Dart _ _ <- concatMap flat' (sceneAt (16 / 9) lostPage).sceneOverlay ]
+      length darts @?= 0
 
-  , "Escape leaves for the start page from the winning screen and from the Summary" ~: do
-      (press Escape winningPage).phase @?= Idle
+  , "there is no again, hangar or start word on the Summary; its one word is continue" ~: do
+      map itemWord summaryItems @?= ["continue"]
+      let ov = (sceneAt (16 / 9) summaryPage).sceneOverlay
+      assertBool "continue" ("[continue]" `elem` strings ov)
+      mapM_ (\w -> assertBool w (("[" <> w <> "]") `notElem` strings ov)) ["again", "hangar", "start", "summary"]
+      -- typing them does nothing
+      mapM_ (\w -> (typeWord w summaryPage).phase @?= Over) ["again", "hangar", "start", "summary"]
+      (typeWord "hangar" summaryPage).hangarFrom @?= Nothing
+
+  , "continue, Escape and a click on the word leave for the start page" ~: do
+      (typeWord "continue" summaryPage).phase @?= Idle
+      (typeWord "continue" lostPage).phase @?= Idle
+      (typeWord "continue" summaryPage).menuRequest @?= Nothing
       (press Escape summaryPage).phase @?= Idle
       (press Escape lostPage).phase @?= Idle
+      mapM_ (\i -> let r = itemRect i in (pressAt SummaryMenu summaryPage (r.rectX, r.rectY)).phase @?= Idle) summaryItems
+      -- the Summary is not left by a press elsewhere, nor by the Menu control (it is not drawn)
+      (pressAt SummaryMenu summaryPage (0, -8)).phase @?= Over
       let panel = press (SettingsPanel True) summaryPage
       press Escape panel @?= press (SettingsPanel False) panel
       (press Escape panel).phase @?= Over
 
-  , "a lost Round shows the Summary at once, without the winning screen" ~: do
+  , "Enter does nothing on every menu, half-typed or not; Escape does nothing on the start page" ~: do
+      let sp = startPage True emptySave
+          menus = [sp, typeWord "pl" sp, breakPage, typeWord "ne" breakPage, summaryPage, typeWord "co" summaryPage, lostPage, typeWord "co" lostPage, sp { hangarFrom = Just StartMenu }]
+      mapM_ (\m -> press Enter m @?= m) menus
+      press Escape sp @?= sp
+
+  , "a lost Round shows the Summary at once" ~: do
       (lostPage.phase, lostPage.overScreen) @?= (Over, SummaryScreen)
       menuKind lostPage @?= Just SummaryMenu
 
@@ -566,7 +572,7 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
       let ov = (sceneAt (16 / 9) lostPage { savedProgress = emptySave { furthestStage = Just 4 } }).sceneOverlay
       strings ov @?=
         [ "Lost in Stage 4", "Furthest Stage: 4", "Points: 12", "Bolts: 0", "Words per minute: 0.0", "Accuracy: 100.0%"
-        , "Kills: 9", "Longest Streak: 0", "[again]", "[start]", "[hangar]", "Type again for a new Round, hangar or start" ]
+        , "Kills: 9", "Longest Streak: 0", "[continue]", "Type continue to go back to the start page" ]
       fmap endedText lostPage.roundResult @?= Just "Lost in Stage 4"
 
   , "the Summary's 18 Stages are lit up to the last one passed, in their colours" ~: do
@@ -582,24 +588,11 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
   , "a won Round's Summary says so, and the Furthest Stage as Won" ~: do
       let ov = (sceneAt (16 / 9) summaryPage { savedProgress = emptySave { furthestStage = Just 18, won = True } }).sceneOverlay
       take 2 (strings ov) @?= ["Round won", "Furthest Stage: Won"]
-      (strings ov !! 0, strings ov !! 8) @?= ("Round won", "[again]")
-
-  , "again asks the page for a new Round, start leaves; typing or pressing" ~: do
-      let again = typeWord "again" summaryPage
-      (again.menuRequest, again.menuSeq, again.phase) @?= (Just PlayAgain, summaryPage.menuSeq + 1, Over)
-      (typeWord "start" summaryPage).phase @?= Idle
-      (typeWord "start" summaryPage).menuRequest @?= Nothing
-      (pressAt SummaryMenu summaryPage (-6, 0)).menuRequest @?= Just PlayAgain
-      (pressAt SummaryMenu summaryPage (6, 0)).phase @?= Idle
-      -- the Summary is not left by a press elsewhere, nor by the Menu control (it is not drawn)
-      (pressAt SummaryMenu summaryPage (0, -8)).phase @?= Over
-      -- a new Round begins from it with the page's Start
-      let next = press (Start 9 emptySave) again
-      (next.phase, next.overScreen, next.roundResult, next.currentStage) @?= (Running, SummaryScreen, Nothing, 1)
+      (strings ov !! 0, strings ov !! 8) @?= ("Round won", "[continue]")
 
   , "typing in the Summary is no Keystroke: no counter moves, and a wrong letter costs nothing" ~: do
-      let st = typeWord "agx" lostPage
-      st.menuTyping @?= Just (MenuTyping "again" 2 True)
+      let st = typeWord "cox" lostPage
+      st.menuTyping @?= Just (MenuTyping "continue" 2 True)
       (st.correctKeys, st.wrongKeys, st.typos, st.streak, st.roundPoints) @?= (lostPage.correctKeys, lostPage.wrongKeys, lostPage.typos, lostPage.streak, lostPage.roundPoints)
       st.roundResult @?= lostPage.roundResult
 

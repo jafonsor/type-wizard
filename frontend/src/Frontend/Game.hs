@@ -39,12 +39,11 @@
 -- change the Hangar makes (a rank bought, a switch, ranks cut: @hangarSeq@).
 --
 -- /Round end./ At 0 Lives the Phase is Over and the Round Summary is drawn on
--- the canvas; a won Round shows the winning screen first ("Game.State.Menus").
--- The Round's Points end with the Round: nothing is saved at its end. The word @again@ re-fires
--- @Start@ with a fresh seed and the current 'Save'; @start@ and Escape are the
--- state's own: they bring the start page back on the same canvas.
+-- the canvas.
+-- The Round's Points end with the Round: nothing is saved at its end. The word @continue@
+-- and Escape are the state's own: they bring the start page back on the same canvas.
 --
--- /Menus./ The start page, the Break, the winning screen, the Round Summary
+-- /Menus./ The start page, the Break, the Round Summary
 -- and the Hangar are drawn on the canvas and moved through by typing or by
 -- pressing a word ("Game.Menu", "Game.State.Menus"); the page only carries
 -- what they ask for out: a new Round, the Settings page (@goSettings@) and the

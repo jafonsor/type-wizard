@@ -267,7 +267,7 @@ stagedState cfg ws seed0 ps = (finish placed) { stagedWith = describeStaged ps }
       ToOutpost -> openBreak st
       ToHangar -> (leaveToStart st) { hangarFrom = Just StartMenu, savedProgress = carried }
       ToOver -> endRound st
-      ToWon -> (winRound st { currentStage = stageCount }) { overScreen = WinningScreen }
+      ToWon -> (winRound st { currentStage = stageCount }) { overScreen = SummaryScreen }
 
 -- | Puts the wanted Enemy first in the Stage (see "Game.State.Stage"): the Boss
 -- by starting the Stage's clock at its length with its Mini-bosses already

@@ -137,7 +137,7 @@ stagedTests = TestLabel "staged" $ TestList
       menuKind o @?= Just SummaryMenu
       let w = stage "?phase=won&earned=9"
       w.phase @?= Over
-      menuKind w @?= Just WinningMenu
+      menuKind w @?= Just SummaryMenu
       fmap (.resWon) w.roundResult @?= Just True
       fmap (.resBolts) w.roundResult @?= Just 9
       fmap (.resStage) w.roundResult @?= Just stageCount

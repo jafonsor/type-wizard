@@ -95,7 +95,7 @@ gameCore ci = mdo
         (current gameState) (updated gameState)
   -- The Round starts a propagation later: the state's own update must not feed
   -- the inputs that make it.
-  playAsked <- delay 0 (() <$ ffilter (\a -> a == Play || a == PlayAgain) asked)
+  playAsked <- delay 0 (() <$ ffilter (\a -> a == Play) asked)
 
   -- A Kill, a Typo, a Stage reached or the Round's end just happened: persist
   -- the Furthest Stage, Bolts and a win (no Streak or Bonus: neither is saved).

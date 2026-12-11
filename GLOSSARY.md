@@ -171,7 +171,7 @@ The currency of the Hangar, kept between Rounds until spent. Only a Bolt Enemy a
 _Avoid_: Coins, runes, gems
 
 **Round Summary**:
-What is shown at the end of a Round (after the winning screen, if it was won): the Points and Bolts earned in it, the active Upgrades, words per minute, accuracy, Kills, Longest Streak, the current Streak and the Furthest Stage.
+What is shown at the end of a Round (a won Round shows it 1 s after the Stage 18 Boss's Kill): the Points and Bolts earned in it, the active Upgrades, words per minute, accuracy, Kills, Longest Streak and the Furthest Stage.
 _Avoid_: Results screen, game over
 
 **Accuracy**:
@@ -205,7 +205,7 @@ Within the world, Enemy bodies are drawn first and Words above all of them. Of t
 _Avoid_: Z-index, layers
 
 **Phase**:
-Where a Round is: Idle (no Round yet), Running, or Over (the Round has ended: the Round Summary is shown, after a screen of its own for a won Round).
+Where a Round is: Idle (no Round yet), Running, or Over (the Round has ended: the Round Summary is shown, a second after the Kill for a won Round).
 _Avoid_: Mode, screen
 
 **Viewport**:

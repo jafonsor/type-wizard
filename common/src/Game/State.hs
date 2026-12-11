@@ -69,7 +69,7 @@
 -- 'Key' there types a word of the menu, never a Keystroke, 'Tab' drops a
 -- half-typed word, 'Enter' does nothing and a 'Press' on a word does what
 -- typing it does. 'Escape' does nothing on the start page and leaves for it
--- from a Round (the Break included), the winning screen or the Summary; a
+-- from a Round (the Break included), the Summary; a
 -- 'Press' on the Menu control of the HUD leaves too. A finished word of the
 -- start page is a request for the page (@menuRequest@, counted by @menuSeq@):
 -- start a Round, open the Settings page, reset the progress.
@@ -262,7 +262,7 @@ stepRules settings ws input st = case input of
   Tick now | st.phase == Running, st.challenge /= Nothing -> expire now (bombTick now st)
   Tick now | st.phase == Running -> expire now (tick ws now st)
   Tick now | st.phase == Idle -> expire now st { lastTime = Just now } -- the start page: time for the ship's turns
-  Tick now | st.phase == Over -> expire now (overTick now st) -- finish the animations behind the screens, time the winning screen
+  Tick now | st.phase == Over -> expire now (overTick now st) -- finish the animations behind the screens, time the Summary of a won Round
   Key _ | st.phase == Running, st.paused -> wake st
   Enter | st.phase == Running, st.paused -> wake st
   Tab | st.phase == Running, st.paused -> wake st
@@ -296,11 +296,11 @@ stepRules settings ws input st = case input of
   _ -> st
 
 -- | A Tick of an ended Round: the time moves on (the ship turns on the menus),
--- and a won Round's field has stood for 'breakDelay' seconds, the winning
--- screen opens.
+-- and a won Round's field has stood for 'breakDelay' seconds, the Round
+-- Summary opens.
 overTick :: Double -> GameState -> GameState
 overTick now st = case st.overScreen of
-  WinWait since | now >= since + breakDelay -> st' { overScreen = WinningScreen }
+  WinWait since | now >= since + breakDelay -> st' { overScreen = SummaryScreen }
   _ -> st'
   where st' = st { lastTime = Just now }
 

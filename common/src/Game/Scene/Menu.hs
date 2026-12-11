@@ -12,7 +12,6 @@
 module Game.Scene.Menu
   ( startNodes
   , breakNodes
-  , winningNodes
   , summaryNodes
   , hangarNodes
   , pausedNodes
@@ -298,25 +297,10 @@ cardIcon cfg item cx iconY tone = case item of
                   <> [ Square (at (V2 (f (x + sx * (sq - th) / 2)) (f iconY)) (f th) (f (sq - 2 * th))) (toneColour tone (lifeColour)) | sx <- [-1, 1] ]
     th = 1 / 16 * 2 :: Double
 
--- | The winning screen: "Round won" over the ship, which 18 darts, one in each
--- Stage's colour, ring pointing at it, and the word @summary@ under it.
-winningNodes :: Settings -> Frame -> GameState -> [Node]
-winningNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
-  where
-    s = realToFrac (menuScale WinningMenu (realToFrac frame.viewport.aspect))
-    nodes =
-      [ textLine AnchorCentre 0 winningTitleY itemTextHeight goldColour "Round won" ]
-      <> [ Sprite (at (V2 (f (r * cos a)) (f (r * sin a))) (f winningDartSize) (f winningDartSize)) Dart
-             (directionOf (a + pi)) (stageColour cfg n)
-         | n <- [1 .. 18 :: Int]
-         , let a = pi / 2 + 2 * pi * fromIntegral (n - 1) / 18
-               r = winningRingRadius ]
-      <> concatMap (itemNodes cfg st) winningItems
-      <> [ textLine AnchorCentre 0 startHintY hudTextHeight muted (T.unpack (hintLine WinningMenu False 0)) ]
-
 -- | The Round Summary: the 18 Stages in a line (those passed in their colours),
 -- how the Round ended, the Furthest Stage, the statistics under the ship and
--- the words @again@ and @start@ either side of it.
+-- the word @continue@ over it. A won Round says "Round won" and rings the ship
+-- with 18 darts, one in each Stage's colour, pointing at it.
 summaryNodes :: Settings -> Frame -> GameState -> [Node]
 summaryNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
   where
@@ -334,6 +318,12 @@ summaryNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
            | Just (_, label, shown) <- [furthestRow sv] ]
         <> [ textLine AnchorCentre 0 (summaryStatY - summaryStatStep * fromIntegral i) hudTextHeight plain (T.unpack (label <> ": " <> shown))
            | (i, (_, label, shown)) <- zip [0 :: Int ..] (summaryRows r) ]
+        <> [ Sprite (at (V2 (f (rad * cos a)) (f (rad * sin a))) (f summaryDartSize) (f summaryDartSize)) Dart
+               (directionOf (a + pi)) (stageColour cfg n)
+           | r.resWon
+           , n <- [1 .. 18 :: Int]
+           , let a = pi / 2 + 2 * pi * fromIntegral (n - 1) / 18
+                 rad = summaryRingRadius ]
         <> bought (upgradesActive st.hangarRanks r)
         <> concatMap (itemNodes cfg st) summaryItems
         <> [ textLine AnchorCentre 0 summaryHintY hudTextHeight muted (T.unpack (hintLine SummaryMenu False 0)) ]

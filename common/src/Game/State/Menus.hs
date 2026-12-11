@@ -47,7 +47,6 @@ menuKind st = case st.phase of
   Running | st.stageStatus == InBreak -> Just BreakMenu
   Over -> case st.overScreen of
     WinWait _ -> Nothing
-    WinningScreen -> Just WinningMenu
     SummaryScreen -> Just SummaryMenu
   _ -> Nothing
 
@@ -216,7 +215,6 @@ act :: GameState -> MenuAction -> GameState
 act st = \case
   Next -> advanceStage st { menuTyping = Nothing }
   Buy item -> buyItem item st { menuTyping = Nothing }
-  ShowSummary -> st { menuTyping = Nothing, overScreen = SummaryScreen }
   ToStart -> leaveToStart st
   OpenHangar -> st { menuTyping = Nothing, hangarFrom = menuKind st }
   HangarBack -> closeHangar st
@@ -253,7 +251,7 @@ controlPress :: (Double, Double) -> GameState -> Bool
 controlPress fr st = inRect menuControlRect (toHudUnits st.viewAspect fr)
 
 -- | Is the HUD (and so its Menu control) on show: in a Round, and behind the
--- second a won Round's field stands before the winning screen. In a Break the
+-- second a won Round's field stands before the Round Summary. In a Break the
 -- menu is drawn over it.
 hudShown :: GameState -> Bool
 hudShown st = case st.phase of

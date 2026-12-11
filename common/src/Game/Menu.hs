@@ -41,7 +41,6 @@ module Game.Menu
   , menuShotFor
   , startItems
   , breakItems
-  , winningItems
   , summaryItems
   , hangarItems
   , hangarBuyItem
@@ -83,7 +82,7 @@ module Game.Menu
   , startBoltsY
   , startNoticeY
   , startNoticeStep
-  , summaryHangarY
+  , summaryContinueY
   , breakLivesY
   , breakPointsY
   , breakNextY
@@ -113,9 +112,8 @@ module Game.Menu
   , startCapsY
   , breakMessageY
   , breakHintY
-  , winningTitleY
-  , winningRingRadius
-  , winningDartSize
+  , summaryRingRadius
+  , summaryDartSize
   , summaryEndedY
   , summaryFurthestY
   , summaryStatY
@@ -139,23 +137,23 @@ import Game.Power (Power, builtPowers)
 import Game.Save (CometKind, Upgrade (..), cometKey, powerKey)
 import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlWidth, menuGap, stageBlockWidth)
 
--- | The menus on the canvas: the start page, the Break, the winning screen, the
--- Round Summary and the Hangar (opened from the start page or the Summary).
-data MenuKind = StartMenu | BreakMenu | WinningMenu | SummaryMenu | HangarMenu
+-- | The menus on the canvas: the start page, the Break, the Round Summary (of a
+-- lost or a won Round) and the Hangar (opened from the start page).
+data MenuKind = StartMenu | BreakMenu | SummaryMenu | HangarMenu
   deriving stock (Eq, Show)
 
 -- | What a completed word (or a click on it, or on the "Reset progress"
 -- control) asks for. 'Next' starts the next Stage, 'Buy' buys an item of the
--- Trader Outpost, 'ShowSummary' opens the Round Summary and 'ToStart' leaves
+-- Trader Outpost, 'ToStart' leaves the Round Summary (its word @continue@)
 -- for the start page; the Hangar's are 'OpenHangar', 'HangarBack' (return to
 -- where it was opened from), 'HangarBuy' (the next permanent rank of an
 -- Upgrade), 'HangarSwitch' (an owned Upgrade off or on) and 'HangarUnlock' (a
 -- Comet kind) and 'HangarCometSwitch' (an unlocked Comet kind off or on),
 -- 'HangarUnlockPower' (a Power) and 'HangarPowerSwitch' (an owned Power off or on); the rest are for
--- the page (start a Round, play again, open the Settings page, clear the saved
+-- the page (start a Round, open the Settings page, clear the saved
 -- progress).
 data MenuAction
-  = Play | PlayAgain | OpenSettings | Next | Buy Item | ShowSummary | ToStart | ResetProgress
+  = Play | OpenSettings | Next | Buy Item | ToStart | ResetProgress
   | OpenHangar | HangarBack | HangarBuy Upgrade | HangarSwitch Upgrade | HangarUnlock CometKind
   | HangarCometSwitch CometKind | HangarUnlockPower Power | HangarPowerSwitch Power
   deriving stock (Eq, Show)
@@ -330,13 +328,10 @@ cardWord = \case
   PushItem -> "pushes"
   DoubleItem -> "doubles"
 
--- | The winning screen's word: @summary@.
-winningItems :: [MenuItem]
-winningItems = [MenuItem "summary" ShowSummary 0 (-6.5)]
-
--- | The Round Summary's words: @again@ and @start@, either side of the ship.
+-- | The Round Summary's one word, @continue@, over the ship; it leaves for the
+-- start page.
 summaryItems :: [MenuItem]
-summaryItems = [MenuItem "again" PlayAgain (-6) 0, MenuItem "start" ToStart 6 0, MenuItem "hangar" OpenHangar 0 summaryHangarY]
+summaryItems = [MenuItem "continue" ToStart 0 summaryContinueY]
 
 -- | The Hangar's words (spec section 10), all listed: a card for each Upgrade
 -- (its word, @hull@, @ward@, @drag@, @loot@) with its switch (the word
@@ -415,7 +410,6 @@ capitalised t = case T.uncons t of
 itemsOf :: MenuKind -> Bool -> [MenuItem]
 itemsOf StartMenu withSettings = startItems withSettings
 itemsOf BreakMenu _ = breakItems
-itemsOf WinningMenu _ = winningItems
 itemsOf SummaryMenu _ = summaryItems
 itemsOf HangarMenu _ = hangarItems
 
@@ -425,8 +419,7 @@ hintLine StartMenu withSettings _
   | withSettings = "Type play, hangar or settings"
   | otherwise = "Type play to start, or hangar"
 hintLine BreakMenu _ stage = "Type a word to buy, or next for Stage " <> T.pack (show (stage + 1))
-hintLine WinningMenu _ _ = "Type summary to see how the Round went"
-hintLine SummaryMenu _ _ = "Type again for a new Round, hangar or start"
+hintLine SummaryMenu _ _ = "Type continue to go back to the start page"
 hintLine HangarMenu _ _ = "Type a word, a Capital to switch"
 
 -- | A letter typed in a menu, given its words and the typing so far: the new
@@ -559,14 +552,14 @@ hangarHintY = -2.9
 
 -- | The start page's @hangar@ word and the Bolts line under it, and the
 -- Round Summary's @hangar@ word (menu units).
-startHangarY, startBoltsY, startNoticeY, startNoticeStep, summaryHangarY :: Double
+startHangarY, startBoltsY, startNoticeY, startNoticeStep, summaryContinueY :: Double
 startHangarY = 4.8
 startBoltsY = 3.0
 -- | The newer-version notice: its first line under the Furthest Stage, the
 -- lines 'startNoticeStep' apart.
 startNoticeY = 8.4
 startNoticeStep = 1.2
-summaryHangarY = 3.2
+summaryContinueY = 4.6
 
 -- | The place of an item's Enemy in the Trader Outpost's ring (amendment A8):
 -- one slot for each item, in the order of 'Item'.
@@ -650,7 +643,6 @@ clickedItemAt kind aspect items fr = case [ i | i <- items, inRect (shown (itemR
 menuWidth :: MenuKind -> Double
 menuWidth StartMenu = 22
 menuWidth BreakMenu = 2 * (ringRx + slotW / 2)
-menuWidth WinningMenu = 20
 menuWidth SummaryMenu = 22
 menuWidth HangarMenu = 2 * (ringRx + slotW / 2)
 
@@ -710,12 +702,11 @@ titleY = 0
 startHintY = -12
 startCapsY = -10.8
 
--- | The winning screen: its title (above the ship), the radius of the ring of
+-- | The Round Summary of a won Round: the radius of the ring of
 -- 18 darts round the ship and the darts' size, in menu units.
-winningTitleY, winningRingRadius, winningDartSize :: Double
-winningTitleY = 7
-winningRingRadius = 3.6
-winningDartSize = 1.1
+summaryRingRadius, summaryDartSize :: Double
+summaryRingRadius = 2.1
+summaryDartSize = 0.8
 
 -- | The Round Summary's rows (centre y): how the Round ended (large) and the
 -- Furthest Stage under the 18 Stages ('startLineY'; the local build's Settings

@@ -121,7 +121,7 @@ stateSummary st = object
   , "roundResult" .= fmap resultSummary st.roundResult
   , "minisSpawned" .= st.minisSpawned
   , "bossSpawned" .= st.bossSpawned
-  , "overScreen" .= case st.overScreen of { WinWait t -> "winWait " <> show t; WinningScreen -> "winning"; SummaryScreen -> "summary" }
+  , "overScreen" .= case st.overScreen of { WinWait t -> "winWait " <> show t; SummaryScreen -> "summary" }
   , "stageStatus" .= case st.stageStatus of { Fighting -> "fighting"; Cleared t -> "cleared " <> show t; InBreak -> "break" }
   , "enemies" .=
       [ object

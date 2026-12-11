@@ -98,12 +98,10 @@ data StageStatus
 
 -- | What an ended Round shows (phase 'Over', spec section 16): after a win, the
 -- field as it was for 'Game.Layout.breakDelay' seconds from the time held (the
--- 'lastTime' of the winning Kill), then the winning screen; after a loss, the
--- Round Summary at once. The word @summary@ of the winning screen opens the
--- Round Summary.
+-- 'lastTime' of the winning Kill), then the Round Summary; after a loss, the
+-- Round Summary at once.
 data OverScreen
   = WinWait Double
-  | WinningScreen
   | SummaryScreen
   deriving stock (Eq, Show)
 

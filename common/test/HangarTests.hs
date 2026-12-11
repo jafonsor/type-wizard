@@ -89,31 +89,15 @@ opening = TestLabel "opening and closing" $ TestList
       menuKind closed @?= Just StartMenu
       (closed.phase, closed.hangarFrom) @?= (Idle, Nothing)
 
-  , "hangar on the Round Summary opens it, back returns to that Summary with its Round" ~: do
-      let sm = summaryOf emptySave
-          open = typeWord "hangar" sm
-      menuKind sm @?= Just SummaryMenu
-      (menuKind open, open.hangarFrom, open.phase) @?= (Just HangarMenu, Just SummaryMenu, Over)
-      let closed = typeWord "back" open
-      (menuKind closed, closed.roundResult == sm.roundResult, closed.phase) @?= (Just SummaryMenu, True, Over)
-
-  , "Escape in the Hangar returns to where it was opened from, from either screen" ~: do
+  , "Escape in the Hangar returns to the start page" ~: do
       let fromStart = press Escape (hangarOf emptySave)
-          fromSummary = press Escape (typeWord "hangar" (summaryOf emptySave))
       (menuKind fromStart, fromStart.phase) @?= (Just StartMenu, Idle)
-      (menuKind fromSummary, fromSummary.phase) @?= (Just SummaryMenu, Over)
 
-  , "the hangar word can be clicked on both screens, and back too" ~: do
-      let atStart st = pressAt StartMenu st (0, startHangarY)
-          atSummary st = pressAt SummaryMenu st (0, summaryHangarY)
-      menuKind (atStart (startPage emptySave)) @?= Just HangarMenu
-      menuKind (atSummary (summaryOf emptySave)) @?= Just HangarMenu
+  , "the hangar word can be clicked on the start page, and back too; the Summary has no hangar word" ~: do
+      menuKind (pressAt StartMenu (startPage emptySave) (0, startHangarY)) @?= Just HangarMenu
       menuKind (clickAt (hangarOf emptySave) (hangarBackX, hangarTitleY)) @?= Just StartMenu
-
-  , "the winning screen has no hangar word; the start page's words still start with different letters" ~: do
-      map itemWord winningItems @?= ["summary"]
       assertBool "hangar on start" ("hangar" `elem` map itemWord (startItems False))
-      assertBool "hangar on summary" ("hangar" `elem` map itemWord summaryItems)
+      assertBool "no hangar on summary" ("hangar" `notElem` map itemWord summaryItems)
 
   , "typing in the Hangar counts towards nothing and opening it changes no Round counter" ~: do
       let open = typeWord "hull" (hangarOf (saveWith 100 []))
@@ -327,8 +311,8 @@ active = TestLabel "ranks in a Round" $ TestList
       let five = foldl' (flip typeWord) st (replicate 5 "ward")
       verdict defaultSettings (stockOf five) Ward @?= Just FullyRanked
 
-  , "a Hangar bought during a Round's Summary applies only from the next Round" ~: do
-      let sm = summaryOf emptySave
+  , "a Hangar bought after a Round applies only from the next Round" ~: do
+      let sm = typeWord "continue" (summaryOf emptySave)
           bought = typeWord "back" (typeWord "hull" (typeWord "hangar" sm { savedProgress = saveWith 100 [] }))
       bought.hangarRanks @?= Map.empty
       let next = step cfg testWords (Start 2 bought.savedProgress) bought
@@ -353,12 +337,12 @@ saving = TestLabel "saving" $ TestList
       (edited.furthestStage, edited.won) @?= (Just 4, True)
 
   , "the Bolts of a Round are in the Hangar's Bolts the moment the Round is over" ~: do
-      let sm = (summaryOf emptySave) { savedProgress = saveWith 90 [] }
+      let sm = (typeWord "continue" (summaryOf emptySave)) { savedProgress = saveWith 90 [] }
       (typeWord "hull" (typeWord "hangar" sm)).savedProgress.bolts @?= 65
 
   , "leaving to the start page keeps what the Hangar changed" ~: do
-      let st = typeWord "hull" (typeWord "hangar" ((summaryOf emptySave) { savedProgress = saveWith 90 [] }))
-          home = typeWord "start" (typeWord "back" st)
+      let st = typeWord "hull" (typeWord "hangar" ((typeWord "continue" (summaryOf emptySave)) { savedProgress = saveWith 90 [] }))
+          home = typeWord "back" st
       (home.phase, ownedRank MaxLife home.savedProgress, home.hangarSeq) @?= (Idle, 1, 1)
   ]
 

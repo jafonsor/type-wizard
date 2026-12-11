@@ -190,7 +190,7 @@ overRows = TestLabel "over" $ TestList
       let c = spawnEvery 0.5 cfg { startingLives = 1 }
           over = typeKeys c "d" (roundOf c emptySave [enemyAt 0 (8, 0) "dog", touch 1])
       over.phase @?= Over
-      let later = foldl' (flip (press c)) over ([Tick 101, Tick 105, Tick 150] <> map Key "cdogxyz" <> [Tab, Blur, Click, Focus])
+      let later = foldl' (flip (press c)) over ([Tick 101, Tick 105, Tick 150] <> map Key "dogxyz" <> [Tab, Blur, Click, Focus])
       -- Blur, Focus and Aspect are not Round input either way
       (later { windowFocused = over.windowFocused, hitAt = over.hitAt, lastTime = over.lastTime }) @?= over -- the Hit flash record expires on Ticks; the time moves on
       later.enemies @?= []
