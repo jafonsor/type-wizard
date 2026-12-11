@@ -9,7 +9,7 @@ import Test.HUnit
 
 import Game.Charge (Charge (..), chargeStep)
 import Game.Rhythm (Rhythm (..), bonusAtStep, emptyRhythm)
-import Game.Save (LoadedSave (..), Save (..), decodeSave, emptySave, encodeSave)
+import Game.Save (LoadedSave (..), decodeSave, emptySave, encodeSave)
 import Game.Save qualified as Sv
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State

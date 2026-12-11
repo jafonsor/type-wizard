@@ -66,9 +66,9 @@ wavesRows = TestLabel "waves" $ TestList
 paceRows :: Test
 paceRows = TestLabel "pace" $ TestList
   [ "the pace in force rises from 92% to 108% of P * T / W: Stage 1 at the start and the end" ~: do
-      near "start" (20 * 35 / 27 * 0.92) (paceInForce cfg 1 0)
-      near "mid" (20 * 35 / 27) (paceInForce cfg 1 13.5)
-      near "end" (20 * 35 / 27 * 1.08) (paceInForce cfg 1 27)
+      near "start" (25 * 35 / 27 * 0.92) (paceInForce cfg 1 0)
+      near "mid" (25 * 35 / 27) (paceInForce cfg 1 13.5)
+      near "end" (25 * 35 / 27 * 1.08) (paceInForce cfg 1 27)
 
   , "a Stage averages its pace over its whole length, whatever the shares and the breather" ~:
       sequence_
@@ -100,11 +100,11 @@ flowRows = TestLabel "flow" $ TestList
       let st = step cfg testWords (Tick 100) (start cfg)
       (length st.enemies, st.stageClock) @?= (1, 0)
 
-  , "Stage 1 spawns about P * T / 36 Enemies, none of them in a breather, and none once its length is over" ~: do
+  , "Stage 1 spawns about P * T / 36 Enemies (22 to 26 at the Crowd pace of 25), none of them in a breather, and none once its length is over" ~: do
       let sts = tickStates cfg 100 400 (step cfg testWords (Tick 100) (start cfg))
           spawnedAt = [ b | (a, b) <- zip sts (drop 1 sts), totalSpawned b > totalSpawned a ]
           final = last sts
-      assertBool ("spawns: " <> show (length spawnedAt + 1)) (length spawnedAt + 1 >= 18 && length spawnedAt + 1 <= 21)
+      assertBool ("spawns: " <> show (length spawnedAt + 1)) (length spawnedAt + 1 >= 22 && length spawnedAt + 1 <= 26)
       [ b.stageClock | b <- spawnedAt, inBreather cfg 1 b.stageClock ] @?= []
       final.stageClock > 35 @?= True
       assertBool "the field is not empty, so Stage 1 goes on" (final.currentStage == 1 && not (null final.enemies))

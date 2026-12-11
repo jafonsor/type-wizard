@@ -110,11 +110,17 @@ settingsTests = TestLabel "settings" $ TestList
       defaultSettings.shotEndColour @?= "#ff3b3b"
   , "the defaults: a 35-unit view (spec section 17)" ~: defaultSettings.worldHeight @?= 35
 
-  , "the Stage table has the values of spec section 4 (pace, length, Word letters, Enemy speed)" ~: do
-      defaultSettings.stagePaces @?= [20, 27, 34, 41, 48, 55, 62, 70, 78, 86, 95, 105, 116, 128, 142, 158, 178, 200]
+  , "the Crowd: every Stage's pace is x1.25 and Enemy speed x0.6 of the table of spec section 4 (amendment A1)" ~: do
+      let basePace = [20, 27, 34, 41, 48, 55, 62, 70, 78, 86, 95, 105, 116, 128, 142, 158, 178, 200]
+          baseSpeed = [1, 1.025, 1.05, 1.075, 1.1, 1.125, 1.15, 1.175, 1.2, 1.225, 1.25, 1.275, 1.3, 1.325, 1.35, 1.375, 1.4, 1.4]
+      mapM_ (\(n, p, s) -> (stagePaceAt defaultSettings n, stageSpeedAt defaultSettings n) @?= (p * 1.25, s * 0.6))
+        [ (n, basePace !! (n - 1), baseSpeed !! (n - 1)) | n <- [1, 9, 18] ]
+      (stagePaceAt defaultSettings 1, stageSpeedAt defaultSettings 1) @?= (25, 0.6)
+      (stagePaceAt defaultSettings 18, stageSpeedAt defaultSettings 18) @?= (250, 0.84)
+      length (filter id (zipWith3 (\p s (bp, bs) -> abs (p - bp * 1.25) < 1e-9 && abs (s - bs * 0.6) < 1e-9) defaultSettings.stagePaces defaultSettings.stageSpeeds (zip basePace baseSpeed))) @?= 18
+  , "the Stage table has the values of spec section 4 (length, Word letters)" ~: do
       defaultSettings.stageLengths @?= [35, 40, 45, 50] <> replicate 14 55
       defaultSettings.stageWordLetters @?= [3 .. 12] <> replicate 8 12
-      defaultSettings.stageSpeeds @?= [1, 1.025, 1.05, 1.075, 1.1, 1.125, 1.15, 1.175, 1.2, 1.225, 1.25, 1.275, 1.3, 1.325, 1.35, 1.375, 1.4, 1.4]
   , "the Stage table's Mini-bosses are spec section 4's: 2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 5, 6, 7, 7, 8, 9, 10, 11" ~:
       defaultSettings.stageMinis @?= [2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 5, 6, 7, 7, 8, 9, 10, 11]
   , "the Stage table's Boss Words are spec section 4's: 5 to 15 (15 from Stage 11), and the Boss Hit distance is 2.4" ~: do

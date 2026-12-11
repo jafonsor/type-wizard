@@ -12,7 +12,7 @@ import Test.HUnit hiding (Node)
 import Game.Layout
 import Game.Save (Save (..), emptySave)
 import Game.Scene
-import Game.Settings (Settings (..), defaultSettings)
+import Game.Settings (Settings (..), defaultSettings, stagePaceAt)
 import Game.State
 import TestSupport (typeNext)
 import Game.Summary (endedText)
@@ -200,7 +200,7 @@ bossRows = TestLabel "the Boss" $ TestList
                 e = bossOf st
                 m = must e.enemyMini
                 characters = sum (map T.length (shownWords e)) + sum m.mbToShow
-                seconds = 1.3 * 12 * fromIntegral characters / 20
+                seconds = 1.3 * 12 * fromIntegral characters / stagePaceAt c 1
                 way = distanceToPlayer st e - c.bossHitDistance
             near "speed" 1e-9 (way / seconds) m.mbSpeed
             -- at the defaults the Stage's speed is the lower one

@@ -890,8 +890,8 @@ determinismTests = TestLabel "determinism" $ TestList
             ]
           -- id and place of each Enemy left at the end
           recordedLeft =
-            [ (50, 34.53043002735779, 12.5460917387887)
-            , (51, 35.99752834449061, -1.8796950249214466)
+            [ (50, 35.20714690530352, 12.79196623340597)
+            , (51, 36.087405895583245, -1.8843881911862024)
             ]
           steps = map (\(i, w, s, _, _) -> (i, w, s))
       steps spawned @?= steps recordedSpawns
