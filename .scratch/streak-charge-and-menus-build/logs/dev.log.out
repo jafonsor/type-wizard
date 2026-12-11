@@ -1,0 +1,3036 @@
+Loading cabal repl --constraint="frontend +hot-reload +local-settings" lib:common lib:renderer lib:frontend exe:frontend-dev --builddir=dist-newstyle/dev -O0 --ghc-options=-O0 --ghc-options=-fno-specialise --ghc-options=-fno-expose-all-unfoldings --ghc-options=-fno-specialise-aggressively --ghc-options=-fno-late-specialise --ghc-options=-fno-cross-module-specialise ...
+Warning: The package list for 'hackage.haskell.org' is 233 days old.
+Run 'cabal update' to get the latest list of available packages.
+Resolving dependencies...
+Build profile: -w ghc-9.14.1 -O0
+In order, the following will be built (use -v for more details):
+ - obelisk-generated-static-custom-0.1.0.0 (lib:obelisk-generated-static-custom) (file src/Obelisk/Generated/Static.hs changed)
+ - renderer-0.1.0.0 (interactive) (lib) (first run)
+ - obelisk-generated-static-0.1.0.0 (lib) (dependency rebuilt)
+ - common-0.1.0.0 (interactive) (lib) (configuration changed)
+ - frontend-0.1.0.0 (interactive) (lib) (dependency rebuilt)
+ - frontend-0.1.0.0 (interactive) (exe:frontend-dev) (dependency rebuilt)
+Preprocessing library for renderer-0.1.0.0...
+Configuring library for common-0.1.0.0...
+[Setup] Building static assets...
+[Setup] Gathering hashed paths...
+[Setup] Generated Obelisk.Generated.Static (11 files)
+Preprocessing library for obelisk-generated-static-custom-0.1.0.0...
+Building library for obelisk-generated-static-custom-0.1.0.0...
+Preprocessing library for obelisk-generated-static-0.1.0.0...
+Building library for obelisk-generated-static-0.1.0.0...
+Warning: [languages-as-extensions] Languages listed as extensions: GHC2024.
+Languages must be specified in either the 'default-language' or the
+'other-languages' field.
+Warning: [option-rtsopts] 'ghc-options: -rtsopts' has no effect for libraries.
+It should only be used for executables.
+Warning: [option-with-rtsopts] 'ghc-options: -with-rtsopts' has no effect for
+libraries. It should only be used for executables.
+Preprocessing library for common-0.1.0.0...
+Preprocessing library for frontend-0.1.0.0...
+Preprocessing executable 'frontend-dev' for frontend-0.1.0.0...
+GHCi, version 9.14.1: https://www.haskell.org/ghc/  :? for help
+[ 1 of 59] Compiling Common.Route     ( /Users/joaorodrigues/devs/type-wizard/common/src/Common/Route.hs, interpreted )[common-0.1.0.0-inplace]
+[ 2 of 59] Compiling Common           ( /Users/joaorodrigues/devs/type-wizard/common/src/Common.hs, interpreted )[common-0.1.0.0-inplace]
+[ 3 of 59] Compiling Frontend.Bench   ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Bench.hs, interpreted )[frontend-0.1.0.0-inplace]
+[ 4 of 59] Compiling Game.Clock       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Clock.hs, interpreted )[common-0.1.0.0-inplace]
+[ 5 of 59] Compiling Game.Layout      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Layout.hs, interpreted )[common-0.1.0.0-inplace]
+[ 6 of 59] Compiling Game.Heading     ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Heading.hs, interpreted )[common-0.1.0.0-inplace]
+[ 7 of 59] Compiling Game.Save        ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.hs, interpreted )[common-0.1.0.0-inplace]
+[ 8 of 59] Compiling Game.Settings.Record ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Record.hs, interpreted )[common-0.1.0.0-inplace]
+[ 9 of 59] Compiling Game.Settings.Fields ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Fields.hs, interpreted )[common-0.1.0.0-inplace]
+[10 of 59] Compiling Game.Settings.DefaultsFile ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/DefaultsFile.hs, interpreted )[common-0.1.0.0-inplace]
+[11 of 59] Compiling Game.Settings    ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings.hs, interpreted )[common-0.1.0.0-inplace]
+[12 of 59] Compiling Game.Outpost     ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs, interpreted )[common-0.1.0.0-inplace]
+[13 of 59] Compiling Game.Hangar      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Hangar.hs, interpreted )[common-0.1.0.0-inplace]
+[14 of 59] Compiling Game.Cursor      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Cursor.hs, interpreted )[common-0.1.0.0-inplace]
+[15 of 59] Compiling Game.Charge      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs, interpreted )[common-0.1.0.0-inplace]
+[16 of 59] Compiling Game.Rhythm      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Rhythm.hs, interpreted )[common-0.1.0.0-inplace]
+[17 of 59] Compiling Game.Power       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power.hs, interpreted )[common-0.1.0.0-inplace]
+[18 of 59] Compiling Game.Reach       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Reach.hs, interpreted )[common-0.1.0.0-inplace]
+[19 of 59] Compiling Game.Enemy       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Enemy.hs, interpreted )[common-0.1.0.0-inplace]
+[20 of 59] Compiling Game.KillAnim    ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/KillAnim.hs, interpreted )[common-0.1.0.0-inplace]
+[21 of 59] Compiling Game.Camera      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Camera.hs, interpreted )[common-0.1.0.0-inplace]
+[22 of 59] Compiling Game.Build       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Build.hs, interpreted )[common-0.1.0.0-inplace]
+[23 of 59] Compiling Frontend.Storage ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Storage.hs, interpreted )[frontend-0.1.0.0-inplace]
+[24 of 59] Compiling Frontend.Settings ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Settings.hs, interpreted )[frontend-0.1.0.0-inplace]
+[25 of 59] Compiling Game.Words       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Words.hs, interpreted )[common-0.1.0.0-inplace]
+[26 of 59] Compiling Game.Comet       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Comet.hs, interpreted )[common-0.1.0.0-inplace]
+[27 of 59] Compiling Game.Menu        ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs, interpreted )[common-0.1.0.0-inplace]
+[28 of 59] Compiling Game.Bomb        ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Bomb.hs, interpreted )[common-0.1.0.0-inplace]
+[29 of 59] Compiling Game.State.Core  ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs, interpreted )[common-0.1.0.0-inplace]
+[30 of 59] Compiling Game.State.Score ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Score.hs, interpreted )[common-0.1.0.0-inplace]
+[31 of 59] Compiling Game.State.Round ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Round.hs, interpreted )[common-0.1.0.0-inplace]
+[32 of 59] Compiling Game.State.Typing ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Typing.hs, interpreted )[common-0.1.0.0-inplace]
+[33 of 59] Compiling Game.State.Stage ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hs, interpreted )[common-0.1.0.0-inplace]
+[34 of 59] Compiling Game.State.Spawn ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Spawn.hs, interpreted )[common-0.1.0.0-inplace]
+[35 of 59] Compiling Game.State.Menus ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs, interpreted )[common-0.1.0.0-inplace]
+[36 of 59] Compiling Game.State.Hits  ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Hits.hs, interpreted )[common-0.1.0.0-inplace]
+[37 of 59] Compiling Game.State.Bombs ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Bombs.hs, interpreted )[common-0.1.0.0-inplace]
+[38 of 59] Compiling Game.State       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs, interpreted )[common-0.1.0.0-inplace]
+[39 of 59] Compiling Game.Summary     ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Summary.hs, interpreted )[common-0.1.0.0-inplace]
+[40 of 59] Compiling Game.Staged      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Staged.hs, interpreted )[common-0.1.0.0-inplace]
+[41 of 59] Compiling Game.Debug       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Debug.hs, interpreted )[common-0.1.0.0-inplace]
+[42 of 59] Compiling Frontend.Words   ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Words.hs, interpreted )[frontend-0.1.0.0-inplace]
+[43 of 59] Compiling Frontend.GameCore ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/GameCore.hs, interpreted )[frontend-0.1.0.0-inplace]
+[44 of 59] Compiling Frontend.DevHook ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/DevHook.hs, interpreted )[frontend-0.1.0.0-inplace]
+[45 of 59] Compiling Renderer.Internal ( /Users/joaorodrigues/devs/type-wizard/renderer/src/Renderer/Internal.hs, interpreted )[renderer-0.1.0.0-inplace]
+[46 of 59] Compiling Renderer.Js      ( /Users/joaorodrigues/devs/type-wizard/renderer/src/Renderer/Js.hs, interpreted )[renderer-0.1.0.0-inplace]
+[47 of 59] Compiling Renderer         ( /Users/joaorodrigues/devs/type-wizard/renderer/src/Renderer.hs, interpreted )[renderer-0.1.0.0-inplace]
+[48 of 59] Compiling Game.Scene.Paint ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Paint.hs, interpreted )[common-0.1.0.0-inplace]
+[49 of 59] Compiling Game.Scene.Hull  ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hull.hs, interpreted )[common-0.1.0.0-inplace]
+[50 of 59] Compiling Game.Scene.World ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs, interpreted )[common-0.1.0.0-inplace]
+[51 of 59] Compiling Game.Scene.Menu  ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs, interpreted )[common-0.1.0.0-inplace]
+[52 of 59] Compiling Game.Scene.Hud   ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs, interpreted )[common-0.1.0.0-inplace]
+[53 of 59] Compiling Game.Scene.Challenge ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Challenge.hs, interpreted )[common-0.1.0.0-inplace]
+[54 of 59] Compiling Game.Scene       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene.hs, interpreted )[common-0.1.0.0-inplace]
+[55 of 59] Compiling Frontend.Game    ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Game.hs, interpreted )[frontend-0.1.0.0-inplace]
+[56 of 59] Compiling Frontend.Page    ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Page.hs, interpreted )[frontend-0.1.0.0-inplace]
+[57 of 59] Compiling Frontend         ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend.hs, interpreted )[frontend-0.1.0.0-inplace]
+[58 of 59] Compiling Main             ( /Users/joaorodrigues/devs/type-wizard/frontend/dev/Dev.hs, interpreted )[frontend-0.1.0.0-inplace-frontend-dev]
+Ok, 58 modules loaded.
+]0;All good, at 02:48:21 (running test) - type-wizard\
+All good (58 modules, at 02:48:21)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 02:48:21.47208 UTC
+]0;All good, at 02:48:21 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Hangar.hs]0;2 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.hs:127:3-8: error: 
+[GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Save.hs:70:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              defined at /Users/joaorodrigues/devs/type-wizard/common/src/Game/
+Save.hs:78:30.
+    |
+127 |   Freeze -> "freeze"
+    |   ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.hs:134:3-8: error: 
+[GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Save.hs:70:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              defined at /Users/joaorodrigues/devs/type-wizard/common/src/Game/
+Save.hs:78:30.
+    |
+134 |   Freeze -> "chill"
+    |   ^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.hs]0;1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:33:1-25: 
+warning: [GHC-66111] [-Wunused-imports]
+    The import of ‘Game.Power’ is redundant
+   |
+33 | import Game.Power (Power)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;All good, at 03:10:01 (running test) - type-wizard\
+All good (58 modules, at 03:10:01)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:10:01.510918 UTC
+]0;All good, at 03:10:01 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Staged.hs]0;All good, at 03:11:36 (running test) - type-wizard\
+All good (58 modules, at 03:11:36)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:11:36.869882 UTC
+]0;All good, at 03:11:36 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Hangar.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Staged.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hs]0;All good, at 03:14:09 (running test) - type-wizard\
+All good (58 modules, at 03:14:09)
+Running test...
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Hangar.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Staged.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hsInterrupted.
+]0;All good, at 03:14:10 (running test) - type-wizard\
+All good (58 modules, at 03:14:10)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:14:11.018984 UTC
+]0;All good, at 03:14:10 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hs]0;1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hs:101:41-47:
+warning: [GHC-38856] [-Wunused-imports]
+    The import of ‘powerOn’ from module ‘Game.Save’ is redundant
+    |
+101 | import Game.Save (CometKind, Save (..), powerOn)
+    |                                         ^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hs]0;All good, at 03:18:21 (running test) - type-wizard\
+All good (58 modules, at 03:18:21)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:18:21.269818 UTC
+]0;All good, at 03:18:21 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;All good, at 03:19:00 (running test) - type-wizard\
+All good (58 modules, at 03:19:00)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:19:00.767703 UTC
+]0;All good, at 03:19:00 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Rhythm.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs]0;2 warnings - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs:191:10-11: 
+warning: [GHC-40910] [-Wunused-matches]
+    Defined but not used: ‘dt’
+    |
+191 | lensEase dt target lens = lens
+    |          ^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs:191:13-18: 
+warning: [GHC-40910] [-Wunused-matches]
+    Defined but not used: ‘target’
+    |
+191 | lensEase dt target lens = lens
+    |             ^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Layout.hs]0;2 warnings - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs:191:10-11: 
+warning: [GHC-40910] [-Wunused-matches]
+    Defined but not used: ‘dt’
+    |
+191 | lensEase dt target lens = lens
+    |          ^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs:191:13-18: 
+warning: [GHC-40910] [-Wunused-matches]
+    Defined but not used: ‘target’
+    |
+191 | lensEase dt target lens = lens
+    |             ^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs]0;2 warnings - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs:191:10-11: 
+warning: [GHC-40910] [-Wunused-matches]
+    Defined but not used: ‘dt’
+    |
+191 | lensEase dt target lens = lens
+    |          ^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs:191:13-18: 
+warning: [GHC-40910] [-Wunused-matches]
+    Defined but not used: ‘target’
+    |
+191 | lensEase dt target lens = lens
+    |             ^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Score.hs]0;1 error - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs:252:85-103: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "chSticky" Game.Charge.Charge Double’
+        arising from selecting the field ‘chSticky’
+    • In the second argument of ‘lensEase’, namely
+        ‘new.charge.chSticky’
+      In the expression:
+        lensEase
+          (max 0 (min old.liveSettings.maxTickDt (now - prev)))
+          new.charge.chSticky old.lensAt
+      In an equation for ‘lensAt’:
+          lensAt
+            = lensEase
+                (max 0 (min old.liveSettings.maxTickDt (now - prev)))
+                new.charge.chSticky old.lensAt
+    Suggested fix:
+      Add ‘chSticky’ to the import list in the import of ‘Game.Charge’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs:179:1-
+82).
+    |
+252 |       new { lensAt = lensEase (max 0 (min old.liveSettings.maxTickDt 
+(now - prev))) new.charge.chSticky old.lensAt }
+    |                                                                          
+           ^^^^^^^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Layout.hs]0;1 error - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs:252:85-103: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "chSticky" Game.Charge.Charge Double’
+        arising from selecting the field ‘chSticky’
+    • In the second argument of ‘lensEase’, namely
+        ‘new.charge.chSticky’
+      In the expression:
+        lensEase
+          (max 0 (min old.liveSettings.maxTickDt (now - prev)))
+          new.charge.chSticky old.lensAt
+      In an equation for ‘lensAt’:
+          lensAt
+            = lensEase
+                (max 0 (min old.liveSettings.maxTickDt (now - prev)))
+                new.charge.chSticky old.lensAt
+    Suggested fix:
+      Add ‘chSticky’ to the import list in the import of ‘Game.Charge’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs:179:1-
+82).
+    |
+252 |       new { lensAt = lensEase (max 0 (min old.liveSettings.maxTickDt 
+(now - prev))) new.charge.chSticky old.lensAt }
+    |                                                                          
+           ^^^^^^^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs]0;3 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs:203:56-88: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Float -> Colour’
+                  with actual type ‘Colour’
+    • In the expression: stepColour (chargeStep st.charge)
+      In the expression:
+        if flash > byFill then
+            Colour 1 1 1
+        else
+            stepColour (chargeStep st.charge)
+      In an equation for ‘glowCol’:
+          glowCol
+            = if flash > byFill then
+                  Colour 1 1 1
+              else
+                  stepColour (chargeStep st.charge)
+    |
+203 |     glowCol = if flash > byFill then Colour 1 1 1 else stepColour 
+(chargeStep st.charge)
+    |                                                        ^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs:207:83-89: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Colour’
+                  with actual type ‘Float -> Colour’
+    • Probable cause: ‘glowCol’ is applied to too few arguments
+      In the second argument of ‘withAlpha’, namely ‘glowCol’
+      In the second argument of ‘Square’, namely
+        ‘(withAlpha (g * 0.5) glowCol)’
+      In the expression:
+        Square
+          (at (V2 0 lensY) (p + 0.9) (lensH + 0.7))
+          (withAlpha (g * 0.5) glowCol)
+    |
+207 |           [ Square (at (V2 0 lensY) (p + 0.9) (lensH + 0.7)) (withAlpha 
+(g * 0.5) glowCol)
+    |                                                                          
+         ^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs:208:75-81: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Colour’
+                  with actual type ‘Float -> Colour’
+    • Probable cause: ‘glowCol’ is applied to too few arguments
+      In the second argument of ‘withAlpha’, namely ‘glowCol’
+      In the second argument of ‘Square’, namely ‘(withAlpha g glowCol)’
+      In the expression:
+        Square
+          (at (V2 0 lensY) (p + 0.4) (lensH + 0.3)) (withAlpha g glowCol)
+    |
+208 |           , Square (at (V2 0 lensY) (p + 0.4) (lensH + 0.3)) (withAlpha 
+g glowCol) ]
+    |                                                                          
+ ^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs]0;5 warnings - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs:168:22: 
+warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘g’ shadows the existing binding
+      bound at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.
+hs:202:5
+    |
+168 |     dimmed (Colour r g b a) = Colour r g b (a * 0.35)
+    |                      ^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs:182:44-53: 
+warning: [GHC-04214] [-Widentities]
+    Call of realToFrac :: Double -> Double
+      can probably be omitted
+    |
+182 |         alpha = realToFrac (max 0 (min 1 ((realToFrac chargeLensReach - 
+d) / 1.5))) :: Float
+    |                                            ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs:187:24: 
+warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘g’ shadows the existing binding
+      bound at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.
+hs:202:5
+    |
+187 |     fadeBy a (Colour r g b al) = Colour r g b (al * a)
+    |                        ^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs:198:5-14: 
+warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘rhythmFill’ shadows the existing binding
+      imported from ‘Game.Settings’ at /Users/joaorodrigues/devs/type-wizard/co
+mmon/src/Game/Scene/Hud.hs:40:23-35
+      (and originally defined in ‘Game.Settings.Record’
+         at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Reco
+rd.hs:93:5-14)
+    |
+198 |     rhythmFill = max 0.1 cfg.rhythmFill
+    |     ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs:218:5-10: 
+warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘flying’ shadows the existing binding
+      defined at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hu
+d.hs:324:1
+    |
+218 |     flying po
+    |     ^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs]0;All good, at 03:35:21 (running test) - type-wizard\
+All good (58 modules, at 03:35:21)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:35:21.704984 UTC
+]0;All good, at 03:35:21 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Layout.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs]0;All good, at 03:38:21 (running test) - type-wizard\
+All good (58 modules, at 03:38:21)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:38:21.918786 UTC
+]0;All good, at 03:38:21 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs]0;All good, at 03:38:44 (running test) - type-wizard\
+All good (58 modules, at 03:38:44)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:38:45.018219 UTC
+]0;All good, at 03:38:44 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Staged.hs]0;All good, at 03:44:17 (running test) - type-wizard\
+All good (58 modules, at 03:44:17)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:44:17.553277 UTC
+]0;All good, at 03:44:17 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Layout.hs]0;All good, at 03:45:55 (running test) - type-wizard\
+All good (58 modules, at 03:45:55)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:45:55.918752 UTC
+]0;All good, at 03:45:55 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs]0;All good, at 03:47:38 (running test) - type-wizard\
+All good (58 modules, at 03:47:38)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:47:38.126588 UTC
+]0;All good, at 03:47:38 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Score.hs]0;All good, at 03:53:43 (running test) - type-wizard\
+All good (58 modules, at 03:53:43)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 03:53:43.818144 UTC
+]0;All good, at 03:53:43 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Reach.hs]0;1 error - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs:341:40-52: 
+error: [GHC-83865]
+    • Couldn't match type ‘Game.Power.Power’ with ‘(Vec2, Double)’
+      Expected: Maybe (Vec2, Double)
+        Actual: Maybe Game.Power.Power
+    • In the second argument of ‘reachAdvance’, namely ‘(reachCue st)’
+      In the expression:
+        reachAdvance
+          dt (reachCue st) (stepQuarter (chargeStep st.charge))
+          st.reachCircles
+      In an equation for ‘reachCircles’:
+          reachCircles
+            = reachAdvance
+                dt (reachCue st) (stepQuarter (chargeStep st.charge))
+                st.reachCircles
+    |
+341 |       , reachCircles = reachAdvance dt (reachCue st) (stepQuarter 
+(chargeStep st.charge)) st.reachCircles
+    |                                        ^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Score.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs]0;5 errors, 1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Debug.hs:85:70-71: 
+error: [GHC-39999]
+    • Ambiguous type variable ‘v0’ arising from a use of ‘.=’
+      prevents the constraint ‘(aeson-2.2.5.0:Data.Aeson.Types.ToJSON.ToJSON
+                                  v0)’ from being solved.
+      Probable fix: use a type annotation to specify what ‘v0’ should be.
+      Potentially matching instances:
+        instance aeson-2.2.5.0:Data.Aeson.Types.ToJSON.ToJSON Key.Key
+          -- Defined in ‘aeson-2.2.5.0:Data.Aeson.Types.ToJSON’
+        instance aeson-2.2.5.0:Data.Aeson.Types.ToJSON.ToJSON Value
+          -- Defined in ‘aeson-2.2.5.0:Data.Aeson.Types.ToJSON’
+        ...plus 30 others
+        ...plus 93 instances involving out-of-scope types
+        (use -fprint-potential-instances to see them all)
+    • In the expression: "levels" .= st.reachCircles.rcLevels
+      In the first argument of ‘object’, namely
+        ‘["shown" .= ....rcShown, "levels" .= ....rcLevels,
+          "power" .= show ....rcPower]’
+      In the second argument of ‘(.=)’, namely
+        ‘object
+           ["shown" .= ....rcShown, "levels" .= ....rcLevels,
+            "power" .= show ....rcPower]’
+   |
+85 |   , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "levels" .= 
+st.reachCircles.rcLevels, "power" .= show st.reachCircles.rcPower ]
+   |                                                                      ^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Debug.hs:85:73-96: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "rcLevels" Reach v0’
+        arising from selecting the field ‘rcLevels’
+    • In the second argument of ‘(.=)’, namely
+        ‘st.reachCircles.rcLevels’
+      In the expression: "levels" .= st.reachCircles.rcLevels
+      In the first argument of ‘object’, namely
+        ‘["shown" .= ....rcShown, "levels" .= ....rcLevels,
+          "power" .= show ....rcPower]’
+   |
+85 |   , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "levels" .= 
+st.reachCircles.rcLevels, "power" .= show st.reachCircles.rcPower ]
+   |                                                                         
+^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Debug.hs:85:115-137: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "rcPower" Reach ()’
+        arising from selecting the field ‘rcPower’
+    • In the first argument of ‘show’, namely ‘st.reachCircles.rcPower’
+      In the second argument of ‘(.=)’, namely
+        ‘show st.reachCircles.rcPower’
+      In the expression: "power" .= show st.reachCircles.rcPower
+   |
+85 |   , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "levels" .= 
+st.reachCircles.rcLevels, "power" .= show st.reachCircles.rcPower ]
+   |                                                                           
+                                        ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:102:80-103
+: error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "rcLevels" Reach [Double]’
+        arising from selecting the field ‘rcLevels’
+    • In the second argument of ‘zip’, namely
+        ‘st.reachCircles.rcLevels’
+      In the second argument of ‘concatMap’, namely
+        ‘(zip [1 .. ] st.reachCircles.rcLevels)’
+      In the second argument of ‘Group’, namely
+        ‘(concatMap level (zip [1 .. ] st.reachCircles.rcLevels))’
+    |
+102 |   | otherwise = [Group (at (v2 st.playerPos) 1 1) (concatMap level (zip 
+[1 ..] st.reachCircles.rcLevels))]
+    |                                                                          
+      ^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:104:34-56:
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "rcPower" Reach Power’
+        arising from selecting the field ‘rcPower’
+    • In the first argument of ‘powerColour’, namely
+        ‘st.reachCircles.rcPower’
+      In the expression: powerColour st.reachCircles.rcPower
+      In a pattern binding:
+        Colour r g b _ = powerColour st.reachCircles.rcPower
+    |
+104 |     Colour r g b _ = powerColour st.reachCircles.rcPower
+    |                                  ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs:181:84-94: 
+warning: [GHC-38856] [-Wunused-imports]
+    The import of ‘stepQuarter’ from module ‘Game.Charge’ is redundant
+    |
+181 | import Game.Charge (Charge (..), chargeAdvance, chargeRules, chargeStep, 
+lensEase, stepQuarter)
+    |                                                                          
+          ^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs]0;5 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Debug.hs:85:70-71: 
+error: [GHC-39999]
+    • Ambiguous type variable ‘v0’ arising from a use of ‘.=’
+      prevents the constraint ‘(aeson-2.2.5.0:Data.Aeson.Types.ToJSON.ToJSON
+                                  v0)’ from being solved.
+      Probable fix: use a type annotation to specify what ‘v0’ should be.
+      Potentially matching instances:
+        instance aeson-2.2.5.0:Data.Aeson.Types.ToJSON.ToJSON Key.Key
+          -- Defined in ‘aeson-2.2.5.0:Data.Aeson.Types.ToJSON’
+        instance aeson-2.2.5.0:Data.Aeson.Types.ToJSON.ToJSON Value
+          -- Defined in ‘aeson-2.2.5.0:Data.Aeson.Types.ToJSON’
+        ...plus 30 others
+        ...plus 93 instances involving out-of-scope types
+        (use -fprint-potential-instances to see them all)
+    • In the expression: "levels" .= st.reachCircles.rcLevels
+      In the first argument of ‘object’, namely
+        ‘["shown" .= ....rcShown, "levels" .= ....rcLevels,
+          "power" .= show ....rcPower]’
+      In the second argument of ‘(.=)’, namely
+        ‘object
+           ["shown" .= ....rcShown, "levels" .= ....rcLevels,
+            "power" .= show ....rcPower]’
+   |
+85 |   , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "levels" .= 
+st.reachCircles.rcLevels, "power" .= show st.reachCircles.rcPower ]
+   |                                                                      ^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Debug.hs:85:73-96: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "rcLevels" Reach v0’
+        arising from selecting the field ‘rcLevels’
+    • In the second argument of ‘(.=)’, namely
+        ‘st.reachCircles.rcLevels’
+      In the expression: "levels" .= st.reachCircles.rcLevels
+      In the first argument of ‘object’, namely
+        ‘["shown" .= ....rcShown, "levels" .= ....rcLevels,
+          "power" .= show ....rcPower]’
+   |
+85 |   , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "levels" .= 
+st.reachCircles.rcLevels, "power" .= show st.reachCircles.rcPower ]
+   |                                                                         
+^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Debug.hs:85:115-137: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "rcPower" Reach ()’
+        arising from selecting the field ‘rcPower’
+    • In the first argument of ‘show’, namely ‘st.reachCircles.rcPower’
+      In the second argument of ‘(.=)’, namely
+        ‘show st.reachCircles.rcPower’
+      In the expression: "power" .= show st.reachCircles.rcPower
+   |
+85 |   , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "levels" .= 
+st.reachCircles.rcLevels, "power" .= show st.reachCircles.rcPower ]
+   |                                                                           
+                                        ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:102:80-103
+: error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "rcLevels" Reach [Double]’
+        arising from selecting the field ‘rcLevels’
+    • In the second argument of ‘zip’, namely
+        ‘st.reachCircles.rcLevels’
+      In the second argument of ‘concatMap’, namely
+        ‘(zip [1 .. ] st.reachCircles.rcLevels)’
+      In the second argument of ‘Group’, namely
+        ‘(concatMap level (zip [1 .. ] st.reachCircles.rcLevels))’
+    |
+102 |   | otherwise = [Group (at (v2 st.playerPos) 1 1) (concatMap level (zip 
+[1 ..] st.reachCircles.rcLevels))]
+    |                                                                          
+      ^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:104:34-56:
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "rcPower" Reach Power’
+        arising from selecting the field ‘rcPower’
+    • In the first argument of ‘powerColour’, namely
+        ‘st.reachCircles.rcPower’
+      In the expression: powerColour st.reachCircles.rcPower
+      In a pattern binding:
+        Colour r g b _ = powerColour st.reachCircles.rcPower
+    |
+104 |     Colour r g b _ = powerColour st.reachCircles.rcPower
+    |                                  ^^^^^^^^^^^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Debug.hs]0;1 error - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:318:30-34:
+error: [GHC-76037]
+    Not in scope: type constructor or class ‘Power’
+    |
+318 | withPower :: Double -> Maybe Power -> V2 -> Node -> Node
+    |                              ^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs]0;1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:111:8: 
+warning: [GHC-40910] [-Wunused-matches]
+    Defined but not used: ‘e’
+    |
+111 |   Just e | rangeShown st, st.phase == Running, st.stageStatus == 
+Fighting, len > 0.01 ->
+    |        ^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs]0;1 error - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:333:44-50:
+error: [GHC-88464]
+    Data constructor not in scope: Restore :: Power
+    Suggested fixes:
+      • Perhaps use record field of GameState ‘restores’ (imported from 
+Game.State)
+      • Add ‘Restore’ to the import list in the import of ‘Game.Power’
+        (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.h
+s:32:1-25).
+    |
+333 | restoreFocused st e = e.enemyPower == Just Restore && case st.focus of
+    |                                            ^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs]0;1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:111:8: 
+warning: [GHC-40910] [-Wunused-matches]
+    Defined but not used: ‘e’
+    |
+111 |   Just e | rangeShown st, st.phase == Running, st.stageStatus == 
+Fighting, len > 0.01 ->
+    |        ^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs]0;All good, at 04:02:35 (running test) - type-wizard\
+All good (58 modules, at 04:02:35)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:02:35.459847 UTC
+]0;All good, at 04:02:35 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Reach.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Score.hs]0;4 warnings - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Score.hs:47:1-30: 
+warning: [GHC-66111] [-Wunused-imports]
+    The import of ‘Game.Reach’ is redundant
+   |
+47 | import Game.Reach (Reach (..))
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:333:29-43:
+warning: [GHC-38417] [-Wmissing-signatures]
+    Top-level binding with no type signature:
+      restoreFocused' :: (ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                            "enemyId" p1 Int,
+                          ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                            "enemyPower" p1 (Maybe Power),
+                          ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                            "focus" p2 Focus) =>
+                         p2 -> p1 -> Bool
+    |
+333 | restoreFocused _ _ = False; restoreFocused' st e = e.enemyPower == Just 
+Restore && case st.focus of
+    |                             ^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:333:29-43:
+warning: [GHC-40910] [-Wunused-top-binds]
+    Defined but not used: ‘restoreFocused'’
+    |
+333 | restoreFocused _ _ = False; restoreFocused' st e = e.enemyPower == Just 
+Restore && case st.focus of
+    |                             ^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs:375:19-27:
+warning: [GHC-40910] [-Wunused-matches]
+    Defined but not used: ‘dimOthers’
+    |
+375 | wordNodes cfg foc dimOthers e = concat (zipWith one [0 :: Int ..] 
+(shownWords e)) <> hidden
+    |                   ^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Reach.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs]0;1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Score.hs:47:1-30: 
+warning: [GHC-66111] [-Wunused-imports]
+    The import of ‘Game.Reach’ is redundant
+   |
+47 | import Game.Reach (Reach (..))
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Score.hs]0;All good, at 04:11:44 (running test) - type-wizard\
+All good (58 modules, at 04:11:44)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:11:44.972731 UTC
+]0;All good, at 04:11:44 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs]0;All good, at 04:13:27 (running test) - type-wizard\
+All good (58 modules, at 04:13:27)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:13:27.92426 UTC
+]0;All good, at 04:13:27 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Staged.hs]0;All good, at 04:13:33 (running test) - type-wizard\
+All good (58 modules, at 04:13:33)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:13:33.64137 UTC
+]0;All good, at 04:13:33 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs]0;1 error - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs:228:20-28: 
+error: [GHC-76037]
+    Not in scope: type constructor or class ‘MenuBlast’
+    Suggested fix:
+      Add ‘MenuBlast’ to the import list in the import of ‘Game.Menu’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs:5
+9:1-61).
+    |
+228 |   , menuBlasts :: [MenuBlast] -- ^ the items of the Trader Outpost or 
+the Hangar bought lately, whose Enemies explode and return (spec A8)
+    |                    ^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs]0;All good, at 04:28:08 (running test) - type-wizard\
+All good (58 modules, at 04:28:08)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:28:08.333666 UTC
+]0;All good, at 04:28:08 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;10 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:55:5-9: error: 
+[GHC-76037]
+    Not in scope: ‘slotW’
+   |
+55 |   , slotW
+   |     ^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:56:5-9: error: 
+[GHC-76037]
+    Not in scope: ‘slotH’
+   |
+56 |   , slotH
+   |     ^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:57:5-10: error: 
+[GHC-76037]
+    Not in scope: ‘ringRx’
+   |
+57 |   , ringRx
+   |     ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:58:5-10: error: 
+[GHC-76037]
+    Not in scope: ‘ringRy’
+   |
+58 |   , ringRy
+   |     ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:59:5-14: error: 
+[GHC-76037]
+    Not in scope: ‘ringPlaces’
+   |
+59 |   , ringPlaces
+   |     ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:60:5-17: error: 
+[GHC-76037]
+    Not in scope: ‘slotDirection’
+   |
+60 |   , slotDirection
+   |     ^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:72:5-18: error: 
+[GHC-76037]
+    Not in scope: ‘hangarHeadingY’
+    Suggested fix: Perhaps use ‘hangarHintY’ (line 453)
+   |
+72 |   , hangarHeadingY
+   |     ^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:82:5-14: error: 
+[GHC-76037]
+    Not in scope: ‘breakNextX’
+    Suggested fix: Perhaps use ‘breakNextY’ (line 617)
+   |
+82 |   , breakNextX
+   |     ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:83:5-14: error: 
+[GHC-76037]
+    Not in scope: ‘breakInfoX’
+   |
+83 |   , breakInfoX
+   |     ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:118:5-17: error: 
+[GHC-76037]
+    Not in scope: ‘clickedItemAt’
+    Suggested fix: Perhaps use ‘clickedItem’ (line 638)
+    |
+118 |   , clickedItemAt
+    |     ^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;25 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:258:72-81: 
+error: [GHC-88464]
+    Variable not in scope: cardWordDy :: Double
+    Suggested fix: Perhaps use ‘cardWord’ (line 263)
+    |
+258 | cardItem item = MenuItem (cardWord item) (Buy item) r.rectX (r.rectY + 
+cardWordDy)
+    |                                                                        
+^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:299:77-88: 
+error: [GHC-88464]
+    Variable not in scope: hangarWordDy :: Double
+    |
+299 | hangarBuyItem u = MenuItem (upgradeWord u) (HangarBuy u) r.rectX 
+(r.rectY + hangarWordDy)
+    |                                                                          
+   ^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:309:80-96: 
+error: [GHC-88464]
+    Variable not in scope: hangarCometWordDy :: Double
+    |
+309 | hangarUnlockItem k = MenuItem (cometKey k) (HangarUnlock k) r.rectX 
+(r.rectY + hangarCometWordDy)
+    |                                                                          
+      ^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:320:90-106: 
+error: [GHC-88464]
+    Variable not in scope: hangarCometWordDy :: Double
+    |
+320 | hangarPowerUnlockItem p = MenuItem (powerKey p) (HangarUnlockPower p) 
+r.rectX (r.rectY + hangarCometWordDy)
+    |                                                                          
+                ^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:579:27-35: 
+error: [GHC-88464]
+    Variable not in scope: cardWidth :: Double
+    |
+579 | menuWidth BreakMenu = 5 * cardWidth + 4 * cardGap
+    |                           ^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:579:43-49: 
+error: [GHC-88464]
+    Variable not in scope: cardGap :: Double
+    |
+579 | menuWidth BreakMenu = 5 * cardWidth + 4 * cardGap
+    |                                           ^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:582:29-39: 
+error: [GHC-88464]
+    Variable not in scope: hangarSideX :: Double
+    |
+582 | menuWidth HangarMenu = 2 * (hangarSideX + hangarCardW / 2)
+    |                             ^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:582:43-53: 
+error: [GHC-88464]
+    Variable not in scope: hangarCardW :: Double
+    |
+582 | menuWidth HangarMenu = 2 * (hangarSideX + hangarCardW / 2)
+    |                                           ^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:594:20-29: 
+error: [GHC-88464]
+    Variable not in scope: sideAnchor :: Double
+    |
+594 |     side e = (hw - sideAnchor) / (e - sideAnchor)
+    |                    ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:594:39-48: 
+error: [GHC-88464]
+    Variable not in scope: sideAnchor :: Double
+    |
+594 |     side e = (hw - sideAnchor) / (e - sideAnchor)
+    |                                       ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:598:17-26: 
+error: [GHC-88464]
+    Variable not in scope: breakSideX :: Double
+    |
+598 |         , side (breakSideX + cardWidth / 2)
+    |                 ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:598:30-38: 
+error: [GHC-88464]
+    Variable not in scope: cardWidth :: Double
+    |
+598 |         , side (breakSideX + cardWidth / 2)
+    |                              ^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:601:31-44: 
+error: [GHC-88464]
+    Variable not in scope: hangarArcCount
+    |
+601 |         [ hw / ((fromIntegral hangarArcCount * (hangarCometW + cardGap) 
+- cardGap) / 2)
+    |                               ^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:601:49-60: 
+error: [GHC-88464]
+    Variable not in scope: hangarCometW :: Double
+    |
+601 |         [ hw / ((fromIntegral hangarArcCount * (hangarCometW + cardGap) 
+- cardGap) / 2)
+    |                                                 ^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:601:64-70: 
+error: [GHC-88464]
+    Variable not in scope: cardGap :: Double
+    |
+601 |         [ hw / ((fromIntegral hangarArcCount * (hangarCometW + cardGap) 
+- cardGap) / 2)
+    |                                                                ^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:601:75-81: 
+error: [GHC-88464]
+    Variable not in scope: cardGap :: Double
+    |
+601 |         [ hw / ((fromIntegral hangarArcCount * (hangarCometW + cardGap) 
+- cardGap) / 2)
+    |                                                                          
+ ^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:602:17-27: 
+error: [GHC-88464]
+    Variable not in scope: hangarSideX :: Double
+    |
+602 |         , side (hangarSideX + hangarCardW / 2) ]
+    |                 ^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:602:31-41: 
+error: [GHC-88464]
+    Variable not in scope: hangarCardW :: Double
+    |
+602 |         , side (hangarSideX + hangarCardW / 2) ]
+    |                               ^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:615:53-60: 
+error: [GHC-88464]
+    Data constructor not in scope: ArcGroup
+    |
+615 | toMenuUnits kind aspect (fx, fy) = case [ u | g <- [ArcGroup, LeftGroup, 
+RightGroup, BelowGroup], let u = unplace g, menuGroup kind u == g ] of
+    |                                                     ^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:615:63-71: 
+error: [GHC-88464]
+    Data constructor not in scope: LeftGroup
+    |
+615 | toMenuUnits kind aspect (fx, fy) = case [ u | g <- [ArcGroup, LeftGroup, 
+RightGroup, BelowGroup], let u = unplace g, menuGroup kind u == g ] of
+    |                                                               ^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:615:74-83: 
+error: [GHC-88464]
+    Data constructor not in scope: RightGroup
+    |
+615 | toMenuUnits kind aspect (fx, fy) = case [ u | g <- [ArcGroup, LeftGroup, 
+RightGroup, BelowGroup], let u = unplace g, menuGroup kind u == g ] of
+    |                                                                          
+^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:615:86-95: 
+error: [GHC-88464]
+    Data constructor not in scope: BelowGroup
+    |
+615 | toMenuUnits kind aspect (fx, fy) = case [ u | g <- [ArcGroup, LeftGroup, 
+RightGroup, BelowGroup], let u = unplace g, menuGroup kind u == g ] of
+    |                                                                          
+            ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:615:118-126: 
+error: [GHC-88464]
+    Variable not in scope:
+      menuGroup :: MenuKind -> (Double, Double) -> p0
+    |
+615 | toMenuUnits kind aspect (fx, fy) = case [ u | g <- [ArcGroup, LeftGroup, 
+RightGroup, BelowGroup], let u = unplace g, menuGroup kind u == g ] of
+    |                                                                          
+                                            ^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:617:17-26: 
+error: [GHC-88464]
+    Data constructor not in scope: BelowGroup
+    |
+617 |   [] -> unplace BelowGroup
+    |                 ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:621:32-41: 
+error: [GHC-88464]
+    Variable not in scope:
+      groupShift :: MenuKind -> Double -> p0 -> (Double, Double)
+    |
+621 |     unplace g = let (dx, dy) = groupShift kind s g in ((hx - dx) / s, 
+(hy - dy) / s)
+    |                                ^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;4 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:258:72-81: 
+error: [GHC-88464]
+    Variable not in scope: cardWordDy :: Double
+    Suggested fix: Perhaps use ‘cardWord’ (line 263)
+    |
+258 | cardItem item = MenuItem (cardWord item) (Buy item) r.rectX (r.rectY + 
+cardWordDy)
+    |                                                                        
+^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:299:77-88: 
+error: [GHC-88464]
+    Variable not in scope: hangarWordDy :: Double
+    |
+299 | hangarBuyItem u = MenuItem (upgradeWord u) (HangarBuy u) r.rectX 
+(r.rectY + hangarWordDy)
+    |                                                                          
+   ^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:309:80-96: 
+error: [GHC-88464]
+    Variable not in scope: hangarCometWordDy :: Double
+    |
+309 | hangarUnlockItem k = MenuItem (cometKey k) (HangarUnlock k) r.rectX 
+(r.rectY + hangarCometWordDy)
+    |                                                                          
+      ^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:320:90-106: 
+error: [GHC-88464]
+    Variable not in scope: hangarCometWordDy :: Double
+    |
+320 | hangarPowerUnlockItem p = MenuItem (powerKey p) (HangarUnlockPower p) 
+r.rectX (r.rectY + hangarCometWordDy)
+    |                                                                          
+                ^^^^^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;3 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:103:36-44: 
+error: [GHC-76037]
+    Not in scope: type constructor or class ‘MenuGroup’
+    |
+103 | ringGroupOf :: MenuKind -> Rect -> MenuGroup
+    |                                    ^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:106:34-42: 
+error: [GHC-76037]
+    Not in scope: type constructor or class ‘MenuGroup’
+    |
+106 | shiftOf :: MenuKind -> Double -> MenuGroup -> (Float, Float)
+    |                                  ^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:111:38-46: 
+error: [GHC-76037]
+    Not in scope: type constructor or class ‘MenuGroup’
+    |
+111 | ringGroups :: MenuKind -> Double -> (MenuGroup -> [Node]) -> [Node]
+    |                                      ^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs]0;3 errors, 1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:103:36-44: 
+error: [GHC-76037]
+    Not in scope: type constructor or class ‘MenuGroup’
+    |
+103 | ringGroupOf :: MenuKind -> Rect -> MenuGroup
+    |                                    ^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:106:34-42: 
+error: [GHC-76037]
+    Not in scope: type constructor or class ‘MenuGroup’
+    |
+106 | shiftOf :: MenuKind -> Double -> MenuGroup -> (Float, Float)
+    |                                  ^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:111:38-46: 
+error: [GHC-76037]
+    Not in scope: type constructor or class ‘MenuGroup’
+    |
+111 | ringGroups :: MenuKind -> Double -> (MenuGroup -> [Node]) -> [Node]
+    |                                      ^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs:171:5-9: 
+warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘blast’ shadows the existing binding
+      imported from ‘Game.State.Core’ at /Users/joaorodrigues/devs/type-wizard/
+common/src/Game/State/Menus.hs:38:1-22
+      (and originally defined
+         at /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+:214:5-9)
+    |
+171 |     blast s = case (menuKind s, buys action) of
+    |     ^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;1 error, 1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:161:40-50: 
+error: [GHC-22385]
+    Not in scope: record field ‘colourAlpha’
+    |
+161 |           (if even k then goldColour { colourAlpha = 1 - u } else 
+wordWhite { colourAlpha = 1 - u })
+    |                                        ^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs:171:5-9: 
+warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘blast’ shadows the existing binding
+      imported from ‘Game.State.Core’ at /Users/joaorodrigues/devs/type-wizard/
+common/src/Game/State/Menus.hs:38:1-22
+      (and originally defined
+         at /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+:214:5-9)
+    |
+171 |     blast s = case (menuKind s, buys action) of
+    |     ^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;2 errors, 1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:147:11-19: 
+error: [GHC-88464]
+    Variable not in scope:
+      powerRing :: V2 -> t6 -> Colour -> t7 -> Node
+    Suggested fix:
+      Add ‘powerRing’ to the import list in the import of
+      ‘Game.Scene.Hull’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:3
+1:1-44).
+    |
+147 |         , powerRing (V2 (f cx) (f (cy + spriteDy))) 0.55 (hot 
+(powerColour p)) 0.9
+    |           ^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:154:18-27: 
+error: [GHC-88464]
+    Variable not in scope:
+      cometNodes
+        :: CometKind -> V2 -> t5 -> Colour -> Bool -> Colour -> Node
+    Suggested fix:
+      Add ‘cometNodes’ to the import list in the import of
+      ‘Game.Scene.Hull’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:3
+1:1-44).
+    |
+154 |                [ cometNodes k c (realToFrac (atan2 dy dx)) (hot 
+(cometColour k)) True (hexColour cfg.backgroundColour) ] ]
+    |                  ^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs:171:5-9: 
+warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘blast’ shadows the existing binding
+      imported from ‘Game.State.Core’ at /Users/joaorodrigues/devs/type-wizard/
+common/src/Game/State/Menus.hs:38:1-22
+      (and originally defined
+         at /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+:214:5-9)
+    |
+171 |     blast s = case (menuKind s, buys action) of
+    |     ^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;2 errors, 1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:91:39-75: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘[Node]’ with actual type ‘Node’
+    • In the fourth argument of ‘placedAt’, namely
+        ‘(textLine AnchorCentre x y h col str)’
+      In the expression:
+        placedAt
+          BreakMenu frame (x, y) (textLine AnchorCentre x y h col str)
+      In the first argument of ‘concat’, namely
+        ‘[placedAt
+            BreakMenu frame (x, y) (textLine AnchorCentre x y h col str) |
+            (x, y, h, col, str) <- [(0, breakMessageY, 1.4, 
+                                     stageColour cfg ..., "Stage " <> show ... 
+<> " cleared"),
+                                    (0, breakHintY, hudTextHeight, dimColour, 
+                                     T.unpack (hintLine BreakMenu False ...)),
+                                    ....]]’
+   |
+91 |     [ placedAt BreakMenu frame (x, y) (textLine AnchorCentre x y h col 
+str)
+   |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:317:40-76: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘[Node]’ with actual type ‘Node’
+    • In the fourth argument of ‘placedAt’, namely
+        ‘(textLine AnchorCentre x y h col str)’
+      In the expression:
+        placedAt
+          HangarMenu frame (x, y) (textLine AnchorCentre x y h col str)
+      In the first argument of ‘concat’, namely
+        ‘[placedAt
+            HangarMenu frame (x, y) (textLine AnchorCentre x y h col str) |
+            (x, y, h, col, str) <- [(hangarBoltsX, hangarTitleY, 
+                                     hudTextHeight, goldColour, "Bolts " <> 
+show ...),
+                                    (0, hangarHeadingY, 1.4, dimColour, 
+"Hangar"), ....]]’
+    |
+317 |     [ placedAt HangarMenu frame (x, y) (textLine AnchorCentre x y h col 
+str)
+    |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs:171:5-9: 
+warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘blast’ shadows the existing binding
+      imported from ‘Game.State.Core’ at /Users/joaorodrigues/devs/type-wizard/
+common/src/Game/State/Menus.hs:38:1-22
+      (and originally defined
+         at /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+:214:5-9)
+    |
+171 |     blast s = case (menuKind s, buys action) of
+    |     ^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;1 warning - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:143:5-11: 
+warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘heading’ shadows the existing binding
+      imported from ‘Game.State’ at /Users/joaorodrigues/devs/type-wizard/commo
+n/src/Game/Scene/Menu.hs:41:20-33
+      (and originally defined in ‘Game.State.Core’
+         at /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+:231:5-11)
+    |
+143 |     heading = directionOf (atan2 dy dx)
+    |     ^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;All good, at 04:37:19 (running test) - type-wizard\
+All good (58 modules, at 04:37:19)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:37:19.78442 UTC
+]0;All good, at 04:37:19 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;All good, at 04:40:43 (running test) - type-wizard\
+All good (58 modules, at 04:40:43)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:40:43.257754 UTC
+]0;All good, at 04:40:43 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 04:43:14 (running test) - type-wizard\
+All good (58 modules, at 04:43:14)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:43:14.502942 UTC
+]0;All good, at 04:43:14 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 04:45:24 (running test) - type-wizard\
+All good (58 modules, at 04:45:24)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:45:24.817013 UTC
+]0;All good, at 04:45:24 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 04:49:25 (running test) - type-wizard\
+All good (58 modules, at 04:49:25)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:49:25.296973 UTC
+]0;All good, at 04:49:25 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;All good, at 04:53:39 (running test) - type-wizard\
+All good (58 modules, at 04:53:39)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:53:39.093967 UTC
+]0;All good, at 04:53:39 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Challenge.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;All good, at 04:54:40 (running test) - type-wizard\
+All good (58 modules, at 04:54:40)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:54:40.552843 UTC
+]0;All good, at 04:54:40 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs]0;All good, at 04:59:47 (running test) - type-wizard\
+All good (58 modules, at 04:59:47)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:59:47.620903 UTC
+]0;All good, at 04:59:47 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 04:59:51 (running test) - type-wizard\
+All good (58 modules, at 04:59:51)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 04:59:51.385839 UTC
+]0;All good, at 04:59:51 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs]0;All good, at 05:03:14 (running test) - type-wizard\
+All good (58 modules, at 05:03:14)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:03:14.132476 UTC
+]0;All good, at 05:03:14 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;4 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:198:57-63: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Tone’ with actual type ‘Bool’
+    • In the 8th argument of ‘spriteNodes’, namely ‘buyable’
+      In the first argument of ‘(<>)’, namely
+        ‘spriteNodes cfg frame st idx r word.itemWord look buyable’
+      In the fourth argument of ‘ringSlot’, namely
+        ‘(spriteNodes cfg frame st idx r word.itemWord look buyable
+            <>
+              wordNode
+                cfg st word.itemWord word.itemX word.itemY
+                (if buyable then wordWhite else dimColour)
+                <>
+                  [line nameDy dimColour nameText, line effectDy dimColour 
+effect,
+                   line priceDy (if buyable then goldColour else red) 
+priceText])’
+    |
+198 |     ( spriteNodes cfg frame st idx r word.itemWord look buyable
+    |                                                         ^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:372:92-112:
+error: [GHC-83865]
+    • Couldn't match expected type ‘Tone’ with actual type ‘Bool’
+    • In the 8th argument of ‘spriteNodes’, namely
+        ‘(buyable || unlocked)’
+      In the first argument of ‘(<>)’, namely
+        ‘spriteNodes
+           cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+           (CometLook k) (buyable || unlocked)’
+      In the fourth argument of ‘ringSlot’, namely
+        ‘(spriteNodes
+            cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+            (CometLook k) (buyable || unlocked)
+            <>
+              wordNode
+                cfg st word.itemWord word.itemX word.itemY
+                (if buyable || unlocked then wordWhite else dimColour)
+                <>
+                  [line nameDy dimColour name, line effectDy dimColour effect]
+                    <>
+                      (if unlocked then
+                           switchNodes
+                             cfg st (hangarCometSwitchRect k) (hangarCometSwitc
+hItem k) on
+                       else
+                           [line priceDy (if buyable then goldColour else red) 
+status]))’
+    |
+372 |     ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r 
+word.itemWord (CometLook k) (buyable || unlocked)
+    |                                                                          
+                  ^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:399:92-112:
+error: [GHC-83865]
+    • Couldn't match expected type ‘Tone’ with actual type ‘Bool’
+    • In the 8th argument of ‘spriteNodes’, namely
+        ‘(buyable || unlocked)’
+      In the first argument of ‘(<>)’, namely
+        ‘spriteNodes
+           cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+           (PowerLook p) (buyable || unlocked)’
+      In the fourth argument of ‘ringSlot’, namely
+        ‘(spriteNodes
+            cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+            (PowerLook p) (buyable || unlocked)
+            <>
+              wordNode
+                cfg st word.itemWord word.itemX word.itemY
+                (if buyable then wordWhite else dimColour)
+                <>
+                  [line nameDy dimColour name, line effectDy dimColour effect]
+                    <>
+                      (if unlocked then
+                           switchNodes
+                             cfg st (hangarPowerSwitchRect p) (hangarPowerSwitc
+hItem p) on
+                       else
+                           [line priceDy (if buyable then goldColour else red) 
+status]))’
+    |
+399 |     ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r 
+word.itemWord (PowerLook p) (buyable || unlocked)
+    |                                                                          
+                  ^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:429:93-99: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Tone’ with actual type ‘Bool’
+    • In the 8th argument of ‘spriteNodes’, namely ‘buyable’
+      In the first argument of ‘(<>)’, namely
+        ‘spriteNodes
+           cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+           (PodLook item) buyable’
+      In the fourth argument of ‘ringSlot’, namely
+        ‘(spriteNodes
+            cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+            (PodLook item) buyable
+            <>
+              wordNode
+                cfg st word.itemWord word.itemX word.itemY
+                (if buyable then wordWhite else dimColour)
+                <>
+                  [line
+                     nameDy dimColour (name ++ " " ++ show owned ++ "/" ++ 
+show limit)]
+                    <>
+                      (if owned > 0 then
+                           [line effectDy (if buyable then goldColour else 
+red) priceText]
+                             <> switchNodes cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                       else
+                           [line effectDy dimColour effect,
+                            line priceDy (if buyable then goldColour else red) 
+priceText]))’
+    |
+429 |     ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r 
+word.itemWord (PodLook item) buyable
+    |                                                                          
+                   ^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;All good, at 05:03:49 (running test) - type-wizard\
+All good (58 modules, at 05:03:49)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:03:49.384601 UTC
+]0;All good, at 05:03:49 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs]0;5 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:99:39-44: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Outpost.hs:48:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              imported from ‘Game.Save’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Outpost.hs:49:19-32
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.
+hs:79:30-35).
+   |
+99 |   FreezeItem -> Map.findWithDefault 0 Freeze st.stComets
+   |                                       ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:175:22-27: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Outpost.hs:48:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              imported from ‘Game.Save’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Outpost.hs:49:19-32
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.
+hs:79:30-35).
+    |
+175 |   FreezeItem -> Just Freeze
+    |                      ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:183:3-8: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Outpost.hs:48:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              imported from ‘Game.Save’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Outpost.hs:49:19-32
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.
+hs:79:30-35).
+    |
+183 |   Freeze -> Just FreezeItem
+    |   ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:191:21-26: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Outpost.hs:48:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              imported from ‘Game.Save’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Outpost.hs:49:19-32
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.
+hs:79:30-35).
+    |
+191 |   ChillItem -> Just Freeze
+    |                     ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:200:3-8: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Outpost.hs:48:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              imported from ‘Game.Save’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Outpost.hs:49:19-32
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.
+hs:79:30-35).
+    |
+200 |   Freeze -> ChillItem
+    |   ^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Fields.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Record.hs]0;5 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:99:39-44: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Outpost.hs:48:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              imported from ‘Game.Save’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Outpost.hs:49:19-32
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.
+hs:79:30-35).
+   |
+99 |   FreezeItem -> Map.findWithDefault 0 Freeze st.stComets
+   |                                       ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:175:22-27: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Outpost.hs:48:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              imported from ‘Game.Save’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Outpost.hs:49:19-32
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.
+hs:79:30-35).
+    |
+175 |   FreezeItem -> Just Freeze
+    |                      ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:183:3-8: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Outpost.hs:48:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              imported from ‘Game.Save’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Outpost.hs:49:19-32
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.
+hs:79:30-35).
+    |
+183 |   Freeze -> Just FreezeItem
+    |   ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:191:21-26: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Outpost.hs:48:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              imported from ‘Game.Save’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Outpost.hs:49:19-32
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.
+hs:79:30-35).
+    |
+191 |   ChillItem -> Just Freeze
+    |                     ^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:200:3-8: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘Freeze’.
+    It could refer to
+       either ‘Game.Power.Freeze’,
+              imported from ‘Game.Power’ at /Users/joaorodrigues/devs/type-wiza
+rd/common/src/Game/Outpost.hs:48:20-29
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power
+.hs:23:5-10),
+           or ‘Game.Save.Freeze’,
+              imported from ‘Game.Save’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Outpost.hs:49:19-32
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.
+hs:79:30-35).
+    |
+200 |   Freeze -> ChillItem
+    |   ^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs]0;2 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:176:17-29: 
+error: [GHC-83865]
+    • Couldn't match type ‘Power’ with ‘CometKind’
+      Expected: Maybe CometKind
+        Actual: Maybe Power
+    • In the expression: Just P.Freeze
+      In a \case alternative: FreezeItem -> Just P.Freeze
+      In the expression:
+        \case
+          ShockwaveItem -> Just Shockwave
+          FreezeItem -> Just P.Freeze
+          JackpotItem -> Just Jackpot
+          _ -> Nothing
+    |
+176 |   FreezeItem -> Just P.Freeze
+    |                 ^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs:184:3-10: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘CometKind’ with actual type ‘Power’
+    • In the pattern: P.Freeze
+      In a \case alternative: P.Freeze -> Just FreezeItem
+      In the expression:
+        \case
+          Shockwave -> Just ShockwaveItem
+          P.Freeze -> Just FreezeItem
+          Jackpot -> Just JackpotItem
+    |
+184 |   P.Freeze -> Just FreezeItem
+    |   ^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs]0;All good, at 05:14:29 (running test) - type-wizard\
+All good (58 modules, at 05:14:29)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:14:29.156509 UTC
+]0;All good, at 05:14:29 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 05:19:04 (running test) - type-wizard\
+All good (58 modules, at 05:19:04)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:19:04.447449 UTC
+]0;All good, at 05:19:04 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs]0;All good, at 05:19:13 (running test) - type-wizard\
+All good (58 modules, at 05:19:13)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:19:13.704776 UTC
+]0;All good, at 05:19:13 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hs]0;All good, at 05:19:20 (running test) - type-wizard\
+All good (58 modules, at 05:19:20)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:19:20.421838 UTC
+]0;All good, at 05:19:20 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hs]0;All good, at 05:19:24 (running test) - type-wizard\
+All good (58 modules, at 05:19:24)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:19:24.898501 UTC
+]0;All good, at 05:19:24 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 05:22:56 (running test) - type-wizard\
+All good (58 modules, at 05:22:56)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:22:56.870432 UTC
+]0;All good, at 05:22:56 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Fields.hs]0;All good, at 05:23:00 (running test) - type-wizard\
+All good (58 modules, at 05:23:00)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:23:01.002929 UTC
+]0;All good, at 05:23:00 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 05:27:01 (running test) - type-wizard\
+All good (58 modules, at 05:27:01)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:27:01.597699 UTC
+]0;All good, at 05:27:01 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 05:28:00 (running test) - type-wizard\
+All good (58 modules, at 05:28:00)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:28:00.080448 UTC
+]0;All good, at 05:28:00 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 05:31:28 (running test) - type-wizard\
+All good (58 modules, at 05:31:28)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:31:28.134978 UTC
+]0;All good, at 05:31:28 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;1 error - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:143:42: error: 
+[GHC-58481]
+    parse error on input ‘|’
+    |
+143 | data MenuKind = StartMenu | BreakMenu |  | SummaryMenu | HangarMenu
+    |                                          ^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;3 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:305:31-41: 
+error: [GHC-88464]
+    Data constructor not in scope: WinningMenu :: MenuKind
+    |
+305 |     s = realToFrac (menuScale WinningMenu (realToFrac frame.viewport.aspe
+ct))
+    |                               ^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:313:39-50: 
+error: [GHC-88464]
+    Variable not in scope: winningItems :: t6 MenuItem
+    |
+313 |       <> concatMap (itemNodes cfg st) winningItems
+    |                                       ^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:314:87-97: 
+error: [GHC-88464]
+    Data constructor not in scope: WinningMenu :: MenuKind
+    |
+314 |       <> [ textLine AnchorCentre 0 startHintY hudTextHeight muted 
+(T.unpack (hintLine WinningMenu False 0)) ]
+    |                                                                          
+             ^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;3 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:321:65-79: 
+error: [GHC-88464]
+    Variable not in scope: summaryDartSize :: Double
+    |
+321 |         <> [ Sprite (at (V2 (f (r * cos a)) (f (r * sin a))) (f 
+summaryDartSize) (f summaryDartSize)) Dart
+    |                                                                 
+^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:321:85-99: 
+error: [GHC-88464]
+    Variable not in scope: summaryDartSize :: Double
+    |
+321 |         <> [ Sprite (at (V2 (f (r * cos a)) (f (r * sin a))) (f 
+summaryDartSize) (f summaryDartSize)) Dart
+    |                                                                          
+           ^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:326:24-40: 
+error: [GHC-88464]
+    Variable not in scope: summaryRingRadius
+    |
+326 |                  rad = summaryRingRadius
+    |                        ^^^^^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;All good, at 05:40:05 (running test) - type-wizard\
+All good (58 modules, at 05:40:05)
+Running test...
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Game.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hsInterrupted.
+]0;All good, at 05:40:05 (running test) - type-wizard\
+All good (58 modules, at 05:40:05)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:40:06.030133 UTC
+]0;All good, at 05:40:05 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Game.hs]0;All good, at 05:42:08 (running test) - type-wizard\
+All good (58 modules, at 05:42:08)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:42:08.323563 UTC
+]0;All good, at 05:42:08 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 05:45:44 (running test) - type-wizard\
+All good (58 modules, at 05:45:44)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:45:44.310712 UTC
+]0;All good, at 05:45:44 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Fields.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Record.hs]0;1 error - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:160:37-53: 
+error: [GHC-87543]
+    Ambiguous occurrence ‘explodeReturnTime’.
+    It could refer to
+       either the field ‘explodeReturnTime’ of record ‘Settings’,
+              imported from ‘Game.Settings’ at /Users/joaorodrigues/devs/type-w
+izard/common/src/Game/Scene/Menu.hs:40:23-35
+              (and originally defined in ‘Game.Settings.Record’
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Setti
+ngs/Record.hs:141:5-21),
+           or ‘Game.Menu.explodeReturnTime’,
+              imported from ‘Game.Menu’ at /Users/joaorodrigues/devs/type-wizar
+d/common/src/Game/Scene/Menu.hs:29:1-16
+              (and originally defined
+                 at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.
+hs:205:1-17).
+    |
+160 |   b : _ -> burst ((t - b.mbStart) / explodeReturnTime)
+    |                                     ^^^^^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Hangar.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Reach.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;17 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:(196,32)-(2
+01,79): error: [GHC-83865]
+    • Couldn't match expected type: [Node]
+                  with actual type: [Node] -> [Node]
+    • Probable cause: ‘shaken’ is applied to too few arguments
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes cfg frame st idx r word.itemWord look tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour nameText, line effectDy dimColour 
+effect,
+                     line
+                       priceDy (if forSale then goldColour else dimColour) 
+priceText])’
+      In the expression:
+        ringSlot BreakMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes cfg frame st idx r word.itemWord look tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour nameText, line effectDy 
+dimColour effect,
+                        line
+                          priceDy (if forSale then goldColour else dimColour) 
+priceText])
+      In an equation for ‘cardNodes’:
+          cardNodes cfg frame st item
+            = ringSlot BreakMenu frame r
+                $ shaken
+                    frame st word.itemWord
+                    (spriteNodes cfg frame st idx r word.itemWord look tone
+                       <>
+                         wordNode
+                           cfg st word.itemWord word.itemX word.itemY
+                           (toneColour tone wordWhite)
+                           <>
+                             [line nameDy dimColour nameText, line effectDy 
+dimColour effect,
+                              ....])
+            where
+                r = cardRect item
+                idx = fromEnum item
+                cx = r.rectX
+                cy = r.rectY
+                ....
+    |
+196 |   ringSlot BreakMenu frame r $ shaken frame st word.itemWord
+    |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^...
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:196:39-43: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Settings’ with actual type ‘Frame’
+    • In the first argument of ‘shaken’, namely ‘frame’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes cfg frame st idx r word.itemWord look tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour nameText, line effectDy dimColour 
+effect,
+                     line
+                       priceDy (if forSale then goldColour else dimColour) 
+priceText])’
+      In the expression:
+        ringSlot BreakMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes cfg frame st idx r word.itemWord look tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour nameText, line effectDy 
+dimColour effect,
+                        line
+                          priceDy (if forSale then goldColour else dimColour) 
+priceText])
+    |
+196 |   ringSlot BreakMenu frame r $ shaken frame st word.itemWord
+    |                                       ^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:196:45-46: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Frame’ with actual type ‘GameState’
+    • In the second argument of ‘shaken’, namely ‘st’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes cfg frame st idx r word.itemWord look tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour nameText, line effectDy dimColour 
+effect,
+                     line
+                       priceDy (if forSale then goldColour else dimColour) 
+priceText])’
+      In the expression:
+        ringSlot BreakMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes cfg frame st idx r word.itemWord look tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour nameText, line effectDy 
+dimColour effect,
+                        line
+                          priceDy (if forSale then goldColour else dimColour) 
+priceText])
+    |
+196 |   ringSlot BreakMenu frame r $ shaken frame st word.itemWord
+    |                                             ^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:196:48-60: 
+error: [GHC-18872]
+    • Couldn't match type ‘T.Text’ with ‘GameState’
+        arising from selecting the field ‘itemWord’
+    • In the third argument of ‘shaken’, namely ‘word.itemWord’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes cfg frame st idx r word.itemWord look tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour nameText, line effectDy dimColour 
+effect,
+                     line
+                       priceDy (if forSale then goldColour else dimColour) 
+priceText])’
+      In the expression:
+        ringSlot BreakMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes cfg frame st idx r word.itemWord look tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour nameText, line effectDy 
+dimColour effect,
+                        line
+                          priceDy (if forSale then goldColour else dimColour) 
+priceText])
+    |
+196 |   ringSlot BreakMenu frame r $ shaken frame st word.itemWord
+    |                                                ^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:(197,5)-(20
+1,79): error: [GHC-83865]
+    • Couldn't match expected type ‘T.Text’ with actual type ‘[Node]’
+    • In the fourth argument of ‘shaken’, namely
+        ‘(spriteNodes cfg frame st idx r word.itemWord look tone
+            <>
+              wordNode
+                cfg st word.itemWord word.itemX word.itemY
+                (toneColour tone wordWhite)
+                <>
+                  [line nameDy dimColour nameText, line effectDy dimColour 
+effect,
+                   line
+                     priceDy (if forSale then goldColour else dimColour) 
+priceText])’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes cfg frame st idx r word.itemWord look tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour nameText, line effectDy dimColour 
+effect,
+                     line
+                       priceDy (if forSale then goldColour else dimColour) 
+priceText])’
+      In the expression:
+        ringSlot BreakMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes cfg frame st idx r word.itemWord look tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour nameText, line effectDy 
+dimColour effect,
+                        line
+                          priceDy (if forSale then goldColour else dimColour) 
+priceText])
+    |
+197 |     ( spriteNodes cfg frame st idx r word.itemWord look tone
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^...
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:(376,33)-(3
+80,141): error: [GHC-83865]
+    • Couldn't match expected type: [Node]
+                  with actual type: [Node] -> [Node]
+    • Probable cause: ‘shaken’ is applied to too few arguments
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (CometLook k) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                      <>
+                        (if unlocked then
+                             switchNodes
+                               cfg st (hangarCometSwitchRect k) 
+(hangarCometSwitchItem k) on
+                         else
+                             [line priceDy goldColour status]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (CometLook k) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                         <>
+                           (if unlocked then
+                                switchNodes
+                                  cfg st (hangarCometSwitchRect k) 
+(hangarCometSwitchItem k) on
+                            else
+                                [line priceDy goldColour status]))
+      In an equation for ‘hangarCometCard’:
+          hangarCometCard cfg frame st k
+            = ringSlot HangarMenu frame r
+                $ shaken
+                    frame st word.itemWord
+                    (spriteNodes
+                       cfg frame st (slotIndex hangarSlotCount r) r 
+word.itemWord
+                       (CometLook k) tone
+                       <>
+                         wordNode
+                           cfg st word.itemWord word.itemX word.itemY
+                           (toneColour tone wordWhite)
+                           <>
+                             [line nameDy dimColour name, line effectDy 
+dimColour effect]
+                               <>
+                                 (if unlocked then
+                                      switchNodes
+                                        cfg st (hangarCometSwitchRect k) 
+(hangarCometSwitchItem k)
+                                        on
+                                  else
+                                      [line priceDy goldColour status]))
+            where
+                cfgNow = st.liveSettings
+                sv = st.savedProgress
+                item = fromMaybe ShockwaveItem (itemOfComet k)
+                r = hangarCometRect k
+                ....
+    |
+376 |   ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^...
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:376:40-44: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Settings’ with actual type ‘Frame’
+    • In the first argument of ‘shaken’, namely ‘frame’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (CometLook k) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                      <>
+                        (if unlocked then
+                             switchNodes
+                               cfg st (hangarCometSwitchRect k) 
+(hangarCometSwitchItem k) on
+                         else
+                             [line priceDy goldColour status]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (CometLook k) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                         <>
+                           (if unlocked then
+                                switchNodes
+                                  cfg st (hangarCometSwitchRect k) 
+(hangarCometSwitchItem k) on
+                            else
+                                [line priceDy goldColour status]))
+    |
+376 |   ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    |                                        ^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:376:46-47: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Frame’ with actual type ‘GameState’
+    • In the second argument of ‘shaken’, namely ‘st’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (CometLook k) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                      <>
+                        (if unlocked then
+                             switchNodes
+                               cfg st (hangarCometSwitchRect k) 
+(hangarCometSwitchItem k) on
+                         else
+                             [line priceDy goldColour status]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (CometLook k) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                         <>
+                           (if unlocked then
+                                switchNodes
+                                  cfg st (hangarCometSwitchRect k) 
+(hangarCometSwitchItem k) on
+                            else
+                                [line priceDy goldColour status]))
+    |
+376 |   ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    |                                              ^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:(377,5)-(38
+0,141): error: [GHC-83865]
+    • Couldn't match expected type ‘T.Text’ with actual type ‘[Node]’
+    • In the fourth argument of ‘shaken’, namely
+        ‘(spriteNodes
+            cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+            (CometLook k) tone
+            <>
+              wordNode
+                cfg st word.itemWord word.itemX word.itemY
+                (toneColour tone wordWhite)
+                <>
+                  [line nameDy dimColour name, line effectDy dimColour effect]
+                    <>
+                      (if unlocked then
+                           switchNodes
+                             cfg st (hangarCometSwitchRect k) (hangarCometSwitc
+hItem k) on
+                       else
+                           [line priceDy goldColour status]))’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (CometLook k) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                      <>
+                        (if unlocked then
+                             switchNodes
+                               cfg st (hangarCometSwitchRect k) 
+(hangarCometSwitchItem k) on
+                         else
+                             [line priceDy goldColour status]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (CometLook k) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                         <>
+                           (if unlocked then
+                                switchNodes
+                                  cfg st (hangarCometSwitchRect k) 
+(hangarCometSwitchItem k) on
+                            else
+                                [line priceDy goldColour status]))
+    |
+377 |     ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r 
+word.itemWord (CometLook k) tone
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^...
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:(402,33)-(4
+06,141): error: [GHC-83865]
+    • Couldn't match expected type: [Node]
+                  with actual type: [Node] -> [Node]
+    • Probable cause: ‘shaken’ is applied to too few arguments
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (PowerLook p) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                      <>
+                        (if unlocked then
+                             switchNodes
+                               cfg st (hangarPowerSwitchRect p) 
+(hangarPowerSwitchItem p) on
+                         else
+                             [line priceDy goldColour status]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (PowerLook p) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                         <>
+                           (if unlocked then
+                                switchNodes
+                                  cfg st (hangarPowerSwitchRect p) 
+(hangarPowerSwitchItem p) on
+                            else
+                                [line priceDy goldColour status]))
+      In an equation for ‘hangarPowerCard’:
+          hangarPowerCard cfg frame st p
+            = ringSlot HangarMenu frame r
+                $ shaken
+                    frame st word.itemWord
+                    (spriteNodes
+                       cfg frame st (slotIndex hangarSlotCount r) r 
+word.itemWord
+                       (PowerLook p) tone
+                       <>
+                         wordNode
+                           cfg st word.itemWord word.itemX word.itemY
+                           (toneColour tone wordWhite)
+                           <>
+                             [line nameDy dimColour name, line effectDy 
+dimColour effect]
+                               <>
+                                 (if unlocked then
+                                      switchNodes
+                                        cfg st (hangarPowerSwitchRect p) 
+(hangarPowerSwitchItem p)
+                                        on
+                                  else
+                                      [line priceDy goldColour status]))
+            where
+                sv = st.savedProgress
+                r = hangarPowerRect p
+                cx = r.rectX
+                cy = r.rectY
+                ....
+    |
+402 |   ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^...
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:402:40-44: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Settings’ with actual type ‘Frame’
+    • In the first argument of ‘shaken’, namely ‘frame’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (PowerLook p) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                      <>
+                        (if unlocked then
+                             switchNodes
+                               cfg st (hangarPowerSwitchRect p) 
+(hangarPowerSwitchItem p) on
+                         else
+                             [line priceDy goldColour status]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (PowerLook p) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                         <>
+                           (if unlocked then
+                                switchNodes
+                                  cfg st (hangarPowerSwitchRect p) 
+(hangarPowerSwitchItem p) on
+                            else
+                                [line priceDy goldColour status]))
+    |
+402 |   ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    |                                        ^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:402:46-47: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Frame’ with actual type ‘GameState’
+    • In the second argument of ‘shaken’, namely ‘st’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (PowerLook p) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                      <>
+                        (if unlocked then
+                             switchNodes
+                               cfg st (hangarPowerSwitchRect p) 
+(hangarPowerSwitchItem p) on
+                         else
+                             [line priceDy goldColour status]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (PowerLook p) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                         <>
+                           (if unlocked then
+                                switchNodes
+                                  cfg st (hangarPowerSwitchRect p) 
+(hangarPowerSwitchItem p) on
+                            else
+                                [line priceDy goldColour status]))
+    |
+402 |   ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    |                                              ^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:(403,5)-(40
+6,141): error: [GHC-83865]
+    • Couldn't match expected type ‘T.Text’ with actual type ‘[Node]’
+    • In the fourth argument of ‘shaken’, namely
+        ‘(spriteNodes
+            cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+            (PowerLook p) tone
+            <>
+              wordNode
+                cfg st word.itemWord word.itemX word.itemY
+                (toneColour tone wordWhite)
+                <>
+                  [line nameDy dimColour name, line effectDy dimColour effect]
+                    <>
+                      (if unlocked then
+                           switchNodes
+                             cfg st (hangarPowerSwitchRect p) (hangarPowerSwitc
+hItem p) on
+                       else
+                           [line priceDy goldColour status]))’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (PowerLook p) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                      <>
+                        (if unlocked then
+                             switchNodes
+                               cfg st (hangarPowerSwitchRect p) 
+(hangarPowerSwitchItem p) on
+                         else
+                             [line priceDy goldColour status]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (PowerLook p) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line nameDy dimColour name, line effectDy dimColour 
+effect]
+                         <>
+                           (if unlocked then
+                                switchNodes
+                                  cfg st (hangarPowerSwitchRect p) 
+(hangarPowerSwitchItem p) on
+                            else
+                                [line priceDy goldColour status]))
+    |
+403 |     ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r 
+word.itemWord (PowerLook p) tone
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^...
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:(431,33)-(4
+37,88): error: [GHC-83865]
+    • Couldn't match expected type: [Node]
+                  with actual type: [Node] -> [Node]
+    • Probable cause: ‘shaken’ is applied to too few arguments
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (PodLook item) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line
+                       nameDy dimColour (name ++ " " ++ show owned ++ "/" ++ 
+show limit)]
+                      <>
+                        (if owned > 0 then
+                             [line effectDy priceColour priceText]
+                               <> switchNodes cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                         else
+                             [line effectDy dimColour effect,
+                              line priceDy priceColour priceText]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (PodLook item) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line
+                          nameDy dimColour (name ++ " " ++ show owned ++ "/" 
+++ show limit)]
+                         <>
+                           (if owned > 0 then
+                                [line effectDy priceColour priceText]
+                                  <> switchNodes cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                            else
+                                [line effectDy dimColour effect,
+                                 line priceDy priceColour priceText]))
+      In an equation for ‘hangarCard’:
+          hangarCard cfg frame st u
+            = ringSlot HangarMenu frame r
+                $ shaken
+                    frame st word.itemWord
+                    (spriteNodes
+                       cfg frame st (slotIndex hangarSlotCount r) r 
+word.itemWord
+                       (PodLook item) tone
+                       <>
+                         wordNode
+                           cfg st word.itemWord word.itemX word.itemY
+                           (toneColour tone wordWhite)
+                           <>
+                             [line
+                                nameDy dimColour (name ++ " " ++ show owned ++ 
+"/" ++ show limit)]
+                               <>
+                                 (if owned > 0 then
+                                      [line effectDy priceColour priceText]
+                                        <>
+                                          switchNodes
+                                            cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                                  else
+                                      [line effectDy dimColour effect,
+                                       line priceDy priceColour priceText]))
+            where
+                cfgNow = st.liveSettings
+                sv = st.savedProgress
+                item = upgradeItem u
+                r = hangarCardRect u
+                ....
+    |
+431 |   ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^...
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:431:40-44: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Settings’ with actual type ‘Frame’
+    • In the first argument of ‘shaken’, namely ‘frame’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (PodLook item) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line
+                       nameDy dimColour (name ++ " " ++ show owned ++ "/" ++ 
+show limit)]
+                      <>
+                        (if owned > 0 then
+                             [line effectDy priceColour priceText]
+                               <> switchNodes cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                         else
+                             [line effectDy dimColour effect,
+                              line priceDy priceColour priceText]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (PodLook item) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line
+                          nameDy dimColour (name ++ " " ++ show owned ++ "/" 
+++ show limit)]
+                         <>
+                           (if owned > 0 then
+                                [line effectDy priceColour priceText]
+                                  <> switchNodes cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                            else
+                                [line effectDy dimColour effect,
+                                 line priceDy priceColour priceText]))
+    |
+431 |   ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    |                                        ^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:431:46-47: 
+error: [GHC-83865]
+    • Couldn't match expected type ‘Frame’ with actual type ‘GameState’
+    • In the second argument of ‘shaken’, namely ‘st’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (PodLook item) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line
+                       nameDy dimColour (name ++ " " ++ show owned ++ "/" ++ 
+show limit)]
+                      <>
+                        (if owned > 0 then
+                             [line effectDy priceColour priceText]
+                               <> switchNodes cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                         else
+                             [line effectDy dimColour effect,
+                              line priceDy priceColour priceText]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (PodLook item) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line
+                          nameDy dimColour (name ++ " " ++ show owned ++ "/" 
+++ show limit)]
+                         <>
+                           (if owned > 0 then
+                                [line effectDy priceColour priceText]
+                                  <> switchNodes cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                            else
+                                [line effectDy dimColour effect,
+                                 line priceDy priceColour priceText]))
+    |
+431 |   ringSlot HangarMenu frame r $ shaken frame st word.itemWord
+    |                                              ^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs:(432,5)-(43
+7,88): error: [GHC-83865]
+    • Couldn't match expected type ‘T.Text’ with actual type ‘[Node]’
+    • In the fourth argument of ‘shaken’, namely
+        ‘(spriteNodes
+            cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+            (PodLook item) tone
+            <>
+              wordNode
+                cfg st word.itemWord word.itemX word.itemY
+                (toneColour tone wordWhite)
+                <>
+                  [line
+                     nameDy dimColour (name ++ " " ++ show owned ++ "/" ++ 
+show limit)]
+                    <>
+                      (if owned > 0 then
+                           [line effectDy priceColour priceText]
+                             <> switchNodes cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                       else
+                           [line effectDy dimColour effect,
+                            line priceDy priceColour priceText]))’
+      In the second argument of ‘($)’, namely
+        ‘shaken
+           frame st word.itemWord
+           (spriteNodes
+              cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+              (PodLook item) tone
+              <>
+                wordNode
+                  cfg st word.itemWord word.itemX word.itemY
+                  (toneColour tone wordWhite)
+                  <>
+                    [line
+                       nameDy dimColour (name ++ " " ++ show owned ++ "/" ++ 
+show limit)]
+                      <>
+                        (if owned > 0 then
+                             [line effectDy priceColour priceText]
+                               <> switchNodes cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                         else
+                             [line effectDy dimColour effect,
+                              line priceDy priceColour priceText]))’
+      In the expression:
+        ringSlot HangarMenu frame r
+          $ shaken
+              frame st word.itemWord
+              (spriteNodes
+                 cfg frame st (slotIndex hangarSlotCount r) r word.itemWord
+                 (PodLook item) tone
+                 <>
+                   wordNode
+                     cfg st word.itemWord word.itemX word.itemY
+                     (toneColour tone wordWhite)
+                     <>
+                       [line
+                          nameDy dimColour (name ++ " " ++ show owned ++ "/" 
+++ show limit)]
+                         <>
+                           (if owned > 0 then
+                                [line effectDy priceColour priceText]
+                                  <> switchNodes cfg st (hangarSwitchRect u) 
+(hangarSwitchItem u) on
+                            else
+                                [line effectDy dimColour effect,
+                                 line priceDy priceColour priceText]))
+    |
+432 |     ( spriteNodes cfg frame st (slotIndex hangarSlotCount r) r 
+word.itemWord (PodLook item) tone
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^...
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;All good, at 05:51:05 (running test) - type-wizard\
+All good (58 modules, at 05:51:05)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:51:05.620014 UTC
+]0;All good, at 05:51:05 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Hangar.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Reach.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs]0;3 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:202:30-50: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "explodeReturnTime" Settings Double’
+        arising from selecting the field ‘explodeReturnTime’
+    • In the second argument of ‘(+)’, namely ‘cfg.explodeReturnTime’
+      In the expression: b.mbStart + cfg.explodeReturnTime
+      In an equation for ‘blastEnd’:
+          blastEnd cfg b = b.mbStart + cfg.explodeReturnTime
+    Suggested fix:
+      Add ‘explodeReturnTime’ to the import list in the import of
+      ‘Game.Settings’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:134:1-3
+1).
+    |
+202 | blastEnd cfg b = b.mbStart + cfg.explodeReturnTime
+    |                              ^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:217:30-42: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "shakeTime" Settings Double’
+        arising from selecting the field ‘shakeTime’
+    • In the second argument of ‘(+)’, namely ‘cfg.shakeTime’
+      In the expression: k.mkStart + cfg.shakeTime
+      In an equation for ‘shakeEnd’:
+          shakeEnd cfg k = k.mkStart + cfg.shakeTime
+    Suggested fix:
+      Add ‘shakeTime’ to the import list in the import of ‘Game.Settings’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:134:1-3
+1).
+    |
+217 | shakeEnd cfg k = k.mkStart + cfg.shakeTime
+    |                              ^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:247:23-37: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "floatPixels" Settings Double’
+        arising from selecting the field ‘floatPixels’
+    • In the first argument of ‘(/)’, namely ‘cfg.floatPixels’
+      In the first argument of ‘(*)’, namely ‘cfg.floatPixels / 16’
+      In the expression:
+        cfg.floatPixels / 16
+          * sin (2 * pi * t / floatPeriod + 0.7 * fromIntegral i)
+    Suggested fix:
+      Add ‘floatPixels’ to the import list in the import of
+      ‘Game.Settings’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:134:1-3
+1).
+    |
+247 | floatOffset cfg t i = cfg.floatPixels / 16 * sin (2 * pi * t / 
+floatPeriod + 0.7 * fromIntegral i)
+    |                       ^^^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Fields.hs]0;3 errors - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:202:30-50: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "explodeReturnTime" Settings Double’
+        arising from selecting the field ‘explodeReturnTime’
+    • In the second argument of ‘(+)’, namely ‘cfg.explodeReturnTime’
+      In the expression: b.mbStart + cfg.explodeReturnTime
+      In an equation for ‘blastEnd’:
+          blastEnd cfg b = b.mbStart + cfg.explodeReturnTime
+    Suggested fix:
+      Add ‘explodeReturnTime’ to the import list in the import of
+      ‘Game.Settings’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:134:1-3
+1).
+    |
+202 | blastEnd cfg b = b.mbStart + cfg.explodeReturnTime
+    |                              ^^^^^^^^^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:217:30-42: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "shakeTime" Settings Double’
+        arising from selecting the field ‘shakeTime’
+    • In the second argument of ‘(+)’, namely ‘cfg.shakeTime’
+      In the expression: k.mkStart + cfg.shakeTime
+      In an equation for ‘shakeEnd’:
+          shakeEnd cfg k = k.mkStart + cfg.shakeTime
+    Suggested fix:
+      Add ‘shakeTime’ to the import list in the import of ‘Game.Settings’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:134:1-3
+1).
+    |
+217 | shakeEnd cfg k = k.mkStart + cfg.shakeTime
+    |                              ^^^^^^^^^^^^^
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:247:23-37: 
+error: [GHC-39999]
+    • No instance for ‘ghc-internal-9.1401.0:GHC.Internal.Records.HasField
+                         "floatPixels" Settings Double’
+        arising from selecting the field ‘floatPixels’
+    • In the first argument of ‘(/)’, namely ‘cfg.floatPixels’
+      In the first argument of ‘(*)’, namely ‘cfg.floatPixels / 16’
+      In the expression:
+        cfg.floatPixels / 16
+          * sin (2 * pi * t / floatPeriod + 0.7 * fromIntegral i)
+    Suggested fix:
+      Add ‘floatPixels’ to the import list in the import of
+      ‘Game.Settings’
+      (at /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs:134:1-3
+1).
+    |
+247 | floatOffset cfg t i = cfg.floatPixels / 16 * sin (2 * pi * t / 
+floatPeriod + 0.7 * fromIntegral i)
+    |                       ^^^^^^^^^^^^^^^
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs]0;All good, at 05:56:10 (running test) - type-wizard\
+All good (58 modules, at 05:56:10)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:56:10.064044 UTC
+]0;All good, at 05:56:10 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Reach.hs]0;All good, at 05:59:19 (running test) - type-wizard\
+All good (58 modules, at 05:59:19)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 05:59:19.680166 UTC
+]0;All good, at 05:59:19 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Fields.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Score.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hs]0;All good, at 06:06:03 (running test) - type-wizard\
+All good (58 modules, at 06:06:03)
+Running test...
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Rhythm.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hsInterrupted.
+]0;All good, at 06:06:04 (running test) - type-wizard\
+All good (58 modules, at 06:06:04)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 06:06:04.037349 UTC
+]0;All good, at 06:06:04 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Rhythm.hs]0;All good, at 06:06:06 (running test) - type-wizard\
+All good (58 modules, at 06:06:06)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 06:06:06.253647 UTC
+]0;All good, at 06:06:06 (test done) - type-wizard\
+...done

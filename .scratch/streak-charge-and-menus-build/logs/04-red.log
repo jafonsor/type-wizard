@@ -1,0 +1,55 @@
+Cases: 1390  Tried: 1386  Errors: 1  Failures: 12
+                                                 
+### Failure in: 37:the Charge HUD:6:state:0:a full Rhythm records its payout at the Tick clock; a Typo clears the bonusPayouts with the Bonus
+test/HudTests.hs:209
+expected: [Payout {poStart = 100.0, poAmount = 2, poStep = 6}]
+ but got: []
+
+Cases: 1390  Tried: 1387  Errors: 1  Failures: 13
+                                                 
+### Failure in: 37:the Charge HUD:6:state:1:a payout is dropped after its arrival and the second it lingers
+test/HudTests.hs:216
+expected: []
+ but got: [Payout {poStart = 100.0, poAmount = 2, poStep = 3}]
+
+Cases: 1390  Tried: 1388  Errors: 1  Failures: 14
+                                                 
+### Failure in: 37:the Charge HUD:6:state:2:"lensEase: it stays on a target it is on, never overshoots, moves toward it with the time and settles"
+test/HudTests.hs:224
+settled in 3 s
+
+Cases: 1390  Tried: 1389  Errors: 1  Failures: 15
+                                                 
+### Failure in: 37:the Charge HUD:6:state:3:the Tick eases the lens toward the Sticky Fill's top; a letter that lifts the Sticky Fill does not move it at once
+test/HudTests.hs:230
+moved toward 3, not onto it
+Cases: 1390  Tried: 1390  Errors: 1  Failures: 16
+common-test: Uncaught exception ghc-internal:GHC.Internal.IO.Exception.IOException:
+
+user error (tests failed)
+
+HasCallStack backtrace:
+  ioError, called at test/Main.hs:56:56 in common-0.1.0.0-inplace-common-test:Main
+
+Test suite common-test: FAIL
+Test suite logged to:
+/Users/joaorodrigues/devs/type-wizard/dist-newstyle/fast/build/aarch64-osx/ghc-9.14.1/common-0.1.0.0/t/common-test/test/common-0.1.0.0-common-test.log
+0 of 1 test suites (0 of 1 test cases) passed.
+Error: [Cabal-7125]
+Tests failed for test:common-test from common-0.1.0.0.
+
+warnings:
+src/Game/Charge.hs:191:10: warning: [GHC-40910] [-Wunused-matches]
+src/Game/Charge.hs:191:13: warning: [GHC-40910] [-Wunused-matches]
+test/HudTests.hs:100:24: warning: [GHC-63397] [-Wname-shadowing]
+test/HudTests.hs:174:54: warning: [GHC-63394] [-Wx-partial]
+test/HudTests.hs:17:23: warning: [GHC-38856] [-Wunused-imports]
+test/HudTests.hs:180:27: warning: [GHC-63394] [-Wx-partial]
+test/HudTests.hs:184:31: warning: [GHC-63394] [-Wx-partial]
+test/HudTests.hs:185:31: warning: [GHC-63394] [-Wx-partial]
+test/HudTests.hs:20:20: warning: [GHC-38856] [-Wunused-imports]
+test/Main.hs:34:1: warning: [GHC-66111] [-Wunused-imports]
+Test suite renderer-test: PASS
+Test suite frontend-test: PASS
+Test suite common-test: FAIL
+Test suite frontend-test: PASS

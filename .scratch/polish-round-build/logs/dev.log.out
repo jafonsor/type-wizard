@@ -1,0 +1,176 @@
+Loading cabal repl --constraint="frontend +hot-reload +local-settings" lib:common lib:renderer lib:frontend exe:frontend-dev --builddir=dist-newstyle/dev -O0 --ghc-options=-O0 --ghc-options=-fno-specialise --ghc-options=-fno-expose-all-unfoldings --ghc-options=-fno-specialise-aggressively --ghc-options=-fno-late-specialise --ghc-options=-fno-cross-module-specialise ...
+Warning: The package list for 'hackage.haskell.org' is 233 days old.
+Run 'cabal update' to get the latest list of available packages.
+Resolving dependencies...
+Build profile: -w ghc-9.14.1 -O0
+In order, the following will be built (use -v for more details):
+ - obelisk-generated-static-custom-0.1.0.0 (lib:obelisk-generated-static-custom) (file src/Obelisk/Generated/Static.hs changed)
+ - renderer-0.1.0.0 (interactive) (lib) (first run)
+ - obelisk-generated-static-0.1.0.0 (lib) (dependency rebuilt)
+ - common-0.1.0.0 (interactive) (lib) (configuration changed)
+ - frontend-0.1.0.0 (interactive) (lib) (dependency rebuilt)
+ - frontend-0.1.0.0 (interactive) (exe:frontend-dev) (dependency rebuilt)
+Preprocessing library for renderer-0.1.0.0...
+Configuring library for common-0.1.0.0...
+[Setup] Building static assets...
+[Setup] Gathering hashed paths...
+[Setup] Generated Obelisk.Generated.Static (11 files)
+Preprocessing library for obelisk-generated-static-custom-0.1.0.0...
+Building library for obelisk-generated-static-custom-0.1.0.0...
+[1 of 1] Compiling Obelisk.Generated.Static ( src/Obelisk/Generated/Static.hs, /Users/joaorodrigues/devs/type-wizard/dist-newstyle/dev/build/aarch64-osx/ghc-9.14.1/obelisk-generated-static-custom-0.1.0.0/noopt/build/Obelisk/Generated/Static.o, /Users/joaorodrigues/devs/type-wizard/dist-newstyle/dev/build/aarch64-osx/ghc-9.14.1/obelisk-generated-static-custom-0.1.0.0/noopt/build/Obelisk/Generated/Static.dyn_o ) [Source file changed]
+Warning: [languages-as-extensions] Languages listed as extensions: GHC2024.
+Languages must be specified in either the 'default-language' or the
+'other-languages' field.
+Warning: [option-rtsopts] 'ghc-options: -rtsopts' has no effect for libraries.
+It should only be used for executables.
+Warning: [option-with-rtsopts] 'ghc-options: -with-rtsopts' has no effect for
+libraries. It should only be used for executables.
+Preprocessing library for obelisk-generated-static-0.1.0.0...
+Building library for obelisk-generated-static-0.1.0.0...
+[1 of 1] Compiling Obelisk.Generated.Static ( src/Obelisk/Generated/Static.hs, /Users/joaorodrigues/devs/type-wizard/dist-newstyle/dev/build/aarch64-osx/ghc-9.14.1/obelisk-generated-static-0.1.0.0/noopt/build/Obelisk/Generated/Static.o, /Users/joaorodrigues/devs/type-wizard/dist-newstyle/dev/build/aarch64-osx/ghc-9.14.1/obelisk-generated-static-0.1.0.0/noopt/build/Obelisk/Generated/Static.dyn_o ) [Source file changed]
+Preprocessing library for common-0.1.0.0...
+Preprocessing library for frontend-0.1.0.0...
+Preprocessing executable 'frontend-dev' for frontend-0.1.0.0...
+GHCi, version 9.14.1: https://www.haskell.org/ghc/  :? for help
+[ 1 of 60] Compiling Common.Route     ( /Users/joaorodrigues/devs/type-wizard/common/src/Common/Route.hs, interpreted )[common-0.1.0.0-inplace]
+[ 2 of 60] Compiling Common           ( /Users/joaorodrigues/devs/type-wizard/common/src/Common.hs, interpreted )[common-0.1.0.0-inplace]
+[ 3 of 60] Compiling Frontend.Bench   ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Bench.hs, interpreted )[frontend-0.1.0.0-inplace]
+[ 4 of 60] Compiling Game.Clock       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Clock.hs, interpreted )[common-0.1.0.0-inplace]
+[ 5 of 60] Compiling Game.Layout      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Layout.hs, interpreted )[common-0.1.0.0-inplace]
+[ 6 of 60] Compiling Game.Heading     ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Heading.hs, interpreted )[common-0.1.0.0-inplace]
+[ 7 of 60] Compiling Game.Settings.Record ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Record.hs, interpreted )[common-0.1.0.0-inplace]
+[ 8 of 60] Compiling Game.Settings.Fields ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/Fields.hs, interpreted )[common-0.1.0.0-inplace]
+[ 9 of 60] Compiling Game.Settings.DefaultsFile ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings/DefaultsFile.hs, interpreted )[common-0.1.0.0-inplace]
+[10 of 60] Compiling Game.Settings    ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Settings.hs, interpreted )[common-0.1.0.0-inplace]
+[11 of 60] Compiling Game.Cursor      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Cursor.hs, interpreted )[common-0.1.0.0-inplace]
+[12 of 60] Compiling Game.Charge      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Charge.hs, interpreted )[common-0.1.0.0-inplace]
+[13 of 60] Compiling Game.Rhythm      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Rhythm.hs, interpreted )[common-0.1.0.0-inplace]
+[14 of 60] Compiling Game.Power       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Power.hs, interpreted )[common-0.1.0.0-inplace]
+[15 of 60] Compiling Game.Save        ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Save.hs, interpreted )[common-0.1.0.0-inplace]
+[16 of 60] Compiling Game.Outpost     ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Outpost.hs, interpreted )[common-0.1.0.0-inplace]
+[17 of 60] Compiling Game.Hangar      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Hangar.hs, interpreted )[common-0.1.0.0-inplace]
+[18 of 60] Compiling Game.Enemy       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Enemy.hs, interpreted )[common-0.1.0.0-inplace]
+[19 of 60] Compiling Game.KillAnim    ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/KillAnim.hs, interpreted )[common-0.1.0.0-inplace]
+[20 of 60] Compiling Game.Camera      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Camera.hs, interpreted )[common-0.1.0.0-inplace]
+[21 of 60] Compiling Game.Build       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Build.hs, interpreted )[common-0.1.0.0-inplace]
+[22 of 60] Compiling Frontend.Storage ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Storage.hs, interpreted )[frontend-0.1.0.0-inplace]
+[23 of 60] Compiling Frontend.Settings ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Settings.hs, interpreted )[frontend-0.1.0.0-inplace]
+[24 of 60] Compiling Game.Words       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Words.hs, interpreted )[common-0.1.0.0-inplace]
+[25 of 60] Compiling Game.Comet       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Comet.hs, interpreted )[common-0.1.0.0-inplace]
+[26 of 60] Compiling Game.Menu        ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Menu.hs, interpreted )[common-0.1.0.0-inplace]
+[27 of 60] Compiling Game.Bomb        ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Bomb.hs, interpreted )[common-0.1.0.0-inplace]
+[28 of 60] Compiling Frontend.Words   ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Words.hs, interpreted )[frontend-0.1.0.0-inplace]
+[29 of 60] Compiling Renderer.Internal ( /Users/joaorodrigues/devs/type-wizard/renderer/src/Renderer/Internal.hs, interpreted )[renderer-0.1.0.0-inplace]
+[30 of 60] Compiling Renderer.Js      ( /Users/joaorodrigues/devs/type-wizard/renderer/src/Renderer/Js.hs, interpreted )[renderer-0.1.0.0-inplace]
+[31 of 60] Compiling Renderer         ( /Users/joaorodrigues/devs/type-wizard/renderer/src/Renderer.hs, interpreted )[renderer-0.1.0.0-inplace]
+[32 of 60] Compiling Game.Scene.Hull  ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hull.hs, interpreted )[common-0.1.0.0-inplace]
+[33 of 60] Compiling Game.Reach       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Reach.hs, interpreted )[common-0.1.0.0-inplace]
+[34 of 60] Compiling Game.State.Core  ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Core.hs, interpreted )[common-0.1.0.0-inplace]
+[35 of 60] Compiling Game.State.Score ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Score.hs, interpreted )[common-0.1.0.0-inplace]
+[36 of 60] Compiling Game.State.Round ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Round.hs, interpreted )[common-0.1.0.0-inplace]
+[37 of 60] Compiling Game.State.Typing ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Typing.hs, interpreted )[common-0.1.0.0-inplace]
+[38 of 60] Compiling Game.State.Stage ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Stage.hs, interpreted )[common-0.1.0.0-inplace]
+[39 of 60] Compiling Game.State.Spawn ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Spawn.hs, interpreted )[common-0.1.0.0-inplace]
+[40 of 60] Compiling Game.State.Menus ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Menus.hs, interpreted )[common-0.1.0.0-inplace]
+[41 of 60] Compiling Game.State.Hits  ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Hits.hs, interpreted )[common-0.1.0.0-inplace]
+[42 of 60] Compiling Game.State.Bombs ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State/Bombs.hs, interpreted )[common-0.1.0.0-inplace]
+[43 of 60] Compiling Game.ChargeVeil  ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/ChargeVeil.hs, interpreted )[common-0.1.0.0-inplace]
+[44 of 60] Compiling Game.State       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs, interpreted )[common-0.1.0.0-inplace]
+[45 of 60] Compiling Game.Summary     ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Summary.hs, interpreted )[common-0.1.0.0-inplace]
+[46 of 60] Compiling Game.Scene.Paint ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Paint.hs, interpreted )[common-0.1.0.0-inplace]
+[47 of 60] Compiling Game.Scene.Menu  ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Menu.hs, interpreted )[common-0.1.0.0-inplace]
+[48 of 60] Compiling Game.Scene.Hud   ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs, interpreted )[common-0.1.0.0-inplace]
+[49 of 60] Compiling Game.Scene.Challenge ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Challenge.hs, interpreted )[common-0.1.0.0-inplace]
+[50 of 60] Compiling Frontend.GameCore ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/GameCore.hs, interpreted )[frontend-0.1.0.0-inplace]
+[51 of 60] Compiling Frontend.DevHook ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/DevHook.hs, interpreted )[frontend-0.1.0.0-inplace]
+[52 of 60] Compiling Game.Staged      ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Staged.hs, interpreted )[common-0.1.0.0-inplace]
+[53 of 60] Compiling Game.Scene.World ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs, interpreted )[common-0.1.0.0-inplace]
+[54 of 60] Compiling Game.Scene       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene.hs, interpreted )[common-0.1.0.0-inplace]
+[55 of 60] Compiling Game.Debug       ( /Users/joaorodrigues/devs/type-wizard/common/src/Game/Debug.hs, interpreted )[common-0.1.0.0-inplace]
+[56 of 60] Compiling Frontend.Game    ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Game.hs, interpreted )[frontend-0.1.0.0-inplace]
+[57 of 60] Compiling Frontend.Page    ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend/Page.hs, interpreted )[frontend-0.1.0.0-inplace]
+[58 of 60] Compiling Frontend         ( /Users/joaorodrigues/devs/type-wizard/frontend/src/Frontend.hs, interpreted )[frontend-0.1.0.0-inplace]
+[59 of 60] Compiling Main             ( /Users/joaorodrigues/devs/type-wizard/frontend/dev/Dev.hs, interpreted )[frontend-0.1.0.0-inplace-frontend-dev]
+Ok, 59 modules loaded.
+]0;All good, at 14:56:09 (running test) - type-wizard\
+All good (59 modules, at 14:56:09)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 14:56:09.759193 UTC
+]0;All good, at 14:56:09 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs]0;All good, at 14:56:29 (running test) - type-wizard\
+All good (59 modules, at 14:56:29)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 14:56:29.481287 UTC
+]0;All good, at 14:56:29 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/State.hs]0;1 error - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs:249:58-73: 
+error: [GHC-83865]
+    • Couldn't match type ‘Float’ with ‘Double’
+      Expected: ghc-internal-9.1401.0:GHC.Internal.IsList.Item
+                  [(Float, Float, Float)]
+        Actual: (Float, Float, Double)
+    • In the expression: (0, 0.05 * k, 1)
+      In a stmt of a monad comprehension:
+        (off, th, a) <- [(0, 0.05 * k, 1), (0.05 * k, 0.04 * k, 0.5),
+                         (0.09 * k, 0.04 * k, 0.22)]
+      In the first argument of ‘concat’, namely
+        ‘[frameNodes off th (g * a) |
+            (off, th, a) <- [(0, 0.05 * k, 1), (0.05 * k, 0.04 * k, 0.5),
+                             ....]]’
+    |
+249 |           [ frameNodes off th (g * a) | (off, th, a) <- [(0, 0.05 * k, 
+1), (0.05 * k, 0.04 * k, 0.5), (0.09 * k, 0.04 * k, 0.22)] ]
+    |                                                          ^^^^^^^^^^^^^^^^
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs]0;1 error - type-wizard\
+/Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs:249:58-73: 
+error: [GHC-83865]
+    • Couldn't match type ‘Float’ with ‘Double’
+      Expected: ghc-internal-9.1401.0:GHC.Internal.IsList.Item
+                  [(Float, Float, Float)]
+        Actual: (Float, Float, Double)
+    • In the expression: (0, 0.05 * k, 1)
+      In a stmt of a monad comprehension:
+        (off, th, a) <- [(0, 0.05 * k, 1), (0.05 * k, 0.04 * k, 0.5),
+                         (0.09 * k, 0.04 * k, 0.22)]
+      In the first argument of ‘concat’, namely
+        ‘[frameNodes off th (g * a) |
+            (off, th, a) <- [(0, 0.05 * k, 1), (0.05 * k, 0.04 * k, 0.5),
+                             ....]]’
+    |
+249 |           [ frameNodes off th (g * a) | (off, th, a) <- [(0, 0.05 * k, 
+1), (0.05 * k, 0.04 * k, 0.5), (0.09 * k, 0.04 * k, 0.22)] ]
+    |                                                          ^^^^^^^^^^^^^^^^
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs]0;All good, at 14:57:07 (running test) - type-wizard\
+All good (59 modules, at 14:57:07)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 14:57:07.214392 UTC
+]0;All good, at 14:57:07 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/World.hs]0;All good, at 15:00:33 (running test) - type-wizard\
+All good (59 modules, at 15:00:33)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 15:00:33.475141 UTC
+]0;All good, at 15:00:33 (test done) - type-wizard\
+...done
+
+Reloading...
+  /Users/joaorodrigues/devs/type-wizard/common/src/Game/Scene/Hud.hs]0;All good, at 15:05:28 (running test) - type-wizard\
+All good (59 modules, at 15:05:28)
+Running test...Dev build on http://localhost:3003/
+swap published at 2026-12-11 15:05:28.044857 UTC
+]0;All good, at 15:05:28 (test done) - type-wizard\
+...done

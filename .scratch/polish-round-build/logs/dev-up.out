@@ -1,0 +1,6 @@
+[0mdirenv: loading ~/devs/type-wizard/.envrc
+[0mdirenv: using flake . --accept-flake-config --option fallback true --option builders 
+[0mdirenv: nix-direnv: cache is out of date. use "nix-direnv-reload" to reload
+wait-for: ok, All good (59 modules, at 14:56:09)
+dev-up: http://localhost:3003/ answers (pid 8817)
+exit 0

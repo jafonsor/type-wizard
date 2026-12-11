@@ -1,0 +1,27 @@
+Test suite renderer-test: PASS
+Test suite frontend-test: PASS
+Test suite common-test: PASS
+Test suite frontend-test: PASS
+gates exit=0
+ M README.md
+ M common/common.cabal
+ M common/src/Game/Charge.hs
+ M common/src/Game/Layout.hs
+ M common/src/Game/Rhythm.hs
+ M common/src/Game/Scene/Hud.hs
+ M common/src/Game/Staged.hs
+ M common/src/Game/State.hs
+ M common/src/Game/State/Core.hs
+ M common/src/Game/State/Score.hs
+ M common/test/AnimationTests.hs
+ M common/test/ChargeTests.hs
+ M common/test/FreezeJackpotTests.hs
+ M common/test/FreezeTests.hs
+ M common/test/LiveSettingsTests.hs
+ M common/test/Main.hs
+ M common/test/SceneTests.hs
+ M common/test/StagedTests.hs
+ M tools/smoke.mjs
+?? .scratch/streak-charge-and-menus-build/04-charge-hud/
+?? .scratch/streak-charge-and-menus-build/logs/
+?? common/test/HudTests.hs
