@@ -159,6 +159,18 @@ inertRows = TestLabel "inert" $ TestList
           woken = press (Space True) p
       woken.paused @?= False
       speedUp woken @?= True
+  , "the first press speeds up at once, in every state a Round can be reached in" ~: do
+      let fresh = scoredRound cfg emptySave [enemyAt 0 (20, 0) (T.pack "cat")]
+          afterBlur = press Focus (press Blur live)
+          afterPanel = press (SettingsPanel False) (press (SettingsPanel True) live)
+          afterBreak = press (Key 't') (press (Key 'x') (press (Key 'e') (press (Key 'n') (live { stageStatus = InBreak }))))
+          afterMenu = scoredRound cfg emptySave [enemyAt 0 (20, 0) (T.pack "cat")]
+          first name st = assertBool (name <> ": the first press starts the Speed-up") (speedUp (press (Space True) st))
+      first "a fresh Round" fresh
+      first "a paused Round (Blur then Focus)" afterBlur
+      first "after the settings panel closed" afterPanel
+      first "after a Break (the next Stage)" (press (Tick 100.1) afterBreak)
+      first "a Round started again after the Menu" (press (Start 2 emptySave) (press Escape afterMenu))
   , "while paused it does not move anything" ~: do
       let p = press Blur live
       sameWhenHeld p [Tick 100.1]

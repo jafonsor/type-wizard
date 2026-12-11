@@ -34,7 +34,7 @@
 //     "Other" is reported instead, so Enter on "Back to start" is not also
 //     Play again). Escape: reported as "Escape" (the game leaves for the start
 //     page, except on it).
-//   - Space (without ctrl/meta/alt): `preventDefault`, reported as "SpaceDown" on the
+//   - Space (without ctrl/meta/alt, with or without Shift): `preventDefault`, reported as "SpaceDown" on the
 //     press (not on a repeat) and "SpaceUp" on release (a `keyup` listener, also
 //     when the settings panel is open). The game holds a Speed-up while it is down.
 //   - any other key (without ctrl/meta/alt) is reported as "Other": the game
@@ -131,9 +131,11 @@
         return;
       }
       if (e.key === "/" || e.key === "'") e.preventDefault();
-      if (e.key === " " && !e.shiftKey) {
+      if (e.key === " ") {
         // Space is a hold key (the Speed-up): down and up are reported, and the
-        // page never scrolls or presses a focused button with it
+        // page never scrolls or presses a focused button with it. Shift makes no
+        // difference: it is often still down after a capital, and the first press
+        // must speed up all the same
         e.preventDefault();
         if (e.repeat) return;
         stats.events++;
