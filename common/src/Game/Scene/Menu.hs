@@ -153,7 +153,7 @@ iconDy = 2.65
 nameDy = -0.8
 effectDy = -1.65
 priceDy = -2.5
-smallHeight = 0.8
+smallHeight = 0.62
 
 -- | The sprite of an item's Enemy, floating, or its blast.
 spriteNodes :: Settings -> Frame -> GameState -> Int -> Rect -> T.Text -> Look -> Tone -> [Node]
@@ -488,7 +488,7 @@ wordNodeH cfg st h0 w x y base = [ Text (Transform (V2 (f x) (f y)) 0 (V2 1 1)) 
 
 -- | The height of a word in an Enemy's slot.
 slotWordHeight :: Double
-slotWordHeight = 1.1
+slotWordHeight = 0.9
 
 -- | The paused notice: the field dimmed and the line saying how to go on.
 pausedNodes :: Frame -> [Node]
