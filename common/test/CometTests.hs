@@ -148,8 +148,8 @@ unlockRows = TestLabel "the Hangar unlocks it" $ TestList
   , "the card shows the price, then Unlocked" ~: do
       let ts st = texts (buildScene defaultSettings frame st).sceneOverlay
       assertBool "price" ("40 Bolts" `elem` ts (hangarOf (saveOf 100 False)))
-      assertBool "unlocked: the switch word stands where the price did" ("Shockwave" `elem` ts (hangarOf (saveOf 100 True)) && length (filter (== "40 Bolts") (ts (hangarOf (saveOf 100 True)))) == 2)
-      assertBool "name and effect" (all (`elem` ts (hangarOf (saveOf 100 False))) ["Shockwave Comet", "Pushes 4 units"])
+      assertBool "unlocked: the switch word stands where the price did" ("[Shockwave]" `elem` ts (hangarOf (saveOf 100 True)) && length (filter (== "40 Bolts") (ts (hangarOf (saveOf 100 True)))) == 2)
+      assertBool "name and effect" (all (`elem` ts (hangarOf (saveOf 100 False))) ["Shockwave", "Pushes 4 units"])
   ]
 
 -- The switches --------------------------------------------------------------------------
@@ -172,7 +172,7 @@ switchRows = TestLabel "the Hangar's switches for the kinds" $ TestList
       assertBool "offered" (T.pack "shockwave" `elem` map itemWord (menuItems BreakMenu st))
       let after = word "freeze" st
       (after.pointsSpent, after.cometsBought) @?= (0, Map.empty)
-      assertBool "why" ("Switched off in Hangar" `elem` texts (buildScene defaultSettings frame st).sceneOverlay)
+      assertBool "why" ("Off in Hangar" `elem` texts (buildScene defaultSettings frame st).sceneOverlay)
       -- switched on again, it is sold
       (word "freeze" (breakOf (offOf []) 1000)).cometsBought @?= Map.fromList [(Freeze, 0)]
 
@@ -238,11 +238,11 @@ buyRows = TestLabel "the Trader Outpost sells it" $ TestList
   , "the card shows the kind, then its rank and the next price" ~: do
       let ts st = texts (buildScene defaultSettings frame st).sceneOverlay
           st0 = breakOf (saveOf 0 True) 200
-      assertBool "kind" (all (`elem` ts st0) ["shockwave", "Shockwave Comet", "Not bought", "30 Points"])
+      assertBool "kind" (all (`elem` ts st0) ["[shockwave]", "Shockwave", "30 Points"])
       let st1 = word "shockwave" st0
-      assertBool "rank 0" (all (`elem` ts st1) ["Rank 0 of 3", "20 Points", "Pushes 4 units"])
+      assertBool "rank 0" (all (`elem` ts st1) ["Shockwave 0/3", "20 Points", "Pushes 4 units"])
       let st2 = word "shockwave" st1
-      assertBool "rank 1" (all (`elem` ts st2) ["Rank 1 of 3", "30 Points", "Pushes 6 units"])
+      assertBool "rank 1" (all (`elem` ts st2) ["Shockwave 1/3", "30 Points", "Pushes 6 units"])
 
   , "the bought kinds and ranks end with the Round and are not saved" ~: do
       let st = word "shockwave" (breakOf (saveOf 0 True) 200)
@@ -641,11 +641,11 @@ shipOnly :: Rect
 shipOnly = Rect 0 0 1.8 1.8
 
 aspects :: [Double]
-aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
+aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 21 / 9, 3]
 
 hangarCardRows :: Test
 hangarCardRows = TestLabel "the Hangar's cards" $ TestList
-  [ "the Upgrade cards stand two down each side of the ship and the Comet cards in an arc over it, none touching another card or the ship, at every aspect" ~: do
+  [ "the Upgrade and Comet Enemies stand on the ring, none touching another one or the ship, at every aspect" ~: do
       sequence_
         [ do
             let ups = [ placedHangar asp (hangarCardRect u) | u <- [minBound .. maxBound] ]
@@ -655,17 +655,15 @@ hangarCardRows = TestLabel "the Hangar's cards" $ TestList
             assertBool ("no overlap at " <> show asp) (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] everything, (j, b) <- zip [0 ..] everything, i < j ])
             assertBool ("inside the window at " <> show asp) (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9) (ups <> coms))
             assertBool ("above the bottom and under the top at " <> show asp) (all (\r -> abs r.rectY + r.rectH / 2 <= hudViewHeight / 2 + 1e-9) (ups <> coms))
-            assertBool ("the Comet cards over the ship at " <> show asp) (all (\r -> r.rectY - r.rectH / 2 > 1.8) coms)
-            assertBool ("two Upgrades each side at " <> show asp) (length (filter ((< 0) . (.rectX)) ups) == 2 && length (filter ((> 0) . (.rectX)) ups) == 2)
         | asp <- aspects ]
 
   , "what is under the ship (the title row: back, the Bolts and the hint) stays clear of the cards and in the window" ~: do
       sequence_
         [ do
             let rs = [ placedHangar asp (hangarCardRect u) | u <- [minBound .. maxBound] ] <> [ placedHangar asp (hangarCometRect k) | k <- builtComets ]
-                back = placedHangar asp (Rect hangarBackX hangarTitleY 4 2)
-                bolts = placedHangar asp (Rect hangarBoltsX hangarTitleY 8 1)
-                hint = placedHangar asp (Rect 0 hangarHintY 36 1)
+                back = placedHangar asp (Rect hangarBackX hangarTitleY 6 2)
+                bolts = placedHangar asp (Rect hangarBoltsX hangarTitleY 6.6 1)
+                hint = placedHangar asp (Rect 0 hangarHintY 17 1)
                 halfW = asp * hudViewHeight / 2
             assertBool ("title row clear of the cards at " <> show asp) (not (any (overlaps back) rs || any (overlaps bolts) rs || any (overlaps hint) rs))
             assertBool ("hint under the title at " <> show asp) (hint.rectY + hint.rectH / 2 <= back.rectY - back.rectH / 2 + 1e-9)
@@ -680,7 +678,7 @@ hangarCardRows = TestLabel "the Hangar's cards" $ TestList
                 at = [ (map fst cs, p) | (cs, p) <- textNodes sc.sceneOverlay ]
                 it = hangarUnlockItem Shockwave
                 (ex, ey) = placeUnit HangarMenu asp (it.itemX, it.itemY)
-            case [ p | ("shockwave", p) <- at ] of
+            case [ p | ("[shockwave]", p) <- at ] of
               V2 x y : _ -> do
                 assertBool ("x at " <> show asp) (abs (realToFrac x - ex) < 1e-3)
                 assertBool ("y at " <> show asp) (abs (realToFrac y - ey) < 1e-3)

@@ -237,16 +237,19 @@ textsOf ns = [ (map fst cs, p) | Text (Transform p _ _) _ _ cs <- ns ]
 
 -- | The vertical extent of a Text node (the menu's are in a scaled Group), if it is one.
 textSpan :: Float -> Node -> [(String, (Float, Float))]
-textSpan s n = case n of
-  Text (Transform (V2 _ y) _ _) _ h cs -> [ (map fst cs, ((y - h / 2) * s, (y + h / 2) * s)) ]
-  Group (Transform _ _ (V2 k _)) ns -> concatMap (textSpan (s * k)) ns
+textSpan = textSpanAt 0
+
+textSpanAt :: Float -> Float -> Node -> [(String, (Float, Float))]
+textSpanAt off s n = case n of
+  Text (Transform (V2 _ y) _ _) _ h cs -> [ (map fst cs, (off + (y - h / 2) * s, off + (y + h / 2) * s)) ]
+  Group (Transform (V2 _ ty) _ (V2 k _)) ns -> concatMap (textSpanAt (off + s * ty) (s * k)) ns
   _ -> []
 
 hudRows :: Test
 hudRows = TestLabel "on the HUD" $ TestList
   [ "in the Break, the word next stands clear of the Streak line over the Charge, from a narrow window to a wide one" ~:
       sequence_
-        [ case ([ sp | (w, sp) <- spans, w == "next" ], [ sp | (w, sp) <- spans, w == "Streak 12" ]) of
+        [ case ([ sp | (w, sp) <- spans, w == "[next]" ], [ sp | (w, sp) <- spans, w == "Streak 12" ]) of
             ([(nb, _)], [(_, st)]) -> assertBool ("next over Streak at aspect " <> show asp) (nb >= st)
             _ -> assertFailure "the word next and the Streak line are both expected"
         | asp <- [0.5, 0.7, 1, 16 / 9, 2.4 :: Float]

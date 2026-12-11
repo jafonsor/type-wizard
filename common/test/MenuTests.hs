@@ -166,7 +166,7 @@ rules = TestLabel "rules" $ TestList
   , "the menu is drawn at full size unless the window is too narrow for its width, and then it shrinks to fit" ~: do
       menuScale StartMenu (16 / 9) @?= 1
       assertBool "exactly fitting" (menuScale StartMenu (menuWidth StartMenu / hudViewHeight) > 1 - 1e-9)
-      assertBool "the Break's ring never goes past 0.68, to keep its side cards above the HUD's Charge bar" (menuScale BreakMenu 4 == 0.68)
+      assertBool "the Break's ring is full size in a wide window and shrinks in a narrow one" (menuScale BreakMenu 4 == 1 && menuScale BreakMenu 0.5 < 1)
       assertBool "just wider than the menu is still full size" (menuScale StartMenu (1.01 * menuWidth StartMenu / hudViewHeight) == 1)
       assertBool "just narrower shrinks" (menuScale StartMenu (0.99 * menuWidth StartMenu / hudViewHeight) < 1)
       let narrow = 0.5
@@ -379,11 +379,13 @@ scene = TestLabel "scene" $ TestList
       let back = leaveToStartViaEscape (step tinyCfg testWords (Start 3 emptySave) (step tinyCfg testWords (SaveNewer True) (startPage True emptySave)))
       all (`elem` strings (sceneAt (16 / 9) back).sceneOverlay) lines' @? "kept after a Round"
 
-  , "a place high and far out is the arc in the Trader Outpost and a side in the Hangar" ~: do
-      menuGroup BreakMenu (-30, 10) @?= ArcGroup
-      menuGroup HangarMenu (-40, 10) @?= LeftGroup
-      menuGroup HangarMenu (40, -10) @?= RightGroup
-      menuGroup BreakMenu (0, -10) @?= BelowGroup
+  , "toMenuUnits undoes placeUnit on the rings at every window, in the ramp near the axes too" ~: do
+      sequence_
+        [ do
+            let (px, py) = placeUnit kind asp p
+                back = toMenuUnits kind asp (0.5 + px / (hudViewHeight * asp), 0.5 - py / hudViewHeight)
+            assertBool (show (kind, asp, p)) (abs (fst back - fst p) < 1e-6 && abs (snd back - snd p) < 1e-6)
+        | kind <- [BreakMenu, HangarMenu], asp <- ([0.5, 1, 16 / 9] :: [Double]), p <- [(0, 0), (1, 1), (-2, 5), (12, -0.5), (-20, 6), (0, 7.3), (30, -9 :: Double)] ]
 
   , "the Furthest Stage lights the cells up to it in the Stage colours, and says its number" ~: do
       let ov = (sceneAt (16 / 9) (startPage True emptySave { furthestStage = Just 7 })).sceneOverlay
@@ -405,13 +407,13 @@ scene = TestLabel "scene" $ TestList
       let ov = (sceneAt (16 / 9) (startPage True emptySave)).sceneOverlay
           ss = strings ov
       assertBool "no Streak or Bonus line" (not (any (isInfix "Streak") ss || any (isInfix "Bonus") ss))
-      mapM_ (\w -> assertBool w (w `elem` ss)) ["TYPE", "WIZARD", "play", "settings", "Reset progress", "Type play, hangar or settings", "hangar", "Bolts 0"]
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["TYPE", "WIZARD", "[play]", "[settings]", "Reset progress", "Type play, hangar or settings", "[hangar]", "Bolts 0"]
       assertBool "no Words: line" (not (any ("Words" `isPrefixOf'`) ss))
 
   , "the deployed build's start page has no settings word" ~: do
       let ss = strings (sceneAt (16 / 9) (startPage False emptySave)).sceneOverlay
-      assertBool "play" ("play" `elem` ss)
-      assertBool "no settings" ("settings" `notElem` ss)
+      assertBool "play" ("[play]" `elem` ss)
+      assertBool "no settings" ("[settings]" `notElem` ss)
 
   , "Reset progress reads Really reset? once armed" ~: do
       let sp = startPage True emptySave
@@ -423,13 +425,13 @@ scene = TestLabel "scene" $ TestList
   , "the typed letters of a word are in the typed colour, and a wrong letter is red" ~: do
       let cfg = defaultSettings
           letters st w = firstOf [ cs | (s, _, cs) <- textsOf (sceneAt (16 / 9) st).sceneOverlay, s == w ]
-          typedC = hexColourOf cfg.letterTypedColour
+          typedC = goldColour
           lockC = hexColourOf cfg.letterLockColour
-          plainC = hexColourOf cfg.letterDefaultColour
+          plainC = hexColourOf "#ffffff"
           sp = startPage True emptySave
-      letters (typeWord "pl" sp) "play" @?= [typedC, typedC, plainC, plainC]
-      letters (typeWord "plx" sp) "play" @?= [typedC, typedC, lockC, plainC]
-      letters (typeWord "pl" sp) "settings" @?= replicate 8 plainC
+      letters (typeWord "pl" sp) "[play]" @?= [plainC, typedC, typedC, plainC, plainC, plainC]
+      letters (typeWord "plx" sp) "[play]" @?= [plainC, typedC, typedC, lockC, plainC, plainC]
+      letters (typeWord "pl" sp) "[settings]" @?= replicate 10 plainC
 
   , "CAPS LOCK IS ON shows on the start page and in the Break" ~: do
       let on st = st { capsLock = True }
@@ -439,7 +441,7 @@ scene = TestLabel "scene" $ TestList
 
   , "the Break shows the Stage cleared, the word next and its hint line, and nothing about Enter" ~: do
       let ss = strings (sceneAt (16 / 9) breakPage).sceneOverlay
-      mapM_ (\w -> assertBool w (w `elem` ss)) ["Stage 3 cleared", "next", "Type a card's word to buy, or next for Stage 4"]
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["Stage 3 cleared", "[next]", "Type a word to buy, or next for Stage 4"]
       assertBool "no Enter" (not (any (\s -> "Enter" `isInfix` s) ss))
 
   , "the Menu control is drawn on the canvas in a Round: a framed Menu, right of the Stage line, where its press lands" ~: do
@@ -464,9 +466,8 @@ scene = TestLabel "scene" $ TestList
   , "a menu is drawn at full size in a wide window and shrinks only in a narrow one" ~: do
       menuGroupScale (sceneAt (16 / 9) (startPage True emptySave)).sceneOverlay @?= 1
       menuGroupScale (sceneAt 1 (startPage True emptySave)).sceneOverlay @?= 1
-      -- the Break's ring is at most 0.68 so that its side cards clear the Charge bar
       menuGroupScale (sceneAt (16 / 9) breakPage).sceneOverlay @?= realToFrac (menuScale BreakMenu (16 / 9))
-      menuGroupScale (sceneAt 4 breakPage { viewAspect = 4 }).sceneOverlay @?= 0.68
+      menuGroupScale (sceneAt 4 breakPage { viewAspect = 4 }).sceneOverlay @?= 1
       let narrow = realToFrac (menuScale StartMenu 0.5) :: Float
       assertBool "shrinks" (narrow < 1)
       menuGroupScale (sceneAt 0.5 (startPage True emptySave)).sceneOverlay @?= narrow
@@ -523,7 +524,7 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
       let ov = (sceneAt (16 / 9) winningPage).sceneOverlay
           darts = [ (p, d, c) | Sprite (Transform p _ _) Dart d c <- concatMap flat' ov ]
       assertBool "title" ("Round won" `elem` strings ov)
-      assertBool "the word" ("summary" `elem` strings ov)
+      assertBool "the word" ("[summary]" `elem` strings ov)
       length darts @?= 18
       length (nub [ c | (_, _, c) <- darts ]) @?= 6
       length (nub [ p | (p, _, _) <- darts ]) @?= 18
@@ -563,7 +564,7 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
       let ov = (sceneAt (16 / 9) lostPage { savedProgress = emptySave { furthestStage = Just 4 } }).sceneOverlay
       strings ov @?=
         [ "Lost in Stage 4", "Furthest Stage: 4", "Points: 12", "Bolts: 0", "Words per minute: 0.0", "Accuracy: 100.0%"
-        , "Kills: 9", "Longest Streak: 0", "again", "start", "hangar", "Type again for a new Round, hangar or start" ]
+        , "Kills: 9", "Longest Streak: 0", "[again]", "[start]", "[hangar]", "Type again for a new Round, hangar or start" ]
       fmap endedText lostPage.roundResult @?= Just "Lost in Stage 4"
 
   , "the Summary's 18 Stages are lit up to the last one passed, in their colours" ~: do
@@ -579,7 +580,7 @@ endScreens = TestLabel "winning screen and Round Summary" $ TestList
   , "a won Round's Summary says so, and the Furthest Stage as Won" ~: do
       let ov = (sceneAt (16 / 9) summaryPage { savedProgress = emptySave { furthestStage = Just 18, won = True } }).sceneOverlay
       take 2 (strings ov) @?= ["Round won", "Furthest Stage: Won"]
-      (strings ov !! 0, strings ov !! 8) @?= ("Round won", "again")
+      (strings ov !! 0, strings ov !! 8) @?= ("Round won", "[again]")
 
   , "again asks the page for a new Round, start leaves; typing or pressing" ~: do
       let again = typeWord "again" summaryPage

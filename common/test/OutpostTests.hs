@@ -99,11 +99,12 @@ cards = TestLabel "cards" $ TestList
   [ "each item has a card with its word, name, effect, ranks and price" ~: do
       let ss = strings (breakWith 100 3)
       mapM_ (\w -> assertBool w (w `elem` ss))
-        [ "hull", "Maximum Life", "+1 Life, empty", "Bought 0 of 3", "20 Points"
-        , "ward", "Grace Period", "+0.25 s of Grace", "Bought 0 of 5"
-        , "drag", "Slower Enemies", "-4% Enemy speed"
-        , "loot", "More Points", "+20% Points"
-        , "repair", "Repair", "Fills one Life", "Bought 0" ]
+        [ "[hull]", "Maximum Life 0/3", "+1 Life, empty", "20 Points"
+        , "[ward]", "Grace Period 0/5", "+0.25 s of Grace"
+        , "[drag]", "-4% Enemy speed"
+        , "[loot]", "+20% Points"
+        , "[repair]", "Repair", "Fills one Life" ]
+      assertBool "drag and loot show their ranks" (any ("Slower Enemies 0/" `isPrefixOf`) ss && any ("More Points 0/" `isPrefixOf`) ss)
 
   , "a card that cannot be bought says why where the price stands" ~: do
       let ss = strings (breakWith 5 3)
@@ -118,35 +119,31 @@ cards = TestLabel "cards" $ TestList
   , "the price on a card follows what was bought" ~: do
       let st = typeWord "hull" (breakWith 100 3)
       assertBool "30 Points" ("30 Points" `elem` strings st)
-      assertBool "ranks" ("Bought 1 of 3" `elem` strings st)
+      assertBool "ranks" ("Maximum Life 1/3" `elem` strings st)
 
-  , "the cards stand in a ring round the ship, the Lives, Points, message and next under it, in the window" ~: do
+  , "the cards stand on the ring round the ship, the message over the ship, the Lives and Points left of it, next right of it and the hint under it, in the window" ~: do
       let rects = map cardRect [minBound .. maxBound]
           half r = r.rectW / 2
-          arc = map cardRect [Repair ..]
-          sides = map cardRect [Hull .. Loot]
-      assertBool "the arc in the order of the items, left to right" (and (zipWith (\a b -> a.rectX < b.rectX) arc (drop 1 arc)))
-      assertBool "no two arc cards touch" (and (zipWith (\a b -> a.rectX + half a < b.rectX - half b) arc (drop 1 arc)))
-      assertBool "the arc is centred over the ship" (abs (sum (map (.rectX) arc)) < 1e-9)
-      assertBool "two cards down each side, mirrored" (map (.rectX) sides == [-(cardRect Drag).rectX, -(cardRect Drag).rectX, (cardRect Drag).rectX, (cardRect Drag).rectX] && (cardRect Hull).rectY == (cardRect Drag).rectY && (cardRect Ward).rectY == (cardRect Loot).rectY)
-      assertBool "no card over the ship" (all (\r -> r.rectY - r.rectH / 2 > 1.3 || abs r.rectX - half r > 5) rects)
+      assertBool "no card over the ship" (all (\r -> r.rectY - r.rectH / 2 > 1.3 || r.rectY + r.rectH / 2 < -1.9 || abs r.rectX - half r > 5) rects)
       assertBool "no card above the window" (all (\r -> r.rectY + r.rectH / 2 < hudViewHeight / 2) rects)
       let ts = texts (overlay (breakWith 40 2))
-          yOf s = case [ y | (t, V2 _ y) <- ts, t == s ] of
-            y : _ -> y
+          at' s = case [ p | (t, p) <- ts, t == s ] of
+            p : _ -> p
             [] -> error s
-      assertBool "Lives under the ship" (yOf "Lives 2 of 3" < 0)
-      assertBool "Points under the ship" (yOf "Points 40" < yOf "Lives 2 of 3")
-      assertBool "message under the Points" (yOf "Stage 3 cleared" < yOf "Points 40")
-      assertBool "next under the message" (yOf "next" < yOf "Stage 3 cleared")
-      assertBool "next inside the window" (realToFrac (yOf "next") - itemTextHeight / 2 > -hudViewHeight / 2)
+          xOf s = let V2 x _ = at' s in x
+          yOf s = let V2 _ y = at' s in y
+      assertBool "message over the ship" (yOf "Stage 3 cleared" > 1.5)
+      assertBool "Lives left of the ship" (xOf "Lives 2 of 3" < -5)
+      assertBool "Points left of the ship, under the Lives" (xOf "Points 40" < -5 && yOf "Points 40" < yOf "Lives 2 of 3")
+      assertBool "next right of the ship" (xOf "[next]" > 5)
+      assertBool "hint under the ship" (yOf "Type a word to buy, or next for Stage 4" < -1.9)
 
   , "the cards are drawn whatever can be bought, and fit a narrow window by shrinking" ~: do
       let narrow = (breakWith 5 3) { viewAspect = 0.5 }
           sc = buildScene defaultSettings (Frame (Viewport 450 900 0.5) 20) narrow
           scales = [ sx | Group (Transform _ _ (V2 sx _)) _ <- sc.sceneOverlay ]
       assertBool "shrunk" (any (< 1) scales)
-      assertBool "hull still drawn" ("hull" `elem` map fst (texts sc.sceneOverlay))
+      assertBool "hull still drawn" ("[hull]" `elem` map fst (texts sc.sceneOverlay))
   ]
 
 -- Buying ---------------------------------------------------------------------------

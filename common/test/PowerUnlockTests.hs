@@ -168,18 +168,18 @@ hangarRows = TestLabel "the Hangar's cards and words" $ TestList
             Set.toList st'.savedProgress.ownedPowers @?= [pw]
         | pw <- builtPowers ]
 
-  , "the arc holds 7 cards, three Comet kinds then four Powers, side by side and not overlapping" ~: do
-      let rs = [ hangarCometRect k | k <- builtComets ] <> [ hangarPowerRect p | p <- builtPowers ]
-          xs = map (.rectX) rs
-      length rs @?= 7
-      xs @?= [ (fromIntegral i - 3) * (hangarCometW + 0.2) | i <- [0 .. 6 :: Int] ]
-      assertBool "same row" (all ((== hangarCometY) . (.rectY)) rs)
+  , "the ring holds 11 Enemies, three Comet kinds, four Upgrades and four Powers, all on the ellipse and not overlapping" ~: do
+      let rs = [ hangarCometRect k | k <- builtComets ] <> [ hangarCardRect u | u <- [minBound .. maxBound] ] <> [ hangarPowerRect p | p <- builtPowers ]
+          overlap a b = abs (a.rectX - b.rectX) < (a.rectW + b.rectW) / 2 && abs (a.rectY - b.rectY) < (a.rectH + b.rectH) / 2
+      length rs @?= 11
+      assertBool "on the ellipse" (all (\r -> abs ((r.rectX / ringRx) ^ (2 :: Int) + (r.rectY / ringRy) ^ (2 :: Int) - 1) < 1e-2) rs)
+      assertBool "none touching" (and [ not (overlap a b) | (i, a) <- zip [0 :: Int ..] rs, (j, b) <- zip [0 ..] rs, i < j ])
 
   , "the Hangar shows the four Powers' cards" ~: do
       let st = hangarOf emptySave { bolts = 100 }
           ts = texts (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) st).sceneOverlay
-      assertBool "cards" (all (`elem` ts) ["heal", "chill", "push", "double"])
-      assertBool "a switch once owned" ("Heal" `elem` texts (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) (word "heal" st)).sceneOverlay)
+      assertBool "cards" (all (`elem` ts) ["[heal]", "[chill]", "[push]", "[double]"])
+      assertBool "a switch once owned" ("[Heal]" `elem` texts (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) (word "heal" st)).sceneOverlay)
 
   , "every word the Hangar lists is typable: none is the start of another" ~: do
       let ws = map (.itemWord) hangarItems

@@ -165,8 +165,19 @@ turnTo i st = st { heading = turnToward (fromMaybe 0 st.lastTime) (itemAngle i) 
 
 -- | What a finished word does.
 finish :: GameState -> MenuAction -> GameState
-finish st action = act (shoot st) action
+finish st action = act (blasting (shoot st)) action
   where
+    -- a purchase blasts its Enemy when the Shot arrives; it returns 'explodeReturnTime' later
+    blasting s = case (menuKind s, buys action) of
+      (Just k, True) | w : _ <- [ i.itemWord | i <- itemsOf k False, i.itemAction == action ] ->
+        s { menuBlasts = s.menuBlasts <> [MenuBlast w (fromMaybe 0 s.lastTime + s.liveSettings.shotDuration)] }
+      _ -> s
+    buys = \case
+      Buy _ -> True
+      HangarBuy _ -> True
+      HangarUnlock _ -> True
+      HangarUnlockPower _ -> True
+      _ -> False
     -- a finished word of a ring menu first fires a Shot from the ship to its card
     shoot s = case menuKind s >>= \k -> menuShotFor k (shotAt s) action of
       Just shot -> s { menuShots = s.menuShots <> [shot] }
@@ -203,7 +214,7 @@ menuPress fr st = case menuKind st of
   Just kind ->
     let p = toMenuUnits kind st.viewAspect fr
         items = menuItems kind st
-    in case clickedItem items p of
+    in case clickedItemAt kind st.viewAspect items fr of
       Just i -> finish (turnTo i st) i.itemAction
       Nothing
         | kind == StartMenu, inRect resetRect p ->

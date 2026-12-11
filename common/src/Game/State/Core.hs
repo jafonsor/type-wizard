@@ -56,7 +56,7 @@ import Game.Enemy (Comet (..), Enemy (..), Vec2 (..), shownWords)
 import Game.Heading (HeadingAnim, restingHeading)
 import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
 import Game.Layout (defaultAspect)
-import Game.Menu (MenuAction, MenuKind, MenuShot, MenuTyping)
+import Game.Menu (MenuAction, MenuBlast, MenuKind, MenuShot, MenuTyping)
 import Game.Power (Power (..), reachAt)
 import Game.Reach (Reach, emptyReach)
 import Game.Rhythm (Payout, Rhythm, emptyRhythm)
@@ -225,6 +225,7 @@ data GameState = GameState
   , windowFocused :: Bool -- ^ the window has focus (after a @Blur@, until @Focus@)
   , roundResult :: Maybe RoundResult -- ^ set when the Round ends ('Over')
   , killAnims :: [KillAnim] -- ^ the Shots and Plus Signs in flight, oldest first
+  , menuBlasts :: [MenuBlast] -- ^ the items of the Trader Outpost or the Hangar bought lately, whose Enemies explode and return (spec A8)
   , menuShots :: [MenuShot] -- ^ the Shots from the ship to a card of the Trader Outpost or the Hangar in flight (spec section 16)
   , camera :: CameraAnim -- ^ the Camera's current easing record
   , heading :: HeadingAnim
@@ -369,6 +370,7 @@ initialState = GameState
   , windowFocused = True
   , roundResult = Nothing
   , killAnims = []
+  , menuBlasts = []
   , menuShots = []
   , camera = restingCamera defaultSettings.cameraTimeConstant (Vec2 0 0)
   , heading = restingHeading

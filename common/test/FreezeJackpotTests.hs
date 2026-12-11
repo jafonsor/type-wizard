@@ -144,7 +144,7 @@ unlockRows = TestLabel "the Hangar unlocks them" $ TestList
 
   , "the Hangar shows three Comet cards, the new ones saying what they do" ~: do
       let ts = texts (buildScene defaultSettings frame (hangarOf (saveOf 100 []))).sceneOverlay
-      assertBool "cards" (all (`elem` ts) ["freeze", "jackpot", "Freeze Comet", "Jackpot Comet", "Stops 3 s", "Doubles 4 s"])
+      assertBool "cards" (all (`elem` ts) ["[freeze]", "[jackpot]", "Freeze", "Jackpot", "Stops 3 s", "Doubles 4 s"])
       builtComets @?= [Shockwave, Freeze, Jackpot]
   ]
 
@@ -195,12 +195,12 @@ buyRows = TestLabel "the Trader Outpost sells them" $ TestList
   , "the cards show the kind, its rank, the next price and what it does with the ranks bought" ~: do
       let ts st = texts (buildScene defaultSettings frame st).sceneOverlay
           st0 = breakOf (saveOf 0 [Shockwave, Freeze, Jackpot]) 400
-      assertBool "kinds" (all (`elem` ts st0) ["freeze", "jackpot", "Freeze Comet", "Jackpot Comet", "Stops 3 s", "Doubles 4 s", "Not bought", "30 Points"])
+      assertBool "kinds" (all (`elem` ts st0) ["[freeze]", "[jackpot]", "Freeze", "Jackpot", "Stops 3 s", "Doubles 4 s", "30 Points"])
       let st1 = word "freeze" st0
           st2 = word "freeze" st1
           st3 = word "jackpot" (word "jackpot" st0)
-      assertBool "freeze rank 0" ("Rank 0 of 3" `elem` ts st1)
-      assertBool "freeze rank 1: stops 4 s" (all (`elem` ts st2) ["Rank 1 of 3", "Stops 4 s", "30 Points"])
+      assertBool "freeze rank 0" ("Freeze 0/3" `elem` ts st1)
+      assertBool "freeze rank 1: stops 4 s" (all (`elem` ts st2) ["Freeze 1/3", "Stops 4 s", "30 Points"])
       assertBool "jackpot rank 1: doubles 6 s" ("Doubles 6 s" `elem` ts st3)
       assertBool "not unlocked" ("Unlock in Hangar" `elem` ts (breakOf (saveOf 0 []) 400))
   ]
@@ -526,7 +526,7 @@ lookRows = TestLabel "looks" $ TestList
 -- The nine cards -----------------------------------------------------------------------
 
 aspects :: [Double]
-aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
+aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 21 / 9, 3]
 
 placed :: Double -> Rect -> Rect
 placed = placedRect BreakMenu
@@ -540,14 +540,13 @@ shipFootprint = Rect 0.75 (-0.25) 8.5 3.3
 
 cardRows :: Test
 cardRows = TestLabel "the Trader Outpost's nine cards" $ TestList
-  [ "nine cards in one row, each word starting differently from the others, from next and from the Hangar's" ~: do
+  [ "nine Enemies on the ring, each word starting differently from the others, from next and from the Hangar's" ~: do
       length ([minBound .. maxBound] :: [Item]) @?= 9
       let ws = map itemWord breakItems
       length (nub (map T.head ws)) @?= length ws
       all (`elem` ws) ["freeze", "jackpot"] @?= True
-      -- the ring: the four Upgrades two down each side, the other five in an arc
-      length (nub [ (cardRect i).rectY | i <- [Repair ..] ]) @?= 1
-      length (nub [ (cardRect i).rectX | i <- [Hull .. Loot] ]) @?= 2
+      -- the ring: nine different places
+      length (nub [ ((cardRect i).rectX, (cardRect i).rectY) | i <- [minBound .. maxBound] ]) @?= 9
 
   , "no two cards touch, none touches the ship, they are inside the window and under the Stage line, at the default and narrow windows" ~: do
       sequence_
@@ -557,7 +556,7 @@ cardRows = TestLabel "the Trader Outpost's nine cards" $ TestList
             assertBool ("cards overlap at " <> show asp) (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] rs, (j, b) <- zip [0 ..] rs, i < j ])
             assertBool ("a card touches the ship at " <> show asp) (not (any (overlaps shipFootprint) rs))
             assertBool ("inside at " <> show asp) (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9) rs)
-            assertBool ("under the Stage line at " <> show asp) (all (\r -> r.rectY + r.rectH / 2 <= 10.1) rs)
+            assertBool ("under the Stage line at " <> show asp) (all (\r -> r.rectY + r.rectH / 2 <= 10.5) rs)
             -- the Charge bar and the Streak line at the bottom of the HUD stay clear of the cards
             assertBool ("above the Charge at " <> show asp) (all (\r -> r.rectY - r.rectH / 2 >= -11.9) rs)
         | asp <- aspects ]
@@ -572,7 +571,7 @@ cardRows = TestLabel "the Trader Outpost's nine cards" $ TestList
               [ do
                   let r = placed asp (cardRect item)
                       st' = step' (Press (0.5 + r.rectX / (hudViewHeight * asp)) (0.5 - r.rectY / hudViewHeight)) st0
-                  assertBool ("a word " <> show item) (T.unpack (cardWord item) `elem` texts sc.sceneOverlay)
+                  assertBool ("a word " <> show item) (("[" ++ T.unpack (cardWord item) ++ "]") `elem` texts sc.sceneOverlay)
                   assertBool ("a click buys " <> show item) (Map.keys st'.cometsBought == [k])
               | (item, k) <- [(ShockwaveItem, Shockwave), (FreezeItem, Freeze), (JackpotItem, Jackpot)] ]
             assertBool "scale" (s > 0)

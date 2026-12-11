@@ -278,6 +278,7 @@ test-suite common-test
                       HitTests
                       HudTests
                       LiveSettingsTests
+                      LookTests
                       MenuTests
                       MiniBossTests
                       OutpostTests

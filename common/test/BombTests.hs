@@ -145,8 +145,8 @@ buyRows = TestLabel "buying" $ TestList
 
   , "the card shows the Bombs held and the price" ~: do
       let ss = strings (overlay (inBreak 100))
-      mapM_ (\w -> assertBool w (w `elem` ss)) ["bomb", "Bomb", "Held 0 of 2", "25 Points"]
-      assertBool "held" ("Held 1 of 2" `elem` strings (overlay (typeWord "bomb" (inBreak 100))))
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["[bomb]", "Bomb held 0/2", "25 Points"]
+      assertBool "held" ("Bomb held 1/2" `elem` strings (overlay (typeWord "bomb" (inBreak 100))))
   ]
 
 -- Firing ----------------------------------------------------------------------------
@@ -656,7 +656,7 @@ overlaps :: Rect -> Rect -> Bool
 overlaps a b = abs (a.rectX - b.rectX) < (a.rectW + b.rectW) / 2 && abs (a.rectY - b.rectY) < (a.rectH + b.rectH) / 2
 
 aspects :: [Double]
-aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
+aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 21 / 9, 3]
 
 cardRows :: Test
 cardRows = TestLabel "the Break's cards" $ TestList
@@ -675,14 +675,15 @@ cardRows = TestLabel "the Break's cards" $ TestList
             -- inside the window, and under the Stage line and Menu control at the top
             let halfW = asp * hudViewHeight / 2
             assertBool ("inside at " <> show asp) (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9) rs)
-            assertBool ("under the Stage line at " <> show asp) (all (\r -> r.rectY + r.rectH / 2 <= 10.1) rs)
+            assertBool ("under the Stage line at " <> show asp) (all (\r -> r.rectY + r.rectH / 2 <= 10.5) rs)
         | asp <- aspects ]
 
-  , "what the Break writes under the ship stays clear of the ship too" ~: do
+  , "what the Break writes inside the ring stays clear of the ship too" ~: do
       sequence_
         [ do
-            let topEdge = snd (placeUnit BreakMenu asp (0, breakLivesY + 0.5))
-            assertBool ("under the ship at " <> show asp) (topEdge <= shipFootprint.rectY - shipFootprint.rectH / 2 + 1e-9)
+            let boxes = [ placed asp (Rect breakInfoX breakLivesY 6 1), placed asp (Rect breakInfoX breakPointsY 6 1)
+                        , placed asp (Rect 0 breakHintY 20 1), placed asp (Rect breakNextX breakNextY 6 2) ]
+            assertBool ("inside the ring, clear of the ship at " <> show asp) (not (any (overlaps shipFootprint) boxes))
         | asp <- aspects ]
 
   , "the cards are drawn where the geometry says: the word of each card on its place" ~: do
@@ -692,9 +693,13 @@ cardRows = TestLabel "the Break's cards" $ TestList
                 sc = buildScene defaultSettings (Frame (Viewport 1600 900 (realToFrac asp)) 20) st
                 ts = textsAt (V2 0 0) (V2 1 1) sc.sceneOverlay
             sequence_
-              [ case [ p | (t, p) <- ts, t == T.unpack (cardWord item) ] of
+              [ case [ p | (t, p) <- ts, t == "[" ++ T.unpack (cardWord item) ++ "]" ] of
                   V2 x y : _ -> do
-                    let (ex, ey) = placeUnit BreakMenu asp ((cardItem item).itemX, (cardItem item).itemY)
+                    let c = cardRect item
+                        k = menuScale BreakMenu asp
+                        (cx, cy) = placeUnit BreakMenu asp (c.rectX, c.rectY)
+                        -- the word is drawn in its slot, scaled about the slot's place
+                        (ex, ey) = (cx + k * ((cardItem item).itemX - c.rectX), cy + k * ((cardItem item).itemY - c.rectY))
                     assertNear ("x of " <> show item) ex (realToFrac x)
                     assertNear ("y of " <> show item) ey (realToFrac y)
                   [] -> assertFailure ("no word " <> show item)

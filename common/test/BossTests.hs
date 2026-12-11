@@ -444,8 +444,8 @@ drawRows = TestLabel "drawing" $ TestList
           hudTexts s = [ map fst cs | n <- (sceneAt 0 s).sceneOverlay, Text _ _ _ cs <- flatten' n ]
           flatten' (Group _ ns) = concatMap flatten' ns
           flatten' n = [n]
-      assertBool "next in the Break" ("next" `elem` hudTexts opened)
-      assertBool "none in play" ("next" `notElem` hudTexts (bossGone cfg))
+      assertBool "next in the Break" ("[next]" `elem` hudTexts opened)
+      assertBool "none in play" ("[next]" `notElem` hudTexts (bossGone cfg))
   ]
 
 -- Settings --------------------------------------------------------------------
