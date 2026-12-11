@@ -178,19 +178,32 @@ doubleRows = TestLabel "double Points" $ TestList
       assertBool "not Step 1's" (doubleSeconds hold 2 > doubleSeconds hold 1)
 
   , "it does not double the Kill that fired it, but the next Kill's award" ~: do
-      let st1 = type' hold "cat" (held [powerCat 0 (6, 0) DoublePoints, enemyAt 1 (7, 0) "cat"])
+      let st1 = type' hold "cat" (held [powerCat 0 (6, 0) DoublePoints, enemyAt 1 (3, 0) "dog"])
       (st1.roundPoints, st1.doubleLeft > 0) @?= (1, True)
-      (type' hold "cat" st1).roundPoints @?= 1 + 2
+      (type' hold "dog" st1).roundPoints @?= 1 + 2
 
   , "it doubles the Bonus and More Points as well, and keeps their fractions" ~: do
-      let st0 = (held [enemyAt 0 (6, 0) "cat", enemyAt 1 (7, 0) "cat"]) { doubleLeft = 5, pointsRanks = 1, bonus = 1 }
+      let st0 = (held [enemyAt 0 (3, 0) "cat", enemyAt 1 (3.5, 0) "cat"]) { doubleLeft = 5, pointsRanks = 1, bonus = 1 }
           st = type' hold "cat" st0
       -- Bonus 1: (1 + 1) x 1.2 x 2 = 4.8
       (st.roundPoints, st.pointsRemainder) @?= (4, 4 / 5)
 
   , "it doubles a Bolt Enemy's Bolts" ~: do
-      let st = type' hold "cat" ((held [(enemyAt 0 (6, 0) "cat") { enemyBolt = True }]) { doubleLeft = 5 })
+      let st = type' hold "cat" ((held [(enemyAt 0 (3, 0) "cat") { enemyBolt = True }]) { doubleLeft = 5 })
       (st.roundBolts, st.roundPoints) @?= (2, 0)
+
+  , "only a Kill inside the reach circle is doubled, Bonus included; just outside pays as normal" ~: do
+      let paidAt d l bn = (type' hold "cat" ((held [enemyAt 0 (d, 0) "cat"]) { doubleLeft = 5, bonus = bn, charge = levelled l })).roundPoints
+      -- Step 1 reaches 4: the edge counts, a little further does not
+      (paidAt 3.9 1 0, paidAt 4 1 0, paidAt 4.1 1 0) @?= (2, 2, 1)
+      -- the Bonus is doubled inside and not outside
+      (paidAt 3 1 2, paidAt 5 1 2) @?= (6, 3)
+      -- the circle follows the Charge Step at the Kill: 5 is outside at Step 1 and inside at Step 20 (12.5)
+      (paidAt 5 1 0, paidAt 5 20 0, paidAt 12.6 20 0) @?= (1, 2, 1)
+
+  , "double Points inside the circle stacks with a Jackpot, outside it the Jackpot pays alone" ~: do
+      let paidAt d = (type' hold "cat" ((held [(enemyAt 0 (d, 0) "cat") { enemyJackpot = 5 }]) { doubleLeft = 5 })).roundPoints
+      (paidAt 3, paidAt 6) @?= (4, 2)
 
   , "without it nothing is doubled" ~: do
       let st = type' hold "cat" (held [enemyAt 0 (6, 0) "cat"])
@@ -198,7 +211,7 @@ doubleRows = TestLabel "double Points" $ TestList
 
   , "gaining it again adds time, it does not get stronger" ~: do
       let c = hold
-          st = type' c "cat" (type' c "cat" (held [powerCat 0 (6, 0) DoublePoints, powerCat 1 (7, 0) DoublePoints]))
+          st = type' c "cat" (type' c "cat" (held [powerCat 0 (3, 0) DoublePoints, powerCat 1 (3.5, 0) DoublePoints]))
       (st.doubleLeft, st.roundPoints) @?= (8, 1 + 2)
 
   , "it runs down with the Ticks, to 0 and no further, and then awards are not doubled" ~: do

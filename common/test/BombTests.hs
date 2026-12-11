@@ -499,7 +499,7 @@ blastRows = TestLabel "the blast" $ TestList
           ranked = go ((armed 1 [foe 0 6, foe 1 7, foe 2 8, foe 3 9, foe 4 10]) { streak = 5, bonus = 1, pointsRanks = 1 })
       -- the Bonus is 1, so each pays 2 x 1.2 = 2.4: five pay 12
       (ranked.roundPoints, ranked.pointsRemainder) @?= (12, 0)
-      let doubled = go ((armed 1 [foe 0 6]) { streak = 5, bonus = 1, doubleLeft = 5 })
+      let doubled = go ((armed 1 [foe 0 3]) { streak = 5, bonus = 1, doubleLeft = 5 })
       doubled.roundPoints @?= 4
       let partial = go ((armed 1 [foe 0 6, foe 1 7]) { streak = 5, bonus = 1, pointsRanks = 1 })
       -- 2.4 then 2.4 more: 2 Points and 0.4 kept, then 2 more and 0.8 kept

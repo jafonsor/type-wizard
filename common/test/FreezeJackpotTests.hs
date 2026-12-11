@@ -374,20 +374,20 @@ payRows = TestLabel "what is awarded" $ TestList
 stackRows :: Test
 stackRows = TestLabel "the Jackpot and double Points" $ TestList
   [ "they stack to four times, either alone gives two, and the factors of More Points and the Bonus keep their place" ~: do
-      let cat = enemyAt 0 (6, 0) "cat"
+      let cat = enemyAt 0 (3, 0) "cat"
           pay jp dbl bn = (type' hold "cat" ((under jp dbl cat) { bonus = bn })).roundPoints
       (pay 0 0 0, pay 5 0 0, pay 0 5 0, pay 5 5 0) @?= (1, 2, 2, 4)
       -- a Bonus of 1: the award is 2 before doubling
       (pay 0 0 1, pay 5 0 1, pay 0 5 1, pay 5 5 1) @?= (2, 4, 4, 8)
 
   , "four times for Bolts as well, and a Bolt Enemy under only one still two" ~: do
-      let bolt = (enemyAt 0 (6, 0) "cat") { enemyBolt = True }
+      let bolt = (enemyAt 0 (3, 0) "cat") { enemyBolt = True }
           got jp dbl = (type' hold "cat" (under jp dbl bolt)).roundBolts
       (got 5 5, got 5 0, got 0 5) @?= (4, 2, 2)
 
   , "repeating either adds time and does not make it stronger: a second Jackpot under a Jackpot still pays four times with double Points" ~: do
       let ready = readyAt hold Jackpot 1 0 [11]
-          prior = ready { enemies = [ if e.enemyId == 1 then e { enemyJackpot = 2 } else e | e <- ready.enemies ], doubleLeft = 3 }
+          prior = ready { enemies = [ if e.enemyId == 1 then e { enemyJackpot = 2 } else e | e <- ready.enemies ], doubleLeft = 3, charge = levelled 20 }
           st = type' hold "!ab" prior
       map (.enemyJackpot) (filter ((== 1) . (.enemyId)) st.enemies) @?= [6]
       -- the Kill of the Comet was doubled by double Points alone (not under a Jackpot itself)

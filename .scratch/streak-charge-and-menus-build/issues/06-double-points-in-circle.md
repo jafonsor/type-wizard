@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** done
 **Blocked by:** 01, 05
 
 # Double Points bounded by the reach circle
@@ -11,10 +11,11 @@ Only a kill inside the current reach circle has its award doubled (Bonus include
 
 ## Acceptance criteria
 
-- [ ] A kill inside doubles Points and Bonus.
-- [ ] A kill just outside pays normal.
-- [ ] Stacks with Jackpot.
-- [ ] The timer follows the Step.
-- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
+- [x] A kill inside doubles Points and Bonus.
+- [x] A kill just outside pays normal.
+- [x] Stacks with Jackpot.
+- [x] The timer follows the Step.
+- [x] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments
+- 4a47857 Double Points only inside the reach circle: Kills outside pay as normal, Jackpot still stacks
