@@ -80,6 +80,10 @@ glowAt t st =
   | n@(Square (Transform (V2 x y) _ (V2 w h)) c) <- overlayAt t (16 / 9) st, n `notElem` without ]
   where without = overlayAt t (16 / 9) st { rhythm = emptyRhythm, bonusPayouts = [] }
 
+-- | The border proper (the first, full-thickness layer of the glow), not its halo.
+borderAt :: Double -> GameState -> [(Float, Float, Float, Float, Colour)]
+borderAt t st = [ r | r@(l, rr, b, tp, _) <- glowAt t st, near (min (rr - l) (tp - b)) (realToFrac defaultSettings.chargeBorderThickness) ]
+
 glowSumAt :: Double -> GameState -> Float
 glowSumAt t st = sum [ a | (_, _, _, _, Colour _ _ _ a) <- glowAt t st ]
 
@@ -214,14 +218,41 @@ glowRows = TestLabel "glow" $ TestList
           peakWith pk = maximum [ a | n@(Square _ (Colour _ _ _ a)) <- sceneWith pk st, n `notElem` sceneWith pk st { rhythm = emptyRhythm } ]
       defaultSettings.chargeThrobPeak @?= 1
       assertBool "the half peak is dimmer" (peakWith 0.5 < 0.6 * peakWith 1)
-  , "the peak of the throb is brighter at a higher fill, and the border is thicker and wider" ~: do
+  , "the peak of the throb is brighter at a higher fill, and the border's thickness does not change" ~: do
       let at f = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm f (Just 0) }
           full = fullRhythm defaultSettings
           peakOf f = maximum [ a | tt <- [12, 12.1 .. 13.5], (_, _, _, _, Colour _ _ _ a) <- glowAt tt (at f) ]
-          spanOf f = maximum [ r - l | (l, r, _, _, _) <- glowAt 12 (at f) ]
+          thick f = maximum [ min (r - l) (t - b) | (l, r, b, t, _) <- borderAt 12 (at f) ]
       assertBool "brighter" (peakOf (full * 0.8) > peakOf (full * 0.3))
-      assertBool "wider" (spanOf (full * 0.99) > spanOf (full * 0.3))
-      assertBool "a thick border" (maximum [ w | (l, r, b, t, _) <- glowAt 12 (at (full * 0.99)), let w = min (r - l) (t - b) ] >= 0.1)
+      near (thick (full * 0.99)) (thick (full * 0.3)) @? "same thickness"
+      near (thick (full * 0.3)) (realToFrac defaultSettings.chargeBorderThickness) @? "the setting's thickness"
+  , "the border is the Rhythm's progress: clockwise from the top-left corner, empty at 0, a quarter, a half, the whole ring at a full Rhythm" ~: do
+      let full = fullRhythm defaultSettings
+          st f = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm (f * full) (Just 0) }
+          th = realToFrac defaultSettings.chargeBorderThickness
+          cell = (minimum [ l | (l, _, _, _, _) <- borderAt 12 (st 1) ], maximum [ r | (_, r, _, _, _) <- borderAt 12 (st 1) ])
+          w = snd cell - fst cell
+          vh = realToFrac chargeLensHeight - 2 * th
+          perim = 2 * w + 2 * vh
+          covered f = sum [ max (r - l) (t - b) | (l, r, b, t, _) <- borderAt 12 (st f) ]
+          top = lensY + realToFrac chargeLensHeight / 2
+      borderAt 12 (st 0) @?= []
+      near (covered 0.25) (0.25 * perim) @? ("a quarter " <> show (covered 0.25, perim))
+      near (covered 0.5) (0.5 * perim) @? ("a half " <> show (covered 0.5, perim))
+      near (covered 1) perim @? "the whole ring"
+      -- a quarter of the perimeter is less than the top side: only the top, from the left corner
+      let q = borderAt 12 (st 0.2)
+      length q @?= 1
+      case q of
+        [(l, r, b, t, _)] -> do
+          near l (fst cell) @? "starts at the left corner"
+          (r < snd cell) @? "stops short of the right corner"
+          near t top @? "on the top side"
+          near (t - b) th @? "border thick"
+        _ -> assertFailure "one rect"
+      -- a half: top and right sides whole, the bottom side half-way, from the right
+      let h = borderAt 12 (st (realToFrac ((w + vh + w / 2) / perim)))
+      near (minimum [ l | (l, _, b, _, _) <- h, near b (lensY - realToFrac chargeLensHeight / 2) ] ) (snd cell - w / 2) @? "the bottom side runs from the right corner"
   , "the halo spills outside the Step's cell, onto the neighbours and above and below the lens, in the Step's lightened colour" ~: do
       let st = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm (fullRhythm defaultSettings) (Just 0) }
           rects = glowAt 12 st

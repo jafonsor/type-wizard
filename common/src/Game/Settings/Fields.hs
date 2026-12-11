@@ -207,16 +207,16 @@ fieldTable defaults =
       "The Bonus a full Rhythm adds at Charge Step 20, the last of the five groups of Steps."
       Charge (.bonusLast) (\v s -> s {bonusLast = v}) (const 0) (const 100)
   , real "chargeThrobPeriod" "Charge border throb (s)"
-      "Seconds one throb of the border round the current Charge Step takes; its brightness and spread grow with the Rhythm's fill."
+      "Seconds one throb of the border round the current Charge Step takes; its brightness grows with the Rhythm's fill."
       Charge (.chargeThrobPeriod) (\v s -> s {chargeThrobPeriod = v}) (const 0.1) (const 60)
   , real "chargeThrobPeak" "Charge border brightness"
       "How bright the border round the current Charge Step is at the top of its throb, from 0 (dark) to 1 (full)."
       Charge (.chargeThrobPeak) (\v s -> s {chargeThrobPeak = v}) (const 0) (const 1)
   , real "chargeBorderThickness" "Charge border thickness"
-      "How thick the border round the current Charge Step is at a full Rhythm, in HUD units, where a Step is about one tall."
+      "How thick the border round the current Charge Step is, in HUD units, where a Step is about one tall."
       Charge (.chargeBorderThickness) (\v s -> s {chargeBorderThickness = v}) (const 0) (const 0.5)
   , real "chargeHaloReach" "Charge border halo"
-      "How far the soft halo round that border spills outside the Step at a full Rhythm, in HUD units; 0 has no halo."
+      "How far the soft halo round that border spills outside the Step, in HUD units; 0 has no halo."
       Charge (.chargeHaloReach) (\v s -> s {chargeHaloReach = v}) (const 0) (const 2)
   , real "doubleSecondsStep1" "Double Points, Charge Step 1 (s)"
       "Seconds of double Points from a Power Enemy killed at Charge Step 1, rising evenly to Step 20; more time adds."

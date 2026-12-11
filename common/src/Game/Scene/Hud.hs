@@ -236,11 +236,13 @@ chargeNodes cfg frame st =
       where mid = fromIntegral i + 0.5
     -- the Rhythm's glow, a border round the current Step's cell that throbs: by
     -- the fill, halved while the Player has stopped typing for longer than the
-    -- gap, on a wave of 'chargeThrobPeriod' between a dim third and 'chargeThrobPeak'. The
-    -- fill also widens it: at an empty Rhythm it is dark, near a full one it is
-    -- at full brightness, border and halo at their full settings. A payout
-    -- flashes it white, at full size, for the length of the +N's flight. The
-    -- halo is a few frames outside the cell, fainter the further out.
+    -- gap, on a wave of 'chargeThrobPeriod' between a dim third and 'chargeThrobPeak'.
+    -- The border is also the Rhythm's progress: it is drawn along the perimeter,
+    -- clockwise from the top-left corner, for the fraction the Rhythm has filled
+    -- (nothing at an empty one, the whole ring at a full one), at a fixed
+    -- thickness. A payout flashes it white, whole, for the length of the +N's
+    -- flight. The halo is a few frames outside the cell, fainter the further
+    -- out, drawn on the same part.
     fullFill = fullRhythm cfg
     stalled = maybe False (\l -> st.roundTime - l > cfg.rhythmGap) st.rhythm.rhLast
     fillFrac = realToFrac (max 0 (min 1 (st.rhythm.rhFill / fullFill))) :: Float
@@ -249,35 +251,48 @@ chargeNodes cfg frame st =
     byFill = fillFrac * (0.3 + (peak - 0.3) * wave) * (if stalled then 0.5 else 1)
     flash = maximum (0 : [ realToFrac (1 - (t - po.poStart) / payoutFlight) | po <- st.bonusPayouts, t >= po.poStart, t < po.poStart + payoutFlight ]) :: Float
     g = max byFill flash
-    -- how much of the full border and halo is drawn
-    spread = if flash > byFill then 1 else 0.4 + 0.6 * fillFrac
     glowCol
       | flash > byFill = Colour 1 1 1 1
       | otherwise = let Colour r gr b _ = stepColour (chargeStep st.charge) in Colour (0.5 + r / 2) (0.5 + gr / 2) (0.5 + b / 2) 1
     -- the current Step's cell on the lens: as 'cellNodes' draws it
     cellL = xOf (fromIntegral (chargeStep st.charge - 1))
     cellR = xOf (fromIntegral (chargeStep st.charge)) - gap
-    borderTh = realToFrac cfg.chargeBorderThickness * k * spread :: Float
-    haloReach = realToFrac cfg.chargeHaloReach * k * spread :: Float
+    borderTh = realToFrac cfg.chargeBorderThickness * k :: Float
+    haloReach = realToFrac cfg.chargeHaloReach * k :: Float
+    -- the part of the border that is drawn: all of it for a payout's flash, else the
+    -- Rhythm's fill over a full one, from the top-left corner clockwise
+    shownFrac = if flash > byFill then 1 else fillFrac
     glow
       | g <= 0.003 || cellR - cellL < 1e-3 = []
       | otherwise = frameNodes 0 borderTh g
           <> concat [ frameNodes (negate (haloReach * i / 3)) (haloReach / 3) (g * a) | (i, a) <- haloLayers ]
     haloLayers :: [(Float, Float)]
     haloLayers = [(1, 0.5), (2, 0.25), (3, 0.12)]
-    -- a frame of the current Step's cell, @th@ thick and @off@ in from its edge (outside it when negative)
+    -- the first @shownFrac@ of a frame of the current Step's cell, @th@ thick and @off@
+    -- in from its edge (outside it when negative), along its perimeter: the top
+    -- side left to right, the right side down, the bottom side right to left, the
+    -- left side up
     frameNodes :: Float -> Float -> Float -> [Node]
     frameNodes off th a =
       let w = cellR - cellL
           cx = (cellL + cellR) / 2
+          fw = w - 2 * off
+          vh = lensH - 2 * off - 2 * th
           hw = w / 2 - off - th / 2
           hh = lensH / 2 - off - th / 2
           col = withAlpha a glowCol
+          covered = max 0 (min 1 shownFrac) * (2 * fw + 2 * vh)
+          part i len = max 0 (min len (covered - i))
+          top = part 0 fw
+          right = part fw vh
+          bottom = part (fw + vh) fw
+          left = part (2 * fw + vh) vh
+          piece x y pw ph = [ Square (at (V2 x y) pw ph) col | pw > 1e-4, ph > 1e-4 ]
       in if th <= 1e-4 || hw <= 0 || hh <= 0 then [] else
-          [ Square (at (V2 cx (lensY + hh)) (w - 2 * off) th) col
-          , Square (at (V2 cx (lensY - hh)) (w - 2 * off) th) col
-          , Square (at (V2 (cx - hw) lensY) th (lensH - 2 * off - 2 * th)) col
-          , Square (at (V2 (cx + hw) lensY) th (lensH - 2 * off - 2 * th)) col ]
+          piece (cx - fw / 2 + top / 2) (lensY + hh) top th
+          <> piece (cx + hw) (lensY + vh / 2 - right / 2) th right
+          <> piece (cx + fw / 2 - bottom / 2) (lensY - hh) bottom th
+          <> piece (cx - hw) (lensY - vh / 2 + left / 2) th left
     withAlpha a (Colour r gg b _) = Colour r gg b a
     -- the Bonus counter: the Bonus less the payouts that have not landed, in gold
     -- for a moment after one lands
