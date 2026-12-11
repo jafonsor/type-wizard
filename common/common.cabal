@@ -271,6 +271,7 @@ test-suite common-test
                       ExtraTests
                       FeedbackTests
                       FreezeJackpotTests
+                      FocusTests
                       FreezeTests
                       FurthestTests
                       HangarTests

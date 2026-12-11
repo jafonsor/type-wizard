@@ -32,21 +32,19 @@ module Game.State.Score
   , accuracy
   , correctChars
   , wpm
-  , reachCue
   ) where
 
 import Control.Applicative ((<|>))
 import Data.Maybe (fromMaybe)
 
 import Game.Charge (chargeAdd, chargeRules, chargeStep)
-import Data.List (minimumBy)
-import Data.Ord (comparing)
 import Game.Comet (Burst (..), cometReachAt, freezeCometAt, jackpotAt, shockwavePushAt)
 import Game.Enemy (Comet (..), Enemy (..), Mini (..), Slide (..), Vec2 (..))
 import Data.Map.Strict qualified as Map
 import Game.KillAnim (newKillAnim)
 import Game.Outpost (pointsFactor)
 import Game.Power (Power (..), doubleSeconds, reachAt)
+import Game.Reach (Reach (..))
 import Game.Rhythm (Payout (..), emptyRhythm, rhythmLetter)
 import Game.Save (Save (..), Upgrade (..))
 import Game.Save qualified as Save
@@ -61,6 +59,7 @@ onKill :: Enemy -> GameState -> GameState
 onKill e st = fireComet e $ givePower e.enemyPower (payWord True e st)
   { enemies = filter ((/= e.enemyId) . (.enemyId)) st.enemies
   , kills = st.kills + 1
+  , reachCircles = st.reachCircles { rcShown = 0 } -- the Focus circle turns into the burst
   }
 
 -- | A Power Enemy's Power, given at its Kill (spec section 12): restoring fills
@@ -71,16 +70,21 @@ givePower :: Maybe Power -> GameState -> GameState
 givePower Nothing st = st
 givePower (Just Restore) st = st { lives = if st.lives < st.maxLives then st.lives + 1 else st.lives }
 givePower (Just DoublePoints) st = st { doubleLeft = st.doubleLeft + doubleSeconds st.liveSettings (chargeStep st.charge) }
-givePower (Just Freeze) st = st { enemies = map freeze st.enemies }
+givePower (Just Freeze) st = (rangeBurst Save.Freeze st) { enemies = map freeze st.enemies }
   where
     freeze e
       | inReach st e = e { enemyFrozen = e.enemyFrozen + max 0 st.liveSettings.freezeSeconds }
       | otherwise = e
-givePower (Just PushBack) st = st { enemies = map push st.enemies }
+givePower (Just PushBack) st = (rangeBurst Save.Shockwave st) { enemies = map push st.enemies }
   where
     push e
       | inReach st e = pushAway st (max 0 st.liveSettings.pushDistance) e
       | otherwise = e
+
+-- | The ring burst of a ranged Power's Kill, round the Player at the reach of the
+-- Charge Step (the Focus circle turned into it; in the like Comet kind's colour).
+rangeBurst :: Save.CometKind -> GameState -> GameState
+rangeBurst kind st = st { bursts = st.bursts <> [Burst (fromMaybe 0 st.lastTime) st.playerPos (reachAt st.liveSettings (chargeStep st.charge)) kind] }
 
 -- | Sets an Enemy sliding this many units further from the Player, from where it
 -- is (a Mini-boss's own slide gives way to it): the push of a Push back Power and
@@ -121,14 +125,6 @@ fireComet e st = case e.enemyComet of
 -- reached; Enemies that arrive later are not.
 inReach :: GameState -> Enemy -> Bool
 inReach st e = distanceToPlayer st e <= reachAt st.liveSettings (chargeStep st.charge)
-
--- | The Power of the Freeze or Push back Power Enemy nearest the Player that
--- lives and still has its Power: the reach circles show while there is one and
--- take its colour ('Game.Reach').
-reachCue :: GameState -> Maybe Power
-reachCue st = case [ (distanceToPlayer st e, p) | e <- st.enemies, Just p <- [e.enemyPower], p == Freeze || p == PushBack ] of
-  [] -> Nothing
-  ps -> Just (snd (minimumBy (comparing fst) ps))
 
 -- | A Word of a Mini-boss's list that is not its last: it is paid for like a
 -- Kill's ('payWord'), the Kill count stays and the Mini-boss stays, replaced

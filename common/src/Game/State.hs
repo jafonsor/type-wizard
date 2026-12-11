@@ -136,6 +136,8 @@ module Game.State
   , wpm
   , correctChars
   , focusedEnemy
+  , rangeShown
+  , focusRange
   , wordVisible
     -- * Kill animations
   , KillAnim (..)
@@ -176,7 +178,7 @@ import Data.Maybe (fromMaybe)
 
 import Game.Bomb (blastShown)
 import Game.Comet (burstShown, isKeystroke, otherKey)
-import Game.Charge (Charge (..), chargeAdvance, chargeRules, chargeStep, lensEase, stepQuarter)
+import Game.Charge (Charge (..), chargeAdvance, chargeRules, chargeStep, lensEase)
 import Game.Reach (reachAdvance)
 import Game.Rhythm (emptyRhythm, payoutEnd)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
@@ -194,7 +196,7 @@ import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, player
 import Game.Menu (menuShotEnd)
 import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
 import Game.State.Round (leaveToStart, startRound)
-import Game.State.Score (accuracy, correctChars, progressChanged, progressSave, reachCue, wpm)
+import Game.State.Score (accuracy, correctChars, progressChanged, progressSave, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
 import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planBolts, planComets, planExtras, planPowers, stageCleared, waveReached, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
@@ -338,7 +340,7 @@ tick ws now st = case st.stageStatus of
       , charge = charge'
       , rhythm = if chargeStep charge' < chargeStep st.charge then emptyRhythm else st.rhythm
       , doubleLeft = max 0 (st.doubleLeft - dt)
-      , reachCircles = reachAdvance dt (reachCue st) (stepQuarter (chargeStep st.charge)) st.reachCircles
+      , reachCircles = reachAdvance dt (focusRange st) (chargeStep st.charge) st.reachCircles
       , sinceSpawn = st.sinceSpawn + waved + pastLength
       , enemies = map (advance cfg st.currentStage (slowFactor cfg (totalRanks SlowerEnemies st)) (st.roundTime + dt) dt st.playerPos) st.enemies
       }

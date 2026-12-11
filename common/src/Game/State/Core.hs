@@ -18,6 +18,8 @@ module Game.State.Core
     -- * Enemies
   , findEnemy
   , focusedEnemy
+  , rangeShown
+  , focusRange
   , distanceToPlayer
   , distanceKey
   , closestKey
@@ -45,18 +47,20 @@ import System.Random.SplitMix (SMGen, mkSMGen, unseedSMGen)
 
 import Game.Bomb (Blast, Challenge)
 import Game.Comet (Burst)
-import Game.Charge (Charge, emptyCharge)
+import Game.Charge (Charge, chargeStep, emptyCharge)
+import Game.Comet (cometReachAt)
+import Data.Set qualified as Set
 import Game.Camera (CameraAnim, cameraCentreAt, restingCamera)
 import Game.Cursor (CursorAnim)
-import Game.Enemy (Enemy (..), Vec2 (..), shownWords)
+import Game.Enemy (Comet (..), Enemy (..), Vec2 (..), shownWords)
 import Game.Heading (HeadingAnim, restingHeading)
 import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
 import Game.Layout (defaultAspect)
 import Game.Menu (MenuAction, MenuKind, MenuShot, MenuTyping)
-import Game.Power (Power)
+import Game.Power (Power (..), reachAt)
 import Game.Reach (Reach, emptyReach)
 import Game.Rhythm (Payout, Rhythm, emptyRhythm)
-import Game.Save (CometKind, Save, Upgrade (..), emptySave)
+import Game.Save (CometKind, Save (..), Upgrade (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.Words (Bag, Words, drawWord, fullBag)
 
@@ -404,6 +408,29 @@ typingTime st = st.roundTime + st.bombTime
 -- | The Enemy being typed, if any.
 focusedEnemy :: GameState -> Maybe Enemy
 focusedEnemy st = focusInfo st.focus >>= \(i, _) -> findEnemy i st
+
+-- | Does the Round show the Focus circle, the line to the Player, the dimmed
+-- Words and the star hue (spec A5, A6)? Only once the Hangar's save holds a
+-- Power with a range (Freeze or Push back) or a Comet kind.
+rangeShown :: GameState -> Bool
+rangeShown st = not (Set.null (Set.intersection st.savedProgress.ownedPowers (Set.fromList [Freeze, PushBack])))
+  || not (Set.null st.savedProgress.unlockedComets)
+
+-- | The Focus circle's goal (spec A5): the centre and the reach at the Charge Step
+-- of the Focused Enemy once a letter of its Word is typed, when it is a Power
+-- Enemy that still has a ranged Power (round the Player) or a Comet a Typo has not
+-- spoiled (round the Comet); 'Nothing' for Restore a Life, for a Lock, a Tab or no
+-- Focus, and while 'rangeShown' is false.
+focusRange :: GameState -> Maybe (Vec2, Double)
+focusRange st = case st.focus of
+  Focused i k | rangeShown st, k >= 1, Just e <- findEnemy i st -> case (e.enemyComet, e.enemyPower) of
+    (Just c, _) | not c.cometSpoiled -> Just (e.enemyPos, cometReachAt cfg step)
+    (Nothing, Just p) | p /= Restore -> Just (st.playerPos, reachAt cfg step)
+    _ -> Nothing
+  _ -> Nothing
+  where
+    cfg = st.liveSettings
+    step = chargeStep st.charge
 
 -- | The Enemy with this id, if it is still there.
 findEnemy :: Int -> GameState -> Maybe Enemy

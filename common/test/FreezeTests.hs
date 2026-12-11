@@ -1,5 +1,5 @@
 -- | The Freeze and Push back Powers (spec sections 4, 12, 15, 16 and 17): which Enemies a Kill reaches, what freezing and pushing do to them, the
--- reach circles and the snowflake timer.
+-- and the snowflake timer.
 module FreezeTests (freezeTests) where
 
 import Data.List (nub)
@@ -11,7 +11,7 @@ import Test.HUnit hiding (Node)
 import BoltTests (cfg, quiet, type')
 import Game.Charge (Charge (..))
 import Game.Power (Power (..), reachAt, reachLongest)
-import Game.Reach (Reach (..), emptyReach, reachAdvance)
+import Game.Reach (Reach (..), emptyReach)
 import Game.Save (emptySave)
 import Game.Scene (buildScene)
 import Game.Settings (Field (..), Group (Powers), Settings (..), defaultSettings, fieldBounds, fields, renderDefaultsFile)
@@ -27,7 +27,7 @@ iceColour :: Colour
 iceColour = Colour (0x7f / 255) (0xd4 / 255) 1 1
 
 freezeTests :: Test
-freezeTests = TestLabel "freeze and push back" $ TestList [freezeRows, pushRows, bossRows, laterRows, reachRows, timerRows, settingRows]
+freezeTests = TestLabel "freeze and push back" $ TestList [freezeRows, pushRows, bossRows, laterRows, timerRows, settingRows]
 
 -- | A Round on 'quiet' (nothing spawns), with a longer longest Tick, holding these Enemies.
 hold :: Settings
@@ -208,14 +208,13 @@ laterRows = TestLabel "later arrivals and the Break" $ TestList
       map (.enemyFrozen) late.enemies @?= map (const 0) late.enemies
       map (.enemyPush) late.enemies @?= map (const Nothing) late.enemies
 
-  , "what is frozen ends at the Break: the field is cleared, the reach is put out and the next Stage's Enemies are not frozen" ~: do
-      let st0 = (held [powerAt Freeze 6]) { stageClock = 1000, bossSpawned = True, charge = levelled 1, reachCircles = Reach 1 [0, 1, 0, 0] PushBack }
+  , "what is frozen ends at the Break: the field is cleared, the Focus circle is put out and the next Stage's Enemies are not frozen" ~: do
+      let st0 = (held [powerAt Freeze 6]) { stageClock = 1000, bossSpawned = True, charge = levelled 1, reachCircles = emptyReach { rcShown = 1 } }
           killed = type' hold "cat" st0
           clear = step hold testWords (Tick 100) killed
           opened = step hold testWords (Tick 102) (step hold testWords (Tick 100.5) clear)
-      assertBool "the circles were still showing before it" (clear.reachCircles.rcShown > 0)
       opened.stageStatus @?= InBreak
-      (opened.enemies, opened.reachCircles) @?= ([], emptyReach)
+      (opened.enemies, opened.reachCircles.rcShown) @?= ([], 0)
       let next = typeNext hold testWords opened
       map isFrozen next.enemies @?= map (const False) next.enemies
   ]
@@ -227,69 +226,6 @@ squares = concatMap go
       Group (Transform (V2 gx gy) _ _) ns -> [ (x + gx, y + gy, w, h, c) | (x, y, w, h, c) <- concatMap go ns ]
       Square (Transform (V2 x y) _ (V2 w h)) c -> [(x, y, w, h, c)]
       _ -> []
-
--- | A state whose reach has run to its goal: these Power Enemies alive.
-withReach :: [Enemy] -> Int -> GameState
-withReach es level = foldl' (\acc t -> step still testWords (Tick t) acc) s0 [100, 100.5 .. 110]
-  where
-    s0 = (scoredRound still emptySave es) { charge = levelled (5 * level - 2) }
-
--- | Enemies that stand still and a Sticky Fill that holds.
-still :: Settings
-still = hold { stageSpeeds = replicate 18 0, chargeHold = 100 }
-
-reachRows :: Test
-reachRows = TestLabel "reach circles" $ TestList
-  [ "they show while a Freeze or Push back Power Enemy lives with its Power, and not for the others" ~: do
-      let shown es = (withReach es 2).reachCircles.rcShown
-      shown [powerAt Freeze 20] @?= 1
-      shown [powerAt PushBack 20] @?= 1
-      shown [powerAt Restore 20] @?= 0
-      shown [powerAt DoublePoints 20] @?= 0
-      shown [enemyAt 0 (20, 0) "cat"] @?= 0
-      -- a Typo removes the Power and with it the circles
-      let typo = step still testWords (Tick 120) (type' still "cx" (withReach [powerAt Freeze 20] 2))
-      assertBool "going out" (typo.reachCircles.rcShown < 1)
-
-  , "they fade in quickly and out slowly, and the Level's own cross-fades" ~: do
-      let r0 = emptyReach
-          up = reachAdvance 0.1 (Just Freeze) 2 r0
-          down = reachAdvance 0.1 Nothing 2 (reachAdvance 1 (Just Freeze) 2 r0)
-      assertBool "in within 0.15 s" ((reachAdvance 0.15 (Just Freeze) 2 r0).rcShown == 1)
-      assertBool "out is slower" (down.rcShown > 0.8 && down.rcShown < 1)
-      (up.rcLevels !! 1 > 0, up.rcLevels !! 0) @?= (True, 0)
-      let to3 = reachAdvance 0.1 (Just Freeze) 3 (reachAdvance 1 (Just Freeze) 2 r0)
-      assertBool "Level 3 comes in as 2 goes out, 2 slower" (to3.rcLevels !! 2 > 0 && to3.rcLevels !! 1 < 1 && to3.rcLevels !! 1 > 0.8)
-      assertBool "the others stay out" (to3.rcLevels !! 0 == 0 && to3.rcLevels !! 3 == 0)
-
-  , "with both kinds alive they take the colour of the nearer one's Power" ~: do
-      (withReach [powerAt Freeze 12, (powerAt PushBack 20) { enemyId = 1, enemyWord = "dog" }] 2).reachCircles.rcPower @?= Freeze
-      (withReach [powerAt Freeze 20, (powerAt PushBack 12) { enemyId = 1, enemyWord = "dog" }] 2).reachCircles.rcPower @?= PushBack
-
-  , "all four reaches are rings round the Player, the current Level's bright and its area tinted" ~: do
-      let st = withReach [powerAt Freeze 20] 3
-          world = squares (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) st).sceneWorld
-          Colour pr pg pb _ = iceColour
-          mine = [ (x, y, w, h, a) | (x, y, w, h, Colour r g b a) <- world, (r, g, b) == (pr, pg, pb), w > 0 ]
-          rings = [ (sqrt (x * x + y * y), a) | (x, y, w, _, a) <- mine, w < 0.2, sqrt (x * x + y * y) > 3 ]
-          radius l = realToFrac (reachAt defaultSettings (5 * l)) :: Float
-          alphaOf l = [ a | (d, a) <- rings, abs (d - radius l) < 0.01 ]
-      assertBool "every Level has a ring" (all (not . null . alphaOf) [1 .. 4])
-      assertBool "the current Level's is brighter than the faint others" (minimum (alphaOf 3) > maximum (alphaOf 1) && minimum (alphaOf 3) > maximum (alphaOf 4))
-      assertBool "the others are faint" (maximum (alphaOf 2) < 0.3)
-      let tint = [ () | (_, _, w, _, _) <- mine, w > 1 ]
-      assertBool "an area, wide strips" (length tint > 10)
-      assertBool "no tint out to Level 4's reach" (maximum [ w | (_, _, w, _, _) <- mine ] <= 2 * radius 3 + 0.01)
-
-  , "no circles without such a Power Enemy, and not in a Break" ~: do
-      let bare = squares (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) (withReach [enemyAt 0 (20, 0) "cat"] 3)).sceneWorld
-          with = squares (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) (withReach [powerAt Freeze 20] 3)).sceneWorld
-      assertBool "more with" (length with > length bare + 100)
-      let brk = (withReach [powerAt Freeze 20] 3) { stageStatus = InBreak }
-          world st = squares (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) st).sceneWorld
-      world brk @?= world brk { reachCircles = emptyReach }
-      assertBool "shown with it" (length (world (brk { stageStatus = Fighting })) > length (world brk) + 100)
-  ]
 
 timerRows :: Test
 timerRows = TestLabel "snowflake timer" $ TestList

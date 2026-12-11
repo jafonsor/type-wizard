@@ -20,7 +20,6 @@ import Game.Comet
 import Game.Hangar qualified as Hangar
 import Game.Layout (hudViewHeight)
 import Game.Power qualified as P
-import Game.Reach (Reach (..))
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, ranksOf, verdict)
 import Game.Save (CometKind (..), Save, emptySave)
@@ -553,9 +552,9 @@ killRows = TestLabel "the Kill" $ TestList
       length (step hold testWords (Tick 101.6) st).bursts @?= 0
       burstTime @?= 1.5
 
-  , "no range is drawn before the Kill: no burst, no circles" ~: do
+  , "no burst before the Kill (the Focus circle is drawn meanwhile, see FocusTests)" ~: do
       let st = type' hold "!a" (readyAt hold 4 0 [11])
-      (null st.bursts, st.reachCircles.rcShown) @?= (True, 0 :: Double)
+      null st.bursts @?= True
 
   , "a Typo removes the effect and the icon: the Kill still pays but pushes nothing and leaves no burst" ~: do
       let st = type' hold "!%" (readyAt hold 4 0 [11])

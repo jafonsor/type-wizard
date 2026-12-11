@@ -99,7 +99,7 @@ import System.Random.SplitMix (SMGen, nextDouble, splitSMGen)
 import Game.Comet (builtComets, drawCometKinds)
 import Game.Power (Power, builtPowers)
 import Game.Save (CometKind, Save (..), powerOn)
-import Game.Reach (emptyReach)
+import Game.Reach (Reach (..))
 import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stageLettersAt, stageMinisAt, stagePaceAt)
 import Game.State.Core
 import Game.State.Round (winRound)
@@ -210,7 +210,7 @@ clearField st
 -- | The Break opens: Focus, the Grace Period, the reach circles and what is left of
 -- double Points end (Lives, Points and the Streak carry over).
 openBreak :: GameState -> GameState
-openBreak st = st { stageStatus = InBreak, doubleLeft = 0, reachCircles = emptyReach, focus = NoFocus, graceStart = Nothing, cursor = Nothing, menuTyping = Nothing }
+openBreak st = st { stageStatus = InBreak, doubleLeft = 0, reachCircles = st.reachCircles { rcShown = 0 }, focus = NoFocus, graceStart = Nothing, cursor = Nothing, menuTyping = Nothing }
 
 -- | The Wave time the i-th Mini-boss (from 0) of a Stage comes due at: the i-th
 -- of n spread evenly, at @(i + 1) / (n + 1)@ of the Wave time (spec section 4).

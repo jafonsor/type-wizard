@@ -21,7 +21,7 @@ A top-down typing game in Haskell compiled to wasm (reflex-dom, Obelisk v2). The
 | Module | Holds |
 |---|---|
 | `Game.State` | the inputs, `step`, the settings in force, the order inside a Tick, blur and the settings panel, the expiry of the animation records, and when the Camera and Cursor records change |
-| `Game.State.Core` | the `GameState` record, its start, and the questions several rules ask (the Focused Enemy, distances, the Camera's centre now) |
+| `Game.State.Core` | the `GameState` record, its start, and the questions several rules ask (the Focused Enemy, the Focus circle's goal and whether the range displays show, distances, the Camera's centre now) |
 | `Game.State.Spawn` | when and where an Enemy, Mini-boss or Boss appears, its Word or Words and the Stage counters |
 | `Game.State.Stage` | a Stage's clock: Waves and breathers, the pace in force, what spawns next (the Boss last), and how a Stage ends in a Break |
 | `Game.State.Typing` | what a letter does, which Words are Visible, the next Word of a Mini-boss's list, and the Stage 18 Boss's last Word, which wins |
@@ -41,7 +41,7 @@ A top-down typing game in Haskell compiled to wasm (reflex-dom, Obelisk v2). The
 | `Game.Scene` | `buildScene`: the Camera, the world, the overlay and the Hit flash |
 | `Game.Charge` | the Charge: the bar's fill and Sticky Fill in Steps, filling by letters, draining by Step, the Charge Step (pure) |
 | `Game.Power` | the Powers a Power Enemy gives (the four kinds, the double Points time and the reach a Charge Step sets) (pure) |
-| `Game.Reach` | the reach circles' fade: how much of the circles, and of each quarter's own, is showing, and in whose colour (pure) |
+| `Game.Reach` | the Focus circle (how much shows, its eased radius and centre) and the star hue by Charge Step, eased over about 2 s (pure) |
 | `Game.Scene.World` | what the Camera moves over: background, stars, Player ship and Lives, Enemy darts and Mini-boss and Boss hulls, Words, Cursor, Shots, pieces and Plus Signs |
 | `Game.Scene.Hull` | a Mini-boss's diamond or a Boss's hexagon drawn as field pixels: plates, ring, core, and the Boss's small hexagon mark; the Power icons and rings and a frozen Enemy's hexagon |
 | `Game.Scene.Hud` | the screen-fixed HUD: Points and the Points Counter, the Bolt count, the Stage line and its Wave segments, the Charge bar, Streak, the running timers |

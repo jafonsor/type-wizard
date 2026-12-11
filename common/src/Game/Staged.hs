@@ -44,6 +44,7 @@ import Game.Hangar (maxRank)
 import Game.Menu (MenuKind (..))
 import Game.Power (Power, doubleLongest)
 import Game.Power qualified as P
+import Game.Reach (Reach (..), hueAtStep)
 import Game.Rhythm (Rhythm (..))
 import Game.Save (CometKind (..), Owned (..), Save (..), Upgrade (..), countCeiling, emptySave, upgradeKey, cometKey)
 import Game.Settings (Settings (..), stageCount, stageMinisAt)
@@ -249,6 +250,7 @@ stagedState cfg ws seed0 ps = (finish placed) { stagedWith = describeStaged ps }
       , bonus = fromMaybe 0 pk.pickBonus
       , charge = maybe started.charge (\x -> Charge x x 0) pk.pickCharge
       , lensAt = fromMaybe started.lensAt pk.pickCharge
+      , reachCircles = started.reachCircles { rcHue = maybe started.reachCircles.rcHue (hueAtStep . (+ 1) . floor) pk.pickCharge }
       , rhythm = maybe started.rhythm (\x -> Rhythm x (Just 0)) pk.pickRhythm
       , bombs = fromMaybe 0 pk.pickBombs
       , cometsBought = comets

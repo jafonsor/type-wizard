@@ -29,13 +29,13 @@ import Renderer
 import Game.Layout
 import Game.Bomb (Blast (..), blastShown, blastTime, shownRadius)
 import Game.Comet (Burst (..), burstShown, burstTime)
-import Game.Reach (Reach (..))
+import Game.Power (Power (..))
+import Game.Reach (Reach (..), hueColour, otherWordsAlpha)
 import Game.Scene.Hull (cometNodes, frozenHexagon, hexNut, hullNodes, jackpotDiamonds, powerIcon, powerRing)
 import Game.Scene.Paint
-import Game.Power (Power, reachAt)
 import Game.Settings (Settings (..))
 import Game.State
-  ( CursorAnim (..), Comet (..), Enemy (..), Focus (..), GameState (..), KillAnim (..), Phase (..), PlusSign (..), StageStatus (..), Vec2 (..)
+  ( CursorAnim (..), Comet (..), Enemy (..), Focus (..), focusInfo, rangeShown, GameState (..), KillAnim (..), Phase (..), PlusSign (..), StageStatus (..), Vec2 (..)
   , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, enemyBodySize, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, playerAlphaAt, shotArrival, signEnd, signFlyStart )
 
 -- | The world's nodes at the frame time, back to front, under a Camera with
@@ -43,11 +43,11 @@ import Game.State
 worldNodes :: Settings -> Frame -> V2 -> Float -> GameState -> [Node]
 worldNodes cfg frame centre worldH st =
   [ Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (hexColour cfg.backgroundColour)
-  , starNodes cfg centre worldH frame.viewport.aspect
+  , starNodes cfg (if rangeShown st then Just st.reachCircles.rcHue else Nothing) centre worldH frame.viewport.aspect
   , playerNodes cfg frame.time st
-  ] <> reachNodes cfg st <> [ playerSideNodes st | hudShown st ]
-    <> map (enemyBody cfg frame.time st.playerPos) st.enemies
-    <> concatMap (wordNodes cfg st.focus) (wordsFarthestFirst st)
+  ] <> reachNodes st <> focusLineNodes st <> [ playerSideNodes frame.time st | hudShown st ]
+    <> map (\e -> enemyBody cfg frame.time st.playerPos (restoreFocused st e) e) st.enemies
+    <> concatMap (wordNodes cfg st.focus (rangeShown st)) (wordsFarthestFirst st)
     <> cursorNodes cfg frame.time st
     <> concatMap (killNodes cfg frame.time) st.killAnims
     <> challengeNodes' <> blastNodes frame.time st <> burstNodes frame.time st
@@ -66,15 +66,18 @@ worldNodes cfg frame centre worldH st =
 -- seven is the big one) and brightness all made from the cell's two numbers,
 -- so a star is where it was whenever it comes back into view, and no star moves
 -- or twinkles. The cells drawn are those that can reach the view.
-starNodes :: Settings -> V2 -> Float -> Float -> Node
-starNodes cfg (V2 cx cy) worldH asp = Group (at (V2 0 0) 1 1) (map star cells)
+starNodes :: Settings -> Maybe Double -> V2 -> Float -> Float -> Node
+starNodes cfg hue (V2 cx cy) worldH asp = Group (at (V2 0 0) 1 1) (map star cells)
   where
     cell = realToFrac starCell :: Float
     halfH = worldH / 2 + cell
     halfW = worldH * asp / 2 + cell
     cells = [ (i, j) | j <- [floor ((cy - halfH) / cell) .. ceiling ((cy + halfH) / cell)]
                      , i <- [floor ((cx - halfW) / cell) .. ceiling ((cx + halfW) / cell)] ]
-    Colour r g b _ = hexColour cfg.starColour
+    -- with the Focus circle's range shown the stars take the Charge Step's hue (cool blue to warm gold), dimmed to star strength
+    Colour r g b _ = case hue of
+      Nothing -> hexColour cfg.starColour
+      Just h -> let Colour hr hg hb _ = hueColour h in Colour (hr * 0.55) (hg * 0.55) (hb * 0.55) 1
     star (i, j) = Square (at (V2 ((fromIntegral i + unit 0) * cell) ((fromIntegral j + unit 1) * cell)) size size) (Colour r g b (0.45 + 0.55 * unit 3))
       where
         unit :: Int -> Float
@@ -92,32 +95,27 @@ cellHash i j k = fromIntegral (mix3 `shiftR` 40) / 16777216
              in x2 `xor` (x2 `shiftR` 33)
     mix3 = mix (mix (mix (fromIntegral i) + fromIntegral j * 0x9e3779b97f4a7c15) + fromIntegral k * 0xbf58476d1ce4e5b9)
 
--- | The reach circles (spec section 12) round the Player: all four reaches as
--- faint rings of squares, each Charge Level's own brightening and its area
--- tinted by as much as 'Reach' says it is shown, in the colour of the nearer
--- Freeze or Push back Power. Only in a Stage in play, and nothing when none shows.
-reachNodes :: Settings -> GameState -> [Node]
-reachNodes cfg st
-  | st.phase /= Running || st.stageStatus /= Fighting || st.reachCircles.rcShown <= 0.001 = []
-  | otherwise = [Group (at (v2 st.playerPos) 1 1) (concatMap level (zip [1 ..] st.reachCircles.rcLevels))]
+-- | The Focus circle (spec A5): one ring of squares with a faint tint inside, round
+-- the Focused Power Enemy's Player or the Focused Comet, as strong as 'Reach' says
+-- and in the star hue of the Charge Step. Only in a Stage in play.
+reachNodes :: GameState -> [Node]
+reachNodes st
+  | st.phase /= Running || st.stageStatus /= Fighting || rc.rcShown <= 0.001 = []
+  | otherwise = [rangeRing (hueColour rc.rcHue) rc.rcCentre rc.rcRadius (0.8 * rc.rcShown) rc.rcShown 1]
+  where rc = st.reachCircles
+
+-- | The thin line from the Focused Enemy to the Player, in the star hue (only
+-- while the range displays show, 'rangeShown'; none in a Break).
+focusLineNodes :: GameState -> [Node]
+focusLineNodes st = case focusedEnemy st of
+  Just _ | rangeShown st, st.phase == Running, st.stageStatus == Fighting, len > 0.01 ->
+    [Square (Transform (V2 ((px + ex) / 2) ((py + ey) / 2)) (atan2 (ey - py) (ex - px)) (V2 len 0.08)) (withAlphaOf 0.35 (hueColour st.reachCircles.rcHue))]
+  _ -> []
   where
-    Colour r g b _ = powerColour st.reachCircles.rcPower
-    shown = realToFrac st.reachCircles.rcShown :: Float
-    side = realToFrac (2 * fieldPixel) :: Float
-    level :: (Int, Double) -> [Node]
-    level (i, glow) =
-      [ Square (at (V2 0 y) (2 * w) rowH) (Colour r g b (0.1 * gl * shown)) | gl > 0.01, (y, w) <- rows ]
-      <> [ Square (at (V2 (radius * cos a) (radius * sin a)) side side) (Colour r g b (shown * (0.14 + 0.7 * gl)))
-         | k <- [0 .. count - 1], let a = 2 * pi * fromIntegral k / fromIntegral count ]
-      where
-        gl = realToFrac glow :: Float
-        radius = realToFrac (reachAt cfg (5 * i)) :: Float
-        count = max 12 (ceiling (2 * pi * radius / (side * 3.2))) :: Int
-        rowH = 0.25 :: Float
-        rows = [ (y, sqrt (radius * radius - y * y))
-               | n <- [0 .. floor (radius / rowH) :: Int]
-               , sy <- [1, -1], n > 0 || sy > 0
-               , let y = sy * (fromIntegral n * rowH) ]
+    V2 px py = v2 st.playerPos
+    V2 ex ey = case focusedEnemy st of { Just e' -> v2 e'.enemyPos; Nothing -> V2 px py }
+    len = sqrt ((ex - px) ^ (2 :: Int) + (ey - py) ^ (2 :: Int))
+    withAlphaOf a (Colour r g b _) = Colour r g b a
 
 -- | A ring of squares round a place, @radius@ units out, at an opacity (0 to 1)
 -- and with its area tinted by as much as the second share (0 to 1), its squares
@@ -272,25 +270,29 @@ lerpV (V2 ax ay) (V2 bx bY) f = V2 (ax + (bx - ax) * f) (ay + (bY - ay) * f)
 
 -- | What the Player carries, one 'Group' at the Player: the Lives (one mark
 -- each, under it, the lost ones outlined).
-playerSideNodes :: GameState -> Node
-playerSideNodes st = Group (at (v2 st.playerPos) 1 1) (livesNodes st)
+playerSideNodes :: Double -> GameState -> Node
+playerSideNodes t st = Group (at (v2 st.playerPos) 1 1) (livesNodes t st)
 
 -- | The Lives, centred under the Player: a white square for each kept Life and
 -- an outline (four bars a field pixel thick) for each lost one. The row holds
 -- the Lives the Round started with (a hand-made state with more shows them all).
-livesNodes :: GameState -> [Node]
-livesNodes st = concatMap life [0 .. total - 1]
+livesNodes :: Double -> GameState -> [Node]
+livesNodes t st = concatMap life [0 .. total - 1]
   where
     total = max st.lives st.maxLives
     sz = realToFrac lifeSize :: Float
     pitch = sz + realToFrac lifeGap
     th = realToFrac fieldPixel :: Float
     y = negate (realToFrac lifeOffset)
+    -- while a Restore a Life Enemy is Focused its Life slot glows (the first empty one)
+    glowing = any (restoreFocused st) st.enemies
+    withAlphaOf a (Colour r g b _) = Colour r g b a
     life i
       | i < st.lives = [Square (at (V2 x y) sz sz) lifeColour]
       | otherwise =
-          [ Square (at (V2 x (y + sy * (sz - th) / 2)) sz th) lifeOutlineColour | sy <- [-1, 1] ]
-          <> [ Square (at (V2 (x + sx * (sz - th) / 2) y) th (sz - 2 * th)) lifeOutlineColour | sx <- [-1, 1] ]
+          [ Square (at (V2 x y) (sz * 1.8) (sz * 1.8)) (withAlphaOf (realToFrac (0.12 + 0.2 * restorePulse t)) lifeColour) | glowing, i == st.lives ]
+          <> [ Square (at (V2 x (y + sy * (sz - th) / 2)) sz th) (if glowing && i == st.lives then lifeColour else lifeOutlineColour) | sy <- [-1, 1] ]
+          <> [ Square (at (V2 (x + sx * (sz - th) / 2) y) th (sz - 2 * th)) (if glowing && i == st.lives then lifeColour else lifeOutlineColour) | sx <- [-1, 1] ]
       where x = (fromIntegral i - (fromIntegral total - 1) / 2) * pitch
 
 -- | An Enemy's body: a dart in its Stage's colour, pointing at the Player, or a
@@ -298,32 +300,43 @@ livesNodes st = concatMap life [0 .. total - 1]
 -- done are dimmed and whose core shrinks with the Words left. A Boss's core
 -- pulses with the frame time. A frozen Enemy has a hexagon round it, and one under a
 -- Jackpot four gold diamonds that fade in and out as a Power's ring does.
-enemyBody :: Settings -> Double -> Vec2 -> Enemy -> Node
-enemyBody cfg t player e
+enemyBody :: Settings -> Double -> Vec2 -> Bool -> Enemy -> Node
+enemyBody cfg t player pulse e
   | e.enemyFrozen > 0 || e.enemyJackpot > 0 = Group (Transform (V2 0 0) 0 (V2 1 1))
-      ( [ bodyOf cfg t player e ]
+      ( [ bodyOf cfg t player pulse e ]
         <> [ frozenHexagon (v2 e.enemyPos) (realToFrac (fst (enemyBodySize e) / 2 + 0.6)) iceColour | e.enemyFrozen > 0 ]
         <> [ jackpotDiamonds (v2 e.enemyPos) (realToFrac (fst (enemyBodySize e) / 2 + 0.9)) 0.35 boltColour
                (realToFrac (0.45 + 0.55 * (0.5 - 0.5 * cos (2 * pi * t / powerPulsePeriod)))) | e.enemyJackpot > 0 ] )
-  | otherwise = bodyOf cfg t player e
+  | otherwise = bodyOf cfg t player pulse e
 
-bodyOf :: Settings -> Double -> Vec2 -> Enemy -> Node
-bodyOf cfg t _ e | Just m <- e.enemyMini =
+bodyOf :: Settings -> Double -> Vec2 -> Bool -> Enemy -> Node
+bodyOf cfg t _ _ e | Just m <- e.enemyMini =
   Group (Transform (v2 e.enemyPos) 0 (V2 1 1))
     (hullNodes (hullShape e) (stageColour cfg e.enemyStage) m.mbTotal m.mbDone (Just (fromIntegral (m.mbTotal - m.mbDone) / fromIntegral (max 1 m.mbTotal))) (pulseAt t))
-bodyOf cfg _ player e | Just c <- e.enemyComet =
+bodyOf cfg _ player _ e | Just c <- e.enemyComet =
   cometNodes c.cometKind (v2 e.enemyPos) (realToFrac (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx))) (if c.cometSpoiled then cometSpoiledColour else cometColour c.cometKind) (not c.cometSpoiled) (hexColour cfg.backgroundColour)
-bodyOf cfg t player e = withPower t e.enemyPower (v2 e.enemyPos) $ withNut e.enemyBolt (v2 e.enemyPos) (dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx))))
+bodyOf cfg t player pulse e = withPower t pulse e.enemyPower (v2 e.enemyPos) $ withNut e.enemyBolt (v2 e.enemyPos) (dartAt (stageColour cfg e.enemyStage) (v2 e.enemyPos) (directionOf (atan2 (player.vy - e.enemyPos.vy) (player.vx - e.enemyPos.vx))))
 
 -- | A dart in a ring of its Power's colour, with the Power's icon above, when it
 -- is a Power Enemy's that still has its Power (spec section 15). The ring fades
 -- in and out, 'powerPulsePeriod' seconds for the round.
-withPower :: Double -> Maybe Power -> V2 -> Node -> Node
-withPower _ Nothing _ dart = dart
-withPower t (Just p) (V2 x y) dart = Group (Transform (V2 0 0) 0 (V2 1 1))
+withPower :: Double -> Bool -> Maybe Power -> V2 -> Node -> Node
+withPower _ _ Nothing _ dart = dart
+withPower t pulse (Just p) (V2 x y) dart = Group (Transform (V2 0 0) 0 (V2 1 1))
   [ dart
   , powerRing (V2 x y) (realToFrac powerRingRadius) (powerColour p) (realToFrac (0.45 + 0.55 * (0.5 - 0.5 * cos (2 * pi * t / powerPulsePeriod))))
-  , powerIcon p (V2 x (y + realToFrac (powerRingRadius + 0.7))) (realToFrac (2 * fieldPixel)) (powerColour p) ]
+  , powerIcon p (V2 x (y + realToFrac (powerRingRadius + 0.7))) (realToFrac (2 * fieldPixel * (if pulse then 1 + 0.7 * restorePulse t else 1))) (powerColour p) ]
+
+-- | Is this the Focused Enemy and does it carry Restore a Life? Its Power has no
+-- range, so instead of the Focus circle its icon pulses and the empty Life slot glows.
+restoreFocused :: GameState -> Enemy -> Bool
+restoreFocused st e = e.enemyPower == Just Restore && case st.focus of
+  Focused i _ -> i == e.enemyId
+  _ -> False
+
+-- | The pulse of the Restore icon and Life slot at time @t@, 0 to 1 (fixed, 0.7 s a round).
+restorePulse :: Double -> Double
+restorePulse t = 0.5 - 0.5 * cos (2 * pi * t / 0.7)
 
 -- | A dart with a hex nut above it when it is a Bolt Enemy's (spec section 15).
 withNut :: Bool -> V2 -> Node -> Node
@@ -358,11 +371,13 @@ wordsFarthestFirst st = sortBy (comparing (Down . distanceKey st) <> comparing (
 -- others under it 'miniWordLine' apart at 'miniLowerAlpha' of the opacity and
 -- never typed-coloured, and under the last a small square in the Stage's colour
 -- for each Word still hidden.
-wordNodes :: Settings -> Focus -> Enemy -> [Node]
-wordNodes cfg foc e = concat (zipWith one [0 :: Int ..] (shownWords e)) <> hidden
+wordNodes :: Settings -> Focus -> Bool -> Enemy -> [Node]
+wordNodes cfg foc dimOthers e = concat (zipWith one [0 :: Int ..] (shownWords e)) <> hidden
   where
     V2 x y = v2 e.enemyPos
     Colour r g b _ = hexColour cfg.backgroundColour
+    -- while the Player types (a Focus or a Lock) and the range displays show, the other Enemies' Words dim
+    dimmed = dimOthers && maybe False ((/= e.enemyId) . fst) (focusInfo foc)
     lineY i = y - realToFrac (enemyWordOffset e + fromIntegral i * miniWordLine)
     one i w =
       [ Square (at (V2 x (lineY i)) (realToFrac pw) (realToFrac ph)) (Colour r g b (realToFrac cfg.wordPlateOpacity * fade))
@@ -371,7 +386,7 @@ wordNodes cfg foc e = concat (zipWith one [0 :: Int ..] (shownWords e)) <> hidde
       ]
       where
         (pw, ph) = wordPlateSize (T.length w)
-        fade = if i == 0 then 1 else realToFrac miniLowerAlpha
+        fade = (if i == 0 then 1 else realToFrac miniLowerAlpha) * (if dimmed then realToFrac otherWordsAlpha else 1)
         dim (Colour cr cg cb ca) = Colour cr cg cb (ca * fade)
         letterColour j
           | i > 0 = hexColour cfg.letterDefaultColour

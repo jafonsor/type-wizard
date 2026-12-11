@@ -28,6 +28,7 @@ import DefaultsTests (defaultsTests)
 import ExtraTests (extraTests)
 import FeedbackTests (feedbackTests)
 import FreezeJackpotTests (freezeJackpotTests)
+import FocusTests (focusTests)
 import FreezeTests (freezeTests)
 import FurthestTests (furthestTests)
 import HitTests (hitTests)
@@ -52,7 +53,7 @@ import WordsTests (wordsTests)
 
 main :: IO ()
 main = do
-  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests, miniBossTests, capitalsTests, bossTests, menuTests, outpostTests, hangarTests, boltTests, chargeTests, powerTests, freezeTests, bombTests, cometTests, freezeJackpotTests, ringTests, clockTests, stagedTests, rhythmTests, powerUnlockTests, hudTests])
+  result <- runTestTT (TestList [settingsTests, defaultsTests, buildTests, saveTests, wordsTests, stateTests, typingTests, scoringTests, hitTests, stageClockTests, extraTests, furthestTests, sceneTests, animationTests, cameraTests, cursorTests, feedbackTests, visibilityTests, liveSettingsTests, miniBossTests, capitalsTests, bossTests, menuTests, outpostTests, hangarTests, boltTests, chargeTests, powerTests, freezeTests, bombTests, cometTests, freezeJackpotTests, ringTests, clockTests, stagedTests, rhythmTests, powerUnlockTests, hudTests, focusTests])
   unless (errors result == 0 && failures result == 0) (ioError (userError "tests failed"))
 
 field :: Text -> Field
