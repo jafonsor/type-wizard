@@ -70,16 +70,16 @@ hudNodes cfg frame st =
     -- a Speed-up: the Charge is disabled, every colour of it a shade of gray, in a rectangle
     grayed = if speedUp st then mapColours grayOf else id
     speedUpFrame
-      | speedUp st = [ Square (Transform (V2 cx cy) 0 (V2 w t)) frameCol | (cx, cy, w, t) <- [(mx, y0, x1 - x0 + bar, bar), (mx, y1, x1 - x0 + bar, bar), (x0, my, bar, y1 - y0 + bar), (x1, my, bar, y1 - y0 + bar)] ]
+      | speedUp st = [ Square (Transform (V2 cx cy) 0 (V2 w t)) rushGreen | (cx, cy, w, t) <- [(mx, y0, x1 - x0 + bar, bar), (mx, y1, x1 - x0 + bar, bar), (x0, my, bar, y1 - y0 + bar), (x1, my, bar, y1 - y0 + bar)] ]
       | otherwise = []
       where
         (l, r, b, tp) = V.chargeBarRect (realToFrac frame.viewport.aspect)
         -- the frame's inner edge stands a small gap outside the bar's rectangle
         (x0, x1, y0, y1) = (realToFrac l - gap - bar / 2, realToFrac r + gap + bar / 2, realToFrac b - gap - bar / 2, realToFrac tp + gap + bar / 2) :: (Float, Float, Float, Float)
         (mx, my) = ((x0 + x1) / 2, (y0 + y1) / 2)
+        -- fixed look constants: the frame's thickness and its gap to the bar, in HUD units
         bar = 0.1 :: Float
         gap = 0.15 :: Float
-        frameCol = rushGreen
     sg = 0.25
     top = halfH - m
     left = negate halfW + m
@@ -232,7 +232,7 @@ chargeNodes cfg frame st =
       where mid = fromIntegral i + 0.5
     -- the Rhythm's glow, a border round the current Step's cell that throbs: by
     -- the fill, halved while the Player has stopped typing for longer than the
-    -- gap, on a wave of 'chargeThrobPeriod' between a dim third and the peak. The
+    -- gap, on a wave of 'chargeThrobPeriod' between a dim third and 'chargeThrobPeak'. The
     -- fill also widens it: at an empty Rhythm it is dark, near a full one it is
     -- at full brightness, border and halo at their full settings. A payout
     -- flashes it white, at full size, for the length of the +N's flight. The
@@ -240,8 +240,9 @@ chargeNodes cfg frame st =
     fullFill = fullRhythm cfg
     stalled = maybe False (\l -> st.roundTime - l > cfg.rhythmGap) st.rhythm.rhLast
     fillFrac = realToFrac (max 0 (min 1 (st.rhythm.rhFill / fullFill))) :: Float
+    peak = max 0.3 (realToFrac cfg.chargeThrobPeak) :: Float
     wave = 0.5 + 0.5 * cos (2 * pi * realToFrac (t / max 0.01 cfg.chargeThrobPeriod)) :: Float
-    byFill = fillFrac * (0.3 + 0.7 * wave) * (if stalled then 0.5 else 1)
+    byFill = fillFrac * (0.3 + (peak - 0.3) * wave) * (if stalled then 0.5 else 1)
     flash = maximum (0 : [ realToFrac (1 - (t - po.poStart) / payoutFlight) | po <- st.bonusPayouts, t >= po.poStart, t < po.poStart + payoutFlight ]) :: Float
     g = max byFill flash
     -- how much of the full border and halo is drawn
@@ -260,8 +261,7 @@ chargeNodes cfg frame st =
           <> concat [ frameNodes (negate (haloReach * i / 3)) (haloReach / 3) (g * a) | (i, a) <- haloLayers ]
     haloLayers :: [(Float, Float)]
     haloLayers = [(1, 0.5), (2, 0.25), (3, 0.12)]
-    -- a frame of the current Step's cell, @th@ thick and @off@ in from its edge
-    -- (outside it when negative)
+    -- a frame of the current Step's cell, @th@ thick and @off@ in from its edge (outside it when negative)
     frameNodes :: Float -> Float -> Float -> [Node]
     frameNodes off th a =
       let w = cellR - cellL

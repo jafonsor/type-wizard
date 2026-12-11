@@ -175,7 +175,7 @@ boltKeys = ["boltEnemies", "savedBolts"]
 -- ("ChargeTests"), and the Rhythm's, read at every correct letter ("RhythmTests"):
 -- nothing is made from them.
 chargeKeys :: [Text]
-chargeKeys = ["chargeHold", "chargeSlide", "rhythmFill", "rhythmGap", "bonusFirst", "bonusLast", "chargeThrobPeriod", "chargeBorderThickness", "chargeHaloReach"]
+chargeKeys = ["chargeHold", "chargeSlide", "rhythmFill", "rhythmGap", "bonusFirst", "bonusLast", "chargeThrobPeriod", "chargeThrobPeak", "chargeBorderThickness", "chargeHaloReach"]
 
 -- | The Power Enemies' settings ("PowerTests"): the number is read when a Stage
 -- starts, the times, reaches and distance at the Kill.

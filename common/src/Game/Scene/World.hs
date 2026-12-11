@@ -109,44 +109,42 @@ starNodes cfg hue (clock, V2 px py) rushing (V2 cx cy) worldH asp = Group (at (V
     halfW = worldH * asp / 2 + cell
     cells = [ (i, j) | j <- [floor ((cy - halfH) / cell) .. ceiling ((cy + halfH) / cell)]
                      , i <- [floor ((cx - halfW) / cell) .. ceiling ((cx + halfW) / cell)] ]
+    -- the stars' speed: 1 idle, 'rushStarFactor' in a Speed-up
+    speed = if rushing then realToFrac (max 1 cfg.rushStarFactor) else 1 :: Float
+    -- a streak's length (in cells at speed 1) and the alpha of its steps, head first, fading to about a tenth
+    streakLength = 0.024 :: Float
+    streakFades = [1, 0.5, 0.1] :: [Float]
     -- with the Focus circle's range shown the stars take the Charge Step's hue (cool blue to warm gold), dimmed to star strength
     Colour r g b _ = case hue of
       Nothing -> hexColour cfg.starColour
       Just h -> let Colour hr hg hb _ = hueColour h in Colour (hr * 0.55) (hg * 0.55) (hb * 0.55) 1
     star (i, j)
-      | not rushing =
-          -- always flying forward: each star drifts slowly away from the Player and fades in and out
-          let V2 sx sy = spot
-              dx = sx - px
-              dy = sy - py
-              dist = max 0.001 (sqrt (dx * dx + dy * dy))
-              u = let w = realToFrac clock * 0.08 + unit 4 in w - fromIntegral (floor w :: Int)
-              travel = u * 3 * cell
-              fade = 0.35 + 0.65 * sin (pi * u)
-          in [Square (at (V2 (sx + dx / dist * travel) (sy + dy / dist * travel)) size size) (Colour r g b (alpha * fade))]
+      | not rushing = [Square (at (V2 (sx + ux * travel) (sy + uy * travel)) size size) (Colour r g b (alpha * fade))]
       | otherwise =
           -- a Speed-up: the same drift along the same line, 'rushStarFactor' times as fast, drawn as
           -- three steps of a streak whose head is the star's place and whose tail trails towards
-          -- the Player, each step fainter; all as thin as a small star, as long as the factor says
-          let V2 sx sy = spot
-              dx = sx - px
-              dy = sy - py
-              dist = max 0.001 (sqrt (dx * dx + dy * dy))
-              ux = dx / dist
-              uy = dy / dist
-              u = let w = realToFrac clock * 0.08 * realToFrac (max 1 cfg.rushStarFactor) + unit 4 in w - fromIntegral (floor w :: Int)
-              travel = u * 3 * cell
-              fade = 0.35 + 0.65 * sin (pi * u)
-              total = 0.024 * cell * realToFrac (max 1 cfg.rushStarFactor)
-              piece = total / 3
-              Colour gr gg gb _ = rushGreen
+          -- the Player, each step fainter (the last about a tenth of the head); all as thin as a
+          -- small star, as long as the factor says
+          let Colour gr gg gb _ = rushGreen
               tint = Colour (0.4 * r + 0.6 * gr) (0.4 * g + 0.6 * gg) (0.4 * b + 0.6 * gb) 1
               step k fadeK =
                 let back = travel - (fromIntegral (k :: Int) + 0.5) * piece
                     Colour tr tg tb _ = tint
                 in Square (Transform (V2 (sx + ux * back) (sy + uy * back)) (atan2 dy dx) (V2 piece thin)) (Colour tr tg tb (min 1 (alpha + 0.2) * fade * fadeK))
-          in [step 0 1, step 1 0.6, step 2 0.3]
+          in zipWith step [0 ..] streakFades
       where
+        V2 sx sy = spot
+        dx = sx - px
+        dy = sy - py
+        dist = max 0.001 (sqrt (dx * dx + dy * dy))
+        ux = dx / dist
+        uy = dy / dist
+        -- the drift: where along its line the star is (0 to 1, looping), how far it has gone, how bright
+        u = let w = realToFrac clock * 0.08 * speed + unit 4 in w - fromIntegral (floor w :: Int)
+        travel = u * 3 * cell
+        fade = 0.35 + 0.65 * sin (pi * u)
+        -- the whole streak is 'streakLength' of a cell per unit of speed, in 'length streakFades' pieces
+        piece = streakLength * cell * speed / fromIntegral (length streakFades)
         spot = V2 ((fromIntegral i + unit 0) * cell) ((fromIntegral j + unit 1) * cell)
         alpha = 0.45 + 0.55 * unit 3
         unit :: Int -> Float

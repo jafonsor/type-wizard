@@ -102,6 +102,7 @@ data Settings = Settings
   , bonusFirst :: Int -- ^ the Bonus a full Rhythm pays at Charge Step 1 (the Steps between go up in even groups)
   , bonusLast :: Int -- ^ the Bonus a full Rhythm pays at Charge Step 20
   , chargeThrobPeriod :: Double -- ^ seconds one throb of the Charge Step's border takes
+  , chargeThrobPeak :: Double -- ^ the top of the border's throb wave (the wave runs from 0.3 of it up to it), times the Rhythm's fill
   , chargeBorderThickness :: Double -- ^ how thick that border is at its fullest, in HUD units
   , chargeHaloReach :: Double -- ^ how far the soft halo round it spills outside the cell at its fullest, in HUD units
     -- Powers

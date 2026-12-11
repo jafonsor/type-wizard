@@ -208,6 +208,12 @@ glowRows = TestLabel "glow" $ TestList
           trough = glowSumAt (12 + period / 2) st
       assertBool ("the trough is dimmer than the peak " <> show (trough, peak)) (trough > 0 && trough < peak * 0.7)
       near peak (glowSumAt (12 + period) st) @? "the same one period on"
+  , "chargeThrobPeak is the top of the wave: 0.5 halves the peak of the border's alpha, the default 1 is the full one" ~: do
+      let st = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm (fullRhythm defaultSettings) (Just 0) }
+          sceneWith pk s = (buildScene defaultSettings { chargeThrobPeak = pk } (Frame (Viewport 1600 900 (16 / 9)) 12) s).sceneOverlay
+          peakWith pk = maximum [ a | n@(Square _ (Colour _ _ _ a)) <- sceneWith pk st, n `notElem` sceneWith pk st { rhythm = emptyRhythm } ]
+      defaultSettings.chargeThrobPeak @?= 1
+      assertBool "the half peak is dimmer" (peakWith 0.5 < 0.6 * peakWith 1)
   , "the peak of the throb is brighter at a higher fill, and the border is thicker and wider" ~: do
       let at f = (withCharge (Charge 9.5 9.5 0)) { rhythm = Rhythm f (Just 0) }
           full = fullRhythm defaultSettings

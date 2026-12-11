@@ -255,7 +255,7 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("hangarLifeRanks", (0, 3)), ("hangarGraceRanks", (0, 3)), ("hangarSlowerRanks", (0, 3)), ("hangarPointsRanks", (0, 3))
               , ("chargeHold", (0, 60)), ("chargeSlide", (0, 100))
               , ("rhythmFill", (0.5, 600)), ("rhythmGap", (0.1, 60)), ("bonusFirst", (0, 100)), ("bonusLast", (0, 100))
-              , ("chargeThrobPeriod", (0.1, 60)), ("chargeBorderThickness", (0, 0.5)), ("chargeHaloReach", (0, 2))
+              , ("chargeThrobPeriod", (0.1, 60)), ("chargeThrobPeak", (0, 1)), ("chargeBorderThickness", (0, 0.5)), ("chargeHaloReach", (0, 2))
               , ("doubleSecondsStep1", (0, 600)), ("doubleSecondsStep20", (0, 600))
               , ("reachStep1", (0, 100)), ("reachStep20", (0, 100)), ("freezeSeconds", (0, 600)), ("pushDistance", (0, 1000))
               , ("cometSpeed", (0, 20)), ("cometSymbolsMin", (1, 20)), ("cometSymbolsMax", (1, 20))

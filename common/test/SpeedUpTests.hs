@@ -189,7 +189,11 @@ lookRows = TestLabel "look" $ TestList
       let n = length streaks
       length (starGroup free) * 3 @?= n
       let alphas = nubOrd [ a | (_, Colour _ _ _ a) <- streaks ]
+          triples (a : b : c : rest) = (a, b, c) : triples rest
+          triples _ = []
+          alphaOf (_, Colour _ _ _ a) = a
       assertBool "the tail is fainter than the head" (length alphas > 1)
+      assertBool "the last step is about a tenth of the head's alpha" (and [ abs (alphaOf c - 0.1 * alphaOf a) < 1e-4 && alphaOf b > alphaOf c | (a, b, c) <- triples streaks, alphaOf a > 0 ])
   , "big stars are only brighter: same thickness, more alpha at the head" ~: do
       assertBool "all one thickness" (length (nubOrd [ y | (Transform _ _ (V2 _ y), _) <- streaks ]) == 1)
   , "the Charge's freeze frame is rushGreen, 0.1 thick, opaque, round the whole bar with a gap" ~: do
