@@ -267,6 +267,7 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("bombPrice", (0, 1000000)), ("bombStep", (0, 1000000))
               , ("extraPrice1", (0, 1000000)), ("extraPrice2", (0, 1000000)), ("extraPrice3", (0, 1000000))
               , ("cometKindPrice", (0, 1000000)), ("cometRankPrice", (0, 1000000)), ("cometRankStep", (0, 1000000)), ("cometUnlockPrice", (0, 1000000))
+              , ("restoreUnlockPrice", (0, 1000000)), ("freezeUnlockPrice", (0, 1000000)), ("pushUnlockPrice", (0, 1000000)), ("doubleUnlockPrice", (0, 1000000))
               , ("hangarPrice1", (0, 1000000)), ("hangarPrice2", (0, 1000000)), ("hangarPrice3", (0, 1000000)) ]
             <> [ ("worldHeight", (4, 200)), ("cameraTimeConstant", (0, 60)), ("cameraInset", (0, 100))
               , ("playerMargin", (0, 100)), ("cameraFollow", (0, 2))
@@ -274,6 +275,8 @@ defaultsTests = TestLabel "defaults" $ TestList
               , ("plusStagger", (0, 60)), ("plusStaggerMax", (0, 60)), ("plusSpreadRadius", (0, 100))
               , ("cursorSnapTime", (0, 60)), ("cursorSnapScale", (0, 100)), ("cursorPulseAmount", (0, 10))
               , ("cursorPulsePeriod", (0.01, 60))
+              , ("explodeReturnTime", (0, 60)), ("floatPixels", (0, 100)), ("shakeTime", (0, 60)), ("rangeFade", (0.01, 60)), ("starHueEase", (0.1, 60))
+              , ("otherWordsPercent", (0, 100)), ("unaffordablePercent", (0, 100))
               , ("maxTickDt", (0.001, 10))
               , ("wordPlateOpacity", (0, 1)), ("startingStage", (1, 18)), ("savedBolts", (0, 1000000000)) ]
     , "the Round the next two play has Kills, a Lock on show and Hits (at ordinary values)" ~: do

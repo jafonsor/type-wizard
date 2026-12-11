@@ -109,24 +109,25 @@ roundsWith sv seed = go (startWith sv seed) (0 :: Int)
 priceRows :: Test
 priceRows = TestLabel "prices" $ TestList
   [ "Restore a Life 20, Freeze 30, Push back 40, Double Points 50 Bolts, 140 together" ~: do
-      map Hangar.powerPrice builtPowers @?= [20, 30, 40, 50]
-      sum (map Hangar.powerPrice builtPowers) @?= 140
+      map (Hangar.powerPrice defaultSettings) builtPowers @?= [20, 30, 40, 50]
+      sum (map (Hangar.powerPrice defaultSettings) builtPowers) @?= 140
+      map (Hangar.powerPrice defaultSettings { restoreUnlockPrice = 1, freezeUnlockPrice = 2, pushUnlockPrice = 3, doubleUnlockPrice = 4 }) builtPowers @?= [1, 2, 3, 4]
   , "the whole Hangar costs 1050 Bolts: the Upgrades, the Comet kinds and the Powers" ~: do
       let c = defaultSettings
           ranks = sum [ sum (take (Hangar.maxRank c u) [c.hangarPrice1, c.hangarPrice2, c.hangarPrice3]) | u <- [minBound .. maxBound] ]
-      ranks + 3 * c.cometUnlockPrice + sum (map Hangar.powerPrice builtPowers) @?= 1050
+      ranks + 3 * c.cometUnlockPrice + sum (map (Hangar.powerPrice c) builtPowers) @?= 1050
   , "each Power: one Bolt short cannot, the price can, once; no refund by switching" ~: do
       sequence_
         [ do
-            let p = Hangar.powerPrice pw
+            let p = Hangar.powerPrice defaultSettings pw
                 sv n = emptySave { bolts = n }
-            Hangar.unlockPowerVerdict (sv (p - 1)) pw @?= Just Hangar.NotEnoughBolts
-            Hangar.unlockPowerVerdict (sv p) pw @?= Nothing
-            let got = Hangar.unlockPower (sv (p + 5)) pw
+            Hangar.unlockPowerVerdict defaultSettings (sv (p - 1)) pw @?= Just Hangar.NotEnoughBolts
+            Hangar.unlockPowerVerdict defaultSettings (sv p) pw @?= Nothing
+            let got = Hangar.unlockPower defaultSettings (sv (p + 5)) pw
             (got.bolts, Set.toList got.ownedPowers) @?= (5, [pw])
-            Hangar.unlockPowerVerdict got pw @?= Just Hangar.AlreadyUnlocked
-            Hangar.unlockPower got pw @?= got
-            Hangar.unlockPower (sv (p - 1)) pw @?= sv (p - 1)
+            Hangar.unlockPowerVerdict defaultSettings got pw @?= Just Hangar.AlreadyUnlocked
+            Hangar.unlockPower defaultSettings got pw @?= got
+            Hangar.unlockPower defaultSettings (sv (p - 1)) pw @?= sv (p - 1)
         | pw <- builtPowers ]
   ]
 
@@ -138,7 +139,7 @@ hangarRows = TestLabel "the Hangar's cards and words" $ TestList
             let st0 = hangarOf emptySave { bolts = 100 }
                 st = word w st0
             Set.toList st.savedProgress.ownedPowers @?= [pw]
-            st.savedProgress.bolts @?= 100 - Hangar.powerPrice pw
+            st.savedProgress.bolts @?= 100 - Hangar.powerPrice defaultSettings pw
             st.hangarSeq @?= st0.hangarSeq + 1
             (hangarSaveEdit st emptySave).ownedPowers @?= Set.fromList [pw]
         | (w, pw) <- zip ["heal", "chill", "push", "double"] builtPowers ]

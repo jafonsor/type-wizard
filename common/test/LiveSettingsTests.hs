@@ -159,7 +159,12 @@ outpostKeys = ["lifePerRank", "outpostLifeRanks", "gracePerRank", "outpostGraceR
 -- | The Hangar's settings, read at the purchase, and the maximum also at each input
 -- (a lowered maximum cuts the saved ranks) and at @Start@ (the ranks that count) ("HangarTests").
 hangarKeys :: [Text]
-hangarKeys = ["hangarLifeRanks", "hangarGraceRanks", "hangarSlowerRanks", "hangarPointsRanks", "hangarPrice1", "hangarPrice2", "hangarPrice3"]
+hangarKeys = ["hangarLifeRanks", "hangarGraceRanks", "hangarSlowerRanks", "hangarPointsRanks", "hangarPrice1", "hangarPrice2", "hangarPrice3", "restoreUnlockPrice", "freezeUnlockPrice", "pushUnlockPrice", "doubleUnlockPrice"]
+
+-- | The menu Enemies' and the Focus circle's looks, read at each draw and each Tick
+-- ("LookTests", "DisabledTests", "FocusTests").
+lookKeys :: [Text]
+lookKeys = ["explodeReturnTime", "floatPixels", "shakeTime", "rangeFade", "starHueEase", "otherWordsPercent", "unaffordablePercent"]
 
 -- | The Bolt Enemies' settings ("BoltTests"): the number is read when a Stage starts,
 -- and the saved Bolts are never read by the Round.
@@ -663,6 +668,6 @@ coverageRows :: Test
 coverageRows = TestLabel "coverage" $ TestList
   [ "every setting is in the list of one of the rules above" ~:
       sort (nub (map fst (movementChanges <> paintChanges <> cameraChanges <> cursorChanges <> killChanges)
-                   <> spawnKeys <> outpostKeys <> hangarKeys <> boltKeys <> powerKeys <> bombKeys <> cometKeys <> chargeKeys <> otherKeys))
+                   <> spawnKeys <> outpostKeys <> hangarKeys <> boltKeys <> powerKeys <> bombKeys <> cometKeys <> chargeKeys <> lookKeys <> otherKeys))
         @?= sort (map (.fieldKey) fields)
   ]

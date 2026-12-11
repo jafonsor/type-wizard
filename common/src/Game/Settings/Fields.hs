@@ -323,6 +323,18 @@ fieldTable defaults =
   , whole "cometUnlockPrice" "Comet unlock price (Bolts)"
       "What unlocking a Comet kind costs in the Hangar, in Bolts."
       Prices (.cometUnlockPrice) (\v s -> s {cometUnlockPrice = v}) (const 0) (const 1000000)
+  , whole "restoreUnlockPrice" "Restore a Life unlock price (Bolts)"
+      "What unlocking the Restore a Life Power costs in the Hangar, in Bolts; it is bought once and not refunded."
+      Prices (.restoreUnlockPrice) (\v s -> s {restoreUnlockPrice = v}) (const 0) (const 1000000)
+  , whole "freezeUnlockPrice" "Freeze unlock price (Bolts)"
+      "What unlocking the Freeze Power costs in the Hangar, in Bolts; it is bought once and not refunded."
+      Prices (.freezeUnlockPrice) (\v s -> s {freezeUnlockPrice = v}) (const 0) (const 1000000)
+  , whole "pushUnlockPrice" "Push back unlock price (Bolts)"
+      "What unlocking the Push back Power costs in the Hangar, in Bolts; it is bought once and not refunded."
+      Prices (.pushUnlockPrice) (\v s -> s {pushUnlockPrice = v}) (const 0) (const 1000000)
+  , whole "doubleUnlockPrice" "Double Points unlock price (Bolts)"
+      "What unlocking the Double Points Power costs in the Hangar, in Bolts; it is bought once and not refunded."
+      Prices (.doubleUnlockPrice) (\v s -> s {doubleUnlockPrice = v}) (const 0) (const 1000000)
   , whole "hangarPrice1" "Hangar rank 1 price (Bolts)"
       "What the first permanent rank of any Upgrade costs in the Hangar, in Bolts."
       Prices (.hangarPrice1) (\v s -> s {hangarPrice1 = v}) (const 0) (const 1000000)
@@ -379,6 +391,27 @@ fieldTable defaults =
   , real "cursorPulsePeriod" "Cursor pulse period (s)"
       "How long one in-and-out pulse of the Cursor takes; higher pulses more slowly."
       Animation (.cursorPulsePeriod) (\v s -> s {cursorPulsePeriod = v}) (const 0.01) (const 60)
+  , real "explodeReturnTime" "Item explode-and-return time (s)"
+      "How long a bought item's Enemy is gone from the Outpost or Hangar ring before it returns with its new state."
+      Animation (.explodeReturnTime) (\v s -> s {explodeReturnTime = v}) (const 0) (const 60)
+  , real "floatPixels" "Menu Enemy float (px)"
+      "How many field pixels a menu Enemy's sprite drifts toward and away from the ship; 0 keeps it still."
+      Animation (.floatPixels) (\v s -> s {floatPixels = v}) (const 0) (const 100)
+  , real "shakeTime" "Menu shake time (s)"
+      "How long a menu Enemy shakes when its word is typed but cannot be bought."
+      Animation (.shakeTime) (\v s -> s {shakeTime = v}) (const 0) (const 60)
+  , real "rangeFade" "Range circle fade (s)"
+      "How long the Focus circle takes to fade out after a Typo or a Tab."
+      Animation (.rangeFade) (\v s -> s {rangeFade = v}) (const 0.01) (const 60)
+  , real "starHueEase" "Star hue ease (s)"
+      "About how long the stars take to settle on the hue of a new Charge Step."
+      Animation (.starHueEase) (\v s -> s {starHueEase = v}) (const 0.1) (const 60)
+  , real "otherWordsPercent" "Other Words brightness (%)"
+      "How much of its brightness each other Word keeps while the Player types one; 100 leaves them as they are."
+      Animation (.otherWordsPercent) (\v s -> s {otherWordsPercent = v}) (const 0) (const 100)
+  , real "unaffordablePercent" "Unaffordable opacity (%)"
+      "How opaque a menu Enemy is when the Player cannot pay for its item; 100 shows it like any other."
+      Animation (.unaffordablePercent) (\v s -> s {unaffordablePercent = v}) (const 0) (const 100)
 
   , real "maxTickDt" "Longest tick (s)"
       "The most time the Round can advance in one screen update; a longer gap slows play, and higher allows bigger jumps."

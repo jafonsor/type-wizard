@@ -9,9 +9,7 @@ module Game.Reach
   , emptyReach
   , reachAdvance
   , reachFadeIn
-  , reachFadeOut
   , reachResize
-  , hueTime
   , hueAtStep
   , hueColour
   , otherWordsAlpha
@@ -19,6 +17,7 @@ module Game.Reach
 
 import Game.Charge (stepCount)
 import Game.Enemy (Vec2 (..))
+import Game.Settings (Settings (..))
 import Renderer (Colour (..))
 
 -- | What the circle and the hue are just now.
@@ -34,22 +33,24 @@ data Reach = Reach
 emptyReach :: Reach
 emptyReach = Reach 0 0 (Vec2 0 0) 0
 
--- | Seconds to fade in fully, and to fade out fully on a Typo or a Tab (fixed, not settings).
-reachFadeIn, reachFadeOut :: Double
+-- | Seconds to fade in fully (fixed; the fade out is the setting @rangeFade@).
+reachFadeIn :: Double
 reachFadeIn = 0.15
-reachFadeOut = 0.3
 
 -- | Seconds the radius takes to close most of the way to a new reach (fixed).
 reachResize :: Double
 reachResize = 0.1
 
--- | Seconds in which the star hue closes most of the way to the Step's (about 2 s to settle; fixed).
-hueTime :: Double
-hueTime = 0.65
+-- | Seconds in which the star hue closes most of the way to the Step's: a third
+-- about a third of the setting @starHueEase@, the time it takes to settle
+-- (0.65 s for the default 2 s).
+hueTime :: Settings -> Double
+hueTime cfg = cfg.starHueEase * 0.325
 
--- | The share of its brightness that the other Words keep while the Player types (spec: about 70%; fixed).
-otherWordsAlpha :: Double
-otherWordsAlpha = 0.7
+-- | The share of its brightness that the other Words keep while the Player types
+-- (the setting @otherWordsPercent@, 70% by default).
+otherWordsAlpha :: Settings -> Double
+otherWordsAlpha cfg = cfg.otherWordsPercent / 100
 
 -- | The hue of a Charge Step, 0 to 1 evenly from Step 1 to 20.
 hueAtStep :: Int -> Double
@@ -67,15 +68,15 @@ hueColour h = Colour (mix 0.45 1.0) (mix 0.68 0.85) (mix 1.0 0.5) 1
 -- none shows; @step@ is the Charge Step (the hue follows it with or without a
 -- circle). A circle that was not showing starts at its radius; one that is
 -- resizes smoothly.
-reachAdvance :: Double -> Maybe (Vec2, Double) -> Int -> Reach -> Reach
-reachAdvance dt target step r = case target of
+reachAdvance :: Settings -> Double -> Maybe (Vec2, Double) -> Int -> Reach -> Reach
+reachAdvance cfg dt target step r = case target of
   Just (c, rad) -> r
     { rcShown = min 1 (r.rcShown + dt / reachFadeIn)
     , rcRadius = if r.rcShown <= 0 then rad else rad + (r.rcRadius - rad) * exp (negate dt / reachResize)
     , rcCentre = c
     , rcHue = hue
     }
-  Nothing -> r { rcShown = max 0 (r.rcShown - dt / reachFadeOut), rcHue = hue }
+  Nothing -> r { rcShown = max 0 (r.rcShown - dt / cfg.rangeFade), rcHue = hue }
   where
     goal = hueAtStep step
-    hue = goal + (r.rcHue - goal) * exp (negate dt / hueTime)
+    hue = goal + (r.rcHue - goal) * exp (negate dt / hueTime cfg)

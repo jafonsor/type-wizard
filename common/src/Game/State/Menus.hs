@@ -119,7 +119,7 @@ actionAvailable st = \case
   Buy item -> canBuy st.liveSettings (stockOf st) item
   HangarBuy u -> Hangar.canBuy st.liveSettings sv u
   HangarUnlock k -> Hangar.canUnlock st.liveSettings sv k
-  HangarUnlockPower p -> Hangar.canUnlockPower sv p
+  HangarUnlockPower p -> Hangar.canUnlockPower st.liveSettings sv p
   _ -> True
   where sv = st.savedProgress
 
@@ -223,7 +223,7 @@ act st = \case
   HangarCometSwitch k -> hangarChanged (Hangar.switchComet k) st
   HangarUnlock k -> hangarChanged (Hangar.unlockComet st.liveSettings k) st
   HangarPowerSwitch p -> hangarChanged (Hangar.switchPower p) st
-  HangarUnlockPower p -> hangarChanged (`Hangar.unlockPower` p) st
+  HangarUnlockPower p -> hangarChanged (\sv -> Hangar.unlockPower st.liveSettings sv p) st
   a -> st { menuTyping = Nothing, menuRequest = Just a, menuSeq = st.menuSeq + 1 }
 
 -- | A press at these fractions of the window (from its left and its top) on

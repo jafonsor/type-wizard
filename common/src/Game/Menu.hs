@@ -27,16 +27,13 @@ module Game.Menu
   , menuShotEnd
   , MenuBlast (..)
   , MenuShake (..)
-  , shakeTime
   , shakeEnd
   , shakeOffset
   , Label (..)
   , labelText
-  , explodeReturnTime
   , blastEnd
   , blastedAt
   , floatOffset
-  , floatPixels
   , ShotAt (..)
   , menuShotFor
   , startItems
@@ -134,6 +131,7 @@ import Data.List (elemIndex)
 import Game.Comet (builtComets)
 import Game.Outpost (Item (..), upgradeItem)
 import Game.Power (Power, builtPowers)
+import Game.Settings (Settings (..))
 import Game.Save (CometKind, Upgrade (..), cometKey, powerKey)
 import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlWidth, menuGap, stageBlockWidth)
 
@@ -199,18 +197,13 @@ data MenuBlast = MenuBlast
   }
   deriving stock (Eq, Show)
 
--- | How long a bought item's Enemy is gone before it returns, in seconds
--- (fixed, not a setting).
-explodeReturnTime :: Double
-explodeReturnTime = 0.7
-
 -- | When a blast is over and its Enemy back.
-blastEnd :: MenuBlast -> Double
-blastEnd b = b.mbStart + explodeReturnTime
+blastEnd :: Settings -> MenuBlast -> Double
+blastEnd cfg b = b.mbStart + cfg.explodeReturnTime
 
 -- | Is this word's Enemy gone (exploding) at this time?
-blastedAt :: Double -> [MenuBlast] -> Text -> Bool
-blastedAt t bs w = any (\b -> b.mbWord == w && t >= b.mbStart && t < blastEnd b) bs
+blastedAt :: Settings -> Double -> [MenuBlast] -> Text -> Bool
+blastedAt cfg t bs w = any (\b -> b.mbWord == w && t >= b.mbStart && t < blastEnd cfg b) bs
 
 -- | A word typed that cannot be bought (or is unavailable): its Enemy shakes.
 data MenuShake = MenuShake
@@ -219,20 +212,16 @@ data MenuShake = MenuShake
   }
   deriving stock (Eq, Show)
 
--- | How long the shake error lasts, in seconds (fixed, not a setting).
-shakeTime :: Double
-shakeTime = 0.3
-
 -- | When a shake is over.
-shakeEnd :: MenuShake -> Double
-shakeEnd k = k.mkStart + shakeTime
+shakeEnd :: Settings -> MenuShake -> Double
+shakeEnd cfg k = k.mkStart + cfg.shakeTime
 
 -- | How far the Enemy of this word is shifted sideways at a time (menu units).
-shakeOffset :: Double -> [MenuShake] -> Text -> Double
-shakeOffset t ks w = sum
+shakeOffset :: Settings -> Double -> [MenuShake] -> Text -> Double
+shakeOffset cfg t ks w = sum
   [ shakeReach * (1 - u) * sin (2 * pi * shakeWaves * u)
-  | k <- ks, k.mkWord == w, t >= k.mkStart, t < shakeEnd k
-  , let u = (t - k.mkStart) / shakeTime ]
+  | k <- ks, k.mkWord == w, t >= k.mkStart, t < shakeEnd cfg k
+  , let u = (t - k.mkStart) / cfg.shakeTime ]
 
 -- | The widest swing of a shake (menu units) and how many waves it has.
 shakeReach, shakeWaves :: Double
@@ -253,17 +242,13 @@ labelText = \case
 
 -- | How far a menu Enemy's sprite floats along the line to the ship, at a time,
 -- for the item of this index (the offsets are out of step): a slow sine of
--- 'floatPixels', toward the ship when positive.
-floatOffset :: Double -> Int -> Double
-floatOffset t i = floatPixels * sin (2 * pi * t / floatPeriod + 0.7 * fromIntegral i)
+-- the setting @floatPixels@ (a field pixel is 1/16 unit), toward the ship when positive.
+floatOffset :: Settings -> Double -> Int -> Double
+floatOffset cfg t i = cfg.floatPixels / 16 * sin (2 * pi * t / floatPeriod + 0.7 * fromIntegral i)
 
 -- | The float's period, in seconds.
 floatPeriod :: Double
 floatPeriod = 8.4
-
--- | The float's reach: 6 field pixels (a field pixel is 1/16 unit).
-floatPixels :: Double
-floatPixels = 6 / 16
 
 -- | When and where a menu Shot is fired: the Tick clock, the Shot's duration
 -- and the window's aspect.

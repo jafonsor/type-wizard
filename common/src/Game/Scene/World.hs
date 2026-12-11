@@ -386,7 +386,7 @@ wordNodes cfg foc dimOthers e = concat (zipWith one [0 :: Int ..] (shownWords e)
       ]
       where
         (pw, ph) = wordPlateSize (T.length w)
-        fade = (if i == 0 then 1 else realToFrac miniLowerAlpha) * (if dimmed then realToFrac otherWordsAlpha else 1)
+        fade = (if i == 0 then 1 else realToFrac miniLowerAlpha) * (if dimmed then realToFrac (otherWordsAlpha cfg) else 1)
         dim (Colour cr cg cb ca) = Colour cr cg cb (ca * fade)
         letterColour j
           | i > 0 = hexColour cfg.letterDefaultColour

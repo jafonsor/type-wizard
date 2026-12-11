@@ -106,18 +106,31 @@ shaking = TestLabel "shaking" $ TestList
   [ "typing an unaffordable word shakes its Enemy for about 0.3 s, then it stands still" ~: do
       let st = typeWord "hull" (breakWith 5)
       map (.mkWord) st.menuShakes @?= [T.pack "hull"]
-      shakeTime @?= 0.3
-      let offs = [ shakeOffset (100 + fromIntegral k * 0.01) st.menuShakes (T.pack "hull") | k <- [0 .. 29 :: Int] ]
+      defaultSettings.shakeTime @?= 0.3
+      let offs = [ shakeOffset defaultSettings (100 + fromIntegral k * 0.01) st.menuShakes (T.pack "hull") | k <- [0 .. 29 :: Int] ]
       assertBool "it moves" (maximum (map abs offs) > 0.15)
       assertBool "it moves both ways" (maximum offs > 0 && minimum offs < 0)
-      shakeOffset 100.3 st.menuShakes (T.pack "hull") @?= 0
-      shakeOffset 99 st.menuShakes (T.pack "hull") @?= 0
-      shakeOffset 100.1 st.menuShakes (T.pack "ward") @?= 0
+      shakeOffset defaultSettings 100.3 st.menuShakes (T.pack "hull") @?= 0
+      shakeOffset defaultSettings 99 st.menuShakes (T.pack "hull") @?= 0
+      shakeOffset defaultSettings 100.1 st.menuShakes (T.pack "ward") @?= 0
       assertBool "the page draws it moving" (overlayAt 100.05 st /= overlayAt 100.5 st)
       assertBool "the page draws it still after" ((named "[hull]" (overlayAt 100.5 st)).fX == (named "[hull]" (overlayAt 100.5 (breakWith 5))).fX)
       assertBool "the shaken word differs in place" ((named "[hull]" (overlayAt 100.05 st)).fX /= (named "[hull]" (overlayAt 100.5 st)).fX)
       length (press (Tick 100.1) st).menuShakes @?= 1
       length (press (Tick 100.4) st).menuShakes @?= 0
+
+  , "the setting shakeTime sets how long it lasts, in the draw and in the clean-up" ~: do
+      let st = typeWord "hull" (breakWith 5)
+          long = defaultSettings { shakeTime = 1 }
+      assertBool "still shaking at 0.5 s" (shakeOffset long 100.55 st.menuShakes (T.pack "hull") /= 0)
+      shakeOffset defaultSettings 100.55 st.menuShakes (T.pack "hull") @?= 0
+      length (step cfg { shakeTime = 1 } testWords (Tick 100.6) st).menuShakes @?= 1
+      length (press (Tick 100.6) st).menuShakes @?= 0
+
+  , "the setting unaffordablePercent sets the opacity of an Enemy the Player cannot pay for" ~: do
+      let w c = named "[hull]" ((.sceneOverlay) (buildScene c (frameAt 100) (breakWith 5)))
+      assertBool "default 40%" (all ((< 0.45) . alphaOf) (w defaultSettings).fColours)
+      assertBool "80% when set" (all (\c -> alphaOf c > 0.75 && alphaOf c < 0.85) (w defaultSettings { unaffordablePercent = 80 }).fColours)
 
   , "it costs nothing, fires no Shot and no Typo, spends nothing and the word resets" ~: do
       let st0 = breakWith 5

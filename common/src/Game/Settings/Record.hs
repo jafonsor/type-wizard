@@ -81,6 +81,10 @@ data Settings = Settings
   , cometRankPrice :: Int -- ^ the Points of the first rank of a Comet kind
   , cometRankStep :: Int -- ^ what each rank of that kind already bought adds to its price
   , cometUnlockPrice :: Int -- ^ the Bolts that unlock a Comet kind in the Hangar
+  , restoreUnlockPrice :: Int -- ^ the Bolts that unlock the Restore a Life Power in the Hangar
+  , freezeUnlockPrice :: Int -- ^ the Bolts that unlock the Freeze Power
+  , pushUnlockPrice :: Int -- ^ the Bolts that unlock the Push back Power
+  , doubleUnlockPrice :: Int -- ^ the Bolts that unlock the Double Points Power
     -- Bombs
   , bombsHeld :: Int -- ^ the most Bombs held at once
   , bombWords :: Int -- ^ the Words of a Bomb Challenge
@@ -134,6 +138,13 @@ data Settings = Settings
   , cursorSnapScale :: Double
   , cursorPulseAmount :: Double
   , cursorPulsePeriod :: Double
+  , explodeReturnTime :: Double -- ^ seconds a bought item's Enemy is gone in a menu before it returns
+  , floatPixels :: Double -- ^ field pixels a menu Enemy's sprite floats toward and away from the ship
+  , shakeTime :: Double -- ^ seconds a menu Enemy shakes when its word cannot be bought
+  , rangeFade :: Double -- ^ seconds the Focus circle takes to fade out on a Typo or a Tab
+  , starHueEase :: Double -- ^ seconds the stars take to settle on the hue of the Charge Step
+  , otherWordsPercent :: Double -- ^ the percent of its brightness a Word keeps while the Player types another
+  , unaffordablePercent :: Double -- ^ the percent opacity of a menu Enemy the Player cannot pay for
     -- Timing
   , maxTickDt :: Double
     -- Colours, as @#rrggbb@

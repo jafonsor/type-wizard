@@ -340,7 +340,7 @@ tick ws now st = case st.stageStatus of
       , charge = charge'
       , rhythm = if chargeStep charge' < chargeStep st.charge then emptyRhythm else st.rhythm
       , doubleLeft = max 0 (st.doubleLeft - dt)
-      , reachCircles = reachAdvance dt (focusRange st) (chargeStep st.charge) st.reachCircles
+      , reachCircles = reachAdvance cfg dt (focusRange st) (chargeStep st.charge) st.reachCircles
       , sinceSpawn = st.sinceSpawn + waved + pastLength
       , enemies = map (advance cfg st.currentStage (slowFactor cfg (totalRanks SlowerEnemies st)) (st.roundTime + dt) dt st.playerPos) st.enemies
       }
@@ -351,8 +351,8 @@ expire now st = st
   { killAnims = filter ((> now) . killAnimEnd) st.killAnims
   , bonusPayouts = filter ((> now) . payoutEnd) st.bonusPayouts
   , menuShots = filter ((> now) . menuShotEnd) st.menuShots
-  , menuBlasts = filter ((> now) . blastEnd) st.menuBlasts
-  , menuShakes = filter ((> now) . shakeEnd) st.menuShakes
+  , menuBlasts = filter ((> now) . blastEnd st.liveSettings) st.menuBlasts
+  , menuShakes = filter ((> now) . shakeEnd st.liveSettings) st.menuShakes
   , hitAt = liveHit now st
   , capsHintAt = case st.capsHintAt of
       Just h | now < h + capitalsHintTime -> Just h

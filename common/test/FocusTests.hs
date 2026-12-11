@@ -196,6 +196,9 @@ looksRows = TestLabel "looks" $ TestList
           idle = settle (round' owning [powerAt Freeze 6, other])
       alphaOf st "dog" @?= 0.7 * alphaOf idle "dog"
       alphaOf st "cat" @?= alphaOf idle "cat"
+      -- the setting otherWordsPercent
+      let half = first [ a | Text _ _ _ cs <- flat (buildScene defaultSettings { otherWordsPercent = 50 } (frame 20) st).sceneWorld, map fst cs == "dog", (_, Colour _ _ _ a) <- take 1 (reverse cs) ]
+      half @?= 0.5 * alphaOf idle "dog"
       -- with nothing Focused none is dimmed
       alphaOf (settle (step still testWords Tab st)) "dog" @?= alphaOf idle "dog"
 
@@ -217,7 +220,7 @@ hueRows = TestLabel "star hue" $ TestList
       assertBool "red over blue high" (hr > hb)
 
   , "it eases in about 2 s and never overshoots or flickers" ~: do
-      let go r _ = reachAdvance 0.05 Nothing 20 r
+      let go r _ = reachAdvance defaultSettings 0.05 Nothing 20 r
           track = scanl go emptyReach [1 .. 60 :: Int]
           hues = map (.rcHue) track
       assertBool "rises all the way, never past the goal" (and (zipWith (<=) hues (drop 1 hues)) && all (<= hueAtStep 20) hues)
@@ -225,6 +228,17 @@ hueRows = TestLabel "star hue" $ TestList
       assertBool "no frame moves it much" (and (zipWith (\a b -> b - a < 0.1) hues (drop 1 hues)))
       let held = scanl go (last track) [1 .. 10 :: Int]
       assertBool "settled at its goal, moving by less than a hundredth a frame" (all (\r -> abs (r.rcHue - hueAtStep 20) < 0.01) held && and (zipWith (\a b -> abs (a.rcHue - b.rcHue) < 0.002) held (drop 1 held)))
+
+  , "the setting starHueEase sets the time to settle: twice as long, about half as far at 1 s" ~: do
+      let run c n = (iterate (reachAdvance c 0.05 Nothing 20) emptyReach) !! n
+          slow = defaultSettings { starHueEase = 4 }
+      assertBool "default: well on at 1 s" ((run defaultSettings 20).rcHue > 0.7 * hueAtStep 20)
+      assertBool "4 s: not as far" ((run slow 20).rcHue < 0.6 * hueAtStep 20)
+
+  , "the setting rangeFade sets how long the circle takes to go out" ~: do
+      let shownAfter c = (iterate (reachAdvance c 0.05 Nothing 20) (Reach 1 5 (Vec2 0 0) 0) !! 6).rcShown
+      assertBool "default 0.3 s: gone after 0.3 s" (shownAfter defaultSettings < 0.01)
+      assertBool "0.6 s: half left after 0.3 s" (abs (shownAfter defaultSettings { rangeFade = 0.6 } - 0.5) < 0.01)
 
   , "the circle takes the hue of the stars" ~: do
       let st = settle (key 'c' ((round' owning [powerAt Freeze 6]) { charge = Charge 19.3 19.3 0 }))

@@ -129,30 +129,30 @@ unlockComet cfg k sv
   | not (canUnlock cfg sv k) = sv
   | otherwise = sv { bolts = sv.bolts - cfg.cometUnlockPrice, unlockedComets = Set.insert k sv.unlockedComets }
 
--- | What a Power costs to unlock in the Hangar, in Bolts (amendment A6: 20, 30,
--- 40 and 50; 140 together, so the whole Hangar is 1050).
-powerPrice :: Power -> Int
-powerPrice = \case
-  Restore -> 20
-  Freeze -> 30
-  PushBack -> 40
-  DoublePoints -> 50
+-- | What a Power costs to unlock in the Hangar, in Bolts (settings; the defaults
+-- are amendment A6's 20, 30, 40 and 50, 140 together, so the whole Hangar is 1050).
+powerPrice :: Settings -> Power -> Int
+powerPrice cfg = \case
+  Restore -> cfg.restoreUnlockPrice
+  Freeze -> cfg.freezeUnlockPrice
+  PushBack -> cfg.pushUnlockPrice
+  DoublePoints -> cfg.doubleUnlockPrice
 
 -- | 'Nothing' when the Power can be unlocked now, else why not (once, no refund).
-unlockPowerVerdict :: Save -> Power -> Maybe WhyNot
-unlockPowerVerdict sv p
+unlockPowerVerdict :: Settings -> Save -> Power -> Maybe WhyNot
+unlockPowerVerdict cfg sv p
   | p `Set.member` sv.ownedPowers = Just AlreadyUnlocked
-  | sv.bolts < powerPrice p = Just NotEnoughBolts
+  | sv.bolts < powerPrice cfg p = Just NotEnoughBolts
   | otherwise = Nothing
 
-canUnlockPower :: Save -> Power -> Bool
-canUnlockPower sv p = unlockPowerVerdict sv p == Nothing
+canUnlockPower :: Settings -> Save -> Power -> Bool
+canUnlockPower cfg sv p = unlockPowerVerdict cfg sv p == Nothing
 
 -- | Unlocks the Power if it can be: the price leaves the Bolts. It is on.
-unlockPower :: Save -> Power -> Save
-unlockPower sv p
-  | not (canUnlockPower sv p) = sv
-  | otherwise = sv { bolts = sv.bolts - powerPrice p, ownedPowers = Set.insert p sv.ownedPowers }
+unlockPower :: Settings -> Save -> Power -> Save
+unlockPower cfg sv p
+  | not (canUnlockPower cfg sv p) = sv
+  | otherwise = sv { bolts = sv.bolts - powerPrice cfg p, ownedPowers = Set.insert p sv.ownedPowers }
 
 -- | Switches an owned Power off, or on again; a Power not owned has no switch.
 -- A switched-off Power never spawns.

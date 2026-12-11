@@ -97,7 +97,7 @@ An ordinary Enemy with a special mark, which awards Bolts instead of Points. It 
 _Avoid_: Coin enemy, treasure enemy
 
 **Power**:
-A momentary effect given by a Power Enemy: restoring a Life, freezing Enemies, pushing them back or doubling Points.
+A momentary effect given by a Power Enemy: restoring a Life, freezing Enemies, pushing them back or doubling Points. Each kind is owned through the Hangar (unlocked once with Bolts, then switched on or off) before any Power Enemy of it appears. Freeze and Push back act on the Enemies inside the reach circle round the Player, and doubled Points are paid only for Kills inside it.
 _Avoid_: Power-up, item
 
 **Charge**:
@@ -109,7 +109,7 @@ One of the 20 equal parts of the Charge (8 letters each, the empty bar is Step 1
 _Avoid_: Charge Level, Range, stage
 
 **Sticky Fill**:
-The paler fill of the Charge that rises with it and, when it drains, waits before sliding down to meet it.
+The paler fill of the Charge that rises with it and, when it drains, waits before sliding down to meet it. The Charge's lens is centred on its top, and the gap between it and the real fill is drawn dimmed.
 _Avoid_: Ghost bar, trail
 
 **Upgrade**:
@@ -133,7 +133,7 @@ What a Break shows: the place to spend the Round's Points between Stages, on Upg
 _Avoid_: Shop, store, market
 
 **Hangar**:
-The place between Rounds that sells permanent Upgrades, and unlocks Comet kinds, for Bolts.
+The place between Rounds that sells permanent Upgrades, and unlocks Comet kinds and Power kinds, for Bolts.
 _Avoid_: Store, shop
 
 **Furthest Stage**:
@@ -163,7 +163,7 @@ A hidden progress that fills while the Player keeps typing (each correct letter 
 _Avoid_: Streak bar
 
 **Points**:
-What a completed Word on an Enemy, or an Enemy removed by a Bomb, awards: 1 plus the Bonus. A Bomb Challenge's Words award none. They are spent at the Trader Outpost and end with the Round. A Bolt Enemy awards Bolts instead.
+What a completed Word on an Enemy, or an Enemy removed by a Bomb, awards: 1 plus the Bonus, with no bonus for distance. A double Points Power doubles it only for a Kill inside the Focus circle. A Bomb Challenge's Words award none. They are spent at the Trader Outpost and end with the Round. A Bolt Enemy awards Bolts instead.
 _Avoid_: Score, XP
 
 **Bolts**:
@@ -191,6 +191,10 @@ _Avoid_: Viewport
 **Plus Sign**:
 A "+" spawned at an Enemy for each point earned from it, by a completed Word or a Bomb, with no limit on their number. The signs are slightly spread, overlap, and leave one after another, animating slowly towards the Player.
 _Avoid_: Coin, particle
+
+**Focus circle**:
+The one range drawn on the field: while a Power Enemy with a range (Freeze, Push back) or a Comet is Focused and a letter of it is typed, a circle shows how far its effect reaches at the Charge Step, round the Player or round the Comet. It fades on a Typo or a Tab and is shown only once the Player owns a Power with a range or a Comet kind. The other Words dim while it shows, and the stars shift hue with the Charge Step.
+_Avoid_: Range ring, reach circle
 
 **Cursor**:
 The pair of brackets animated around the Focused Enemy. It appears when Focus begins, follows the Enemy, turns red during Lock, and disappears when Focus ends.

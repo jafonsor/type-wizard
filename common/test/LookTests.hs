@@ -196,13 +196,18 @@ blasts = TestLabel "blasts" $ TestList
         [b] -> do
           b.mbWord @?= T.pack "hull"
           b.mbStart @?= arrive
-          assertBool "not gone before it arrives" (not (blastedAt (arrive - 0.01) st.menuBlasts (T.pack "hull")))
-          assertBool "gone as it arrives" (blastedAt arrive st.menuBlasts (T.pack "hull"))
-          assertBool "gone 0.6 s on" (blastedAt (arrive + 0.6) st.menuBlasts (T.pack "hull"))
-          assertBool "back 0.7 s on" (not (blastedAt (arrive + 0.7) st.menuBlasts (T.pack "hull")))
-          assertBool "another word's Enemy stays" (not (blastedAt (arrive + 0.3) st.menuBlasts (T.pack "ward")))
+          assertBool "not gone before it arrives" (not (blastedAt defaultSettings (arrive - 0.01) st.menuBlasts (T.pack "hull")))
+          assertBool "gone as it arrives" (blastedAt defaultSettings arrive st.menuBlasts (T.pack "hull"))
+          assertBool "gone 0.6 s on" (blastedAt defaultSettings (arrive + 0.6) st.menuBlasts (T.pack "hull"))
+          assertBool "back 0.7 s on" (not (blastedAt defaultSettings (arrive + 0.7) st.menuBlasts (T.pack "hull")))
+          assertBool "another word's Enemy stays" (not (blastedAt defaultSettings (arrive + 0.3) st.menuBlasts (T.pack "ward")))
         _ -> assertFailure "one blast"
-      explodeReturnTime @?= 0.7
+      defaultSettings.explodeReturnTime @?= 0.7
+      let slow = defaultSettings { explodeReturnTime = 2 }
+      assertBool "the setting explodeReturnTime: still gone 1.5 s on" (blastedAt slow (arrive + 1.5) st.menuBlasts (T.pack "hull"))
+      assertBool "and back 2 s on" (not (blastedAt slow (arrive + 2) st.menuBlasts (T.pack "hull")))
+      length (step cfg { explodeReturnTime = 2 } testWords (Tick (arrive + 1)) st).menuBlasts @?= 1
+      length (press (Tick (arrive + 1)) st).menuBlasts @?= 0
 
   , "the blast shows while the Enemy is gone, and the Enemy is drawn again, in its new state, when it returns" ~: do
       let st = typeWord "hull" (breakAt (16 / 9) 100)
@@ -235,12 +240,14 @@ floating :: Test
 floating = TestLabel "floating" $ TestList
   [ "a sprite floats up to 6 pixels, slowly, and the Enemies' offsets are out of step" ~: do
       let ts = [ fromIntegral k * 0.05 | k <- [0 .. 400 :: Int] ] :: [Double]
-          offs i = [ floatOffset t i | t <- ts ]
-      assertBool "never more than 6 pixels" (all (\o -> abs o <= floatPixels + 1e-9) (offs 0))
-      assertBool "reaches nearly 6 pixels either way" (maximum (offs 0) > 0.95 * floatPixels && minimum (offs 0) < -0.95 * floatPixels)
-      assertBool "slow: under a pixel in a tenth of a second" (and [ abs (floatOffset (t + 0.1) 0 - floatOffset t 0) < 1 / 16 | t <- ts ])
-      assertBool "out of step" (floatOffset 1.3 0 /= floatOffset 1.3 1)
-      floatPixels @?= 6 / 16
+          offs i = [ floatOffset defaultSettings t i | t <- ts ]
+      assertBool "never more than 6 pixels" (all (\o -> abs o <= defaultSettings.floatPixels / 16 + 1e-9) (offs 0))
+      assertBool "reaches nearly 6 pixels either way" (maximum (offs 0) > 0.95 * defaultSettings.floatPixels / 16 && minimum (offs 0) < -0.95 * defaultSettings.floatPixels / 16)
+      assertBool "slow: under a pixel in a tenth of a second" (and [ abs (floatOffset defaultSettings (t + 0.1) 0 - floatOffset defaultSettings t 0) < 1 / 16 | t <- ts ])
+      assertBool "out of step" (floatOffset defaultSettings 1.3 0 /= floatOffset defaultSettings 1.3 1)
+      defaultSettings.floatPixels @?= 6
+      let wide = defaultSettings { floatPixels = 12 }
+      assertBool "the setting floatPixels: twice the reach" (maximum [ floatOffset wide t 0 | t <- ts ] > 1.9 * maximum [ floatOffset defaultSettings t 0 | t <- ts ])
 
   , "the sprites move on the screen over time, along the line to the ship" ~: do
       let st = breakAt (16 / 9) 100
