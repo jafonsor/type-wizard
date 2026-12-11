@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>PROTOTYPE 06: look of typable words (throwaway)</title>
+<style>
+/* PROTOTYPE (throwaway). Question: one look for every typable word, and shops as a circle of Enemies.
+   Type a word to buy (stub, no save); click works. Arrows = variant, bar = screen / width. */
+*{box-sizing:border-box}
+body{margin:0;background:#0e1117;color:#d8dde8;font:15px system-ui,sans-serif;min-height:100vh}
+#bar{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);background:#fff;color:#111;border-radius:99px;padding:6px 14px;display:flex;gap:8px;align-items:center;z-index:9;font:13px system-ui;box-shadow:0 2px 12px #0008;white-space:nowrap}
+#bar button{border:0;background:#ddd;border-radius:99px;padding:3px 10px;cursor:pointer;font:inherit}
+#bar button.on{background:#111;color:#fff}
+#top{position:fixed;top:6px;left:8px;font:12px system-ui;color:#8a93a6;z-index:9;max-width:60vw}
+#frame{margin:34px auto 60px;width:var(--w,100%);border:1px solid #232a3a;min-height:520px;padding:16px;position:relative}
+.title{font-size:1.4em;text-align:center;margin:6px 0 4px;letter-spacing:.1em}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0}
+.muted{color:#8a93a6}.hint{font-size:.8em;color:#6b7488;text-align:center;margin-top:10px}
+.stats{max-width:360px;margin:8px auto;font-size:.9em}.stats div{display:flex;justify-content:space-between;border-bottom:1px dotted #232a3a;padding:2px 0}
+.shake{animation:sh .3s}@keyframes sh{25%{transform:translate(-50%,-50%) translateX(-5px)}75%{transform:translate(-50%,-50%) translateX(5px)}}
+.w{cursor:pointer;display:inline-block}
+/* ---- typable word looks ---- */
+.vA .w{color:#5cc8ff;text-decoration:underline;text-underline-offset:3px;font-weight:600}.vA .w .t{color:#ffd24a}
+.vB .w{font-family:ui-monospace,monospace;color:#fff;font-weight:700}
+.vB .w::before{content:"[";color:#6b7488;margin-right:1px}.vB .w::after{content:"]";color:#6b7488;margin-left:1px}
+.vB .w .t{color:#ffd24a}.vB .stats,.vB .muted,.vB .eu .name,.vB .eu .fx{color:#7a8296}
+.vC .w{font-family:ui-monospace,monospace;background:#1d2a44;border:1px solid #3b5a99;border-bottom-width:3px;border-radius:5px;padding:0 7px;color:#cfe0ff;font-weight:600}
+.vC .w .t{color:#0e1117;background:#7fb0ff;margin:0 -2px;padding:0 2px;border-radius:2px}
+.vD .w{position:relative;color:#fff;font-weight:700;padding-bottom:2px}.vD .w::before{content:"\25B8 ";color:#5cc8ff}
+.vD .w::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#ffd24a var(--p,0%),#3b4a6b var(--p,0%))}
+.vD .w .t{color:#ffd24a}.vD .stats,.vD .muted{color:#6b7488}
+/* ---- shops: a circle of Enemies round the ship ---- */
+.eg{position:relative;height:var(--h,540px);margin:6px 0}
+.eg .ship{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;background:#5cc8ff;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.eg svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.eu{position:absolute;transform:translate(-50%,-50%);width:112px;text-align:center;font-size:.85em;line-height:1.25}
+.eu .sp{position:relative;width:46px;height:46px;margin:0 auto 4px;animation:radial 4.2s cubic-bezier(.37,0,.63,1) var(--d,0s) infinite alternate}
+@keyframes radial{to{transform:translate(var(--rx),var(--ry))}}
+.eu .name{font-weight:600}.eu .fx{font-size:.85em;color:#8a93a6}.price{color:#c9b458;font-size:.9em}
+.eu.cant .sp{filter:grayscale(1) brightness(.6);animation:none}.eu.cant .name,.eu.cant .fx{opacity:.5}.eu.cant .price{color:#6b6540}
+.eu.cant .w{opacity:.55}
+.eu.done .sp{filter:grayscale(1) brightness(.5);animation:none}.eu.done .price{color:#7ddf8a}
+.eu.gone .sp{visibility:hidden}.eu.back .sp{animation:radial 4.2s cubic-bezier(.37,0,.63,1) var(--d,0s) infinite alternate,pop .45s ease-out}
+@keyframes pop{from{transform:scale(0);opacity:0}}
+/* power Enemy: dart in a ring of the Power's colour, icon above */
+.sp .ring0{position:absolute;inset:3px;border:2px solid var(--c);border-radius:50%}
+.sp .dart{position:absolute;inset:14px;background:#e8647a;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.sp .ic{position:absolute;left:0;right:0;top:-15px;text-align:center;font-size:14px;color:var(--c);font-weight:700}
+/* comet: round head with the icon, trail of shrinking squares */
+.sp .head{position:absolute;left:14px;top:9px;width:28px;height:28px;border-radius:50%;background:var(--c);color:#0e1117;font:700 13px/28px system-ui;text-align:center}
+.sp .tr{position:absolute;background:var(--c);opacity:.6;top:0}
+/* other upgrades: a supply pod with its icon */
+.sp .pod{position:absolute;inset:6px;border:2px solid #7a8aa8;background:#1a2236;border-radius:8px;color:#cfd8ea;font:700 16px/30px system-ui;text-align:center}
+.pt{position:fixed;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:8;animation:pt .6s ease-out forwards}
+@keyframes pt{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.rg{position:fixed;width:20px;height:20px;margin:-10px;border:2px solid #ffd24a;border-radius:50%;pointer-events:none;z-index:8;animation:rg .5s ease-out forwards}
+@keyframes rg{to{transform:scale(4);opacity:0}}
+</style></head><body>
+<div id="top"></div><div id="frame"></div><div id="bar"></div>
+<script>
+const VAR=['A','B','C','D'],VN={A:'Accent + underline',B:'Brackets, others dimmed',C:'Key-cap chip',D:'Prompt + progress underline'};
+const SCR=['start','outpost','hangar','summary'],WID={wide:'100%',narrow:'480px',tiny:'320px'};
+let v=(new URLSearchParams(location.search).get('variant')||'B'),scr='start',wid='wide',buf='';
+function W(word){const n=buf&&word.toLowerCase().startsWith(buf.toLowerCase())?buf.length:0;
+ return `<span class="w" style="--p:${Math.round(n/word.length*100)}%" data-w="${word}">${n?`<span class="t">${word.slice(0,n)}</span>`:''}${word.slice(n)}</span>`}
+// visuals: power = ring + dart + icon, comet = head + trail, other = pod
+const PW={heal:['#ff6b81','♥'],chill:['#8fd8ff','❄'],push:['#5cc8ff','⇲'],double:['#ffd24a','×2']};
+const CM={shockwave:['#b07cff','⇲'],freeze:['#8fd8ff','❄'],jackpot:['#ffd24a','×2']};
+const POD={hull:'♥+',ward:'◈',drag:'≋',loot:'◎',repair:'✚',bomb:'✹',lives:'♥+'};
+function q_ang(a){return a}
+function sprite(it,ang){
+ if(PW[it.v])return `<div class="sp" style="--c:${PW[it.v][0]}"><div class="ring0"></div><div class="dart"></div><div class="ic">${PW[it.v][1]}</div></div>`;
+ if(CM[it.v]){const c=CM[it.v][0];
+  const tr=[0,1,2].map(i=>`<i class="tr" style="width:${10-i*3}px;height:${10-i*3}px;left:${18+i*10}px;margin-top:${-(10-i*3)/2}px"></i>`).join('');
+  return `<div class="sp" style="--c:${c}"><div style="position:absolute;left:23px;top:23px;transform:rotate(${q_ang(ang)}rad)">${tr}</div><div class="head" style="left:9px;top:9px">${CM[it.v][1]}</div></div>`}
+ return `<div class="sp"><div class="pod">${POD[it.v]||'■'}</div></div>`}
+// shops: items have a cost per rank; state is kept in memory only (stub)
+function mk(){return {
+ outpost:{cur:'Points',bal:60,exit:'next',items:[
+  {w:'hull',n:'Hull',fx:'+1 Life',v:'hull',cost:[20,30,40]},{w:'ward',n:'Ward',fx:'longer grace',v:'ward',cost:[20,30,40,50,60]},
+  {w:'drag',n:'Drag',fx:'Enemies slower',v:'drag',cost:[20,30,40,50,60]},{w:'loot',n:'Loot',fx:'more Bolts',v:'loot',cost:[20,30,40,50,60]},
+  {w:'repair',n:'Repair',fx:'fill a Life',v:'repair',cost:[20,30,40,50,60,70]},{w:'bomb',n:'Bomb',fx:'clears the field',v:'bomb',cost:[25,40]},
+  {w:'shockwave',n:'Shockwave',fx:'Comet kind',v:'shockwave',cost:[30,20,30,40]},{w:'freeze',n:'Freeze',fx:'Comet kind',v:'freeze',cost:[30,20,30,40]},{w:'jackpot',n:'Jackpot',fx:'Comet kind',v:'jackpot',cost:[30,20,30,40]}]},
+ hangar:{cur:'Bolts',bal:75,exit:'back',items:[
+  {w:'Heal',n:'Heal Bolts',fx:'restore a Life',v:'heal',cost:[20]},{w:'Chill',n:'Chill Bolts',fx:'freeze Enemies',v:'chill',cost:[30]},
+  {w:'Push',n:'Push Bolts',fx:'push back',v:'push',cost:[40]},{w:'Double',n:'Double Bolts',fx:'double Points',v:'double',cost:[50]},
+  {w:'Shockwave',n:'Shockwave',fx:'Comet kind',v:'shockwave',cost:[40]},{w:'Freeze',n:'Freeze',fx:'Comet kind',v:'freeze',cost:[40]},{w:'Jackpot',n:'Jackpot',fx:'Comet kind',v:'jackpot',cost:[40]},
+  {w:'hull',n:'Lives',fx:'+1 Life',v:'lives',cost:[25,60,150]},{w:'ward',n:'Grace',fx:'longer grace',v:'ward',cost:[25,60,150]},
+  {w:'drag',n:'Slowdown',fx:'Enemies slower',v:'drag',cost:[25,60,150]},{w:'loot',n:'Loot',fx:'more Points',v:'loot',cost:[25,60,150]}]}}}
+let SH=mk();
+function shop(name){const S=SH[name],fw=document.getElementById('frame').clientWidth-34,n=S.items.length;
+ const Rx=Math.max(70,Math.min(340,fw/2-62)),Ry=n>9?215:190,cy=Ry+55,H=2*cy;
+ const pos=S.items.map((e,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;return {x:fw/2+Math.cos(a)*Rx,y:cy+Math.sin(a)*Ry,a}});
+ const lines=pos.map(p=>`<line x1="${p.x}" y1="${p.y}" x2="${fw/2}" y2="${cy}" stroke="#232a3a" stroke-dasharray="3 5"/>`).join('');
+ const els=S.items.map((e,i)=>{const q=pos[i],r=e.rank||0,max=e.cost.length,maxed=r>=max,price=e.cost[r],cant=!maxed&&price>S.bal;
+  const rx=(-Math.cos(q.a)*6).toFixed(1)+'px',ry=(-Math.sin(q.a)*6).toFixed(1)+'px';
+  const st=maxed?(max===1?'owned':'maxed'):price+' '+S.cur+(cant?` · ${price-S.bal} more`:'');
+  return `<div class="eu ${cant?'cant':''} ${maxed?'done':''} ${e.gone?'gone':''} ${e.back?'back':''}" data-en="${e.w}" style="left:${q.x}px;top:${q.y}px;--rx:${rx};--ry:${ry};--d:${(-i*0.7).toFixed(1)}s">${sprite(e,q.a)}${W(e.w)}<div class="name">${e.n}${max>1?` <span class="fx">${r}/${max}</span>`:''}</div><div class="fx">${e.fx}</div><div class="price">${st}</div></div>`}).join('');
+ return `<div class="title">${name==='outpost'?'TRADER OUTPOST':'HANGAR'}</div><div class="row muted">${S.cur} ${S.bal}</div><div class="eg" style="--h:${H}px"><svg>${lines}</svg><div class="ship"></div>${els}</div><div class="row" style="font-size:1.2em">${W(S.exit)}</div><div class="hint">each item is an Enemy: type its word to blow it up and buy it; it comes back a moment later (stub)</div>`}
+function boom(el){const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+ const ring=document.createElement('div');ring.className='rg';ring.style.left=x+'px';ring.style.top=y+'px';document.body.appendChild(ring);setTimeout(()=>ring.remove(),600);
+ for(let i=0;i<22;i++){const a=Math.random()*6.28,d=30+Math.random()*50,q=document.createElement('div');q.className='pt';q.style.left=x+'px';q.style.top=y+'px';q.style.background=['#e8647a','#ffd24a','#fff'][i%3];q.style.setProperty('--dx',Math.cos(a)*d+'px');q.style.setProperty('--dy',Math.sin(a)*d+'px');document.body.appendChild(q);setTimeout(()=>q.remove(),700)}}
+function buy(w){const S=SH[scr],it=S&&S.items&&S.items.find(x=>x.w===w);if(!it||it.gone)return;
+ const el=document.querySelector(`[data-en="${w}"]`),r=it.rank||0;
+ if(r>=it.cost.length||it.cost[r]>S.bal){el.classList.add('shake');return}
+ boom(el.querySelector('.sp'));S.bal-=it.cost[r];it.rank=r+1;it.gone=true;draw();
+ setTimeout(()=>{it.gone=false;it.back=true;draw();setTimeout(()=>{it.back=false},500)},700)}
+const screens={
+ start:()=>`<div class="title">TYPE WIZARD</div><div class="row muted">Stage 7 reached · Streak 24 · Bonus +2</div>
+  <div class="row" style="font-size:1.3em;gap:30px">${W('play')}${W('hangar')}${W('settings')}</div>
+  <div class="row muted">Bolts 63 · Reset progress (two clicks)</div><div class="hint">type a word or click it</div>`,
+ outpost:()=>shop('outpost'),hangar:()=>shop('hangar'),
+ summary:()=>`<div class="title">ROUND SUMMARY</div><div class="row muted">Ended in Stage 9 · Furthest Stage 9</div>
+  <div class="stats"><div><span>Points</span><span>412</span></div><div><span>Bolts earned</span><span>31</span></div><div><span>Words per minute</span><span>58</span></div><div><span>Accuracy</span><span>94%</span></div><div><span>Longest Streak</span><span>37</span></div></div>
+  <div class="row" style="font-size:1.3em;gap:30px;margin-top:22px">${W('continue')}</div><div class="hint">only one word: it leads to the start page</div>`};
+function draw(){const f=document.getElementById('frame');f.className='v'+v;f.style.setProperty('--w',WID[wid]);f.innerHTML=screens[scr]();
+ document.getElementById('top').innerHTML=`Variant <b>${v}</b>: ${VN[v]}<br>typed: <b>${buf||'(nothing)'}</b> · Backspace clears`;
+ document.getElementById('bar').innerHTML=VAR.map(x=>`<button class="${x==v?'on':''}" data-v="${x}">${x}</button>`).join('')+' | '+SCR.map(x=>`<button class="${x==scr?'on':''}" data-s="${x}">${x}</button>`).join('')+' | '+Object.keys(WID).map(x=>`<button class="${x==wid?'on':''}" data-wd="${x}">${x}</button>`).join('')}
+const NAV={play:'outpost',hangar:'hangar',next:'start',back:'start',continue:'start'};
+function act(w){if(SH[scr]&&SH[scr].items.some(i=>i.w===w)){buy(w);return}
+ if(NAV[w]){scr=NAV[w];buf='';draw()}}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-v],[data-s],[data-wd],.w');if(!t)return;
+ if(t.dataset.v)v=t.dataset.v;else if(t.dataset.s){scr=t.dataset.s;buf='';SH=mk()}else if(t.dataset.wd)wid=t.dataset.wd;
+ else{buf='';act(t.dataset.w);return}draw()});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Backspace'){buf=buf.slice(0,-1);draw();return}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){v=VAR[(VAR.indexOf(v)+(e.key==='ArrowRight'?1:-1)+4)%4];draw();return}
+ if(e.key.length!==1)return;buf+=e.key;
+ const ws=[...document.querySelectorAll('.w')].map(x=>x.dataset.w);
+ if(!ws.some(w=>w.toLowerCase().startsWith(buf.toLowerCase()))){buf='';draw();return}
+ const done=ws.find(w=>w.toLowerCase()===buf.toLowerCase());
+ if(done){buf='';draw();act(done);return}
+ draw()});
+draw();
+</script></body></html>

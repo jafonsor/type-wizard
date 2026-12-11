@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>PROTOTYPE 01: merge or crowd (throwaway)</title>
+<style>
+body{margin:0;background:#0b0d1a;color:#cde;font:14px monospace;text-align:center}
+canvas{background:#10142b;display:block;margin:6px auto;border:1px solid #334}
+button,label{margin:2px 6px;font:13px monospace}
+button{background:#223;color:#cde;border:1px solid #556;padding:3px 8px;cursor:pointer}
+button.on{background:#47a;color:#fff}
+#note{max-width:900px;margin:4px auto;color:#99a;font-size:12px}
+</style></head><body>
+<div>
+ PROTOTYPE (throwaway). Just type the words. Tab = unfocus. Enter = restart after game over.<br>
+ Meter: <button id="mA">current: Charge + Streak</button><button id="mB">merged: one meter</button><button id="mC">bars: Streak bars per Charge step</button>
+ Crowd: <button id="cOff">off</button><button id="cOn">on (slow Enemies)</button>
+ Powers: <button id="pOff">off</button><button id="pOn">on</button>
+ <br>Extras: <button id=xg>Streak boosts gain</button><button id=xa>Armour (Level 3+)</button><button id=xd>Inside-reach x2</button><button id=xo>Overdrive (Level 4)</button><button id=xr>Rhythm reward</button><br> Pace: <button id="s1">20 wpm</button><button id="s2">48 wpm</button><button id="s3">100 wpm</button><button id="s4">160 wpm</button>
+</div>
+<canvas id="c" width="900" height="600"></canvas>
+<div id="note"></div>
+<script>
+// PROTOTYPE: numbers come from fun-mechanics spec section 11 (Charge) and 12 (Powers); crowd and merged rules are guesses to react to.
+const cv=document.getElementById('c'),g=cv.getContext('2d'),U=30,CX=450,CY=300;
+const O={merged:false,crowd:false,powers:true,pace:48,bars:false,gain:false,armour:false,dist:false,over:false,rhythm:false};
+const NS=20,SW=400/NS; // steps; from very slow to very fast
+const lerp=(a,b,i)=>a+(b-a)*i/(NS-1);
+const RADII=Array.from({length:NS},(_,i)=>lerp(3,15,i)),DRAIN=Array.from({length:NS},(_,i)=>lerp(0.2,2.2,i));
+let S;
+function lenFor(p){return Math.max(3,Math.min(12,Math.round(3+(p-20)*9/80)));}
+const SY=['ba','ke','lo','mi','nu','ra','so','ti','vu','zo','pe','fa','gri','sto','ple','dan'];
+function word(n){let w='';while(w.length<n)w+=SY[Math.random()*SY.length|0];w=w.slice(0,n);return Math.random()<.25?w[0].toUpperCase()+w.slice(1):w;}
+function reset(){
+ const P=O.pace,L=0.1*P;
+ S={t:0,en:[],focus:null,streak:0,pts:0,lives:3,grace:0,fill:0,lag:0,step:1,hold:0,L,P,
+  prog:0,cam:1,bn:0,shown:0,plus:[],bump:0,flash:0,rh:0,iv:[],lastKey:-9,odMsg:0,floats:[],miniT:12,spawnT:0,crowdT:3,powerT:6,freezeUntil:0,dbl:0,typed:0,typos:0,kills:0,over:false,fx:[],msg:'',longest:0,showRange:0};
+}
+function level(){return S.step;}
+function bonus(){return O.bars?S.bn:O.merged?(level()-1)*2:Math.floor(S.streak/10);}
+function spawn(kind){
+ const a=Math.random()*Math.PI*2,dx=Math.cos(a),dy=Math.sin(a);
+ const k=Math.min(CX/Math.abs(dx||1e-9),CY/Math.abs(dy||1e-9))+40;
+ const n=kind==='crowd'?Math.max(3,lenFor(S.P)-3):lenFor(S.P);
+ const e={x:CX+dx*k,y:CY+dy*k,w:word(n),i:0,kind,typo:false,speed:(kind==='crowd'?0.35:1)*U,
+  power:kind==='power'?(Math.random()<.5?'freeze':'push'):null};
+ S.en.push(e);return n;
+}
+function spawnMini(){
+ const a=Math.random()*Math.PI*2,dx=Math.cos(a),dy=Math.sin(a);
+ const k=Math.min(CX/Math.abs(dx||1e-9),CY/Math.abs(dy||1e-9))+60,n=lenFor(S.P);
+ const list=[word(n),word(n),word(n)];
+ S.en.push({x:CX+dx*k,y:CY+dy*k,w:list[0],list,wi:0,i:0,kind:'mini',typo:false,speed:0.45*U,power:null});
+}
+function kill(e){
+ S.streak++;S.longest=Math.max(S.longest,S.streak);
+ let m=1;const dd=Math.hypot(e.x-CX,e.y-CY);
+ if(O.dist){m=dd<=RADII[level()-1]*U?2:1;if(m>1)S.floats.push({x:e.x,y:e.y-20,t:1,s:'inside x2'});}
+ S.pts+=Math.round((1+bonus())*(S.dbl>S.t?2:1)*m);
+ if(e.list&&e.wi<e.list.length-1){e.wi++;e.w=e.list[e.wi];e.i=0;return;}
+ S.kills++;
+ if(O.over&&level()===NS){S.dbl=S.t+6;S.fx.push({x:CX,y:CY,r:RADII[NS-1]*U,life:.8,c:'#f6f'});S.floats.push({x:CX,y:CY-40,t:1.5,s:'OVERDRIVE'});
+  for(const o of S.en){if(o!==e&&o.kind!=='mini')o.frozen=S.t+4;}S.fill=S.L*1.5;S.lag=S.fill;S.hold=0;}
+ if(e.power&&!e.typo){
+  const r=RADII[level()-1]*U;
+  S.fx.push({x:CX,y:CY,r,life:.5,c:e.power==='freeze'?'#6cf':'#fc6'});
+  for(const o of S.en){if(o===e)continue;const d=Math.hypot(o.x-CX,o.y-CY);
+   if(d<=r){if(e.power==='freeze')o.frozen=S.t+4;else{const k=6*U/d;o.x+=(o.x-CX)*k;o.y+=(o.y-CY)*k;}}}
+ }
+ S.en=S.en.filter(o=>o!==e);S.focus=null;
+}
+addEventListener('keydown',ev=>{
+ if(ev.key==='Enter'&&S.over){reset();return;}
+ if(ev.key==='Tab'){ev.preventDefault();S.focus=null;return;}
+ if(ev.key.length!==1||S.over)return;ev.preventDefault();
+ const ch=ev.key;let f=S.focus;
+ if(!f){
+  const c=S.en.filter(e=>e.w[0]===ch).sort((a,b)=>Math.hypot(a.x-CX,a.y-CY)-Math.hypot(b.x-CX,b.y-CY));
+  if(!c.length)return;f=S.focus=c[0];
+ }
+ S.typed++;
+ if(f.w[f.i]===ch){f.i++;
+  const dt=S.t-S.lastKey;S.lastKey=S.t;
+  if(dt>1.5){S.iv=[];}else{
+   if(S.iv.length>=4){const m=[...S.iv].sort((a,b)=>a-b)[S.iv.length>>1];
+    if(dt>=0.6*m&&dt<=1.6*m)S.rh=Math.min(1,S.rh+0.1);else S.rh=Math.max(0,S.rh-0.3);}
+   S.iv.push(dt);if(S.iv.length>8)S.iv.shift();}
+  let gn=1;if(O.gain)gn*=1+0.25*Math.floor(S.streak/10);if(O.rhythm)gn*=1+0.5*S.rh;
+  S.fill=Math.min(NS*S.L,S.fill+gn);if(S.fill>S.lag)S.lag=S.fill;
+  if(f.i===f.w.length)kill(f);}
+ else{S.typos++;f.typo=true;S.streak=0;S.prog=0;S.bn=0;S.shown=0;S.plus=[];S.rh*=0.4;if(O.over)S.dbl=Math.min(S.dbl,S.t);
+  if(O.merged){S.fill=Math.max(0,S.fill-S.L);S.lag=Math.max(0,S.lag-S.L);S.hold=0;}}
+});
+function step(dt){
+ if(S.over)return;S.t+=dt;if(S.grace>0)S.grace-=dt;
+ const lps=S.P/12;
+ // spawning: paced by letters, crowd adds extra letters on top
+ S.spawnT-=dt;if(S.spawnT<=0){const pw=O.powers&&(S.powerT-=1)<=0;if(pw)S.powerT=5+Math.random()*3|0;
+  const n=spawn(pw?'power':'norm');S.spawnT=n/lps;}
+ if(O.crowd){S.crowdT-=dt;if(S.crowdT<=0){const n=spawn('crowd');S.crowdT=n/(lps*0.9);}}
+ // charge drain
+ const lv=Math.min(NS-1,Math.floor(S.fill/S.L));
+ const dr=DRAIN[lv]*(O.rhythm?1-0.4*S.rh:1);S.fill=Math.max(0,S.fill-dr*lps*dt);if(S.t-S.lastKey>1.5)S.rh=Math.max(0,S.rh-0.3*dt);
+ if(O.crowd){S.miniT-=dt;if(S.miniT<=0){spawnMini();S.miniT=18;}}
+ // the lag is only the step: it rises with the fill at once, and falls one step after the fill has stayed below it for 1 s
+ // the lag top: the highest the fill reached; it holds 1 s once the fill falls below it, then slides down to meet it. The step is the lag top's step.
+ if(S.fill<S.lag){S.hold+=dt;if(S.hold>1)S.lag=Math.max(S.fill,S.lag-(dr*lps+0.6*S.L)*dt);}else S.hold=0;
+ {const ns=Math.min(NS,Math.floor(S.lag/S.L)+1);if(ns<S.step)S.prog=0;S.step=ns;}
+ for(const e of S.en){
+  if(e.frozen>S.t)continue;
+  const dx=CX-e.x,dy=CY-e.y,d=Math.hypot(dx,dy);
+  if(d<1.1*U){ // Hit
+   if(S.grace<=0){
+    if(O.armour&&level()>=NS*0.75){S.fill=Math.max(0,S.fill-S.L);S.lag=Math.max(0,S.lag-S.L);S.grace=1;S.floats.push({x:CX,y:CY-30,t:1,s:'armour'});}
+    else{S.lives--;S.grace=2;if(S.lives<=0)S.over=true;}}
+   if(e.kind==='mini'){e.x-=dx/d*6*U;e.y-=dy/d*6*U;continue;}
+   if(S.focus===e)S.focus=null;e.dead=true;continue;}
+  e.x+=dx/d*e.speed*dt;e.y+=dy/d*e.speed*dt;
+ }
+ S.en=S.en.filter(e=>!e.dead);
+  if(O.bars&&S.t-S.lastKey<1.5){const k=level()-1;S.prog+=dt/BT;
+  if(S.prog>=1){S.prog=0;const pay=Math.ceil((k+1)/4);S.bn+=pay;S.flash=1;S.plus.push({c:k,k:pay,x0:450,y0:556,t:0});}}
+ S.cam+=(S.lag/S.L-S.cam)*Math.min(1,dt*5); // the track slides under a fixed mark: the lag top
+ S.flash=Math.max(0,S.flash-dt*2.5);S.bump=Math.max(0,S.bump-dt*4);
+ for(const p of S.plus){p.t+=dt/0.9;if(p.t>=1){S.shown+=p.k;S.bump=1;}}S.plus=S.plus.filter(p=>p.t<1);
+for(const f of S.floats)f.t-=dt;S.floats=S.floats.filter(f=>f.t>0);for(const f of S.fx)f.life-=dt;S.fx=S.fx.filter(f=>f.life>0);
+}
+function bar(x,y,w,h,v,col,lbl){g.strokeStyle='#667';g.strokeRect(x,y,w,h);g.fillStyle=col;g.fillRect(x,y,w*v,h);
+ g.strokeStyle='#445';for(let i=1;i<NS;i++){g.beginPath();g.moveTo(x+w*i/NS,y);g.lineTo(x+w*i/NS,y+h);g.stroke();}
+ g.fillStyle='#cde';g.textAlign='center';g.fillText(lbl,x+w/2,y+h+14);}
+const LY0=556,BT=6; // seconds typing at a step to fill its bar
+const LC=Array.from({length:NS},(_,i)=>'hsl('+(130-130*i/(NS-1))+',70%,60%)');
+function draw(){
+ g.clearRect(0,0,900,600);g.font='15px monospace';
+ const f=S.focus;
+ // range circles while typing a Power Enemy (decided: only while typing it)
+ if(f&&f.power){const lv=level();
+  for(let i=0;i<NS;i++){g.beginPath();g.arc(CX,CY,RADII[i]*U,0,7);g.strokeStyle=i+1===lv?'#fff':'#334';g.lineWidth=i+1===lv?2:1;g.stroke();
+   if(i+1===lv){g.fillStyle=f.power==='freeze'?'#6cf2':'#fc62';g.fill();}}g.lineWidth=1;}
+ for(const x of S.fx){g.beginPath();g.arc(x.x,x.y,x.r,0,7);g.strokeStyle=x.c;g.stroke();}
+ // player
+ g.fillStyle=S.grace>0&&((S.t*8|0)%2)?'#335':'#7af';g.beginPath();g.moveTo(CX,CY-14);g.lineTo(CX-11,CY+10);g.lineTo(CX+11,CY+10);g.fill();
+ for(const e of S.en){
+  const col=e.kind==='mini'?'#f84':e.kind==='crowd'?'#889':e.power?(e.power==='freeze'?'#6cf':'#fc6'):'#e8e';
+  g.fillStyle=e.frozen>S.t?'#9df':col;g.beginPath();g.arc(e.x,e.y,e.kind==='crowd'?7:e.kind==='mini'?18:10,0,7);g.fill();
+  if(e.power&&!e.typo){g.strokeStyle=col;g.beginPath();g.arc(e.x,e.y,15,0,7);g.stroke();}
+  g.textAlign='left';const w=g.measureText(e.w).width,x0=e.x-w/2,y=e.y+28;
+  if(e.list){g.fillStyle='#f84';g.textAlign='center';g.fillText('word '+(e.wi+1)+'/'+e.list.length,e.x,e.y-26);g.textAlign='left';}
+  g.fillStyle='#fff';g.fillText(e.w.slice(0,e.i),x0,y);g.fillStyle=e===f?'#ff9':'#99a';g.fillText(e.w.slice(e.i),x0+g.measureText(e.w.slice(0,e.i)).width,y);
+ }
+ // HUD
+ g.textAlign='left';g.fillStyle='#cde';
+ g.fillText('Lives '+'♥'.repeat(Math.max(0,S.lives)),12,22);g.fillText('Points '+S.pts+(S.dbl>S.t?' x2':''),12,42);
+ const lv=level(),bn=bonus();
+ if(O.bars){g.fillText('Streak '+S.streak+'  Longest '+S.longest,12,62);}
+ else if(O.merged){g.fillText('Bonus +'+bn+' (from meter Level '+lv+')',12,62);}
+ else{g.fillText('Streak '+S.streak+'  Bonus +'+bn+'  Longest '+S.longest,12,62);}
+ g.fillStyle=LC[lv-1];
+ // scrolling lens: the steps slide under a fixed mark at the middle (the lag top; the real Charge moves left of it), eased so it never jolts
+ {const SWL=80,LY=556,LH=20;g.save();g.beginPath();g.rect(250,LY-16,400,LH+20);g.clip();
+  for(let i=Math.max(0,Math.floor(S.cam-3));i<=Math.min(NS-1,Math.ceil(S.cam+3));i++){
+   const left=450+(i-S.cam)*SWL,d=Math.abs(left+SWL/2-450)/200;g.globalAlpha=Math.max(0,1-d*d);
+   g.strokeStyle='#667';g.strokeRect(left+1,LY,SWL-2,LH);
+   const f=Math.max(0,Math.min(1,S.fill/S.L-i)),lf=Math.max(0,Math.min(1,S.lag/S.L-i));
+   g.fillStyle=LC[i];g.globalAlpha*=0.3;g.fillRect(left+1,LY,(SWL-2)*lf,LH);g.globalAlpha=Math.max(0,1-d*d); // dimmed: the lag top, held up to the end of your step
+   g.fillRect(left+1,LY,(SWL-2)*f,LH);
+   g.fillStyle='#99a';g.font='11px monospace';g.textAlign='center';g.fillText(i+1,left+SWL/2,LY-4);}
+  g.restore();g.font='15px monospace';
+  g.fillStyle='#334';g.fillRect(250,LY+LH+6,400,2);g.fillStyle=LC[lv-1];g.fillRect(250+400*(lv-1)/NS,LY+LH+5,400/NS,4);g.fillStyle='#fff';g.fillRect(250+400*S.fill/(NS*S.L)-1,LY+LH+4,2,6);
+  g.fillStyle='#99a';g.textAlign='center';g.fillText((O.merged?'Meter':'Charge')+' step '+lv+'/'+NS,450,LY+LH+26);}
+ g.fillStyle='#fff';g.beginPath();g.moveTo(444,LY0-12);g.lineTo(456,LY0-12);g.lineTo(450,LY0-3);g.fill(); // fixed mark: the lag top
+ if(O.bars){g.save();g.textAlign='right';g.font=(20+8*S.bump)+'px monospace';g.fillStyle=S.bump>0?'#ff9':'#cde';g.fillText('+'+S.shown,238,574);g.restore();
+  for(const p of S.plus){const e=p.t*p.t*(3-2*p.t),x=p.x0+(220-p.x0)*e,y=p.y0+(566-p.y0)*e-Math.sin(p.t*Math.PI)*30;
+   g.save();g.globalAlpha=1-0.4*p.t;g.fillStyle=LC[p.c];g.font=(22+6*Math.sin(p.t*Math.PI))+'px monospace';g.textAlign='center';g.fillText('+'+p.k,x,y);g.restore();}}
+ // the step: a bracket round the cell you are on
+ const gl=O.bars?Math.min(1,S.prog+Math.max(0,S.flash)):0; // glow = how long you have stayed on this step
+ {const bl=450+(lv-1-S.cam)*80;
+ g.save();g.beginPath();g.rect(250,LY0-30,400,80);g.clip();g.shadowColor=LC[lv-1];g.shadowBlur=gl*(26+6*Math.sin(S.t*6));
+ g.strokeStyle='rgb('+(150+105*gl|0)+','+(150+105*gl|0)+','+(150+105*gl|0)+')';g.lineWidth=2+2*gl;
+ g.strokeRect(bl,LY0-2,80,24);
+ if(gl>0.05){g.globalAlpha=0.5*gl;g.fillStyle=LC[lv-1];g.fillRect(bl,LY0-2,80,24);}}
+ g.restore();g.lineWidth=1;
+ for(const fl of S.floats){g.fillStyle='#ff9';g.textAlign='center';g.fillText(fl.s,fl.x,fl.y-(1-Math.min(1,fl.t))*20);}
+ if(O.rhythm){bar(250,586,400,6,S.rh,'#6cf','');g.textAlign='left';g.fillStyle='#6cf';g.fillText('Rhythm',180,594);}
+ if(S.over){g.fillStyle='#000a';g.fillRect(0,0,900,600);g.fillStyle='#fff';g.textAlign='center';g.font='22px monospace';
+  g.fillText('Game over: '+S.pts+' pts, '+S.kills+' kills, longest '+S.longest+', typos '+S.typos+'. Enter restarts',CX,CY);g.font='15px monospace';}
+}
+reset();
+let last=performance.now();
+(function loop(n){const dt=Math.min(.1,(n-last)/1000);last=n;step(dt);draw();requestAnimationFrame(loop);})(last);
+function set(k,v,ids){O[k]=v;ids.forEach(([id,val])=>document.getElementById(id).classList.toggle('on',val===v));reset();document.activeElement.blur();note();}
+const B=(id,k,v,ids)=>document.getElementById(id).onclick=()=>set(k,v,ids);
+B('mA','merged',false,[['mA',false],['mB',true]]);B('mB','merged',true,[['mA',false],['mB',true]]);
+B('cOff','crowd',false,[['cOff',false],['cOn',true]]);B('cOn','crowd',true,[['cOff',false],['cOn',true]]);
+B('pOff','powers',false,[['pOff',false],['pOn',true]]);B('pOn','powers',true,[['pOff',false],['pOn',true]]);
+B('s1','pace',20,[['s1',20],['s2',48],['s3',100],['s4',160]]);B('s2','pace',48,[['s1',20],['s2',48],['s3',100],['s4',160]]);B('s4','pace',160,[['s1',20],['s2',48],['s3',100],['s4',160]]);B('s3','pace',100,[['s1',20],['s2',48],['s3',100],['s4',160]]);
+for(const [id,k] of [['xg','gain'],['xa','armour'],['xd','dist'],['xo','over'],['xr','rhythm']])document.getElementById(id).onclick=()=>{O[k]=!O[k];document.getElementById(id).classList.toggle('on',O[k]);reset();document.activeElement.blur();};
+document.getElementById('mA').onclick=()=>{O.bars=false;set('merged',false,[['mA',false],['mB',true]]);['mC'].forEach(i=>document.getElementById(i).classList.remove('on'));};
+document.getElementById('mB').onclick=()=>{O.bars=false;set('merged',true,[['mA',false],['mB',true]]);document.getElementById('mC').classList.remove('on');};
+document.getElementById('mC').onclick=()=>{O.bars=true;set('merged',false,[['mA',false],['mB',true]]);document.getElementById('mA').classList.remove('on');document.getElementById('mC').classList.add('on');};
+function note(){document.getElementById('note').textContent=
+ (O.bars?'BARS: the Charge (20 steps, bonus +1 per bar on steps 1-4, +2 on 5-8, up to +5, from very slow to very fast typing) is the rhythm. One hidden progress bar fills while you keep typing (6 s); it keeps its progress when you go up a step and is cleared when you go down; the bracket round your step glows brighter as it fills and flashes when it pays. A full bar adds that Level to the Bonus. Changing Level never costs Bonus; only a Typo clears the bars and the Bonus.':O.merged?'MERGED: one meter. Correct letters fill it, it drains with time, a Typo knocks off one Level. Its Level is the Bonus (+0,+2,+4,+6) and the Power reach. No separate Streak count.'
+ :'CURRENT: Streak (10 words = +1 Bonus, a Typo clears it) and a separate Charge (Level = Power reach). ')+
+ (O.crowd?' CROWD: extra slow grey Enemies (about 90% more letters) and an orange Mini-boss every 18 s with 3 Words.':'')+
+ ' Freeze (blue) and push back (orange) Power Enemies show their range only while typed.';}
+set('pace',48,[['s1',20],['s2',48],['s3',100],['s4',160]]);set('merged',false,[['mA',false],['mB',true]]);
+set('crowd',false,[['cOff',false],['cOn',true]]);set('powers',true,[['pOff',false],['pOn',true]]);
+</script></body></html>

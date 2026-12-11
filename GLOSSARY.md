@@ -89,7 +89,7 @@ The period (2 seconds by default, a setting) after a Hit in which the Player can
 _Avoid_: Cooldown, invulnerability, i-frames
 
 **Power Enemy**:
-An ordinary Enemy that gives a Power when it is killed. A Typo on its Word removes the Power for good.
+An ordinary Enemy that gives a Power when it is killed. A Typo on its Word removes the Power for good. Only Powers the Player owns and has switched on appear: 2 per Stage, plus any bought at the Trader Outpost for the next Stage.
 _Avoid_: Bonus enemy, special enemy
 
 **Bolt Enemy**:
@@ -129,7 +129,7 @@ The stop on an empty field after a Stage's Boss, in which the Trader Outpost is 
 _Avoid_: Pause, intermission
 
 **Trader Outpost**:
-What a Break shows: the place to spend the Round's Points between Stages, on Upgrades that last the Round, Comets, Bombs and restoring Lives.
+What a Break shows: the place to spend the Round's Points between Stages, on Upgrades that last the Round, Comets, Bombs, restoring Lives and extra Power Enemies for the next Stage.
 _Avoid_: Shop, store, market
 
 **Hangar**:
