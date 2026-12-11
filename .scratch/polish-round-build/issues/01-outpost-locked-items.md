@@ -24,3 +24,4 @@ Locked Power and Comet kinds show dim after the buyable ones with `Unlock in Han
 - Layout: the ring keeps its 13 places; `Game.Menu.outpostCards` orders the cards (unlocked and others first, locked last, each in `Item` order). A Comet kind owned but switched off keeps its `Off in Hangar` card (unchanged); a Power owned but switched off has no card.
 - Screenshot: `.scratch/polish-round-build/01-outpost-locked-items/outpost-600x400.png`.
 - Tests (red then green), `common/test/ExtraPowerTests.hs` group `locked items`: order and `Unlock in Hangar` count, shake without buying/Typo/Shot, click on a moved locked card, distinct words and heals/doubles reachable, unlocking removes the locked card, switched-off Power has no card.
+- Closing commit: 66a7d55 Outpost: locked Power and Comet kinds show dim after the buyable cards, Unlock in Hangar
