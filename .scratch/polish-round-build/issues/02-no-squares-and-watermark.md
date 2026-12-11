@@ -20,4 +20,4 @@ Remove the squares around icons; replace the small Points and Bolts lines with t
 
 ## Comments
 
-Closing commit: bcb40b4 Outpost and Hangar: no squares round the icons, Points and Bolts as a Watermark behind the ship (counterOpacity)
+Closing commit: d3cd66b Outpost and Hangar: no squares round the icons, Points and Bolts as a Watermark behind the ship (counterOpacity)
