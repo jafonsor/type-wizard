@@ -40,7 +40,7 @@ module Game.State.Score
 import Control.Applicative ((<|>))
 import Data.Maybe (fromMaybe)
 
-import Game.Charge (chargeAdd, chargeLevel, chargeRules)
+import Game.Charge (chargeAdd, chargeRules, chargeStep)
 import Data.List (minimumBy)
 import Data.Ord (comparing)
 import Game.Comet (Burst (..), cometReachAt, freezeCometAt, jackpotAt, shockwavePushAt)
@@ -72,7 +72,7 @@ onKill e st = fireComet e $ givePower e.enemyPower (payWord True e st)
 givePower :: Maybe Power -> GameState -> GameState
 givePower Nothing st = st
 givePower (Just Restore) st = st { lives = if st.lives < st.maxLives then st.lives + 1 else st.lives }
-givePower (Just DoublePoints) st = st { doubleLeft = st.doubleLeft + doubleSeconds st.liveSettings (chargeLevel st.charge) }
+givePower (Just DoublePoints) st = st { doubleLeft = st.doubleLeft + doubleSeconds st.liveSettings (chargeStep st.charge) }
 givePower (Just Freeze) st = st { enemies = map freeze st.enemies }
   where
     freeze e
@@ -108,7 +108,7 @@ fireComet e st = case e.enemyComet of
   _ -> st
   where
     cfg = st.liveSettings
-    radius = cometReachAt cfg (chargeLevel st.charge)
+    radius = cometReachAt cfg (chargeStep st.charge)
     near x = let dx = x.enemyPos.vx - e.enemyPos.vx; dy = x.enemyPos.vy - e.enemyPos.vy in sqrt (dx * dx + dy * dy) <= radius
     ranksOfKind k = Map.findWithDefault 0 k st.cometsBought
     -- Freezing and the Jackpot add their time to what an Enemy has left
@@ -122,7 +122,7 @@ fireComet e st = case e.enemyComet of
 -- Player? (The edge counts.) Whoever is there at the moment of the Kill is
 -- reached; Enemies that arrive later are not.
 inReach :: GameState -> Enemy -> Bool
-inReach st e = distanceToPlayer st e <= reachAt st.liveSettings (chargeLevel st.charge)
+inReach st e = distanceToPlayer st e <= reachAt st.liveSettings (chargeStep st.charge)
 
 -- | The Power of the Freeze or Push back Power Enemy nearest the Player that
 -- lives and still has its Power: the reach circles show while there is one and
@@ -321,7 +321,7 @@ progressChanged old new =
 correct, wrong :: GameState -> GameState
 correct st = (stamp st)
   { correctKeys = st.correctKeys + 1
-  , charge = chargeAdd (chargeRules st.liveSettings st.currentStage) st.charge
+  , charge = chargeAdd (chargeRules st.liveSettings) st.charge
   }
 wrong st = (stamp st) { wrongKeys = st.wrongKeys + 1 }
 

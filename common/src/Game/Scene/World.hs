@@ -116,7 +116,7 @@ reachNodes cfg st
          | k <- [0 .. count - 1], let a = 2 * pi * fromIntegral k / fromIntegral count ]
       where
         gl = realToFrac glow :: Float
-        radius = realToFrac (reachAt cfg i) :: Float
+        radius = realToFrac (reachAt cfg (5 * i)) :: Float
         count = max 12 (ceiling (2 * pi * radius / (side * 3.2))) :: Int
         rowH = 0.25 :: Float
         rows = [ (y, sqrt (radius * radius - y * y))

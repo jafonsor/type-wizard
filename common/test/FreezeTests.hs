@@ -36,7 +36,7 @@ hold = quiet { maxTickDt = 60, startingLives = 3, gracePeriod = 2 }
 held :: [Enemy] -> GameState
 held = scoredRound hold emptySave
 
--- | The charge a Kill finds, at a Level l in the middle of it.
+-- | The charge a Kill finds, at a Step l in the middle of it.
 levelled :: Int -> Charge
 levelled l = Charge f f 0 where f = fromIntegral (l - 1) + 0.25
 
@@ -47,7 +47,7 @@ powerAt p d = (enemyAt 0 (d, 0) "cat") { enemyPower = Just p }
 others :: [Double] -> [Enemy]
 others ds = [ enemyAt i (d, 0) w | (i, d, w) <- zip3 [1 ..] ds ["dog", "dig", "dug", "dag", "dgg", "dhh"] ]
 
--- | Kill the Power Enemy "cat" at Charge Level l with these other Enemies at these distances.
+-- | Kill the Power Enemy "cat" at Charge Step l with these other Enemies at these distances.
 killedAt :: Settings -> Int -> Power -> [Double] -> GameState
 killedAt c l p ds = type' c "cat" ((scoredRound c emptySave (powerAt p 6 : others ds)) { charge = levelled l })
 
@@ -57,17 +57,17 @@ frozenIds st = [ e.enemyId | e <- st.enemies, isFrozen e ]
 pushedIds :: GameState -> [Int]
 pushedIds st = [ e.enemyId | e <- st.enemies, e.enemyPush /= Nothing ]
 
--- | Enemies at, just inside and just outside each Level's reach.
+-- | Enemies at, just inside and just outside a Step's reach.
 around :: Int -> [Double]
 around l = [ r - 0.01, r, r + 0.01 ] where r = reachAt defaultSettings l
 
 freezeRows :: Test
 freezeRows = TestLabel "Freeze" $ TestList
-  [ "every Enemy whose centre is within the Level's reach is frozen: radius 4, 7, 10 and 12.5, the edge counting" ~:
-      sequence_ [ frozenIds (killedAt hold l Freeze (around l)) @?= [1, 2] | l <- [1 .. 4] ]
+  [ "every Enemy whose centre is within the Step's reach is frozen: radius 4 at Step 1 to 12.5 at Step 20, the edge counting" ~:
+      sequence_ [ frozenIds (killedAt hold l Freeze (around l)) @?= [1, 2] | l <- [1, 7, 14, 20] ]
 
-  , "the reach is that of the Level read at the Kill, its last letter included" ~: do
-      let st0 = (scoredRound hold emptySave (powerAt Freeze 6 : others [3, 5])) { charge = Charge 0.55 0.55 0 }
+  , "the reach is that of the Step read at the Kill, its last letter included" ~: do
+      let st0 = (scoredRound hold emptySave (powerAt Freeze 6 : others [3, 4.2])) { charge = Charge 0.9 0.9 0 }
       frozenIds (type' hold "cat" st0) @?= [1, 2]
       let lower = st0 { charge = Charge 0.2 0.2 0 }
       frozenIds (type' hold "cat" lower) @?= [1]
@@ -82,7 +82,7 @@ freezeRows = TestLabel "Freeze" $ TestList
       map (.enemyFrozen) st.enemies @?= [4, 0]
 
   , "gaining it again adds time, it does not get stronger" ~: do
-      let c = hold { chargeLevelSize = 1 }
+      let c = hold
           st0 = (scoredRound c emptySave [powerAt Freeze 6, (enemyAt 1 (7, 0) "cat") { enemyPower = Just Freeze }, enemyAt 2 (3, 0) "dog"])
           st = type' c "cat" (type' c "cat" st0)
       map (.enemyFrozen) st.enemies @?= [8]
@@ -112,7 +112,7 @@ freezeRows = TestLabel "Freeze" $ TestList
       s4.lives @?= 2
 
   , "an Enemy outside the reach still Hits" ~: do
-      let c = hold { reach1 = 0 }
+      let c = hold { reachStep1 = 0 }
       (step c testWords (Tick 100) (killedAt c 1 Freeze [0.5])).lives @?= 2
 
   , "a frozen Enemy is drawn with an ice-blue hexagon round it, an ordinary one without" ~: do
@@ -129,13 +129,13 @@ freezeRows = TestLabel "Freeze" $ TestList
 
 pushRows :: Test
 pushRows = TestLabel "Push back" $ TestList
-  [ "every Enemy within the Level's reach slides: radius 4, 7, 10 and 12.5" ~:
-      sequence_ [ pushedIds (killedAt hold l PushBack (around l)) @?= [1, 2] | l <- [1 .. 4] ]
+  [ "every Enemy within the Step's reach slides: radius 4 at Step 1 to 12.5 at Step 20" ~:
+      sequence_ [ pushedIds (killedAt hold l PushBack (around l)) @?= [1, 2] | l <- [1, 7, 14, 20] ]
 
   , "it slides 6 units away from the Player over 0.3 s, easing out" ~: do
       let c = hold { stageSpeeds = replicate 18 0 }
           st0 = step c testWords (Tick 100) (held [enemyAt 5 (5, 0) "dog"])
-          st = type' c "cat" st0 { enemies = powerAt PushBack 6 : st0.enemies, charge = levelled 2 }
+          st = type' c "cat" st0 { enemies = powerAt PushBack 6 : st0.enemies, charge = levelled 8 }
           x s = sum (map (.enemyPos.vx) s.enemies)
           s1 = step c testWords (Tick 100.15) st
           s2 = step c testWords (Tick 100.3) s1
@@ -154,7 +154,7 @@ pushRows = TestLabel "Push back" $ TestList
       map (.enemyPos) s.enemies @?= [Vec2 0 (-10)]
 
   , "off screen if that takes it there; it is not removed" ~: do
-      let st = type' hold "cat" ((scoredRound hold emptySave [powerAt PushBack 6, enemyAt 1 (12, 0) "dog"]) { charge = levelled 4 })
+      let st = type' hold "cat" ((scoredRound hold emptySave [powerAt PushBack 6, enemyAt 1 (12, 0) "dog"]) { charge = levelled 20 })
           s = step hold testWords (Tick 101) (step hold testWords (Tick 100) st)
       map (.enemyPos.vx) s.enemies @?= [18]
       assertBool "past the view's half height" (18 > hold.worldHeight / 2)
@@ -232,11 +232,11 @@ squares = concatMap go
 withReach :: [Enemy] -> Int -> GameState
 withReach es level = foldl' (\acc t -> step still testWords (Tick t) acc) s0 [100, 100.5 .. 110]
   where
-    s0 = (scoredRound still emptySave es) { charge = levelled level }
+    s0 = (scoredRound still emptySave es) { charge = levelled (5 * level - 2) }
 
--- | Enemies that stand still and a Charge that does not drain.
+-- | Enemies that stand still and a Sticky Fill that holds.
 still :: Settings
-still = hold { stageSpeeds = replicate 18 0, chargeDrain1 = 0, chargeDrain2 = 0, chargeDrain3 = 0, chargeDrain4 = 0, chargeHold = 100 }
+still = hold { stageSpeeds = replicate 18 0, chargeHold = 100 }
 
 reachRows :: Test
 reachRows = TestLabel "reach circles" $ TestList
@@ -272,7 +272,7 @@ reachRows = TestLabel "reach circles" $ TestList
           Colour pr pg pb _ = iceColour
           mine = [ (x, y, w, h, a) | (x, y, w, h, Colour r g b a) <- world, (r, g, b) == (pr, pg, pb), w > 0 ]
           rings = [ (sqrt (x * x + y * y), a) | (x, y, w, _, a) <- mine, w < 0.2, sqrt (x * x + y * y) > 3 ]
-          radius l = realToFrac (reachAt defaultSettings l) :: Float
+          radius l = realToFrac (reachAt defaultSettings (5 * l)) :: Float
           alphaOf l = [ a | (d, a) <- rings, abs (d - radius l) < 0.01 ]
       assertBool "every Level has a ring" (all (not . null . alphaOf) [1 .. 4])
       assertBool "the current Level's is brighter than the faint others" (minimum (alphaOf 3) > maximum (alphaOf 1) && minimum (alphaOf 3) > maximum (alphaOf 4))
@@ -339,18 +339,19 @@ fieldOf key = case [ x | x <- fields, x.fieldKey == key ] of
 
 settingRows :: Test
 settingRows = TestLabel "settings" $ TestList
-  [ "the reaches are 4, 7, 10 and 12.5, freeze 4 s and push back 6 by default, in the Powers group, ranged, and in the defaults file" ~: do
-      let keys = ["reach1", "reach2", "reach3", "reach4", "freezeSeconds", "pushDistance"]
-      map ((.fieldGroup) . fieldOf) keys @?= replicate 6 Powers
-      [ n.numDefault | k <- keys, S.Num n <- [(fieldOf k).fieldSpec] ] @?= [4, 7, 10, 12.5, 4, 6]
-      [ fieldBounds n defaultSettings | k <- keys, S.Num n <- [(fieldOf k).fieldSpec] ] @?= replicate 4 (0, 100) <> [(0, 600), (0, 1000)]
-      map (reachAt defaultSettings) [0, 1, 2, 3, 4, 5] @?= [4, 4, 7, 10, 12.5, 12.5]
+  [ "the reaches are 4 at Step 1 and 12.5 at Step 20 in 20 even steps, freeze 4 s and push back 6 by default, in the Powers group, ranged, and in the defaults file" ~: do
+      let keys = ["reachStep1", "reachStep20", "freezeSeconds", "pushDistance"]
+      map ((.fieldGroup) . fieldOf) keys @?= replicate 4 Powers
+      [ n.numDefault | k <- keys, S.Num n <- [(fieldOf k).fieldSpec] ] @?= [4, 12.5, 4, 6]
+      [ fieldBounds n defaultSettings | k <- keys, S.Num n <- [(fieldOf k).fieldSpec] ] @?= replicate 2 (0, 100) <> [(0, 600), (0, 1000)]
+      map (reachAt defaultSettings) [0, 1, 20, 21] @?= [4, 4, 12.5, 12.5]
+      assertBool "even steps" (abs (reachAt defaultSettings 2 - 4 - 8.5 / 19) < 1e-9 && abs (reachAt defaultSettings 11 - 4 - 8.5 * 10 / 19) < 1e-9)
       reachLongest defaultSettings @?= 12.5
       sequence_ [ assertBool "in the file" (k `T.isInfixOf` renderDefaultsFile defaultSettings) | k <- keys ]
-      length (nub (map (.fieldDescription) (map fieldOf keys))) @?= 6
+      length (nub (map (.fieldDescription) (map fieldOf keys))) @?= 4
 
   , "they are read at the Kill: a reach, the freeze time and the distance of the settings then" ~: do
-      let c = hold { reach1 = 20, freezeSeconds = 7, pushDistance = 3 }
+      let c = hold { reachStep1 = 20, freezeSeconds = 7, pushDistance = 3 }
       frozenIds (killedAt c 1 Freeze [15]) @?= [1]
       map (.enemyFrozen) (killedAt c 1 Freeze [15]).enemies @?= [7]
       frozenIds (killedAt hold 1 Freeze [15]) @?= []

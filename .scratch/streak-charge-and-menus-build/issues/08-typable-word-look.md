@@ -16,6 +16,6 @@ Bracket rule on every screen; the Outpost and Hangar as a circle of Enemies with
 - [ ] Buying explodes the Enemy and it returns about 0.7 s later with the new state.
 - [ ] Words on a screen still start with different characters.
 - [ ] The rings keep clear of the ship, Stage line, Menu control and Charge bar.
-- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

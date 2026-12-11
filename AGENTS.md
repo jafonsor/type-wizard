@@ -38,7 +38,7 @@ Before the first ticket, start `tools/dev.sh` (see "Builds"); before each later 
 
 Keep the git flow simple. The implementer works directly on the integration branch in the main checkout and commits there: no worktrees, no per-ticket branches, no merger subagent, no merging between branches. This overrides the worktree, branch and merge steps of `/implement-spec`. (A fresh worktree cannot build anyway: `deps/obelisk` is an empty submodule and the gitignored `flake.lock` is missing.)
 
-Each implementer checks its decisive tests with one batch of mutants (`tools/mutate.sh`, README "Mutation checks": about one per acceptance criterion) before the gates, and puts the results table in its report. A mutant killed only by the recorded-Round determinism test is a weak kill (README "Mutation checks"). The orchestrator re-runs only the two or three mutants it doubts, not the batch. This overrides the review step of `/implement-spec` that breaks the rules again.
+Each implementer works test-first (the `tdd` skill): for each acceptance criterion it writes the test, runs it and sees it fail for the right reason, then writes the code and sees it pass, and lists the criteria with their red-then-green evidence in its report. It does not run a mutation batch per ticket. `tools/mutate.sh` (README "Mutation checks") stays for the orchestrator to check a test it doubts, or a ticket whose tests were written after the code. This overrides the review step of `/implement-spec` that breaks the rules again.
 
 Before closing a ticket the orchestrator skims `git show --stat` and reads the diff when the report names a deviation. An implementer that moves or adds a HUD line or a menu word checks overlap at narrow windows (`common-brief.md`, "Overlap").
 

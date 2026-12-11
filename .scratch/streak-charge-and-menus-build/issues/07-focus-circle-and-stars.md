@@ -18,6 +18,6 @@ The one drawn range for the Focused Power Enemy or Comet, Focused/dimmed Words, 
 - [ ] Focused Word full brightness, others 70%.
 - [ ] Stars shift hue with the Step, no flicker.
 - [ ] None of it shows with no Power or Comet owned.
-- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

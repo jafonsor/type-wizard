@@ -1,6 +1,6 @@
 -- | Power Enemies (spec sections 4, 7, 12, 15, 16 and 17): which
 -- spawns carry a Power, what a Kill without a Typo gives (restoring a Life,
--- doubling Points for a time the Charge Level sets), and how it is shown.
+-- doubling Points for a time the Charge Step sets), and how it is shown.
 module PowerTests (powerTests) where
 
 import Data.List (nub, sort)
@@ -156,23 +156,26 @@ effectRows = TestLabel "restoring a Life" $ TestList
       st.lives @?= 1
   ]
 
--- | The charge a Kill finds, at a Level l in the middle of it.
+-- | The charge a Kill finds, at a Step l in the middle of it.
 levelled :: Int -> Charge
 levelled l = Charge f f 0 where f = fromIntegral (l - 1) + 0.25
 
 doubleRows :: Test
 doubleRows = TestLabel "double Points" $ TestList
-  [ "the Charge Level at the Kill sets the time: 4, 7, 9 and 12 s" ~: do
+  [ "the Charge Step at the Kill sets the time: 4 s at Step 1 and 12 s at Step 20, in 20 even steps" ~: do
       let after l = (type' hold "cat" ((held [powerCat 0 (6, 0) DoublePoints]) { charge = levelled l })).doubleLeft
-      map after [1 .. 4] @?= [4, 7, 9, 12]
-      map (doubleSeconds hold) [0, 1, 2, 3, 4, 5] @?= [4, 4, 7, 9, 12, 12]
+      map after [1, 20] @?= [4, 12]
+      map (doubleSeconds hold) [0, 1, 20, 21] @?= [4, 4, 12, 12]
+      assertBool "even steps" (and [ abs (doubleSeconds hold k - (4 + 8 * fromIntegral (k - 1) / 19)) < 1e-9 | k <- [1 .. 20] ])
+      assertBool "read by the Step" (abs (after 11 - 4 - 80 / 19) < 1e-9)
       doubleLongest hold @?= 12
 
-  , "the last letter counts: a Kill whose last letter lifts the Charge to Level 2 reads Level 2" ~: do
-      let st0 = (held [powerCat 0 (6, 0) DoublePoints]) { charge = Charge 0.55 0.55 0 }
+  , "the last letter counts: a Kill whose last letter lifts the Charge to Step 2 reads Step 2" ~: do
+      let st0 = (held [powerCat 0 (6, 0) DoublePoints]) { charge = Charge 0.7 0.7 0 }
           before = type' hold "ca" st0
       (before.charge.chFill < 1, type' hold "t" before == before) @?= (True, False)
-      (type' hold "cat" st0).doubleLeft @?= 7
+      assertBool "Step 2's time" (abs ((type' hold "cat" st0).doubleLeft - doubleSeconds hold 2) < 1e-9)
+      assertBool "not Step 1's" (doubleSeconds hold 2 > doubleSeconds hold 1)
 
   , "it does not double the Kill that fired it, but the next Kill's award" ~: do
       let st1 = type' hold "cat" (held [powerCat 0 (6, 0) DoublePoints, enemyAt 1 (7, 0) "cat"])
@@ -194,8 +197,7 @@ doubleRows = TestLabel "double Points" $ TestList
       st.roundPoints @?= 1
 
   , "gaining it again adds time, it does not get stronger" ~: do
-      -- a larger Level, so that six letters keep the Charge in Level 1
-      let c = hold { chargeLevelSize = 1 }
+      let c = hold
           st = type' c "cat" (type' c "cat" (held [powerCat 0 (6, 0) DoublePoints, powerCat 1 (7, 0) DoublePoints]))
       (st.doubleLeft, st.roundPoints) @?= (8, 1 + 2)
 
@@ -303,11 +305,11 @@ settingRows = TestLabel "settings" $ TestList
         S.Colour _ -> assertFailure "a number"
       assertBool "in the file" ("powerEnemies" `T.isInfixOf` renderDefaultsFile defaultSettings)
 
-  , "double Points lasts 4, 7, 9 and 12 s by default, 0 to 600, in the Powers group and the defaults file" ~: do
-      let keys = ["doubleSeconds1", "doubleSeconds2", "doubleSeconds3", "doubleSeconds4"]
-      map ((.fieldGroup) . fieldOf) keys @?= replicate 4 Powers
-      [ fieldBounds n defaultSettings | k <- keys, S.Num n <- [(fieldOf k).fieldSpec] ] @?= replicate 4 (0, 600)
-      map (doubleSeconds defaultSettings) [1 .. 4] @?= [4, 7, 9, 12]
+  , "double Points lasts 4 s at Step 1 and 12 s at Step 20 by default, 0 to 600, in the Powers group and the defaults file" ~: do
+      let keys = ["doubleSecondsStep1", "doubleSecondsStep20"]
+      map ((.fieldGroup) . fieldOf) keys @?= replicate 2 Powers
+      [ fieldBounds n defaultSettings | k <- keys, S.Num n <- [(fieldOf k).fieldSpec] ] @?= replicate 2 (0, 600)
+      map (doubleSeconds defaultSettings) [1, 20] @?= [4, 12]
       sequence_ [ assertBool "in the file" (k `T.isInfixOf` renderDefaultsFile defaultSettings) | k <- keys ]
 
   , "the number is read when a Stage starts: a change mid-Stage leaves the plan, the next Stage has the new number" ~: do
@@ -319,7 +321,7 @@ settingRows = TestLabel "settings" $ TestList
       length over.powerPlan @?= 9
 
   , "the time is read at the Kill" ~: do
-      let c = hold { doubleSeconds1 = 30 }
+      let c = hold { doubleSecondsStep1 = 30 }
           st = held [powerCat 0 (6, 0) DoublePoints]
       (type' c "cat" st).doubleLeft @?= 30
   ]

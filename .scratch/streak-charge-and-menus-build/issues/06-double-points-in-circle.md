@@ -15,6 +15,6 @@ Only a kill inside the current reach circle has its award doubled (Bonus include
 - [ ] A kill just outside pays normal.
 - [ ] Stacks with Jackpot.
 - [ ] The timer follows the Step.
-- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

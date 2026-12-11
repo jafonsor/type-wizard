@@ -27,7 +27,7 @@ module Game.Scene.Hud
 
 import Renderer
 
-import Game.Charge (Charge (..), chargeLevel, levelCount)
+import Game.Charge (Charge (..), chargeStep, stepCount, stepQuarter)
 import Game.Layout
 import Game.Comet (freezeCometLongest, jackpotLongest)
 import Game.Power (Power (..), doubleLongest)
@@ -139,19 +139,19 @@ chargeNodes cfg frame c =
     labelGap = chargeLabelGap
     pitch0 = realToFrac chargePitch :: Float
     lvGap = realToFrac chargeLevelGap :: Float
-    perLevel = chargeSquares `div` levelCount
+    perLevel = chargeSquares `div` quarters
     k = chargeShrink frame
     pitch = pitch0 * k
     side = realToFrac chargeSquare * k
     barW = chargeBarWidth frame
     y = negate halfH + m + realToFrac chargeSquare / 2
     x i = negate barW / 2 + side / 2 + fromIntegral i * pitch + fromIntegral (i `div` perLevel) * lvGap * k
-    colour = chargeColour (chargeLevel c)
-    -- a square is lit when the middle of it is under the fill, in Levels
+    colour = chargeColour (stepQuarter (chargeStep c))
+    -- a square is lit when the middle of it is under the fill, in quarters of the bar
     centre i = (fromIntegral i + 0.5) / fromIntegral perLevel :: Double
     shade i
-      | centre i < c.chFill = colour
-      | centre i < c.chSticky = fade colour
+      | centre i < c.chFill / stepsPerQuarter = colour
+      | centre i < c.chSticky / stepsPerQuarter = fade colour
       | otherwise = trackColour
     fade (Colour r g b _) = Colour r g b 0.35
 
@@ -171,7 +171,7 @@ chargeShrink frame = max 0.2 (min 1 (room / fullW))
 
 -- | The bar's width at full size, and as the window leaves it.
 chargeFullWidth :: Float
-chargeFullWidth = fromIntegral chargeSquares * realToFrac chargePitch + fromIntegral (levelCount - 1) * realToFrac chargeLevelGap
+chargeFullWidth = fromIntegral chargeSquares * realToFrac chargePitch + fromIntegral (quarters - 1) * realToFrac chargeLevelGap
 
 chargeBarWidth :: Frame -> Float
 chargeBarWidth frame = chargeFullWidth * chargeShrink frame
@@ -254,3 +254,11 @@ boltsCounter t st
 -- at time @t@.
 flying :: Bool -> Double -> GameState -> Int
 flying bolts t st = length [ () | k <- st.killAnims, k.kaBolt == bolts, p <- k.kaSigns, t < signEnd k p ]
+
+-- | The four quarters the bar is drawn in (ticket "Charge HUD" changes the look),
+-- and the Charge Steps in each.
+quarters :: Int
+quarters = 4
+
+stepsPerQuarter :: Double
+stepsPerQuarter = fromIntegral stepCount / fromIntegral quarters

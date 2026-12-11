@@ -17,6 +17,6 @@ Rhythm, Bonus by Step, Typo clears, Streak data only, Streak Meter removed, Stre
 - [ ] A letter gap over 1.5 s stops the fill.
 - [ ] Nothing of Streak or Bonus is written to the save.
 - [ ] Longest Streak counts from 0 each Round; a Bomb Challenge's Words add to the Streak.
-- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

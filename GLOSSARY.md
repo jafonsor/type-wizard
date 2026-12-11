@@ -104,9 +104,9 @@ _Avoid_: Power-up, item
 A bar, kept through a Round, that each correct letter or symbol typed on an Enemy fills and that drains all the time, faster the higher it stands. It holds still during a Break and a Bomb Challenge.
 _Avoid_: Combo, energy, Streak, rhythm
 
-**Charge Level**:
-One of the four equal parts of the Charge: the one the Sticky Fill reaches. The higher it is, the farther a freeze or push back Power or a Comet's effect reaches and the longer a Power that doubles Points lasts.
-_Avoid_: Range, stage
+**Charge Step**:
+One of the 20 equal parts of the Charge (8 letters each, the empty bar is Step 1): the one the Sticky Fill reaches. The higher it is, the farther a freeze or push back Power or a Comet's effect reaches and the longer a Power that doubles Points lasts. Renamed from Charge Level.
+_Avoid_: Charge Level, Range, stage
 
 **Sticky Fill**:
 The paler fill of the Charge that rises with it and, when it drains, waits before sliding down to meet it.

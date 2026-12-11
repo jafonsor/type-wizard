@@ -88,32 +88,21 @@ data Settings = Settings
   , bombSpeedMin :: Double -- ^ the challenge speed, in percent of the Stage's pace, at or below which the radius is the lowest
   , bombSpeedMax :: Double -- ^ the speed, in percent, at or above which the radius is the highest
     -- Charge
-  , chargeLevelSize :: Double -- ^ a Charge Level holds this times the Stage's pace in letters
-  , chargeDrain1 :: Double -- ^ the drain in the lowest quarter, in Stage pace / 12 letters a second
-  , chargeDrain2 :: Double -- ^ in the second quarter
-  , chargeDrain3 :: Double -- ^ in the third
-  , chargeDrain4 :: Double -- ^ in the top quarter
   , chargeHold :: Double -- ^ seconds the Sticky Fill holds once the fill is below it
-  , chargeSlide :: Double -- ^ how many Levels a second faster than the drain the Sticky Fill then slides down
+  , chargeSlide :: Double -- ^ how many Steps a second faster than the drain the Sticky Fill then slides down
     -- Powers
-  , doubleSeconds1 :: Double -- ^ seconds of double Points at Charge Level 1
-  , doubleSeconds2 :: Double -- ^ at Level 2
-  , doubleSeconds3 :: Double -- ^ at Level 3
-  , doubleSeconds4 :: Double -- ^ at Level 4
-  , reach1 :: Double -- ^ units from the Player that Freeze and Push back reach at Charge Level 1
-  , reach2 :: Double -- ^ at Level 2
-  , reach3 :: Double -- ^ at Level 3
-  , reach4 :: Double -- ^ at Level 4
+  , doubleSecondsStep1 :: Double -- ^ seconds of double Points at Charge Step 1 (the Steps between are even)
+  , doubleSecondsStep20 :: Double -- ^ at Step 20
+  , reachStep1 :: Double -- ^ units from the Player that Freeze and Push back reach at Charge Step 1 (the Steps between are even)
+  , reachStep20 :: Double -- ^ at Step 20
   , freezeSeconds :: Double -- ^ seconds an Enemy within reach is frozen for
   , pushDistance :: Double -- ^ units an Enemy within reach is pushed away from the Player
     -- Comets
   , cometSpeed :: Double -- ^ a Comet's speed, as a multiple of its Stage's Enemy speed
   , cometSymbolsMin :: Int -- ^ the fewest symbols of a Comet's Word
   , cometSymbolsMax :: Int -- ^ the most symbols of a Comet's Word
-  , cometReach1 :: Double -- ^ units from where a Comet dies that its effect reaches, at Charge Level 1
-  , cometReach2 :: Double -- ^ at Level 2
-  , cometReach3 :: Double -- ^ at Level 3
-  , cometReach4 :: Double -- ^ at Level 4
+  , cometReachStep1 :: Double -- ^ units from where a Comet dies that its effect reaches, at Charge Step 1 (the Steps between are even)
+  , cometReachStep20 :: Double -- ^ at Step 20
   , shockwavePush :: Double -- ^ units a Shockwave Comet pushes each Enemy in reach away from the Player, with no ranks
   , shockwaveStep :: Double -- ^ the units each rank of Shockwave adds
   , freezeCometSeconds :: Double -- ^ seconds a Freeze Comet stops each Enemy in reach, with no ranks

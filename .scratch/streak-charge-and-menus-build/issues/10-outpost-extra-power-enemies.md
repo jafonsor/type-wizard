@@ -15,6 +15,6 @@ Four cards (heals, chills, pushes, doubles), 3 per Break at 15/25/40, spawn next
 - [ ] Prices step 15, 25, 40.
 - [ ] The fourth purchase is refused (`held 3/3`) whatever the kind.
 - [ ] Bought Enemies spawn in the next Stage only and do not carry; the 2 regular ones stay.
-- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

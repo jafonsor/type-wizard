@@ -14,6 +14,6 @@ Remove the winning screen; Round Summary opens 1 s after the Stage 18 Boss Kill 
 - [ ] A Stage 18 Boss Kill opens the Round Summary 1 s later.
 - [ ] There is no `again`, `hangar` or `start` word.
 - [ ] Enter does nothing on every menu; Escape on the start page does nothing.
-- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

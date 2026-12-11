@@ -1,0 +1,98 @@
+@@ M1 drain is T_k / 10 instead of T_k / 12
+common/src/Game/Charge.hs
+<<<<
+stepDrain k = stepSpeed k / 12
+====
+stepDrain k = stepSpeed k / 10
+>>>>
+@@ M2 drain of the rules uses the next Step's speed
+common/src/Game/Charge.hs
+<<<<
+  , crDrains = [ stepDrain k / stepLetters | k <- [1 .. stepCount] ]
+====
+  , crDrains = [ stepDrain (k + 1) / stepLetters | k <- [1 .. stepCount] ]
+>>>>
+@@ M3 a Step holds 9 letters
+common/src/Game/Charge.hs
+<<<<
+stepLetters = 8
+====
+stepLetters = 9
+>>>>
+@@ M4 the Step is read one too high
+common/src/Game/Charge.hs
+<<<<
+chargeStep c = min stepCount (floor (c.chSticky + eps) + 1)
+====
+chargeStep c = min stepCount (floor (c.chSticky + eps) + 2)
+>>>>
+@@ M5 speed ladder step 9 instead of 9.47
+common/src/Game/Charge.hs
+<<<<
+stepSpeed k = 20 + 9.47 * fromIntegral (k - 1)
+====
+stepSpeed k = 20 + 9 * fromIntegral (k - 1)
+>>>>
+@@ M6 the 20 even steps divide by 20 not 19 (reach and double Points)
+common/src/Game/Charge.hs
+<<<<
+fromIntegral (stepCount - 1)
+====
+fromIntegral stepCount
+>>>>
+@@ M7 Power reach at Step 20 is that of Step 1
+common/src/Game/Power.hs
+<<<<
+reachAt cfg = max 0 . stepLerp cfg.reachStep1 cfg.reachStep20
+====
+reachAt cfg = max 0 . stepLerp cfg.reachStep1 cfg.reachStep1
+>>>>
+@@ M8 Comet reach ends at the Power's last value
+common/src/Game/Comet.hs
+<<<<
+cometReachAt cfg = max 0 . stepLerp cfg.cometReachStep1 cfg.cometReachStep20
+====
+cometReachAt cfg = max 0 . stepLerp cfg.cometReachStep1 cfg.reachStep20
+>>>>
+@@ M9 double Points ends at 13 s
+common/defaults.json
+<<<<
+  "doubleSecondsStep20": 12,
+====
+  "doubleSecondsStep20": 13,
+>>>>
+@@ M10 double Points time ignores the Step
+common/src/Game/Power.hs
+<<<<
+doubleSeconds cfg = max 0 . stepLerp cfg.doubleSecondsStep1 cfg.doubleSecondsStep20
+====
+doubleSeconds cfg = max 0 . const cfg.doubleSecondsStep1
+>>>>
+@@ M11 Sticky hold is 1.5 s
+common/src/Game/Charge.hs
+<<<<
+  , crHold = max 0 cfg.chargeHold
+====
+  , crHold = max 0 cfg.chargeHold + 0.5
+>>>>
+@@ M12 slide default 0.6 Steps a second
+common/defaults.json
+<<<<
+  "chargeSlide": 3,
+====
+  "chargeSlide": 0.6,
+>>>>
+@@ M13 slide ease is 0.5 s
+common/src/Game/Charge.hs
+<<<<
+slideEase = 0.3
+====
+slideEase = 0.5
+>>>>
+@@ M14 Power reach at Step 1 is 3
+common/defaults.json
+<<<<
+  "reachStep1": 4,
+====
+  "reachStep1": 3,
+>>>>

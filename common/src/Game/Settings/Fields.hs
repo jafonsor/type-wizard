@@ -188,51 +188,24 @@ fieldTable defaults =
   , whole "hangarPointsRanks" "More Points ranks in the Hangar"
       "The most permanent ranks of More Points the Hangar sells; owned ranks above it are cut, with no refund."
       Upgrades (.hangarPointsRanks) (\v s -> s {hangarPointsRanks = v}) (const 0) (const 3)
-  , real "chargeLevelSize" "Charge Level size (x pace)"
-      "How many letters one of the Charge's four Levels holds, as a multiple of the Stage's pace in words a minute."
-      Charge (.chargeLevelSize) (\v s -> s {chargeLevelSize = v}) (const 0.01) (const 10)
-  , real "chargeDrain1" "Charge drain, Level 1 (x pace / 12)"
-      "How fast the lowest quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
-      Charge (.chargeDrain1) (\v s -> s {chargeDrain1 = v}) (const 0) (const 100)
-  , real "chargeDrain2" "Charge drain, Level 2 (x pace / 12)"
-      "How fast the second quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
-      Charge (.chargeDrain2) (\v s -> s {chargeDrain2 = v}) (const 0) (const 100)
-  , real "chargeDrain3" "Charge drain, Level 3 (x pace / 12)"
-      "How fast the third quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
-      Charge (.chargeDrain3) (\v s -> s {chargeDrain3 = v}) (const 0) (const 100)
-  , real "chargeDrain4" "Charge drain, Level 4 (x pace / 12)"
-      "How fast the top quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
-      Charge (.chargeDrain4) (\v s -> s {chargeDrain4 = v}) (const 0) (const 100)
   , real "chargeHold" "Sticky Fill hold (s)"
       "How many seconds the Sticky Fill stays put once the Charge has fallen below it, before it slides down."
       Charge (.chargeHold) (\v s -> s {chargeHold = v}) (const 0) (const 60)
-  , real "chargeSlide" "Sticky Fill slide (Levels/s)"
-      "How fast the Sticky Fill closes on the Charge once its hold is over, in Levels a second beyond the drain; it eases in."
+  , real "chargeSlide" "Sticky Fill slide (Steps/s)"
+      "How fast the Sticky Fill closes on the Charge once its hold is over, in Steps a second beyond the drain; it eases in."
       Charge (.chargeSlide) (\v s -> s {chargeSlide = v}) (const 0) (const 100)
-  , real "doubleSeconds1" "Double Points, Charge Level 1 (s)"
-      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 1; more time adds to what is left."
-      Powers (.doubleSeconds1) (\v s -> s {doubleSeconds1 = v}) (const 0) (const 600)
-  , real "doubleSeconds2" "Double Points, Charge Level 2 (s)"
-      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 2."
-      Powers (.doubleSeconds2) (\v s -> s {doubleSeconds2 = v}) (const 0) (const 600)
-  , real "doubleSeconds3" "Double Points, Charge Level 3 (s)"
-      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 3."
-      Powers (.doubleSeconds3) (\v s -> s {doubleSeconds3 = v}) (const 0) (const 600)
-  , real "doubleSeconds4" "Double Points, Charge Level 4 (s)"
-      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 4."
-      Powers (.doubleSeconds4) (\v s -> s {doubleSeconds4 = v}) (const 0) (const 600)
-  , real "reach1" "Reach, Charge Level 1 (units)"
-      "How far from the Player, centre to centre, a Freeze or Push back Power Enemy killed at Charge Level 1 reaches."
-      Powers (.reach1) (\v s -> s {reach1 = v}) (const 0) (const 100)
-  , real "reach2" "Reach, Charge Level 2 (units)"
-      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Level 2 reaches."
-      Powers (.reach2) (\v s -> s {reach2 = v}) (const 0) (const 100)
-  , real "reach3" "Reach, Charge Level 3 (units)"
-      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Level 3 reaches."
-      Powers (.reach3) (\v s -> s {reach3 = v}) (const 0) (const 100)
-  , real "reach4" "Reach, Charge Level 4 (units)"
-      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Level 4 reaches."
-      Powers (.reach4) (\v s -> s {reach4 = v}) (const 0) (const 100)
+  , real "doubleSecondsStep1" "Double Points, Charge Step 1 (s)"
+      "Seconds of double Points from a Power Enemy killed at Charge Step 1, rising evenly to Step 20; more time adds."
+      Powers (.doubleSecondsStep1) (\v s -> s {doubleSecondsStep1 = v}) (const 0) (const 600)
+  , real "doubleSecondsStep20" "Double Points, Charge Step 20 (s)"
+      "How many seconds double Points lasts when its Power Enemy is killed at Charge Step 20."
+      Powers (.doubleSecondsStep20) (\v s -> s {doubleSecondsStep20 = v}) (const 0) (const 600)
+  , real "reachStep1" "Reach, Charge Step 1 (units)"
+      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Step 1 reaches, rising evenly to Step 20."
+      Powers (.reachStep1) (\v s -> s {reachStep1 = v}) (const 0) (const 100)
+  , real "reachStep20" "Reach, Charge Step 20 (units)"
+      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Step 20 reaches."
+      Powers (.reachStep20) (\v s -> s {reachStep20 = v}) (const 0) (const 100)
   , real "freezeSeconds" "Freeze time (s)"
       "How many seconds a Freeze Power Enemy stops each Enemy within its reach; freezing it again adds time."
       Powers (.freezeSeconds) (\v s -> s {freezeSeconds = v}) (const 0) (const 600)
@@ -248,18 +221,12 @@ fieldTable defaults =
   , whole "cometSymbolsMax" "Comet Word symbols, most"
       "The most symbols a Comet's Word can have; set below the fewest, the two swap places."
       Comets (.cometSymbolsMax) (\v s -> s {cometSymbolsMax = v}) (const 1) (const 20)
-  , real "cometReach1" "Comet reach, Charge Level 1 (units)"
-      "How far from where a Comet is killed at Charge Level 1 its effect reaches, centre to centre."
-      Comets (.cometReach1) (\v s -> s {cometReach1 = v}) (const 0) (const 100)
-  , real "cometReach2" "Comet reach, Charge Level 2 (units)"
-      "How far from where a Comet is killed at Charge Level 2 its effect reaches."
-      Comets (.cometReach2) (\v s -> s {cometReach2 = v}) (const 0) (const 100)
-  , real "cometReach3" "Comet reach, Charge Level 3 (units)"
-      "How far from where a Comet is killed at Charge Level 3 its effect reaches."
-      Comets (.cometReach3) (\v s -> s {cometReach3 = v}) (const 0) (const 100)
-  , real "cometReach4" "Comet reach, Charge Level 4 (units)"
-      "How far from where a Comet is killed at Charge Level 4 its effect reaches."
-      Comets (.cometReach4) (\v s -> s {cometReach4 = v}) (const 0) (const 100)
+  , real "cometReachStep1" "Comet reach, Charge Step 1 (units)"
+      "How far from where a Comet is killed at Charge Step 1 its effect reaches, centre to centre; the Steps between are even."
+      Comets (.cometReachStep1) (\v s -> s {cometReachStep1 = v}) (const 0) (const 100)
+  , real "cometReachStep20" "Comet reach, Charge Step 20 (units)"
+      "How far from where a Comet is killed at Charge Step 20 its effect reaches."
+      Comets (.cometReachStep20) (\v s -> s {cometReachStep20 = v}) (const 0) (const 100)
   , real "shockwavePush" "Shockwave push (units)"
       "How many units a Shockwave Comet slides each Enemy in its reach away from the Player, with no ranks bought."
       Comets (.shockwavePush) (\v s -> s {shockwavePush = v}) (const 0) (const 1000)

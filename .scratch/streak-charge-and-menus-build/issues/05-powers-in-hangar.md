@@ -17,6 +17,6 @@ The four Power unlocks and switches (20/30/40/50 Bolts, total 1050), spawn only 
 - [ ] Prices 20/30/40/50; Hangar total 1050.
 - [ ] A purchase affects the next Round only.
 - [ ] An old save reads with none owned and keeps Bolts and Comet unlocks.
-- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

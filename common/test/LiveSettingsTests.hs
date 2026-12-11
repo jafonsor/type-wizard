@@ -170,12 +170,12 @@ boltKeys = ["boltEnemies", "savedBolts"]
 -- | The Charge's settings, read at every Tick and every correct letter
 -- ("ChargeTests"): nothing is made from them.
 chargeKeys :: [Text]
-chargeKeys = ["chargeLevelSize", "chargeDrain1", "chargeDrain2", "chargeDrain3", "chargeDrain4", "chargeHold", "chargeSlide"]
+chargeKeys = ["chargeHold", "chargeSlide"]
 
 -- | The Power Enemies' settings ("PowerTests"): the number is read when a Stage
 -- starts, the times, reaches and distance at the Kill.
 powerKeys :: [Text]
-powerKeys = ["powerEnemies", "doubleSeconds1", "doubleSeconds2", "doubleSeconds3", "doubleSeconds4", "reach1", "reach2", "reach3", "reach4", "freezeSeconds", "pushDistance"]
+powerKeys = ["powerEnemies", "doubleSecondsStep1", "doubleSecondsStep20", "reachStep1", "reachStep20", "freezeSeconds", "pushDistance"]
 
 -- | The Bombs' settings, read at the purchase (the price, the number held), at the
 -- firing (the Words) and at the blast (the radius and the speeds) ("BombTests").
@@ -186,7 +186,7 @@ bombKeys = ["bombsHeld", "bombWords", "bombLettersMin", "bombLettersMax", "bombR
 -- speed at the spawn and the Tick, the reach and the push at the Kill, the prices and
 -- the ranks at the purchase and the unlock ("CometTests").
 cometKeys :: [Text]
-cometKeys = ["cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReach1", "cometReach2", "cometReach3", "cometReach4", "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice"]
+cometKeys = ["cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReachStep1", "cometReachStep20", "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice"]
 
 -- | Those with a rule of their own: the group size, the Grace Period, and the
 -- two that wait for the next Round.

@@ -185,7 +185,7 @@ import Data.Maybe (fromMaybe)
 
 import Game.Bomb (blastShown)
 import Game.Comet (burstShown, isKeystroke, otherKey)
-import Game.Charge (chargeAdvance, chargeLevel, chargeRules)
+import Game.Charge (chargeAdvance, chargeRules, chargeStep, stepQuarter)
 import Game.Reach (reachAdvance)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
@@ -336,9 +336,9 @@ tick ws now st = case st.stageStatus of
       { lastTime = Just now
       , roundTime = st.roundTime + dt
       , stageClock = clock
-      , charge = chargeAdvance (chargeRules cfg st.currentStage) dt st.charge
+      , charge = chargeAdvance (chargeRules cfg) dt st.charge
       , doubleLeft = max 0 (st.doubleLeft - dt)
-      , reachCircles = reachAdvance dt (reachCue st) (chargeLevel st.charge) st.reachCircles
+      , reachCircles = reachAdvance dt (reachCue st) (stepQuarter (chargeStep st.charge)) st.reachCircles
       , sinceSpawn = st.sinceSpawn + waved + pastLength
       , enemies = map (advance cfg st.currentStage (slowFactor cfg (totalRanks SlowerEnemies st)) (st.roundTime + dt) dt st.playerPos) st.enemies
       }

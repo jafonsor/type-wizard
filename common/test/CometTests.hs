@@ -54,7 +54,7 @@ heldUnder c ranks es = (scoredRound c emptySave es) { cometsBought = Map.fromLis
 heldWith :: Int -> [Enemy] -> GameState
 heldWith = heldUnder hold
 
--- | The charge a Kill finds, at a Level l in the middle of it.
+-- | The charge a Kill finds, at a Step l in the middle of it.
 levelled :: Int -> Charge
 levelled l = Charge f f 0 where f = fromIntegral (l - 1) + 0.25
 
@@ -474,7 +474,7 @@ hitRows = TestLabel "touching the Player" $ TestList
 
 -- The Kill ------------------------------------------------------------------------------
 
--- | The Comet "!ab" at 10 on the x axis killed at Charge Level l under these settings
+-- | The Comet "!ab" at 10 on the x axis killed at Charge Step l under these settings
 -- (the Player at the origin), with these ranks of Shockwave bought and ordinary Enemies at
 -- these distances along the axis; the Round has had its first Tick (at 100).
 killedAt :: Settings -> Int -> Int -> [Double] -> GameState
@@ -499,10 +499,10 @@ still = hold { stageSpeeds = replicate 18 1e-9 }
 
 killRows :: Test
 killRows = TestLabel "the Kill" $ TestList
-  [ "it pushes every Enemy whose centre is in reach, the edge counting: 3, 4.5, 6 and 7.5 units round where it died" ~: do
+  [ "it pushes every Enemy whose centre is in reach, the edge counting: 3 units round where it died at Step 1 to 7.5 at Step 20" ~: do
       sequence_
-        [ pushed (killedAt hold l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3]
-        | (l, r) <- zip [1 ..] [3, 4.5, 6, 7.5] ]
+        ([ pushed (killedAt hold l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3] | l <- [1, 20], let r = cometReachAt defaultSettings l ]
+        <> [ pushed (killedAt hold l 0 [10 - r + 0.01, 10 + r - 0.01, 10 + r + 0.01]) @?= [1, 2] | l <- [7, 14], let r = cometReachAt defaultSettings l ])
 
   , "its own Kill is paid first, as any Word's: a Point, a Kill and the Streak up by one" ~: do
       let st = killedAt hold 1 0 [11]
@@ -513,23 +513,23 @@ killRows = TestLabel "the Kill" $ TestList
       sequence_ [ slides (killedAt hold 1 n [11]) @?= [4 + 2 * fromIntegral n] | n <- [0 .. 3 :: Int] ]
 
   , "the push is away from the Player, not from the blast: an Enemy between the two goes outward, through the place" ~: do
-      let st = step still testWords (Tick 102) (killedAt still 3 0 [8])
+      let st = step still testWords (Tick 102) (killedAt still 14 0 [8])
       assertBool "at 12 on the axis" (near (top st.enemies).enemyPos.vx 12)
       (top st.enemies).enemyPush @?= Nothing
 
   , "an Enemy off the axis is pushed along its own line from the Player" ~: do
-      let st0 = (step still testWords (Tick 100) (heldUnder still 0 [comet 0 (6, 7) "!ab", enemyAt 5 (6, 8) "dog"])) { charge = levelled 2 }
+      let st0 = (step still testWords (Tick 100) (heldUnder still 0 [comet 0 (6, 7) "!ab", enemyAt 5 (6, 8) "dog"])) { charge = levelled 7 }
           st = step still testWords (Tick 102) (type' still "!ab" st0)
           e = top st.enemies
       -- 10 from the Player on the line through (6, 8), then 4 further along it
       assertBool "x" (abs (e.enemyPos.vx - 8.4) < 1e-6)
       assertBool "y" (abs (e.enemyPos.vy - 11.2) < 1e-6)
 
-  , "the Charge Level is read at the Kill, the last symbol included" ~: do
+  , "the Charge Step is read at the Kill, the last symbol included" ~: do
       let c0 ch = (readyAt hold 1 0 [6]) { charge = ch }
-      -- at Level 1 the Comet's reach is 3 and the Enemy 4 from it; the last letter lifts the Charge to Level 2 (4.5)
-      pushed (type' hold "!ab" (c0 (Charge 0.6 0.6 0))) @?= [1]
-      pushed (type' hold "!ab" (c0 (Charge 0.1 0.1 0))) @?= []
+      -- the Enemy is 4 from the Comet: Step 5 reaches 3.95, Step 6 reaches 4.18; the three letters lift 4.9 to Step 6
+      pushed (type' hold "!ab" (c0 (Charge 4.9 4.9 0))) @?= [1]
+      pushed (type' hold "!ab" (c0 (Charge 4.4 4.4 0))) @?= []
 
   , "it also pushes Power Enemies, Bolt Enemies and other Comets, which keep their marks, and a Mini-boss's own slide gives way" ~: do
       let power = (enemyAt 1 (11, 0) "dog") { enemyPower = Just P.PushBack }
@@ -544,10 +544,10 @@ killRows = TestLabel "the Kill" $ TestList
       pushed st @?= [1]
 
   , "a burst is made where it died, as far as it reaches, in its kind, and lasts 1.5 s" ~: do
-      let st = killedAt hold 2 0 [11]
+      let st = killedAt hold 20 0 [11]
       length st.bursts @?= 1
       let b = top st.bursts
-      (b.buKind, b.buRadius, b.buCentre, b.buStart) @?= (Shockwave, 4.5, Vec2 10 0, 100)
+      (b.buKind, b.buRadius, b.buCentre, b.buStart) @?= (Shockwave, 7.5, Vec2 10 0, 100)
       length (step hold testWords (Tick 101.4) st).bursts @?= 1
       length (step hold testWords (Tick 101.6) st).bursts @?= 0
       burstTime @?= 1.5
@@ -569,7 +569,7 @@ killRows = TestLabel "the Kill" $ TestList
       (pushed st, length st.bursts) @?= ([1], 1)
 
   , "the reach, the push and the step are settings read at the Kill" ~: do
-      pushed (killedAt hold { cometReach1 = 0.5 } 1 0 [11]) @?= []
+      pushed (killedAt hold { cometReachStep1 = 0.5 } 1 0 [11]) @?= []
       slides (killedAt hold { shockwavePush = 1, shockwaveStep = 10 } 1 2 [11]) @?= [21]
   ]
 
@@ -617,12 +617,12 @@ lookRows = TestLabel "looks" $ TestList
   , "the burst is a ring in violet round the place of the Kill, drawn only after it" ~: do
       let at t st = [ (realToFrac x, realToFrac y) | (x, y, _, _, Colour r _ _ _) <- squares (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) t) st).sceneWorld, abs (r - 0xb9 / 255) < 1e-4 ] :: [(Double, Double)]
           dist (x, y) = sqrt ((x - 10) ** 2 + y ** 2)
-          before = readyAt hold 3 0 []
-          after = killedAt hold 3 0 []
+          before = readyAt hold 14 0 []
+          after = killedAt hold 14 0 []
       assertBool "before, only the head and the trail, near the Comet" (all ((<= 4.2) . dist) (at 100.5 before))
       let ring = at 100.5 after
       assertBool "ring squares" (length ring > 20)
-      assertBool "round the place, within the reach (6)" (all ((<= 6.2) . dist) ring)
+      assertBool "round the place, within the reach (6.08)" (all ((<= 6.2) . dist) ring)
       assertBool "out at the reach by then" (maximum (map dist ring) > 5.5)
       assertBool "gone after the burst" (null (at 102 (step hold testWords (Tick 102) after)))
   ]
@@ -705,17 +705,19 @@ settingRows = TestLabel "settings" $ TestList
   [ "the defaults are those of the plan" ~: do
       let c = defaultSettings
       (c.cometsPerStage, c.cometSpeed, c.cometSymbolsMin, c.cometSymbolsMax) @?= (2, 2, 3, 5)
-      (c.cometReach1, c.cometReach2, c.cometReach3, c.cometReach4) @?= (3, 4.5, 6, 7.5)
+      (c.cometReachStep1, c.cometReachStep20) @?= (3, 7.5)
+      map (cometReachAt c) [0, 1, 20, 21] @?= [3, 3, 7.5, 7.5]
+      assertBool "even steps" (abs (cometReachAt c 2 - 3 - 4.5 / 19) < 1e-9)
       (c.shockwavePush, c.shockwaveStep, c.cometRanks) @?= (4, 2, 3)
       (c.cometKindPrice, c.cometRankPrice, c.cometRankStep, c.cometUnlockPrice) @?= (30, 20, 10, 40)
 
   , "each one has a field with a description, and the group Comets holds those not of Spawning or Prices" ~: do
-      let keys = [ "cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReach1", "cometReach2", "cometReach3", "cometReach4"
+      let keys = [ "cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReachStep1", "cometReachStep20"
                  , "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice" ]
           found = [ f | k <- keys, f <- fields, f.fieldKey == k ]
       length found @?= length keys
       assertBool "described" (all (not . T.null . T.strip . (.fieldDescription)) found)
-      length [ () | f <- found, f.fieldGroup == Comets ] @?= 14
+      length [ () | f <- found, f.fieldGroup == Comets ] @?= 12
 
   , "the prices and ranks are read at the purchase" ~: do
       let c = defaultSettings { cometKindPrice = 5, cometRankPrice = 7, cometRankStep = 1, cometRanks = 1 }

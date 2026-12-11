@@ -14,6 +14,6 @@ Whatever of B and C earlier tickets did not do: new settings with ranges and one
 - [ ] Every new setting in B has a range and description; removed ones are gone.
 - [ ] GLOSSARY.md has the edits of section C.
 - [ ] README matches the rules; no test pins a removed rule.
-- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

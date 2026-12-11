@@ -49,7 +49,7 @@ step' = step hold testWords
 cometOf :: CometKind -> Int -> (Double, Double) -> Text -> Enemy
 cometOf k i p w = (enemyAt i p w) { enemyComet = Just (Comet k False) }
 
--- | The charge a Kill finds, at a Level l in the middle of it.
+-- | The charge a Kill finds, at a Step l in the middle of it.
 levelled :: Int -> Charge
 levelled l = Charge f f 0 where f = fromIntegral (l - 1) + 0.25
 
@@ -57,7 +57,7 @@ levelled l = Charge f f 0 where f = fromIntegral (l - 1) + 0.25
 heldWith :: [(CometKind, Int)] -> [Enemy] -> GameState
 heldWith bought es = (scoredRound hold emptySave es) { cometsBought = Map.fromList bought }
 
--- | The Comet "!ab" of a kind at 10 on the x axis killed at Charge Level l, with this many
+-- | The Comet "!ab" of a kind at 10 on the x axis killed at Charge Step l, with this many
 -- ranks of its kind bought and ordinary Enemies "dog", "dig", ... at these distances along
 -- the axis (the Player at the origin).
 killedAt :: Settings -> CometKind -> Int -> Int -> [Double] -> GameState
@@ -240,19 +240,19 @@ planRows = TestLabel "the Comets of a Stage" $ TestList
 
 freezeRows :: Test
 freezeRows = TestLabel "the Freeze Comet" $ TestList
-  [ "it stops every Enemy whose centre is in reach, the edge counting: 3, 4.5, 6 and 7.5 units round where it died" ~: do
+  [ "it stops every Enemy whose centre is in reach, the edge counting: 3 units round where it died at Step 1 to 7.5 at Step 20" ~: do
       sequence_
-        [ frozenIds (killedAt hold Freeze l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3]
-        | (l, r) <- zip [1 ..] [3, 4.5, 6, 7.5] ]
+        ([ frozenIds (killedAt hold Freeze l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3] | l <- [1, 20], let r = cometReachAt defaultSettings l ]
+        <> [ frozenIds (killedAt hold Freeze l 0 [10 - r + 0.01, 10 + r - 0.01, 10 + r + 0.01]) @?= [1, 2] | l <- [7, 14], let r = cometReachAt defaultSettings l ])
 
   , "for 3 s, and 1 s more for each rank bought" ~: do
       sequence_ [ map (.enemyFrozen) (killedAt hold Freeze 1 n [11]).enemies @?= [3 + fromIntegral n] | n <- [0 .. 3 :: Int] ]
 
   , "it stops only: no push, no Jackpot, no Points beyond its own Kill, and it is the kind of its burst" ~: do
-      let st = killedAt hold Freeze 2 0 [11]
+      let st = killedAt hold Freeze 20 0 [11]
       (jackpotIds st, [ e.enemyPush | e <- st.enemies ]) @?= ([], [Nothing])
       (st.kills, st.roundPoints) @?= (1, 1)
-      map (\b -> (b.buKind, b.buRadius, b.buCentre)) st.bursts @?= [(Freeze, 4.5, Vec2 10 0)]
+      map (\b -> (b.buKind, b.buRadius, b.buCentre)) st.bursts @?= [(Freeze, 7.5, Vec2 10 0)]
 
   , "freezing again adds time to what is left" ~: do
       let ready = readyAt hold Freeze 1 0 [11]
@@ -285,10 +285,10 @@ freezeRows = TestLabel "the Freeze Comet" $ TestList
 
 jackpotRows :: Test
 jackpotRows = TestLabel "the Jackpot Comet" $ TestList
-  [ "it puts every Enemy whose centre is in reach under the Jackpot, the edge counting: 3, 4.5, 6 and 7.5 units round where it died" ~: do
+  [ "it puts every Enemy whose centre is in reach under the Jackpot, the edge counting: 3 units round where it died at Step 1 to 7.5 at Step 20" ~: do
       sequence_
-        [ jackpotIds (killedAt hold Jackpot l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3]
-        | (l, r) <- zip [1 ..] [3, 4.5, 6, 7.5] ]
+        ([ jackpotIds (killedAt hold Jackpot l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3] | l <- [1, 20], let r = cometReachAt defaultSettings l ]
+        <> [ jackpotIds (killedAt hold Jackpot l 0 [10 - r + 0.01, 10 + r - 0.01, 10 + r + 0.01]) @?= [1, 2] | l <- [7, 14], let r = cometReachAt defaultSettings l ])
 
   , "for 4 s, and 2 s more for each rank bought" ~: do
       sequence_ [ map (.enemyJackpot) (killedAt hold Jackpot 1 n [11]).enemies @?= [4 + 2 * fromIntegral n] | n <- [0 .. 3 :: Int] ]

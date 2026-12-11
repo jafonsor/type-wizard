@@ -16,7 +16,7 @@ import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf8)
 
 import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed)
-import Game.Charge (Charge (..), chargeLevel)
+import Game.Charge (Charge (..), chargeStep)
 import Game.Comet (Burst (..))
 import Game.Menu (MenuTyping (..))
 import Game.Reach (Reach (..))
@@ -83,7 +83,7 @@ stateSummary st = object
   , "blast" .= fmap (\b -> object ["start" .= b.blStart, "radius" .= b.blRadius]) st.blast
   , "doubleLeft" .= st.doubleLeft
   , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "levels" .= st.reachCircles.rcLevels, "power" .= show st.reachCircles.rcPower ]
-  , "charge" .= object [ "fill" .= st.charge.chFill, "sticky" .= st.charge.chSticky, "below" .= st.charge.chBelow, "level" .= chargeLevel st.charge ]
+  , "charge" .= object [ "fill" .= st.charge.chFill, "sticky" .= st.charge.chSticky, "below" .= st.charge.chBelow, "step" .= chargeStep st.charge ]
   , "graceActive" .= graceActive st
   , "graceRemaining" .= graceRemaining st
   , "paused" .= st.paused

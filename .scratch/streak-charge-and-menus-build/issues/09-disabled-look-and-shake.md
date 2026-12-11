@@ -15,6 +15,6 @@ Grey unaffordable Enemy with readable price, shake on typing an unaffordable or 
 - [ ] Typing an unaffordable or unavailable word shakes about 0.3 s, no message, Shot, Typo or sound, and resets.
 - [ ] The labels maxed, owned, full, held 2/2 show in place of the price.
 - [ ] Free switches are never muted.
-- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments

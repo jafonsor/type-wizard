@@ -1,0 +1,17 @@
+BASELINE GREEN
+M1           KILLED      drain is T_k / 10 instead of T_k / 12  <- Failure in: 26:charge:1:draining by Step:0:
+M2           KILLED      drain of the rules uses the next Step's speed  <- Failure in: 26:charge:1:draining by
+M3           KILLED      a Step holds 9 letters  <- Failure in: 26:charge:0:filling and the size of a Step:0:"
+M4           KILLED      the Step is read one too high  <- Failure in: 26:charge:0:filling and the size of a S
+M5           KILLED      speed ladder step 9 instead of 9.47  <- Failure in: 26:charge:1:draining by Step:0:1:
+M6           KILLED      the 20 even steps divide by 20 not 19 (reach and double Points)  <- Failure in: 27:po
+M7           KILLED      Power reach at Step 20 is that of Step 1  <- Failure in: 28:freeze and push back:0:Fr
+M8           KILLED      Comet reach ends at the Power's last value  <- Failure in: 30:shockwave comet:8:the K
+M9           KILLED      double Points ends at 13 s  <- Failure in: 27:power enemies:3:double Points:0:"the Ch
+M10          KILLED      double Points time ignores the Step  <- Failure in: 27:power enemies:3:double Points:
+M11          KILLED      Sticky hold is 1.5 s  <- Failure in: 26:charge:2:the Sticky Fill:3:at the defaults th
+M12          KILLED      slide default 0.6 Steps a second  <- Failure in: 26:charge:2:the Sticky Fill:3:at the
+M13          KILLED      slide ease is 0.5 s  <- Failure in: 26:charge:2:the Sticky Fill:1:then it slides, at 
+M14          KILLED      Power reach at Step 1 is 3  <- Failure in: 28:freeze and push back:0:Freeze:1:the rea
+DONE: 0 mutant(s) not killed
+done

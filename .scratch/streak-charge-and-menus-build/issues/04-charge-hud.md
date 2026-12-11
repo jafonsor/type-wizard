@@ -15,6 +15,6 @@ The scrolling lens, dimmed gap, 20-Step strip, Rhythm glow, flying +N, Bonus cou
 - [ ] The gap between Sticky Fill and real fill is dimmed.
 - [ ] The glow grows with the Rhythm; a full Rhythm flashes and the +N reaches the Bonus counter, which rises on arrival.
 - [ ] Bar, glow, Bonus counter and Streak line show with no Power owned.
-- [ ] A mutant per criterion above is killed (table in the report); `tools/gates.sh` passes.
+- [ ] Each criterion above has a test seen failing before the change (red, then green; listed in the report); `tools/gates.sh` passes.
 
 ## Comments
