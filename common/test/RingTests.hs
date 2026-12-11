@@ -12,6 +12,7 @@ import Game.Comet (builtComets)
 import Game.Layout (hudViewHeight)
 import Game.Menu
 import Game.Outpost (Item (..))
+import Game.Power (builtPowers)
 import Game.Save (CometKind (..), Owned (..), Save (..), Upgrade (..), emptySave)
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
@@ -68,49 +69,46 @@ shipOnly = Rect 0 0 2.4 2.4
 
 layout :: Test
 layout = TestLabel "layout" $ TestList
-  [ "the Trader Outpost's cards stand in the ring at the four sizes: two down each side, five in an arc over the ship, none touching another card, the ship, the texts under it or the HUD" ~: do
+  [ "the Trader Outpost's Enemies stand on the ring at the four sizes: none touching another, the ship, the texts inside the ring or the HUD, all inside the window" ~: do
       sequence_
         [ do
             let rs = [ (i, placedRect BreakMenu asp (cardRect i)) | i <- [minBound .. maxBound] ]
                 cards = map snd rs
                 halfW = asp * hudViewHeight / 2
-                under =
-                  [ placedRect BreakMenu asp (Rect 0 breakHintY 23 1.2)
-                  , placedRect BreakMenu asp (Rect 0 breakMessageY 16 2.2)
-                  , placedRect BreakMenu asp (Rect 0 breakNextY 4 2.2)
-                  , placedRect BreakMenu asp (Rect 0 breakPointsY 12 1.2)
-                  , placedRect BreakMenu asp (Rect 0 breakLivesY 12 1.2) ]
-                arc = [ r | (i, r) <- rs, fromEnum i >= fromEnum Repair ]
-                sides = [ r | (i, r) <- rs, fromEnum i <= fromEnum Loot ]
-            (name, length arc, length sides) @?= (name, 5, 4)
-            assertBool (name <> ": the arc is over the ship") (all (\r -> r.rectY - r.rectH / 2 > 1.8) arc)
-            assertBool (name <> ": two on each side") (length (filter ((< 0) . (.rectX)) sides) == 2 && length (filter ((> 0) . (.rectX)) sides) == 2)
-            assertBool (name <> ": the sides are under the arc") (all (\r -> all (\a -> r.rectY < a.rectY) arc) sides)
-            assertBool (name <> ": no two cards touch") (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] cards, (j, b) <- zip [0 ..] cards, i < j ])
-            assertBool (name <> ": no card touches the ship") (not (any (overlaps shipFootprint) cards))
-            assertBool (name <> ": no card touches the texts under the ship") (not (or [ overlaps t c | t <- under, c <- cards ]))
-            assertBool (name <> ": no card touches the Charge bar and its label, the Streak line or the Stage line") (not (or [ overlaps h c | h <- [chargeBar, chargeLabel, streakLine, stageLine], c <- cards ]))
-            assertBool (name <> ": inside the window") (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9 && abs r.rectY + r.rectH / 2 <= hudViewHeight / 2 + 1e-9) (cards <> under))
+                inside =
+                  [ placedRect BreakMenu asp (Rect 0 breakHintY 20 1)
+                  , placedRect BreakMenu asp (Rect 0 breakMessageY 11 1.4)
+                  , placedRect BreakMenu asp (Rect breakNextX breakNextY 6 2)
+                  , placedRect BreakMenu asp (Rect breakInfoX breakPointsY 6 1)
+                  , placedRect BreakMenu asp (Rect breakInfoX breakLivesY 6 1) ]
+            length cards @?= 13
+            assertBool (name <> ": one over the ship") (any (\r -> r.rectX == 0 || abs r.rectX < 1e-6) (filter (\r -> r.rectY > 3) cards))
+            assertBool (name <> ": some under the ship") (any (\r -> r.rectY < -3) cards)
+            assertBool (name <> ": no two Enemies touch") (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] cards, (j, b) <- zip [0 ..] cards, i < j ])
+            assertBool (name <> ": no Enemy touches the ship") (not (any (overlaps shipFootprint) cards))
+            assertBool (name <> ": no Enemy touches the texts inside the ring") (not (or [ overlaps t c | t <- inside, c <- cards ]))
+            assertBool (name <> ": no Enemy touches the Charge bar and its label, the Streak line or the Stage line") (not (or [ overlaps h c | h <- [chargeBar, chargeLabel, streakLine, stageLine], c <- cards ]))
+            assertBool (name <> ": inside the window") (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9 && abs r.rectY + r.rectH / 2 <= hudViewHeight / 2 + 1e-9) (cards <> inside))
         | (name, asp) <- sizes ]
 
-  , "the Hangar's cards stand in the same ring at the four sizes: the Upgrades two down each side, the Comet kinds in the arc, none touching another card, the ship or the title row" ~: do
+  , "the Hangar's Enemies stand on the same ring at the four sizes: none touching another, the ship or the texts inside the ring" ~: do
       sequence_
         [ do
             let ups = [ placedRect HangarMenu asp (hangarCardRect u) | u <- [minBound .. maxBound] ]
                 coms = [ placedRect HangarMenu asp (hangarCometRect k) | k <- builtComets ]
-                cards = ups <> coms
+                pws = [ placedRect HangarMenu asp (hangarPowerRect p) | p <- builtPowers ]
+                cards = ups <> coms <> pws
                 halfW = asp * hudViewHeight / 2
-                titleRow =
-                  [ placedRect HangarMenu asp (Rect hangarBackX hangarTitleY 4 2)
-                  , placedRect HangarMenu asp (Rect hangarBoltsX hangarTitleY 8 1)
-                  , placedRect HangarMenu asp (Rect 0 hangarHintY 36 1) ]
-            assertBool (name <> ": the arc is over the ship") (all (\r -> r.rectY - r.rectH / 2 > 1.8) coms)
-            assertBool (name <> ": two on each side") (length (filter ((< 0) . (.rectX)) ups) == 2 && length (filter ((> 0) . (.rectX)) ups) == 2)
-            assertBool (name <> ": the arc is between the sides") (all (\c -> all (\u -> abs c.rectX < abs u.rectX) ups) coms)
-            assertBool (name <> ": no two cards touch") (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] cards, (j, b) <- zip [0 ..] cards, i < j ])
-            assertBool (name <> ": no card touches the ship") (not (any (overlaps shipOnly) cards))
-            assertBool (name <> ": no card touches the title row") (not (or [ overlaps t c | t <- titleRow, c <- cards ]))
-            assertBool (name <> ": inside the window") (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9 && abs r.rectY + r.rectH / 2 <= hudViewHeight / 2 + 1e-9) (cards <> titleRow))
+                inside =
+                  [ placedRect HangarMenu asp (Rect hangarBackX hangarTitleY 6 2)
+                  , placedRect HangarMenu asp (Rect hangarBoltsX hangarTitleY 6.6 1)
+                  , placedRect HangarMenu asp (Rect 0 hangarHeadingY 8 1.4)
+                  , placedRect HangarMenu asp (Rect 0 hangarHintY 17 1) ]
+            length cards @?= 11
+            assertBool (name <> ": no two touch") (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] cards, (j, b) <- zip [0 ..] cards, i < j ])
+            assertBool (name <> ": no Enemy touches the ship") (not (any (overlaps shipOnly) cards))
+            assertBool (name <> ": no Enemy touches the texts inside the ring") (not (or [ overlaps t c | t <- inside, c <- cards ]))
+            assertBool (name <> ": inside the window") (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9 && abs r.rectY + r.rectH / 2 <= hudViewHeight / 2 + 1e-9) (cards <> inside))
         | (name, asp) <- sizes ]
 
   , "a press on the screen place of each card finds the card, at the four sizes (the inverse of the places)" ~: do

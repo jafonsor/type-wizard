@@ -14,7 +14,6 @@ import Game.Layout (hudViewHeight)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, verdict)
 import Game.Save (Save, emptySave)
-import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
@@ -72,8 +71,12 @@ strings = map fst . texts . overlay
 -- | The two states are the same; when they are not, the message names the
 -- fields of their text that differ (a state is too long to read whole).
 sameState :: String -> GameState -> GameState -> Assertion
-sameState what a b = assertBool (what <> " changed: " <> show diff) (a == b)
+sameState what a0 b0 = assertBool (what <> " changed: " <> show diff) (a == b)
   where
+    -- a word that cannot be done only shakes its Enemy (checked in DisabledTests)
+    -- and the ship turns to the word's first letter
+    a = a0 { menuShakes = [] }
+    b = b0 { menuShakes = [], heading = a0.heading }
     diff = [ (x, y) | (x, y) <- zip (pieces a) (pieces b), x /= y ]
     pieces = splitOn ", " . show
     splitOn d t = case breakOn d t of
@@ -100,54 +103,50 @@ cards = TestLabel "cards" $ TestList
   [ "each item has a card with its word, name, effect, ranks and price" ~: do
       let ss = strings (breakWith 100 3)
       mapM_ (\w -> assertBool w (w `elem` ss))
-        [ "hull", "Maximum Life", "+1 Life, empty", "Bought 0 of 3", "20 Points"
-        , "ward", "Grace Period", "+0.25 s of Grace", "Bought 0 of 5"
-        , "drag", "Slower Enemies", "-4% Enemy speed"
-        , "loot", "More Points", "+20% Points"
-        , "repair", "Repair", "Fills one Life", "Bought 0" ]
+        [ "[hull]", "Maximum Life 0/3", "+1 Life, empty", "20 Points"
+        , "[ward]", "Grace Period 0/5", "+0.25 s of Grace"
+        , "[drag]", "-4% Enemy speed"
+        , "[loot]", "+20% Points"
+        , "[repair]", "Repair", "Fills one Life" ]
+      assertBool "drag and loot show their ranks" (any ("Slower Enemies 0/" `isPrefixOf`) ss && any ("More Points 0/" `isPrefixOf`) ss)
 
   , "a card that cannot be bought says why where the price stands" ~: do
       let ss = strings (breakWith 5 3)
-      assertBool "too few Points (hull)" ("Too few Points" `elem` ss)
-      assertBool "no empty Life (repair)" ("No empty Life" `elem` ss)
-      assertBool "no price" (not (any ("20 Points" `isInfixOf`) ss))
+      assertBool "the price stays (hull)" ("20 Points" `elem` ss)
+      assertBool "full (repair)" ("full" `elem` ss)
       let ranked = (breakWith 500 3) { lifeRanks = 3 }
-      assertBool "all ranks bought" ("All ranks bought" `elem` strings ranked)
-      assertBool "no empty Life even with the money" ("No empty Life" `elem` strings ranked)
-      assertBool "Too few Points for the repair, not No empty Life" ("Too few Points" `elem` strings (breakWith 5 1))
+      assertBool "maxed" ("maxed" `elem` strings ranked)
+      assertBool "full even with the money" ("full" `elem` strings ranked)
+      assertBool "the repair's price, not full, when a Life is empty" ("20 Points" `elem` strings (breakWith 5 1))
 
   , "the price on a card follows what was bought" ~: do
       let st = typeWord "hull" (breakWith 100 3)
       assertBool "30 Points" ("30 Points" `elem` strings st)
-      assertBool "ranks" ("Bought 1 of 3" `elem` strings st)
+      assertBool "ranks" ("Maximum Life 1/3" `elem` strings st)
 
-  , "the cards stand in a ring round the ship, the Lives, Points, message and next under it, in the window" ~: do
+  , "the cards stand on the ring round the ship, the message over the ship, the Lives and Points left of it, next right of it and the hint under it, in the window" ~: do
       let rects = map cardRect [minBound .. maxBound]
           half r = r.rectW / 2
-          arc = map cardRect [Repair ..]
-          sides = map cardRect [Hull .. Loot]
-      assertBool "the arc in the order of the items, left to right" (and (zipWith (\a b -> a.rectX < b.rectX) arc (drop 1 arc)))
-      assertBool "no two arc cards touch" (and (zipWith (\a b -> a.rectX + half a < b.rectX - half b) arc (drop 1 arc)))
-      assertBool "the arc is centred over the ship" (abs (sum (map (.rectX) arc)) < 1e-9)
-      assertBool "two cards down each side, mirrored" (map (.rectX) sides == [-(cardRect Drag).rectX, -(cardRect Drag).rectX, (cardRect Drag).rectX, (cardRect Drag).rectX] && (cardRect Hull).rectY == (cardRect Drag).rectY && (cardRect Ward).rectY == (cardRect Loot).rectY)
-      assertBool "no card over the ship" (all (\r -> r.rectY - r.rectH / 2 > 1.3 || abs r.rectX - half r > 5) rects)
+      assertBool "no card over the ship" (all (\r -> r.rectY - r.rectH / 2 > 1.3 || r.rectY + r.rectH / 2 < -1.9 || abs r.rectX - half r > 5) rects)
       assertBool "no card above the window" (all (\r -> r.rectY + r.rectH / 2 < hudViewHeight / 2) rects)
       let ts = texts (overlay (breakWith 40 2))
-          yOf s = case [ y | (t, V2 _ y) <- ts, t == s ] of
-            y : _ -> y
+          at' s = case [ p | (t, p) <- ts, t == s ] of
+            p : _ -> p
             [] -> error s
-      assertBool "Lives under the ship" (yOf "Lives 2 of 3" < 0)
-      assertBool "Points under the ship" (yOf "Points 40" < yOf "Lives 2 of 3")
-      assertBool "message under the Points" (yOf "Stage 3 cleared" < yOf "Points 40")
-      assertBool "next under the message" (yOf "next" < yOf "Stage 3 cleared")
-      assertBool "next inside the window" (realToFrac (yOf "next") - itemTextHeight / 2 > -hudViewHeight / 2)
+          xOf s = let V2 x _ = at' s in x
+          yOf s = let V2 _ y = at' s in y
+      assertBool "message over the ship" (yOf "Stage 3 cleared" > 1.5)
+      assertBool "Lives left of the ship" (xOf "Lives 2 of 3" < -5)
+      assertBool "Points left of the ship, under the Lives" (xOf "Points 40" < -5 && yOf "Points 40" < yOf "Lives 2 of 3")
+      assertBool "next right of the ship" (xOf "[next]" > 5)
+      assertBool "hint under the ship" (yOf "Type a word to buy, or next for Stage 4" < -1.9)
 
   , "the cards are drawn whatever can be bought, and fit a narrow window by shrinking" ~: do
       let narrow = (breakWith 5 3) { viewAspect = 0.5 }
           sc = buildScene defaultSettings (Frame (Viewport 450 900 0.5) 20) narrow
           scales = [ sx | Group (Transform _ _ (V2 sx _)) _ <- sc.sceneOverlay ]
       assertBool "shrunk" (any (< 1) scales)
-      assertBool "hull still drawn" ("hull" `elem` map fst (texts sc.sceneOverlay))
+      assertBool "hull still drawn" ("[hull]" `elem` map fst (texts sc.sceneOverlay))
   ]
 
 -- Buying ---------------------------------------------------------------------------
@@ -177,10 +176,9 @@ buying = TestLabel "buying" $ TestList
       sameState "typeWord 'repair' full" (typeWord "repair" full) full
       sameState "clickCard Repair full" (clickCard Repair full) full
 
-  , "a half-typed word of a card that cannot be bought does not start" ~: do
+  , "a card that cannot be bought still takes its letters: its word stays typable" ~: do
       let poor = breakWith 15 2
-      (typeWord "hu" poor).menuTyping @?= Nothing
-      (typeWord "re" poor).heading @?= poor.heading
+      fmap (.mtTyped) (typeWord "hu" poor).menuTyping @?= Just 2
 
   , "buying is no Keystroke: no counter moves, the Streak stays, and it stays in the Break" ~: do
       let st = breakWith 100 2
@@ -214,7 +212,7 @@ hullRules = TestLabel "hull" $ TestList
       (b.maxLives, b.lives) @?= (4, 3)
 
   , "costs 20 Points plus 10 per rank bought" ~: do
-      let prices = [ price cfg (Stock 0 3 3 n 0 0 0 0 0 0 Set.empty Map.empty) Hull | n <- [0 .. 2] ]
+      let prices = [ price cfg (Stock 0 3 3 n 0 0 0 0 0 0 Set.empty Map.empty Set.empty 0) Hull | n <- [0 .. 2] ]
       prices @?= ([20, 30, 40] :: [Int])
       let spent = [ (typeWord "hull" st).pointsSpent - st.pointsSpent | n <- [0 .. 2], let st = (breakWith 500 3) { lifeRanks = n } ]
       spent @?= ([20, 30, 40] :: [Int])
@@ -222,19 +220,19 @@ hullRules = TestLabel "hull" $ TestList
   , "stops at the Trader Outpost maximum, however rich" ~: do
       let st = iterate (typeWord "hull") (breakWith 10000 3) !! 6
       (st.lifeRanks, st.maxLives, st.pointsSpent) @?= (3, 6, 20 + 30 + 40)
-      verdict cfg (Stock 10000 3 6 3 0 0 0 0 0 0 Set.empty Map.empty) Hull @?= Just FullyRanked
+      verdict cfg (Stock 10000 3 6 3 0 0 0 0 0 0 Set.empty Map.empty Set.empty 0) Hull @?= Just FullyRanked
 
   , "needs the whole price" ~: do
-      verdict cfg (Stock 19 3 3 0 0 0 0 0 0 0 Set.empty Map.empty) Hull @?= Just NotEnoughPoints
-      verdict cfg (Stock 20 3 3 0 0 0 0 0 0 0 Set.empty Map.empty) Hull @?= Nothing
+      verdict cfg (Stock 19 3 3 0 0 0 0 0 0 0 Set.empty Map.empty Set.empty 0) Hull @?= Just NotEnoughPoints
+      verdict cfg (Stock 20 3 3 0 0 0 0 0 0 0 Set.empty Map.empty Set.empty 0) Hull @?= Nothing
       let exact = typeWord "hull" (breakWith 20 3)
       (exact.pointsSpent, exact.maxLives) @?= (20, 4)
       let short = breakWith 19 3
       sameState "typeWord 'hull' short" (typeWord "hull" short) short
 
   , "is on offer when the Lives are full or not" ~: do
-      verdict cfg (Stock 100 1 3 0 0 0 0 0 0 0 Set.empty Map.empty) Hull @?= Nothing
-      verdict cfg (Stock 100 3 3 0 0 0 0 0 0 0 Set.empty Map.empty) Hull @?= Nothing
+      verdict cfg (Stock 100 1 3 0 0 0 0 0 0 0 Set.empty Map.empty Set.empty 0) Hull @?= Nothing
+      verdict cfg (Stock 100 3 3 0 0 0 0 0 0 0 Set.empty Map.empty Set.empty 0) Hull @?= Nothing
   ]
 
 -- repair ---------------------------------------------------------------------------
@@ -246,14 +244,14 @@ repairRules = TestLabel "repair" $ TestList
       (b.lives, b.maxLives, b.restores) @?= (2, 3, 1)
 
   , "is offered only while one is empty" ~: do
-      verdict cfg (Stock 100 3 3 0 0 0 0 0 0 0 Set.empty Map.empty) Repair @?= Just NoEmptyLife
-      verdict cfg (Stock 100 2 3 0 0 0 0 0 0 0 Set.empty Map.empty) Repair @?= Nothing
+      verdict cfg (Stock 100 3 3 0 0 0 0 0 0 0 Set.empty Map.empty Set.empty 0) Repair @?= Just NoEmptyLife
+      verdict cfg (Stock 100 2 3 0 0 0 0 0 0 0 Set.empty Map.empty Set.empty 0) Repair @?= Nothing
       let two = typeWord "repair" (typeWord "repair" (breakWith 1000 1))
       (two.lives, two.restores) @?= (3, 2)
-      typeWord "repair" two @?= two
+      sameState "a third repair" (typeWord "repair" two) two
 
   , "costs 20 Points plus 10 per restore bought" ~: do
-      [ price cfg (Stock 0 0 3 0 n 0 0 0 0 0 Set.empty Map.empty) Repair | n <- [0 .. 3] ] @?= ([20, 30, 40, 50] :: [Int])
+      [ price cfg (Stock 0 0 3 0 n 0 0 0 0 0 Set.empty Map.empty Set.empty 0) Repair | n <- [0 .. 3] ] @?= ([20, 30, 40, 50] :: [Int])
       let two = typeWord "repair" (typeWord "repair" (breakWith 1000 0))
       two.pointsSpent @?= 20 + 30
 
@@ -282,7 +280,7 @@ otherRules = TestLabel "ward, drag and loot" $ TestList
           let st = iterate (typeWord word) (breakWith 100000 3) !! 8
           (rank st, st.pointsSpent) @?= (5, 20 + 30 + 40 + 50 + 60)
           verdict cfg (stockOf st) item @?= Just FullyRanked
-          assertBool "All ranks bought" ("All ranks bought" `elem` strings st)
+          assertBool "maxed" ("maxed" `elem` strings st)
           sameState "typed again" (typeWord word st) st
           sameState "clicked again" (clickCard item st) st
 
@@ -364,9 +362,10 @@ effectRows = TestLabel "what a rank does" $ TestList
       -- five awards of 1 times 1, 1.2, 1.4, 1.6 and 2.0 (0, 1, 2, 3 and 5 ranks)
       map (sum . (`payoutsWith` 5)) [0, 1, 2, 3, 5] @?= [5, 6, 7, 8, 10]
 
-  , "More Points: it multiplies the Bonus too (Streak 9 carried in, group size 10: the Kill makes Streak 10, so an award of 2)" ~: do
-      (killWithIn tinyCfg 0 (emptySave { Sv.streak = 9 }) 1).roundPoints @?= 2
-      (killWithIn tinyCfg 5 (emptySave { Sv.streak = 9 }) 1).roundPoints @?= 4
+  , "More Points: it multiplies the Bonus too (Bonus 1: an award of 2, and 4 at 5 ranks)" ~: do
+      let withBonus ranks = foldl' (flip (step tinyCfg testWords . Key)) ((scoredRound tinyCfg emptySave [enemyAt 0 (6, 0) "cat"]) { bonus = 1, pointsRanks = ranks }) ("cat" :: String)
+      (withBonus 0).roundPoints @?= 2
+      (withBonus 5).roundPoints @?= 4
   ]
   where
     near :: Double -> Double -> Assertion
@@ -531,4 +530,4 @@ settingRows = TestLabel "settings" $ TestList
 
 -- | Never read: 'assertFailure' has already stopped the test.
 undefinedResult :: RoundResult
-undefinedResult = RoundResult 0 0 0 0 0 0 0 False 0 0 0 0 0
+undefinedResult = RoundResult 0 0 0 0 0 0 False 0 0 0 0 0

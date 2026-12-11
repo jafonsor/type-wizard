@@ -18,6 +18,8 @@ module Game.State.Core
     -- * Enemies
   , findEnemy
   , focusedEnemy
+  , rangeShown
+  , focusRange
   , distanceToPlayer
   , distanceKey
   , closestKey
@@ -45,18 +47,20 @@ import System.Random.SplitMix (SMGen, mkSMGen, unseedSMGen)
 
 import Game.Bomb (Blast, Challenge)
 import Game.Comet (Burst)
-import Game.Charge (Charge, emptyCharge)
+import Game.Charge (Charge, chargeStep, emptyCharge)
+import Game.Comet (cometReachAt)
+import Data.Set qualified as Set
 import Game.Camera (CameraAnim, cameraCentreAt, restingCamera)
 import Game.Cursor (CursorAnim)
-import Game.Enemy (Enemy (..), Vec2 (..), shownWords)
+import Game.Enemy (Comet (..), Enemy (..), Vec2 (..), shownWords)
 import Game.Heading (HeadingAnim, restingHeading)
 import Game.KillAnim (KillAnim (..), shotArrival, signEnd)
 import Game.Layout (defaultAspect)
-import Game.Menu (MenuAction, MenuKind, MenuShot, MenuTyping)
-import Game.Meter (MeterAnim)
-import Game.Power (Power)
+import Game.Menu (MenuAction, MenuBlast, MenuShake, MenuKind, MenuShot, MenuTyping)
+import Game.Power (Power (..), reachAt)
 import Game.Reach (Reach, emptyReach)
-import Game.Save (CometKind, Save, Upgrade (..), emptySave)
+import Game.Rhythm (Payout, Rhythm, emptyRhythm)
+import Game.Save (CometKind, Save (..), Upgrade (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
 import Game.Words (Bag, Words, drawWord, fullBag)
 
@@ -94,12 +98,10 @@ data StageStatus
 
 -- | What an ended Round shows (phase 'Over', spec section 16): after a win, the
 -- field as it was for 'Game.Layout.breakDelay' seconds from the time held (the
--- 'lastTime' of the winning Kill), then the winning screen; after a loss, the
--- Round Summary at once. The word @summary@ of the winning screen opens the
--- Round Summary.
+-- 'lastTime' of the winning Kill), then the Round Summary; after a loss, the
+-- Round Summary at once.
 data OverScreen
   = WinWait Double
-  | WinningScreen
   | SummaryScreen
   deriving stock (Eq, Show)
 
@@ -160,7 +162,7 @@ data GameState = GameState
     -- ^ seconds of double Points left (0 when none runs): every award is doubled
     -- while it is above 0; it runs down in the Ticks of a Stage in play and ends at the Break
   , reachCircles :: Reach
-    -- ^ the reach circles' fade (see "Game.Reach"): moved on in each Tick of a Stage
+    -- ^ the Focus circle's fade (see "Game.Reach"): moved on in each Tick of a Stage
     -- in play, and put out at the Break
   , nextEnemyId :: Int
   , currentStage :: Int
@@ -183,14 +185,14 @@ data GameState = GameState
   , wrongKeys :: Int -- ^ Focused Typos plus wrong letters while Locked
   , typos :: Int -- ^ Typos this Round (not the wrong letters while Locked)
   , kills :: Int
-  , streak :: Int -- ^ consecutive Kills, carried in at @Start@; a Typo clears it
+  , streak :: Int -- ^ the Words completed without a Typo, 0 at @Start@ (only data: no effect on Points, not carried or saved); a Typo clears it
+  , bonus :: Int -- ^ the Bonus: the sum of the Rhythm's bonusPayouts, added to each Word's points (@1 + Bonus@); cleared by a Typo, 0 at @Start@
+  , rhythm :: Rhythm -- ^ the hidden Rhythm ("Game.Rhythm"): filled by steady typing, cleared by a Typo or a fall of the Charge Step
+  , bonusPayouts :: [Payout] -- ^ the Rhythm's bonusPayouts whose @+N@ is still flying or has just landed on the HUD's Bonus counter; cleared by a Typo
+  , lensAt :: Double -- ^ where the HUD's Charge lens is centred, in Steps: eases toward the Sticky Fill's top in the Ticks of a Stage in play
   , roundPoints :: Int -- ^ Points earned this Round
   , runKills :: Int -- ^ consecutive Kills this Round (0 at @Start@, cleared by a Typo)
   , longestStreak :: Int -- ^ the longest 'runKills' this Round
-  , groupCompletedAt :: Maybe Double
-    -- ^ 'roundTime' of the latest Kill that completed a group (the meter then
-    -- reads empty again: full-then-clears). A Typo clears it. The animation
-    -- reads it; the state itself only records it.
   , roundTime :: Double -- ^ seconds of Round time (sum of the clamped Tick steps)
   , firstKeyAt :: Maybe Double -- ^ 'roundTime' at the first Keystroke
   , pointsSpent :: Int -- ^ Points spent at the Trader Outpost this Round (the HUD counts 'roundPoints' less these; the Round Summary counts all earned)
@@ -201,6 +203,9 @@ data GameState = GameState
   , pointsRanks :: Int -- ^ ranks of More Points bought at the Trader Outpost this Round
   , bombs :: Int -- ^ Bombs held (bought at the Trader Outpost; the unused ones end with the Round)
   , bombsBought :: Int -- ^ Bombs bought at the Trader Outpost this Round
+  , extraPowers :: [Power]
+    -- ^ the extra Power Enemies bought in this Break, in the order bought: they spawn in
+    -- the next Stage and are cleared as it starts ("Game.State.Stage.advanceStage")
   , challenge :: Maybe Challenge
     -- ^ the Bomb Challenge being typed (spec section 14): while there is one the
     -- field is held ("Game.State.Bombs")
@@ -221,6 +226,8 @@ data GameState = GameState
   , windowFocused :: Bool -- ^ the window has focus (after a @Blur@, until @Focus@)
   , roundResult :: Maybe RoundResult -- ^ set when the Round ends ('Over')
   , killAnims :: [KillAnim] -- ^ the Shots and Plus Signs in flight, oldest first
+  , menuBlasts :: [MenuBlast] -- ^ the items of the Trader Outpost or the Hangar bought lately, whose Enemies explode and return (spec A8)
+  , menuShakes :: [MenuShake] -- ^ the words typed lately that cannot be bought: their Enemies shake (spec A9)
   , menuShots :: [MenuShot] -- ^ the Shots from the ship to a card of the Trader Outpost or the Hangar in flight (spec section 16)
   , camera :: CameraAnim -- ^ the Camera's current easing record
   , heading :: HeadingAnim
@@ -238,8 +245,6 @@ data GameState = GameState
   , hitAt :: Maybe Double
     -- ^ the Tick clock at the latest Hit (start-time record of the Hit feedback:
     -- the Player's blink and the red flash are evaluated from it)
-  , meterAnim :: Maybe MeterAnim
-    -- ^ the Streak Meter's current animation record (see "Game.Meter")
   , animRng :: Rng
     -- ^ the generator for the Plus Signs' random places, derived from the
     -- Round's seed; separate from 'rng' so animations never change the Words
@@ -285,7 +290,6 @@ data RoundResult = RoundResult
   , resAccuracy :: Double
   , resKills :: Int
   , resLongestStreak :: Int
-  , resStreak :: Int
   , resWon :: Bool -- ^ the Round was won (Stage 18 cleared) and not lost
   , resStage :: Int -- ^ the Stage it ended in: the one it was lost in, or 18 when won
   , resLifeRanks :: Int -- ^ the ranks of Maximum Life bought at the Trader Outpost
@@ -335,10 +339,13 @@ initialState = GameState
   , typos = 0
   , kills = 0
   , streak = 0
+  , bonus = 0
+  , rhythm = emptyRhythm
+  , bonusPayouts = []
+  , lensAt = 0
   , roundPoints = 0
   , runKills = 0
   , longestStreak = 0
-  , groupCompletedAt = Nothing
   , roundTime = 0
   , firstKeyAt = Nothing
   , pointsSpent = 0
@@ -349,6 +356,7 @@ initialState = GameState
   , pointsRanks = 0
   , bombs = 0
   , bombsBought = 0
+  , extraPowers = []
   , challenge = Nothing
   , bombTime = 0
   , blast = Nothing
@@ -365,6 +373,8 @@ initialState = GameState
   , windowFocused = True
   , roundResult = Nothing
   , killAnims = []
+  , menuBlasts = []
+  , menuShakes = []
   , menuShots = []
   , camera = restingCamera defaultSettings.cameraTimeConstant (Vec2 0 0)
   , heading = restingHeading
@@ -372,7 +382,6 @@ initialState = GameState
   , capsLock = False
   , capsHintAt = Nothing
   , hitAt = Nothing
-  , meterAnim = Nothing
   , animRng = Rng (mkSMGen 0)
   , savedProgress = emptySave
   , saveNewer = False
@@ -405,6 +414,29 @@ typingTime st = st.roundTime + st.bombTime
 -- | The Enemy being typed, if any.
 focusedEnemy :: GameState -> Maybe Enemy
 focusedEnemy st = focusInfo st.focus >>= \(i, _) -> findEnemy i st
+
+-- | Does the Round show the Focus circle, the line to the Player, the dimmed
+-- Words and the star hue (spec A5, A6)? Only once the Hangar's save holds a
+-- Power with a range (Freeze or Push back) or a Comet kind.
+rangeShown :: GameState -> Bool
+rangeShown st = not (Set.null (Set.intersection st.savedProgress.ownedPowers (Set.fromList [Freeze, PushBack])))
+  || not (Set.null st.savedProgress.unlockedComets)
+
+-- | The Focus circle's goal (spec A5): the centre and the reach at the Charge Step
+-- of the Focused Enemy once a letter of its Word is typed, when it is a Power
+-- Enemy that still has a ranged Power (round the Player) or a Comet a Typo has not
+-- spoiled (round the Comet); 'Nothing' for Restore a Life, for a Lock, a Tab or no
+-- Focus, and while 'rangeShown' is false.
+focusRange :: GameState -> Maybe (Vec2, Double)
+focusRange st = case st.focus of
+  Focused i k | rangeShown st, k >= 1, Just e <- findEnemy i st -> case (e.enemyComet, e.enemyPower) of
+    (Just c, _) | not c.cometSpoiled -> Just (e.enemyPos, cometReachAt cfg step)
+    (Nothing, Just p) | p /= Restore -> Just (st.playerPos, reachAt cfg step)
+    _ -> Nothing
+  _ -> Nothing
+  where
+    cfg = st.liveSettings
+    step = chargeStep st.charge
 
 -- | The Enemy with this id, if it is still there.
 findEnemy :: Int -> GameState -> Maybe Enemy

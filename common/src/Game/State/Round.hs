@@ -2,8 +2,8 @@
 --
 -- /Start./ A Round begins at the Starting Stage (Stage 1 unless the local
 -- build's testing shortcut says otherwise) with an empty field and its
--- counters at 0. It carries the saved progress in (its Streak; the saved
--- Bonus is ignored and re-derived). The Starting Stage and Starting
+-- counters at 0. It carries the saved progress in (Bolts, the Hangar; the
+-- Streak, the Rhythm and the Bonus start at 0 and are never saved). The Starting Stage and Starting
 -- Lives are read here and nowhere else, so a change to them waits for the next
 -- Round. A Round that starts while the settings panel is open starts paused.
 --
@@ -38,7 +38,6 @@ import Game.State.Score (accuracy, wpm)
 startRound :: Settings -> Seed -> Save -> GameState -> GameState
 startRound settings seed carried st = initialState
   { phase = Running
-  , streak = max 0 carried.streak
   , boltsAtStart = max 0 carried.bolts
   , liveSettings = settings
   , currentStage = settings.startingStage
@@ -65,14 +64,11 @@ startRound settings seed carried st = initialState
     fullLives = startLives + settings.lifePerRank * Map.findWithDefault 0 MaxLife ranks
 
 -- | Leaves for the start page (Escape, the Menu control, the word @start@): the
--- Round is dropped as it stands, with nothing saved or banked (the Streak and
--- Bonus were saved at each Kill or Typo). What belongs to the window and the
--- page carries over, as at 'startRound'; the Streak too, so nothing reads a
--- cleared one.
+-- Round is dropped as it stands, with nothing saved or banked. What belongs to
+-- the window and the page carries over, as at 'startRound'.
 leaveToStart :: GameState -> GameState
 leaveToStart st = initialState
   { liveSettings = st.liveSettings
-  , streak = st.streak
   , panelOpen = st.panelOpen
   , lastTime = st.lastTime
   , viewAspect = st.viewAspect
@@ -88,7 +84,7 @@ leaveToStart st = initialState
 
 -- | Lives are 0: Over. Focus and Lock drop, the Enemies are discarded with no
 -- Points, and the result is kept. The Round's Points end with the Round: nothing
--- is banked, and the Streak and Bonus are saved per Kill or Typo.
+-- is banked.
 endRound :: GameState -> GameState
 endRound = finishRound False
 
@@ -111,7 +107,6 @@ finishRound isWin st = st
       , resAccuracy = accuracy st
       , resKills = st.kills
       , resLongestStreak = st.longestStreak
-      , resStreak = st.streak
       , resWon = isWin
       , resStage = st.currentStage
       , resLifeRanks = st.lifeRanks

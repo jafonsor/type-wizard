@@ -13,6 +13,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as T
 import Test.HUnit
 
+import Game.Power (Power (DoublePoints, Restore))
 import Game.Save
 
 upgrades :: [Upgrade]
@@ -35,10 +36,11 @@ lookupKey k t = case decode (LBS.fromStrict (T.encodeUtf8 t)) of
 -- | A save with every field set to something.
 full :: Save
 full = Save
-  { streak = 17, bonus = 1, bolts = 1234
+  { bolts = 1234
   , hangar = Map.fromList [(MaxLife, Owned 2 True), (MorePoints, Owned 3 False)]
   , unlockedComets = Set.fromList [Shockwave, Jackpot]
   , cometsOff = Set.fromList [Jackpot]
+  , ownedPowers = Set.fromList [Restore, DoublePoints], powersOff = Set.fromList [DoublePoints]
   , furthestStage = Just 12, won = True }
 
 -- | A version 1 record: Total Points 100, Streak 7, Bonus 2.
@@ -48,8 +50,9 @@ v1 = "{\"version\":1,\"totalPoints\":100,\"streak\":7,\"bonus\":2}"
 saveTests :: Test
 saveTests = TestLabel "save" $ TestList
   [ "the empty save has no Bolts, ranks, unlocks, Furthest Stage or win" ~:
-      emptySave @?= Save { streak = 0, bonus = 0, bolts = 0, hangar = Map.empty
-                         , unlockedComets = Set.empty, cometsOff = Set.empty, furthestStage = Nothing, won = False }
+      emptySave @?= Save { bolts = 0, hangar = Map.empty
+                         , unlockedComets = Set.empty, cometsOff = Set.empty
+                         , ownedPowers = Set.empty, powersOff = Set.empty, furthestStage = Nothing, won = False }
   , "a record with no switches (an older save) has every kind on" ~: do
       let s = load "{\"version\":2,\"comets\":[\"freeze\"]}"
       (cometOn Freeze s, cometOn Shockwave s) @?= (True, False)
@@ -104,25 +107,25 @@ saveTests = TestLabel "save" $ TestList
       map (\n -> (load ("{\"version\":2,\"furthestStage\":" <> n <> "}")).furthestStage) ["0", "-4", "2.5", "1", "7", "18", "19", "1e9", "null"]
         @?= [Nothing, Nothing, Nothing, Just 1, Just 7, Just stageCeiling, Just stageCeiling, Just stageCeiling, Nothing]
   , "encoding clamps what a caller built out of range" ~:
-      load (encodeSave emptySave { streak = -1, bonus = -2, bolts = -3, hangar = Map.fromList [(MaxLife, Owned 0 True), (GracePeriod, Owned 500 False)], furthestStage = Just 0 })
+      load (encodeSave emptySave { bolts = -3, hangar = Map.fromList [(MaxLife, Owned 0 True), (GracePeriod, Owned 500 False)], furthestStage = Just 0 })
         @?= emptySave { hangar = Map.fromList [(GracePeriod, Owned rankCeiling False)] }
 
   -- Migration
-  , "version 1 is migrated: Streak and Bonus kept, Total Points discarded, Bolts 0, the rest empty" ~:
-      decodeSave v1 @?= Loaded emptySave { streak = 7, bonus = 2 }
+  , "version 1 is migrated: Total Points, Streak and Bonus all dropped, Bolts 0, the rest empty" ~:
+      decodeSave v1 @?= Loaded emptySave
   , "a migrated record is stored as version 2 without the Total Points" ~: do
       let stored = encodeSave (load v1)
       lookupKey "version" stored @?= Just (Number 2)
       lookupKey "totalPoints" stored @?= Nothing
       lookupKey "bolts" stored @?= Just (Number 0)
-  , "version 1 fields are read as before: missing, wrong-typed, negative and fractional are 0" ~: do
+  , "version 1 is the empty save whatever its fields hold" ~: do
       decodeSave "{\"version\":1,\"totalPoints\":9}" @?= Loaded emptySave
       decodeSave "{\"version\":1,\"streak\":\"9\",\"bonus\":[1]}" @?= Loaded emptySave
-      decodeSave "{\"version\":1,\"totalPoints\":-5,\"streak\":-1,\"bonus\":2}" @?= Loaded emptySave { bonus = 2 }
-      decodeSave "{\"version\":1,\"streak\":2.5,\"bonus\":1}" @?= Loaded emptySave { bonus = 1 }
+      decodeSave "{\"version\":1,\"totalPoints\":-5,\"streak\":-1,\"bonus\":2}" @?= Loaded emptySave
+      decodeSave "{\"version\":1,\"streak\":2.5,\"bonus\":1}" @?= Loaded emptySave
   , "version 1 keeps nothing that only version 2 holds" ~:
       decodeSave "{\"version\":1,\"streak\":3,\"bolts\":50,\"won\":true,\"furthestStage\":5,\"hangar\":{\"maxLife\":{\"rank\":2}}}"
-        @?= Loaded emptySave { streak = 3 }
+        @?= Loaded emptySave
 
   -- A newer version
   , "a version above the current one is from a newer build" ~:
@@ -134,14 +137,14 @@ saveTests = TestLabel "save" $ TestList
       slotText sl @?= Nothing
   , "no edit of a newer build's slot ever offers text to store (nothing is written, so the record stays byte for byte)" ~: do
       let sl0 = slotFromLoad FromNewerBuild
-          edits = [ \s -> s { streak = 5, bonus = 1 }, \s -> s { bolts = 10 }, \s -> s { won = True }, id ]
+          edits = [ \s -> s { bolts = 5 }, \s -> s { bolts = 10 }, \s -> s { won = True }, id ]
           steps = scanl (flip editSlot) sl0 edits
       map slotText steps @?= replicate (length steps) Nothing
       map slotWritable steps @?= replicate (length steps) False
-      (slotSave (last steps)).streak @?= 5
+      (slotSave (last steps)).bolts @?= 10
   , "a readable slot offers its text, which reads back as the save" ~: do
-      let sl = editSlot (\s -> s { streak = 4 }) (slotFromLoad (decodeSave v1))
-      fmap (decodeSave) (slotText sl) @?= Just (Loaded emptySave { streak = 4, bonus = 2 })
+      let sl = editSlot (\s -> s { bolts = 4 }) (slotFromLoad (decodeSave v1))
+      fmap (decodeSave) (slotText sl) @?= Just (Loaded emptySave { bolts = 4 })
   , "Reset progress clears all of it" ~: do
       let sl = editSlot (const full) emptySlot
       slotSave (resetSlot sl) @?= emptySave
@@ -153,7 +156,7 @@ saveTests = TestLabel "save" $ TestList
   , "the menu notice: a newer build's slot says so, an ordinary slot says nothing" ~: do
       slotNotice (slotFromLoad (decodeSave "{\"version\":99}")) @?= Just newerSaveNotice
       slotNotice (slotFromLoad (decodeSave v1)) @?= Nothing
-      slotNotice (slotFromLoad (decodeSave (encodeSave emptySave { streak = 3 }))) @?= Nothing
+      slotNotice (slotFromLoad (decodeSave (encodeSave emptySave { bolts = 3 }))) @?= Nothing
       slotNotice emptySlot @?= Nothing
       T.toLower newerSaveNotice @?= "progress is from a newer version and will not be saved"
   , "Reset progress on a newer build's slot writes an empty save of the current version, and the notice goes" ~: do
@@ -161,5 +164,5 @@ saveTests = TestLabel "save" $ TestList
       slotNotice sl @?= Nothing
       fmap (\t -> (lookupKey "version" t, decodeSave t)) (slotText sl) @?= Just (Just (Number (fromIntegral currentVersion)), Loaded emptySave)
   , "an edit after the reset of a newer build's slot is stored" ~:
-      fmap T.length (slotText (editSlot (\s -> s { streak = 1 }) (resetSlot (slotFromLoad FromNewerBuild)))) /= Nothing @? "not stored"
+      fmap T.length (slotText (editSlot (\s -> s { bolts = 1 }) (resetSlot (slotFromLoad FromNewerBuild)))) /= Nothing @? "not stored"
   ]

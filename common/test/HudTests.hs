@@ -1,0 +1,239 @@
+-- | The Charge on the HUD (spec amendment A11): the scrolling lens centred on
+-- the Sticky Fill's top, the dimmed gap, the 20-Step strip, the Rhythm's glow,
+-- the flying @+N@ and the Bonus counter, and the Payouts and the lens position
+-- they read from the state.
+module HudTests (hudTests) where
+
+import Data.List (sortOn)
+import Data.Text qualified as T
+import Renderer
+import Test.HUnit hiding (Node)
+
+import Game.Charge (Charge (..), chargeStep, lensEase, stepQuarter)
+import Game.Layout (chargeLensHeight, chargeLensOffset, chargeLensPitch, chargeStripOffset, hudMargin, hudViewHeight)
+import Game.Rhythm (Payout (..), Rhythm (..), payoutArrival, payoutEnd)
+import Game.Save (emptySave)
+import Game.Scene (buildScene, hexColour)
+import Game.Settings (defaultSettings)
+import Game.State
+import ScoringTests (scoredRound)
+import StateTests (tinyCfg)
+import TypingTests (enemyAt, press)
+
+-- | A Round in Stage 1 with one far Enemy whose Word is 30 letters of "a".
+base :: GameState
+base = scoredRound tinyCfg emptySave [enemyAt 0 (6, 0) (T.replicate 30 (T.pack "a"))]
+
+-- | The state with this Charge and the lens on its Sticky Fill.
+withCharge :: Charge -> GameState
+withCharge c = base { charge = c, lensAt = c.chSticky }
+
+overlayAt :: Double -> Float -> GameState -> [Node]
+overlayAt t asp st = (buildScene defaultSettings (Frame (Viewport 1600 (1600 / asp) asp) t) st).sceneOverlay
+
+overlay :: GameState -> [Node]
+overlay = overlayAt 12.5 (16 / 9)
+
+trackColour :: Colour
+trackColour = hexColour "#2a3140"
+
+halfH :: Float
+halfH = realToFrac hudViewHeight / 2
+
+lensY, stripY :: Float
+lensY = negate halfH + realToFrac hudMargin + realToFrac chargeLensOffset
+stripY = negate halfH + realToFrac hudMargin + realToFrac chargeStripOffset
+
+pitch :: Float
+pitch = realToFrac chargeLensPitch
+
+near :: Float -> Float -> Bool
+near a b = abs (a - b) < 1e-3
+
+-- | The lens's pieces of Steps: squares as tall as a Step on the lens row,
+-- (left, right, colour), leftmost first.
+pieces :: [Node] -> [(Float, Float, Colour)]
+pieces ns = sortOn (\(l, _, _) -> l)
+  [ (x - w / 2, x + w / 2, c)
+  | Square (Transform (V2 x y) _ (V2 w h)) c <- ns, near y lensY, near h (realToFrac chargeLensHeight) ]
+
+-- | The pieces grouped into the Steps they belong to (pieces of one Step touch,
+-- two Steps have a gap): (left, right, colours of its pieces).
+cells :: [Node] -> [(Float, Float, [Colour])]
+cells = reverse . foldl' add [] . pieces
+  where
+    add [] (l, r, c) = [(l, r, [c])]
+    add (g@(gl, gr, cs) : gs) (l, r, c)
+      | l - gr < 0.01 = (gl, max gr r, cs <> [c]) : gs
+      | otherwise = (l, r, [c]) : g : gs
+
+-- | The glow: squares behind the lens's middle, wider and taller than a Step.
+glows :: [Node] -> [Colour]
+glows ns = [ c | Square (Transform (V2 x y) _ (V2 w h)) c <- ns, near x 0, near y lensY, w > pitch + 0.1, h > realToFrac chargeLensHeight + 0.1 ]
+
+glowAlpha :: [Node] -> Float
+glowAlpha ns = sum [ a | Colour _ _ _ a <- glows ns ]
+
+texts :: [Node] -> [(String, Transform, Anchor)]
+texts ns = [ (map fst cs, tr, a) | Text tr a _ cs <- ns ]
+
+textNamed :: String -> [Node] -> [(Transform, Anchor)]
+textNamed s ns = [ (tr, a) | (str, tr, a) <- texts ns, str == s ]
+
+-- | When the +3 of 'paid' lands.
+arrival :: Double
+arrival = payoutArrival (Payout 12 3 5)
+
+-- | The colour of Step k's quarter of the bar.
+stepCol :: Int -> Colour
+stepCol k = hexColour (T.pack (cols !! (stepQuarter k - 1)))
+  where cols = ["#4aa3ff", "#6fd68a", "#f2b45a", "#ff5c9d"]
+
+dimOf :: Colour -> Colour
+dimOf (Colour r g b _) = Colour r g b 0.35
+
+-- | A full Rhythm paid at Tick time 12.0, for Step 5 and +3.
+paid :: GameState
+paid = (withCharge (Charge 4.5 4.5 0)) { bonus = 5, bonusPayouts = [Payout 12 3 5] }
+
+hudTests :: Test
+hudTests = TestLabel "the Charge HUD" $ TestList [lensRows, gapRows, stripRows, glowRows, flyRows, alwaysRows, stateRows]
+
+lensRows :: Test
+lensRows = TestLabel "lens" $ TestList
+  [ "the fill's top is on the middle mark, whatever the Step (Steps 1 to 20)" ~:
+      sequence_
+        [ do let st = withCharge (Charge s s 0)
+                 lit = [ r | (l, r, c) <- pieces (overlay st), c /= trackColour, l < 0.5, r < 0.5 + pitch ]
+             assertBool ("the lit part ends at the middle at " <> show s <> ": " <> show lit) (any (near 0) lit)
+        | s <- [0.3, 3.5, 9.99, 10.5, 14.2, 19.99 :: Double] ]
+  , "the Steps slide evenly under it: moving the Sticky Fill by d moves every Step by d x pitch, across Step boundaries too" ~:
+      sequence_
+        [ do let lefts u = [ l | (l, _, _) <- cells (overlay (withCharge (Charge u u 0))) ]
+                 d = 0.01 :: Double
+                 moved = [ l | l <- lefts (s + d), abs l < 2 * pitch ]
+             assertBool ("every Step near the middle at " <> show s <> " was there " <> show d <> " Steps before")
+               (not (null moved) && all (\l -> any (near (l + realToFrac d * pitch)) (lefts s)) moved)
+        | s <- map ((/ 100) . fromIntegral) [0 :: Int, 7 .. 1990] ]
+  , "the lens draws the Steps on either side, a Step wide, nothing past the 20 Steps" ~: do
+      let cs = cells (overlay (withCharge (Charge 9.5 9.5 0)))
+      assertBool "several Steps" (length cs >= 5)
+      assertBool "each is a Step wide, less its gap" (and [ r - l > pitch * 0.8 && r - l <= pitch + 1e-3 | (l, r, _) <- cs, abs l < 2 * pitch ])
+      length (cells (overlay (withCharge (Charge 19.9 19.9 0)))) < length cs @? "fewer at the end of the bar"
+  ]
+
+gapRows :: Test
+gapRows = TestLabel "gap" $ TestList
+  [ "the gap between the fill and the Sticky Fill is the Step's colour dimmed, the rest of the bar dark" ~: do
+      -- fill 9.7, Sticky Fill 11: Step 10 lit to 0.7 then dim, Step 11 all dim, Step 12 dark
+      let cs = cells (overlay (withCharge (Charge 9.7 11 0)))
+          colsOf i = [ c | (l, _, c) <- cs, near l (fromIntegral (i - 11) * pitch) ]
+      colsOf (9 :: Int) @?= [[stepCol 10, dimOf (stepCol 10)]]
+      colsOf 10 @?= [[dimOf (stepCol 11)]]
+      colsOf 11 @?= [[trackColour]]
+  ]
+
+stripRows :: Test
+stripRows = TestLabel "strip" $ TestList
+  [ "a thin strip of the 20 Steps: lit up to the fill, dim up to the Sticky Fill, dark beyond" ~: do
+      let sq = sortOn (\(x, _, _) -> x) [ (x, w, c) | Square (Transform (V2 x y) _ (V2 w _)) c <- overlay (withCharge (Charge 6.7 11 0)), near y stripY ]
+          cols = [ c | (_, _, c) <- sq ]
+      length sq @?= 20
+      cols @?= [ stepCol k | k <- [1 .. 7] ] <> [ dimOf (stepCol k) | k <- [8 .. 11] ] <> replicate 9 trackColour
+  , "the strip is as wide as the lens's Steps are tall, centred, and the label \"Charge\" is left of it on its row" ~: do
+      let sq = [ (x, w) | Square (Transform (V2 x y) _ (V2 w _)) _ <- overlay base, near y stripY ]
+          left = minimum [ x - w / 2 | (x, w) <- sq ]
+          right = maximum [ x + w / 2 | (x, w) <- sq ]
+      near (left + right) 0 @? "centred"
+      case textNamed "Charge" (overlay base) of
+        [(Transform (V2 x y) _ _, AnchorRight)] -> (x < left && near y stripY) @? "label left of the strip, on its row"
+        other -> assertFailure ("one right-anchored Charge label expected: " <> show (map snd other))
+  ]
+
+glowRows :: Test
+glowRows = TestLabel "glow" $ TestList
+  [ "no glow with an empty Rhythm; it grows with the Rhythm's fill" ~: do
+      let at f = glowAlpha (overlay ((withCharge (Charge 4.5 4.5 0)) { rhythm = Rhythm f (Just 0) }))
+      at 0 @?= 0
+      assertBool "a little" (at 1 > 0)
+      assertBool "more" (at 3 > at 1)
+      assertBool "most just before full" (at 5.9 > at 3)
+  , "a glow stalls (dimmer) when the Player has stopped typing for longer than the gap" ~: do
+      let st = (withCharge (Charge 4.5 4.5 0)) { rhythm = Rhythm 3 (Just 0), roundTime = 0.5 }
+      assertBool "stalled is dimmer" (glowAlpha (overlay st { roundTime = 5 }) < glowAlpha (overlay st))
+  , "a full Rhythm flashes: the glow is at its brightest just after a payout, then falls back with the Rhythm" ~: do
+      let st = (withCharge (Charge 4.5 4.5 0)) { rhythm = Rhythm 0 (Just 12), bonusPayouts = [Payout 12 3 5], bonus = 3 }
+          glowAt t = glowAlpha (overlayAt t (16 / 9) st)
+      assertBool "flash beats the nearly full Rhythm" (glowAt 12.1 > glowAlpha (overlay ((withCharge (Charge 4.5 4.5 0)) { rhythm = Rhythm 5.9 (Just 0) })))
+      glowAt 12.5 > 0 @? "still a glow of the flash at 0.5 s"
+      glowAt 12.1 > glowAt 12.5 @? "falling"
+      glowAt 14 @?= 0
+  ]
+
+flyRows :: Test
+flyRows = TestLabel "+N and the Bonus counter" $ TestList
+  [ "the +N leaves the lens's middle and reaches the Bonus counter by the arrival, then is gone" ~: do
+      let xAt t = [ x | (Transform (V2 x _) _ _, _) <- textNamed "+3" (overlayAt t (16 / 9) paid) ]
+          counterX = case textNamed "Bonus 2" (overlayAt 12.1 (16 / 9) paid) of
+            [(Transform (V2 x _) _ _, _)] -> x
+            _ -> 0
+      xAt 11.99 @?= []
+      case (xAt 12.03, xAt 12.3, xAt (arrival - 0.01)) of
+        ([a], [b], [c]) -> do
+          assertBool "starts near the middle" (abs a < 1)
+          assertBool "on the way" (b < a && b > c)
+          assertBool "ends at the counter" (abs (c - counterX) < 1.5 && counterX < 0)
+        other -> assertFailure ("one +3 at each time expected: " <> show other)
+      xAt (arrival + 0.01) @?= []
+  , "the Bonus counter reads the Bonus less the +N still flying, and rises when it arrives" ~: do
+      let counter t = [ s | (s, _, _) <- texts (overlayAt t (16 / 9) paid), take 5 s == "Bonus" ]
+      counter 12.1 @?= ["Bonus 2"]
+      counter (arrival - 0.01) @?= ["Bonus 2"]
+      counter (arrival + 0.01) @?= ["Bonus 5"]
+  , "the counter is left of the lens, on its row" ~: case textNamed "Bonus 2" (overlay paid { bonusPayouts = [Payout 12 3 5] }) of
+      [(Transform (V2 x y) _ _, AnchorRight)] -> (x < negate (3 * pitch) && near y lensY) @? "left of the lens, on its row"
+      other -> assertFailure ("one right-anchored counter expected: " <> show (length other))
+  ]
+
+alwaysRows :: Test
+alwaysRows = TestLabel "shown with no Power" $ TestList
+  [ "with no Power owned the bar, glow, Bonus counter and Streak line show from the first Round" ~: do
+      let st = base { rhythm = Rhythm 2 (Just 0), streak = 4, bonus = 7 }
+          ns = overlay st
+      length [ () | (str, _, _) <- texts ns, str `elem` ["Charge", "Bonus 7", "Streak 4"] ] @?= 3
+      length [ () | Square (Transform (V2 _ y) _ _) _ <- ns, near y stripY ] @?= 20
+      assertBool "lens cells" (length (cells ns) > 2)
+      assertBool "glow" (glowAlpha ns > 0)
+  ]
+
+stateRows :: Test
+stateRows = TestLabel "state" $ TestList
+  [ "a full Rhythm records its payout at the Tick clock; a Typo clears the bonusPayouts with the Bonus" ~: do
+      let st0 = press (Tick 100) base { charge = Charge 4.5 4.5 0 }
+          typed = foldl' (\s i -> press (Key 'a') s { roundTime = fromIntegral (i :: Int) }) st0 [0 .. 6]
+          early = foldl' (\s i -> press (Key 'a') s { roundTime = fromIntegral (i :: Int) }) st0 [0 .. 5]
+      typed.bonus > 0 @? "paid"
+      typed.bonusPayouts @?= [Payout 100 typed.bonus (chargeStep typed.charge)]
+      early.bonusPayouts @?= []
+      (press (Key 'x') typed).bonusPayouts @?= []
+      (press (Key 'x') typed).bonus @?= 0
+  , "a payout is dropped after its arrival and the second it lingers" ~: do
+      let st = (press (Tick 100) base) { bonusPayouts = [Payout 100 2 3] }
+      (press (Tick (payoutEnd (Payout 100 2 3) - 0.05)) st).bonusPayouts @?= [Payout 100 2 3]
+      (press (Tick (payoutEnd (Payout 100 2 3) + 0.05)) st).bonusPayouts @?= []
+  , "lensEase: it stays on a target it is on, never overshoots, moves toward it with the time and settles" ~: do
+      lensEase 0.1 5 5 @?= 5
+      lensEase 0 7 3 @?= 3
+      let up = scanl (\l _ -> lensEase 0.05 10 l) 0 [1 .. 60 :: Int]
+          down = scanl (\l _ -> lensEase 0.05 0 l) 10 [1 .. 60 :: Int]
+      assertBool "rises, never past it" (and (zipWith (<=) up (drop 1 up)) && all (<= 10) up)
+      assertBool "falls, never past it" (and (zipWith (>=) down (drop 1 down)) && all (>= 0) down)
+      assertBool "settled in 3 s" (last up > 9.99 && last down < 0.01)
+      assertBool "a long step is the same as many short ones" (abs (lensEase 1 10 0 - last (scanl (\l _ -> lensEase 0.1 10 l) 0 [1 .. 10 :: Int])) < 1e-9)
+  , "the Tick eases the lens toward the Sticky Fill's top; a letter that lifts the Sticky Fill does not move it at once" ~: do
+      let st0 = press (Tick 100) base { charge = Charge 3 3 0, lensAt = 0 }
+          st1 = press (Tick 100.05) st0
+          st2 = press (Key 'a') st1
+      assertBool "moved toward 3, not onto it" (st1.lensAt > 0 && st1.lensAt < 3)
+      st2.lensAt @?= st1.lensAt
+  ]

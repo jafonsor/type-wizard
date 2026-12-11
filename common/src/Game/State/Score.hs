@@ -1,14 +1,15 @@
 -- | Scoring and the Round's counters: what a Kill and a Typo do ('onKill' and
 -- 'onTypo'), and the figures that follow from them.
 --
--- /Scoring./ A Kill increments the Streak first, then pays @1 + floor
--- (Streak / group size)@ Points (group size is the @streakGroupSize@ setting in
--- force at that Kill; no cap). A Typo clears the Streak at once; Tab
--- and wrong letters while Locked do not touch it. 'streakBonus' and 'meterFill'
--- are derived from the Streak, so a Typo clears them with it. @longestStreak@
--- counts only this Round's consecutive Kills (from 0 at @Start@, whatever
--- Streak was carried in). How the saved progress is carried into a Round and the
--- Points are banked out of it is "Game.State.Round".
+-- /Scoring./ A completed Word pays @1 + Bonus@ Points ('payWord'). The Bonus is
+-- the sum of the Rhythm's payouts ("Game.Rhythm"), which each correct letter
+-- feeds ('correct'); the Streak, the count of Words completed without a Typo,
+-- is only data (it has no effect on Points). A Typo clears the Streak, the
+-- Rhythm and the Bonus at once; Tab and wrong letters while Locked do not
+-- touch them. @longestStreak@ counts this Round's consecutive Words (from 0 at
+-- @Start@: nothing of the Streak or the Bonus is carried or saved). How the
+-- saved progress is carried into a Round and the Points are banked out of it is
+-- "Game.State.Round".
 --
 -- /Counters./ @correctKeys@ and @wrongKeys@ feed 'accuracy'; the correct
 -- characters of 'wpm' are the correct Keystrokes (every correct Keystroke
@@ -24,32 +25,27 @@ module Game.State.Score
   , correct
   , correctBomb
   , wrong
-    -- * The Streak and what follows from it
-  , streakBonus
-  , meterFill
-  , meterViewAt
+    -- * The saved progress
   , progressSave
   , progressChanged
     -- * Counters
   , accuracy
   , correctChars
   , wpm
-  , reachCue
   ) where
 
 import Control.Applicative ((<|>))
 import Data.Maybe (fromMaybe)
 
-import Game.Charge (chargeAdd, chargeLevel, chargeRules)
-import Data.List (minimumBy)
-import Data.Ord (comparing)
+import Game.Charge (chargeAdd, chargeRules, chargeStep)
 import Game.Comet (Burst (..), cometReachAt, freezeCometAt, jackpotAt, shockwavePushAt)
 import Game.Enemy (Comet (..), Enemy (..), Mini (..), Slide (..), Vec2 (..))
 import Data.Map.Strict qualified as Map
 import Game.KillAnim (newKillAnim)
-import Game.Meter (LabelView (..), MeterView (..), meterAfterKill, meterAfterTypo, meterShownAt)
 import Game.Outpost (pointsFactor)
 import Game.Power (Power (..), doubleSeconds, reachAt)
+import Game.Reach (Reach (..))
+import Game.Rhythm (Payout (..), emptyRhythm, rhythmLetter)
 import Game.Save (Save (..), Upgrade (..))
 import Game.Save qualified as Save
 import Game.Settings (Settings (..))
@@ -63,6 +59,7 @@ onKill :: Enemy -> GameState -> GameState
 onKill e st = fireComet e $ givePower e.enemyPower (payWord True e st)
   { enemies = filter ((/= e.enemyId) . (.enemyId)) st.enemies
   , kills = st.kills + 1
+  , reachCircles = st.reachCircles { rcShown = 0 } -- the Focus circle turns into the burst
   }
 
 -- | A Power Enemy's Power, given at its Kill (spec section 12): restoring fills
@@ -72,17 +69,22 @@ onKill e st = fireComet e $ givePower e.enemyPower (payWord True e st)
 givePower :: Maybe Power -> GameState -> GameState
 givePower Nothing st = st
 givePower (Just Restore) st = st { lives = if st.lives < st.maxLives then st.lives + 1 else st.lives }
-givePower (Just DoublePoints) st = st { doubleLeft = st.doubleLeft + doubleSeconds st.liveSettings (chargeLevel st.charge) }
-givePower (Just Freeze) st = st { enemies = map freeze st.enemies }
+givePower (Just DoublePoints) st = st { doubleLeft = st.doubleLeft + doubleSeconds st.liveSettings (chargeStep st.charge) }
+givePower (Just Freeze) st = (rangeBurst Save.Freeze st) { enemies = map freeze st.enemies }
   where
     freeze e
       | inReach st e = e { enemyFrozen = e.enemyFrozen + max 0 st.liveSettings.freezeSeconds }
       | otherwise = e
-givePower (Just PushBack) st = st { enemies = map push st.enemies }
+givePower (Just PushBack) st = (rangeBurst Save.Shockwave st) { enemies = map push st.enemies }
   where
     push e
       | inReach st e = pushAway st (max 0 st.liveSettings.pushDistance) e
       | otherwise = e
+
+-- | The ring burst of a ranged Power's Kill, round the Player at the reach of the
+-- Charge Step (the Focus circle turned into it; in the like Comet kind's colour).
+rangeBurst :: Save.CometKind -> GameState -> GameState
+rangeBurst kind st = st { bursts = st.bursts <> [Burst (fromMaybe 0 st.lastTime) st.playerPos (reachAt st.liveSettings (chargeStep st.charge)) kind] }
 
 -- | Sets an Enemy sliding this many units further from the Player, from where it
 -- is (a Mini-boss's own slide gives way to it): the push of a Push back Power and
@@ -108,7 +110,7 @@ fireComet e st = case e.enemyComet of
   _ -> st
   where
     cfg = st.liveSettings
-    radius = cometReachAt cfg (chargeLevel st.charge)
+    radius = cometReachAt cfg (chargeStep st.charge)
     near x = let dx = x.enemyPos.vx - e.enemyPos.vx; dy = x.enemyPos.vy - e.enemyPos.vy in sqrt (dx * dx + dy * dy) <= radius
     ranksOfKind k = Map.findWithDefault 0 k st.cometsBought
     -- Freezing and the Jackpot add their time to what an Enemy has left
@@ -122,15 +124,7 @@ fireComet e st = case e.enemyComet of
 -- Player? (The edge counts.) Whoever is there at the moment of the Kill is
 -- reached; Enemies that arrive later are not.
 inReach :: GameState -> Enemy -> Bool
-inReach st e = distanceToPlayer st e <= reachAt st.liveSettings (chargeLevel st.charge)
-
--- | The Power of the Freeze or Push back Power Enemy nearest the Player that
--- lives and still has its Power: the reach circles show while there is one and
--- take its colour ('Game.Reach').
-reachCue :: GameState -> Maybe Power
-reachCue st = case [ (distanceToPlayer st e, p) | e <- st.enemies, Just p <- [e.enemyPower], p == Freeze || p == PushBack ] of
-  [] -> Nothing
-  ps -> Just (snd (minimumBy (comparing fst) ps))
+inReach st e = distanceToPlayer st e <= reachAt st.liveSettings (chargeStep st.charge)
 
 -- | A Word of a Mini-boss's list that is not its last: it is paid for like a
 -- Kill's ('payWord'), the Kill count stays and the Mini-boss stays, replaced
@@ -160,16 +154,13 @@ payWord removed e st = st
   , boltsRemainder = if e.enemyBolt then remainder else st.boltsRemainder
   , runKills = run
   , longestStreak = max st.longestStreak run
-  , groupCompletedAt = if streak' `mod` size == 0 then Just st.roundTime else st.groupCompletedAt
   , killAnims = st.killAnims <> [anim]
   , animRng = Rng g'
-  , meterAnim = Just (meterAfterKill t0 size (meterViewAt st t0) streak')
   }
   where
     t0 = fromMaybe 0 st.lastTime
-    size = groupSize st
     streak' = st.streak + 1
-    award = fromIntegral (1 + streak' `div` size) * pointsFactor st.liveSettings (totalRanks MorePoints st)
+    award = fromIntegral (1 + st.bonus) * pointsFactor st.liveSettings (totalRanks MorePoints st)
       * doubling st e
     -- a Bolt Enemy's award goes to Bolts, with the Round's other remainder
     owed = (if e.enemyBolt then st.boltsRemainder else st.pointsRemainder) + award
@@ -189,16 +180,15 @@ onTypo i k st = (clearStreak st)
   , typos = st.typos + 1
   }
 
--- | The Streak (so the Bonus and the meter) clears at once, and its animation starts.
+-- | The Streak, the Rhythm and the Bonus clear at once.
 clearStreak :: GameState -> GameState
 clearStreak st = st
   { streak = 0
   , runKills = 0
-  , groupCompletedAt = Nothing
-  , meterAnim = meterAfterTypo t0 (groupSize st) (meterViewAt st t0)
+  , bonus = 0
+  , bonusPayouts = []
+  , rhythm = emptyRhythm
   }
-  where
-    t0 = fromMaybe 0 st.lastTime
 
 -- | A wrong key in a Bomb Challenge (spec section 14): a Typo like any other
 -- (it counts for Accuracy and clears the Streak) with no Enemy to lock. The
@@ -206,21 +196,16 @@ clearStreak st = st
 bombTypo :: GameState -> GameState
 bombTypo st = (clearStreak (wrong st)) { typos = st.typos + 1 }
 
--- | A completed Word of a Bomb Challenge: the Streak, the Longest Streak and the
--- meter go up by one, as for any completed Word, but nothing is paid, no Shot
--- flies and there is no Kill ("Game.State.Bombs").
+-- | A completed Word of a Bomb Challenge: the Streak and the Longest Streak go
+-- up by one, as for any completed Word, but nothing is paid, no Shot flies and
+-- there is no Kill ("Game.State.Bombs").
 bombWord :: GameState -> GameState
 bombWord st = st
-  { streak = streak'
+  { streak = st.streak + 1
   , runKills = run
   , longestStreak = max st.longestStreak run
-  , groupCompletedAt = if streak' `mod` size == 0 then Just st.roundTime else st.groupCompletedAt
-  , meterAnim = Just (meterAfterKill t0 size (meterViewAt st t0) streak')
   }
   where
-    t0 = fromMaybe 0 st.lastTime
-    size = groupSize st
-    streak' = st.streak + 1
     run = st.runKills + 1
 
 -- | A bombed Enemy (spec sections 7 and 14): it goes and pays @(1 + Bonus) x
@@ -242,59 +227,28 @@ payBombed e st = st
     t0 = fromMaybe 0 st.lastTime
     award
       | e.enemyBolt = 0
-      | otherwise = fromIntegral (1 + st.streak `div` groupSize st) * pointsFactor st.liveSettings (totalRanks MorePoints st)
+      | otherwise = fromIntegral (1 + st.bonus) * pointsFactor st.liveSettings (totalRanks MorePoints st)
           * doubling st e
     owed = st.pointsRemainder + award
     paid = floor owed :: Int
     remainder = owed - fromIntegral paid
     (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e True st.streak paid (unRng st.animRng)
 
--- | What an Enemy's award is multiplied by (spec section 7): 2 while double Points
--- runs, and 2 again while the Enemy is under a Jackpot, so both make 4.
+-- | What an Enemy's award is multiplied by (amendment A4): 2 while double Points
+-- runs and the Enemy is inside the Focus circle now ('inReach'), and 2 again
+-- while the Enemy is under a Jackpot, so both make 4.
 doubling :: GameState -> Enemy -> Rational
-doubling st e = (if st.doubleLeft > 0 then 2 else 1) * (if e.enemyJackpot > 0 then 2 else 1)
+doubling st e = (if st.doubleLeft > 0 && inReach st e then 2 else 1) * (if e.enemyJackpot > 0 then 2 else 1)
 
--- | The group size in force (at least 1, so a hand-made state cannot divide by 0).
-groupSize :: GameState -> Int
-groupSize st = max 1 st.liveSettings.streakGroupSize
-
--- | Bonus: the completed groups of the Streak, @floor (Streak / group size)@.
-streakBonus :: GameState -> Int
-streakBonus st = st.streak `div` groupSize st
-
--- | The Streak Meter's fill, 0 up to (not including) 1: progress through the
--- current group, @(Streak mod group size) / group size@. A Kill that completes
--- a group leaves 0 (see @groupCompletedAt@ for the full-then-clears moment).
-meterFill :: GameState -> Double
-meterFill st = fromIntegral (st.streak `mod` groupSize st) / fromIntegral (groupSize st)
-
--- | The meter at rest: the static view of the state's Streak.
-restView :: GameState -> MeterView
-restView st = MeterView
-  { mvFill = meterFill st
-  , mvWhite = False
-  , mvStreak = st.streak
-  , mvGroup = groupSize st
-  , mvLabel = if streakBonus st >= 1 then Just (LabelView (streakBonus st) 1 1) else Nothing
-  }
-
--- | The meter evaluated at time t (the builder's clock, @lastTime@ base): the
--- record's animation, or the rest view when there is none or it is over.
-meterViewAt :: GameState -> Double -> MeterView
-meterViewAt st = meterShownAt (restView st) st.meterAnim
-
--- | The saved progress after the state's latest change: the Streak and its
--- Bonus (derived with the group size in force, so the stored pair is
--- consistent), the Furthest Stage (the Stage the Round is in, once a Round has
+-- | The saved progress after the state's latest change: the Furthest Stage (the
+-- Stage the Round is in, once a Round has
 -- started, if it is further than the saved one) and whether a Round was won
 -- (once it has been, always) and the Bolts: those the Round started with and
 -- those it has earned, unless the saved ones are more (they only go up here); the
 -- rest of the save is left as it was.
 progressSave :: GameState -> Save -> Save
 progressSave st sv = sv
-  { Save.streak = st.streak
-  , Save.bonus = streakBonus st
-  , Save.furthestStage = case st.phase of
+  { Save.furthestStage = case st.phase of
       Idle -> sv.furthestStage
       _ | raises -> Just (maybe id max sv.furthestStage (max 1 st.currentStage))
         | otherwise -> sv.furthestStage
@@ -308,21 +262,29 @@ progressSave st sv = sv
     start = st.liveSettings.startingStage
     raises = start <= 1 || st.currentStage > start || maybe False (.resWon) st.roundResult
 
--- | Did something change that the saved progress holds: a Kill or a Typo (the
--- Streak, or Bolts), a Stage reached (a Round's start, or the next Stage) or a Round's
+-- | Did something change that the saved progress holds: a Kill or a Typo (a
+-- Kill's Bolts), a Stage reached (a Round's start, or the next Stage) or a Round's
 -- end (a win)? Leaving for the start page (the state is Idle again) changes none of it. The page stores 'progressSave' the moment this is true.
 progressChanged :: GameState -> GameState -> Bool
 progressChanged old new =
-  new.phase /= Idle && (new.kills > old.kills || new.typos > old.typos || new.streak /= old.streak || new.roundBolts > old.roundBolts
+  new.phase /= Idle && (new.kills > old.kills || new.typos > old.typos || new.roundBolts > old.roundBolts
     || new.currentStage /= old.currentStage || new.phase /= old.phase)
 
 -- | Counts a correct, or a wrong, Keystroke. A correct one also fills the
--- Charge by a letter (spec section 11); a wrong one costs it nothing.
+-- Charge by a letter (spec section 11) and feeds the Rhythm, whose full fill
+-- pays the Bonus by the Charge Step after the letter; a wrong one costs the
+-- Charge nothing.
 correct, wrong :: GameState -> GameState
 correct st = (stamp st)
   { correctKeys = st.correctKeys + 1
-  , charge = chargeAdd (chargeRules st.liveSettings st.currentStage) st.charge
+  , charge = charge'
+  , rhythm = rhythm'
+  , bonus = st.bonus + paid
+  , bonusPayouts = if paid > 0 then st.bonusPayouts <> [Payout (fromMaybe 0 st.lastTime) paid (chargeStep charge')] else st.bonusPayouts
   }
+  where
+    charge' = chargeAdd (chargeRules st.liveSettings) st.charge
+    (rhythm', paid) = rhythmLetter st.liveSettings st.roundTime (chargeStep charge') st.rhythm
 wrong st = (stamp st) { wrongKeys = st.wrongKeys + 1 }
 
 -- | A correct key of a Bomb Challenge: it counts for Accuracy and words per

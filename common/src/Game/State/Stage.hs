@@ -98,8 +98,8 @@ import System.Random.SplitMix (SMGen, nextDouble, splitSMGen)
 
 import Game.Comet (builtComets, drawCometKinds)
 import Game.Power (Power, builtPowers)
-import Game.Save (CometKind, Save (..))
-import Game.Reach (emptyReach)
+import Game.Save (CometKind, Save (..), powerOn)
+import Game.Reach (Reach (..))
 import Game.Settings (Settings (..), stageCount, stageExtraAt, stageLengthAt, stageLettersAt, stageMinisAt, stagePaceAt)
 import Game.State.Core
 import Game.State.Round (winRound)
@@ -207,10 +207,10 @@ clearField st
   | st.currentStage >= stageCount = winRound st
   | otherwise = st { stageStatus = Cleared 0 }
 
--- | The Break opens: Focus, the Grace Period, the reach circles and what is left of
+-- | The Break opens: Focus, the Grace Period, the Focus circle and what is left of
 -- double Points end (Lives, Points and the Streak carry over).
 openBreak :: GameState -> GameState
-openBreak st = st { stageStatus = InBreak, doubleLeft = 0, reachCircles = emptyReach, focus = NoFocus, graceStart = Nothing, cursor = Nothing, menuTyping = Nothing }
+openBreak st = st { stageStatus = InBreak, doubleLeft = 0, reachCircles = st.reachCircles { rcShown = 0 }, focus = NoFocus, graceStart = Nothing, cursor = Nothing, menuTyping = Nothing }
 
 -- | The Wave time the i-th Mini-boss (from 0) of a Stage comes due at: the i-th
 -- of n spread evenly, at @(i + 1) / (n + 1)@ of the Wave time (spec section 4).
@@ -231,7 +231,7 @@ miniDue st = st.minisSpawned < stageMinisAt cfg stage
 -- | The next Stage starts (the word @next@ in a Break), with its clock at 0 and its first
 -- Enemy due at once. There is none after Stage 18, which ends in a win.
 advanceStage :: GameState -> GameState
-advanceStage st = planComets $ planPowers $ planBolts $ planExtras st
+advanceStage st = (\s -> s { extraPowers = [] }) $ planComets $ planPowers $ planBolts $ planExtras st
   { currentStage = min stageCount (st.currentStage + 1)
   , stageClock = 0
   , sinceSpawn = 0
@@ -299,22 +299,31 @@ draws :: Double -> SMGen -> [Double]
 draws limit g = let (u, g') = nextDouble g in limit * u : draws limit g'
 
 -- | Plans the Stage's Power Enemies (see /Power Enemies/): @powerEnemies@
--- moments, soonest first, each with the next Power of the shuffled sets.
+-- moments, soonest first, each with the next Power of the shuffled sets, and
+-- the extra ones bought at the Trader Outpost's Break before it ('extraPowers').
 planPowers :: GameState -> GameState
-planPowers st = st { powerPlan = zip moments kinds, powerBag = bag }
+planPowers st = st { powerPlan = sortOn fst (zip moments kinds <> zip extraMoments bought), powerBag = bag }
   where
-    n = if null builtPowers then 0 else max 0 (min 1000 st.liveSettings.powerEnemies)
+    -- only the Powers owned in the Hangar and switched on are drawn; none, none spawn
+    owned = [ p | p <- builtPowers, powerOn p st.savedProgress ]
+    n = if null owned then 0 else max 0 (min 1000 st.liveSettings.powerEnemies)
     (gMoments, gKinds) = splitSMGen (fst (splitSMGen (unRng st.rng)))
-    moments = sort (take n (draws (momentLimit st 6) gMoments))
-    (kinds, bag) = drawKinds n st.powerBag gKinds
+    -- the extra Power Enemies bought in the Break go on top, each at a moment of
+    -- its own drawn after the regular ones (so nothing bought moves the regular two)
+    -- and of a kind still owned and on
+    bought = [ p | p <- st.extraPowers, p `elem` owned ]
+    allMoments = draws (momentLimit st 6) gMoments
+    moments = sort (take n allMoments)
+    extraMoments = take (length bought) (drop n allMoments)
+    (kinds, bag) = drawKinds owned n (filter (`elem` owned) st.powerBag) gKinds
 
--- | The next Powers of the shuffled sets, and what is left of the set in use.
-drawKinds :: Int -> [Power] -> SMGen -> ([Power], [Power])
-drawKinds k bag g
+-- | The next Powers of the shuffled sets of the owned kinds, and what is left of the set in use.
+drawKinds :: [Power] -> Int -> [Power] -> SMGen -> ([Power], [Power])
+drawKinds owned k bag g
   | k <= 0 = ([], bag)
   | otherwise = case bag of
-      [] -> let (set, g') = shuffle builtPowers g in drawKinds k set g'
-      p : rest -> let (more, bag') = drawKinds (k - 1) rest g in (p : more, bag')
+      [] -> let (set, g') = shuffle owned g in drawKinds owned k set g'
+      p : rest -> let (more, bag') = drawKinds owned (k - 1) rest g in (p : more, bag')
 
 -- | The items in a random order.
 shuffle :: [a] -> SMGen -> ([a], SMGen)

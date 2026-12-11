@@ -74,10 +74,17 @@ data Settings = Settings
   , hangarPrice3 :: Int -- ^ the Bolts of the third
   , bombPrice :: Int -- ^ the Points of the first Bomb of a Round
   , bombStep :: Int -- ^ what each Bomb already bought this Round adds to its price
+  , extraPrice1 :: Int -- ^ the Points of the first extra Power Enemy bought in a Break
+  , extraPrice2 :: Int -- ^ the Points of the second
+  , extraPrice3 :: Int -- ^ the Points of the third (a Break buys no more than these three)
   , cometKindPrice :: Int -- ^ the Points of a Comet kind, once a Round
   , cometRankPrice :: Int -- ^ the Points of the first rank of a Comet kind
   , cometRankStep :: Int -- ^ what each rank of that kind already bought adds to its price
   , cometUnlockPrice :: Int -- ^ the Bolts that unlock a Comet kind in the Hangar
+  , restoreUnlockPrice :: Int -- ^ the Bolts that unlock the Restore a Life Power in the Hangar
+  , freezeUnlockPrice :: Int -- ^ the Bolts that unlock the Freeze Power
+  , pushUnlockPrice :: Int -- ^ the Bolts that unlock the Push back Power
+  , doubleUnlockPrice :: Int -- ^ the Bolts that unlock the Double Points Power
     -- Bombs
   , bombsHeld :: Int -- ^ the most Bombs held at once
   , bombWords :: Int -- ^ the Words of a Bomb Challenge
@@ -88,32 +95,25 @@ data Settings = Settings
   , bombSpeedMin :: Double -- ^ the challenge speed, in percent of the Stage's pace, at or below which the radius is the lowest
   , bombSpeedMax :: Double -- ^ the speed, in percent, at or above which the radius is the highest
     -- Charge
-  , chargeLevelSize :: Double -- ^ a Charge Level holds this times the Stage's pace in letters
-  , chargeDrain1 :: Double -- ^ the drain in the lowest quarter, in Stage pace / 12 letters a second
-  , chargeDrain2 :: Double -- ^ in the second quarter
-  , chargeDrain3 :: Double -- ^ in the third
-  , chargeDrain4 :: Double -- ^ in the top quarter
   , chargeHold :: Double -- ^ seconds the Sticky Fill holds once the fill is below it
-  , chargeSlide :: Double -- ^ how many Levels a second faster than the drain the Sticky Fill then slides down
+  , chargeSlide :: Double -- ^ how many Steps a second faster than the drain the Sticky Fill then slides down
+  , rhythmFill :: Double -- ^ seconds of steady typing that fill the Rhythm once
+  , rhythmGap :: Double -- ^ the longest gap between two correct letters that still counts as steady typing (s)
+  , bonusFirst :: Int -- ^ the Bonus a full Rhythm pays at Charge Step 1 (the Steps between go up in even groups)
+  , bonusLast :: Int -- ^ the Bonus a full Rhythm pays at Charge Step 20
     -- Powers
-  , doubleSeconds1 :: Double -- ^ seconds of double Points at Charge Level 1
-  , doubleSeconds2 :: Double -- ^ at Level 2
-  , doubleSeconds3 :: Double -- ^ at Level 3
-  , doubleSeconds4 :: Double -- ^ at Level 4
-  , reach1 :: Double -- ^ units from the Player that Freeze and Push back reach at Charge Level 1
-  , reach2 :: Double -- ^ at Level 2
-  , reach3 :: Double -- ^ at Level 3
-  , reach4 :: Double -- ^ at Level 4
+  , doubleSecondsStep1 :: Double -- ^ seconds of double Points at Charge Step 1 (the Steps between are even)
+  , doubleSecondsStep20 :: Double -- ^ at Step 20
+  , reachStep1 :: Double -- ^ units from the Player that Freeze and Push back reach at Charge Step 1 (the Steps between are even)
+  , reachStep20 :: Double -- ^ at Step 20
   , freezeSeconds :: Double -- ^ seconds an Enemy within reach is frozen for
   , pushDistance :: Double -- ^ units an Enemy within reach is pushed away from the Player
     -- Comets
   , cometSpeed :: Double -- ^ a Comet's speed, as a multiple of its Stage's Enemy speed
   , cometSymbolsMin :: Int -- ^ the fewest symbols of a Comet's Word
   , cometSymbolsMax :: Int -- ^ the most symbols of a Comet's Word
-  , cometReach1 :: Double -- ^ units from where a Comet dies that its effect reaches, at Charge Level 1
-  , cometReach2 :: Double -- ^ at Level 2
-  , cometReach3 :: Double -- ^ at Level 3
-  , cometReach4 :: Double -- ^ at Level 4
+  , cometReachStep1 :: Double -- ^ units from where a Comet dies that its effect reaches, at Charge Step 1 (the Steps between are even)
+  , cometReachStep20 :: Double -- ^ at Step 20
   , shockwavePush :: Double -- ^ units a Shockwave Comet pushes each Enemy in reach away from the Player, with no ranks
   , shockwaveStep :: Double -- ^ the units each rank of Shockwave adds
   , freezeCometSeconds :: Double -- ^ seconds a Freeze Comet stops each Enemy in reach, with no ranks
@@ -138,6 +138,13 @@ data Settings = Settings
   , cursorSnapScale :: Double
   , cursorPulseAmount :: Double
   , cursorPulsePeriod :: Double
+  , explodeReturnTime :: Double -- ^ seconds a bought item's Enemy is gone in a menu before it returns
+  , floatPixels :: Double -- ^ field pixels a menu Enemy's sprite floats toward and away from the ship
+  , shakeTime :: Double -- ^ seconds a menu Enemy shakes when its word cannot be bought
+  , rangeFade :: Double -- ^ seconds the Focus circle takes to fade out on a Typo or a Tab
+  , starHueEase :: Double -- ^ seconds the stars take to settle on the hue of the Charge Step
+  , otherWordsPercent :: Double -- ^ the percent of its brightness a Word keeps while the Player types another
+  , unaffordablePercent :: Double -- ^ the percent opacity of a menu Enemy the Player cannot pay for
     -- Timing
   , maxTickDt :: Double
     -- Colours, as @#rrggbb@

@@ -11,7 +11,6 @@ import Test.HUnit hiding (Node)
 
 import Game.Layout (pieceCount, pieceSize, pieceStart, pieceTravel, piecesTime)
 import Game.Save (emptySave)
-import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
 import Game.State
@@ -19,10 +18,12 @@ import ScoringTests (scoredRound)
 import StateTests (testWords, tinyCfg)
 import TypingTests (enemyAt)
 
--- | A Round holding one "cat" Enemy at (6, 0), with a first Tick at 10 (so
--- 'lastTime' is 10), carrying this Streak.
+-- | A Round holding the Enemies, with a first Tick at 10 (so 'lastTime' is 10),
+-- at this Streak, which sets the Shot's colour, and with the Bonus the old
+-- groups of ten gave the Kill that makes it one longer (Streak 9: a Bonus of 1,
+-- so the Kill pays 2 Points).
 roundAt :: Settings -> Int -> [Enemy] -> GameState
-roundAt cfg strk es = step cfg testWords (Tick 10) (scoredRound cfg emptySave { Sv.streak = strk } es)
+roundAt cfg strk es = step cfg testWords (Tick 10) (scoredRound cfg emptySave es) { streak = strk, bonus = (strk + 1) `div` 10 }
 
 cat :: Enemy
 cat = enemyAt 0 (6, 0) "cat"
@@ -659,13 +660,12 @@ counterRows = TestLabel "points counter" $ TestList
           fmap (.resPoints) over.roundResult @?= Just 2
         _ -> assertFailure "the Round should run, then end"
 
-  , "only the Points line is deferred: Streak, Streak Meter and Bonus label are immediate" ~: do
+  , "only the Points line is deferred: the Streak line is immediate" ~: do
       let st = killed cfg0 9
           k = anim st
-          -- the Group after the Player: the Streak Meter and the "+N" label
+          -- the Group after the Player: the Lives
           meterAt t s = take 1 (drop 3 (sceneAt cfg0 t s).sceneWorld)
-      hudLines cfg0 k.kaStart st @?= ["Points", "0", "Stage 1", "Charge", "Streak 10", "0", "Menu"]
-      [ map fst cs | Group _ ns <- meterAt k.kaStart st, Text _ _ _ cs <- ns ] @?= ["+1"]
+      hudLines cfg0 k.kaStart st @?= ["Points", "0", "Stage 1", "Charge", "Bonus 1", "Streak 10", "0", "Menu"]
       -- the same with the signs pending as with none
       mapM_ (\t -> meterAt t st @?= meterAt t st { killAnims = [] }) [k.kaStart, shotArrival k, k.kaStart + 0.5]
   ]

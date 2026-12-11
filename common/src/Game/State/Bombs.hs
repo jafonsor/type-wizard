@@ -87,7 +87,7 @@ bombKey k st = case st.challenge of
 bombTick :: Double -> GameState -> GameState
 bombTick now st = st
   { lastTime = Just now
-  , challenge = (\c -> if c.bcStarted then shownAdvance cfg st.currentStage dt (shownSet cfg st.currentStage c { bcElapsed = c.bcElapsed + dt }) else c) <$> st.challenge
+  , challenge = (\c -> if c.bcStarted then shownAdvance cfg dt (shownSet cfg st.currentStage c { bcElapsed = c.bcElapsed + dt }) else c) <$> st.challenge
   , bombTime = st.bombTime + (if maybe False (.bcStarted) st.challenge then dt else 0)
   }
   where

@@ -2,11 +2,13 @@ module StateTests (stateTests, testWords, runTicks, tinyCfg, quietStages, spawnE
 
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (nub, sort, sortOn)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Test.HUnit
 
-import Game.Save (emptySave)
+import Game.Power (builtPowers)
+import Game.Save (Save (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings, stageLettersAt)
 import Game.State
 import TestSupport (typeNext)
@@ -890,8 +892,8 @@ determinismTests = TestLabel "determinism" $ TestList
             ]
           -- id and place of each Enemy left at the end
           recordedLeft =
-            [ (50, 34.53043002735779, 12.5460917387887)
-            , (51, 35.99752834449061, -1.8796950249214466)
+            [ (50, 35.20714690530352, 12.79196623340597)
+            , (51, 36.087405895583245, -1.8843881911862024)
             ]
           steps = map (\(i, w, s, _, _) -> (i, w, s))
       steps spawned @?= steps recordedSpawns
@@ -908,8 +910,10 @@ determinismTests = TestLabel "determinism" $ TestList
         | ((i, x, y), e) <- zip recordedLeft final.enemies ]
       -- the Stage reached, Kills, Points and Lives
       -- (more than the plain 90 since the Power Enemies: double Points doubles awards while it
-      -- runs; 103 since the Freeze and push back Powers, with all four kinds drawn the Round meets fewer of double Points)
-      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 50, 103, 100)
+      -- runs; 103 since the Freeze and push back Powers, with all four kinds drawn the Round meets fewer of double Points;
+      -- 34 since the Streak stopped paying: a Word pays 1 + Bonus and the scripted typing fills no Rhythm;
+      -- 30 since double Points doubles only the Kills inside the reach circle)
+      (final.currentStage, final.kills, final.roundPoints, final.lives) @?= (6, 50, 30, 100)
 
   , "another seed gives another game" ~: do
       let a = runTicks tinyCfg testWords 1 0.05 1500
@@ -948,7 +952,7 @@ climb = climbWith climbWords
 
 -- | 'climb' with a word list.
 climbWith :: Words -> Seed -> ([(Int, Text, Int, Double, Double)], GameState)
-climbWith ws seed = go 0 (step climbCfg ws (Start seed emptySave) initialState)
+climbWith ws seed = go 0 (step climbCfg ws (Start seed emptySave { ownedPowers = Set.fromList builtPowers }) initialState)
   where
     go :: Int -> GameState -> ([(Int, Text, Int, Double, Double)], GameState)
     go i st

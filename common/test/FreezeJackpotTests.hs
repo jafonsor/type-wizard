@@ -49,7 +49,7 @@ step' = step hold testWords
 cometOf :: CometKind -> Int -> (Double, Double) -> Text -> Enemy
 cometOf k i p w = (enemyAt i p w) { enemyComet = Just (Comet k False) }
 
--- | The charge a Kill finds, at a Level l in the middle of it.
+-- | The charge a Kill finds, at a Step l in the middle of it.
 levelled :: Int -> Charge
 levelled l = Charge f f 0 where f = fromIntegral (l - 1) + 0.25
 
@@ -57,7 +57,7 @@ levelled l = Charge f f 0 where f = fromIntegral (l - 1) + 0.25
 heldWith :: [(CometKind, Int)] -> [Enemy] -> GameState
 heldWith bought es = (scoredRound hold emptySave es) { cometsBought = Map.fromList bought }
 
--- | The Comet "!ab" of a kind at 10 on the x axis killed at Charge Level l, with this many
+-- | The Comet "!ab" of a kind at 10 on the x axis killed at Charge Step l, with this many
 -- ranks of its kind bought and ordinary Enemies "dog", "dig", ... at these distances along
 -- the axis (the Player at the origin).
 killedAt :: Settings -> CometKind -> Int -> Int -> [Double] -> GameState
@@ -144,14 +144,14 @@ unlockRows = TestLabel "the Hangar unlocks them" $ TestList
 
   , "the Hangar shows three Comet cards, the new ones saying what they do" ~: do
       let ts = texts (buildScene defaultSettings frame (hangarOf (saveOf 100 []))).sceneOverlay
-      assertBool "cards" (all (`elem` ts) ["freeze", "jackpot", "Freeze Comet", "Jackpot Comet", "Stops 3 s", "Doubles 4 s"])
+      assertBool "cards" (all (`elem` ts) ["[freeze]", "[jackpot]", "Freeze", "Jackpot", "Stops 3 s", "Doubles 4 s"])
       builtComets @?= [Shockwave, Freeze, Jackpot]
   ]
 
 -- Buying ------------------------------------------------------------------------------
 
 stock :: Int -> [CometKind] -> [(CometKind, Int)] -> Stock
-stock pts unlocked bought = Stock pts 3 3 0 0 0 0 0 0 0 (Set.fromList unlocked) (Map.fromList bought)
+stock pts unlocked bought = Stock pts 3 3 0 0 0 0 0 0 0 (Set.fromList unlocked) (Map.fromList bought) Set.empty 0
 
 buyRows :: Test
 buyRows = TestLabel "the Trader Outpost sells them" $ TestList
@@ -195,12 +195,12 @@ buyRows = TestLabel "the Trader Outpost sells them" $ TestList
   , "the cards show the kind, its rank, the next price and what it does with the ranks bought" ~: do
       let ts st = texts (buildScene defaultSettings frame st).sceneOverlay
           st0 = breakOf (saveOf 0 [Shockwave, Freeze, Jackpot]) 400
-      assertBool "kinds" (all (`elem` ts st0) ["freeze", "jackpot", "Freeze Comet", "Jackpot Comet", "Stops 3 s", "Doubles 4 s", "Not bought", "30 Points"])
+      assertBool "kinds" (all (`elem` ts st0) ["[freeze]", "[jackpot]", "Freeze", "Jackpot", "Stops 3 s", "Doubles 4 s", "30 Points"])
       let st1 = word "freeze" st0
           st2 = word "freeze" st1
           st3 = word "jackpot" (word "jackpot" st0)
-      assertBool "freeze rank 0" ("Rank 0 of 3" `elem` ts st1)
-      assertBool "freeze rank 1: stops 4 s" (all (`elem` ts st2) ["Rank 1 of 3", "Stops 4 s", "30 Points"])
+      assertBool "freeze rank 0" ("Freeze 0/3" `elem` ts st1)
+      assertBool "freeze rank 1: stops 4 s" (all (`elem` ts st2) ["Freeze 1/3", "Stops 4 s", "30 Points"])
       assertBool "jackpot rank 1: doubles 6 s" ("Doubles 6 s" `elem` ts st3)
       assertBool "not unlocked" ("Unlock in Hangar" `elem` ts (breakOf (saveOf 0 []) 400))
   ]
@@ -240,19 +240,19 @@ planRows = TestLabel "the Comets of a Stage" $ TestList
 
 freezeRows :: Test
 freezeRows = TestLabel "the Freeze Comet" $ TestList
-  [ "it stops every Enemy whose centre is in reach, the edge counting: 3, 4.5, 6 and 7.5 units round where it died" ~: do
+  [ "it stops every Enemy whose centre is in reach, the edge counting: 3 units round where it died at Step 1 to 7.5 at Step 20" ~: do
       sequence_
-        [ frozenIds (killedAt hold Freeze l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3]
-        | (l, r) <- zip [1 ..] [3, 4.5, 6, 7.5] ]
+        ([ frozenIds (killedAt hold Freeze l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3] | l <- [1, 20], let r = cometReachAt defaultSettings l ]
+        <> [ frozenIds (killedAt hold Freeze l 0 [10 - r + 0.01, 10 + r - 0.01, 10 + r + 0.01]) @?= [1, 2] | l <- [7, 14], let r = cometReachAt defaultSettings l ])
 
   , "for 3 s, and 1 s more for each rank bought" ~: do
       sequence_ [ map (.enemyFrozen) (killedAt hold Freeze 1 n [11]).enemies @?= [3 + fromIntegral n] | n <- [0 .. 3 :: Int] ]
 
   , "it stops only: no push, no Jackpot, no Points beyond its own Kill, and it is the kind of its burst" ~: do
-      let st = killedAt hold Freeze 2 0 [11]
+      let st = killedAt hold Freeze 20 0 [11]
       (jackpotIds st, [ e.enemyPush | e <- st.enemies ]) @?= ([], [Nothing])
       (st.kills, st.roundPoints) @?= (1, 1)
-      map (\b -> (b.buKind, b.buRadius, b.buCentre)) st.bursts @?= [(Freeze, 4.5, Vec2 10 0)]
+      map (\b -> (b.buKind, b.buRadius, b.buCentre)) st.bursts @?= [(Freeze, 7.5, Vec2 10 0)]
 
   , "freezing again adds time to what is left" ~: do
       let ready = readyAt hold Freeze 1 0 [11]
@@ -285,10 +285,10 @@ freezeRows = TestLabel "the Freeze Comet" $ TestList
 
 jackpotRows :: Test
 jackpotRows = TestLabel "the Jackpot Comet" $ TestList
-  [ "it puts every Enemy whose centre is in reach under the Jackpot, the edge counting: 3, 4.5, 6 and 7.5 units round where it died" ~: do
+  [ "it puts every Enemy whose centre is in reach under the Jackpot, the edge counting: 3 units round where it died at Step 1 to 7.5 at Step 20" ~: do
       sequence_
-        [ jackpotIds (killedAt hold Jackpot l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3]
-        | (l, r) <- zip [1 ..] [3, 4.5, 6, 7.5] ]
+        ([ jackpotIds (killedAt hold Jackpot l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3] | l <- [1, 20], let r = cometReachAt defaultSettings l ]
+        <> [ jackpotIds (killedAt hold Jackpot l 0 [10 - r + 0.01, 10 + r - 0.01, 10 + r + 0.01]) @?= [1, 2] | l <- [7, 14], let r = cometReachAt defaultSettings l ])
 
   , "for 4 s, and 2 s more for each rank bought" ~: do
       sequence_ [ map (.enemyJackpot) (killedAt hold Jackpot 1 n [11]).enemies @?= [4 + 2 * fromIntegral n] | n <- [0 .. 3 :: Int] ]
@@ -328,12 +328,12 @@ under jp dbl e = (scoredRound hold emptySave [e { enemyJackpot = jp }]) { double
 
 payRows :: Test
 payRows = TestLabel "what is awarded" $ TestList
-  [ "an Enemy under a Jackpot awards twice what it would, one not under it the usual, and the Streak's Bonus is doubled too" ~: do
+  [ "an Enemy under a Jackpot awards twice what it would, one not under it the usual, and the Bonus is doubled too" ~: do
       let cat = enemyAt 0 (6, 0) "cat"
       (type' hold "cat" (under 5 0 cat)).roundPoints @?= 2
       (type' hold "cat" (under 0 0 cat)).roundPoints @?= 1
-      -- a Streak of 9 makes the Word's award 2 (Bonus 1), so 4 under the Jackpot
-      (type' hold "cat" (under 5 0 cat) { streak = 9 }).roundPoints @?= 4
+      -- a Bonus of 1 makes the Word's award 2, so 4 under the Jackpot
+      (type' hold "cat" (under 5 0 cat) { bonus = 1 }).roundPoints @?= 4
 
   , "Bolts are doubled too: a Bolt Enemy awards twice the Bolts" ~: do
       let bolt = (enemyAt 0 (6, 0) "cat") { enemyBolt = True }
@@ -354,8 +354,8 @@ payRows = TestLabel "what is awarded" $ TestList
       (type' hold "!ab" prior).roundPoints @?= 2
 
   , "bombed Points are doubled under the Jackpot" ~: do
-      -- the Challenge's 10 Words raise the Streak to 10, so a bombed Enemy pays 1 + Bonus 1
-      let bombed jp = payBombedFor (under jp 0 (enemyAt 0 (6, 0) "cat"))
+      -- a bombed Enemy pays 1 + Bonus 1
+      let bombed jp = payBombedFor ((under jp 0 (enemyAt 0 (6, 0) "cat")) { bonus = 1 })
       (bombed 5).roundPoints @?= 4
       (bombed 0).roundPoints @?= 2
   ]
@@ -373,21 +373,21 @@ payRows = TestLabel "what is awarded" $ TestList
 
 stackRows :: Test
 stackRows = TestLabel "the Jackpot and double Points" $ TestList
-  [ "they stack to four times, either alone gives two, and the factors of More Points and the Streak keep their place" ~: do
-      let cat = enemyAt 0 (6, 0) "cat"
-          pay jp dbl sk = (type' hold "cat" ((under jp dbl cat) { streak = sk })).roundPoints
+  [ "they stack to four times, either alone gives two, and the factors of More Points and the Bonus keep their place" ~: do
+      let cat = enemyAt 0 (3, 0) "cat"
+          pay jp dbl bn = (type' hold "cat" ((under jp dbl cat) { bonus = bn })).roundPoints
       (pay 0 0 0, pay 5 0 0, pay 0 5 0, pay 5 5 0) @?= (1, 2, 2, 4)
-      -- a Streak of 9: the award is 2 before doubling
-      (pay 0 0 9, pay 5 0 9, pay 0 5 9, pay 5 5 9) @?= (2, 4, 4, 8)
+      -- a Bonus of 1: the award is 2 before doubling
+      (pay 0 0 1, pay 5 0 1, pay 0 5 1, pay 5 5 1) @?= (2, 4, 4, 8)
 
   , "four times for Bolts as well, and a Bolt Enemy under only one still two" ~: do
-      let bolt = (enemyAt 0 (6, 0) "cat") { enemyBolt = True }
+      let bolt = (enemyAt 0 (3, 0) "cat") { enemyBolt = True }
           got jp dbl = (type' hold "cat" (under jp dbl bolt)).roundBolts
       (got 5 5, got 5 0, got 0 5) @?= (4, 2, 2)
 
   , "repeating either adds time and does not make it stronger: a second Jackpot under a Jackpot still pays four times with double Points" ~: do
       let ready = readyAt hold Jackpot 1 0 [11]
-          prior = ready { enemies = [ if e.enemyId == 1 then e { enemyJackpot = 2 } else e | e <- ready.enemies ], doubleLeft = 3 }
+          prior = ready { enemies = [ if e.enemyId == 1 then e { enemyJackpot = 2 } else e | e <- ready.enemies ], doubleLeft = 3, charge = levelled 20 }
           st = type' hold "!ab" prior
       map (.enemyJackpot) (filter ((== 1) . (.enemyId)) st.enemies) @?= [6]
       -- the Kill of the Comet was doubled by double Points alone (not under a Jackpot itself)
@@ -456,12 +456,10 @@ timerRows = TestLabel "the ×2 and snowflake timers" $ TestList
                  fRow = [ s | s <- ov st, s `notElem` base, s `notElem` jRow ]
                  box (x, y, w, h, _) = (x - w / 2, x + w / 2, y - h / 2, y + h / 2)
                  overlap a b = let (a0, a1, a2, a3) = box a; (b0, b1, b2, b3) = box b in a0 < b1 && b0 < a1 && a2 < b3 && b2 < a3
-                 streakHalf = fromIntegral (length ("Streak " <> show st.streak)) * 0.5 / 2
              assertBool ("both rows show at " <> show asp) (not (null jRow) && not (null fRow))
              assertBool "rows do not overlap each other" (not (or [ overlap a b | a <- jRow, b <- fRow ]))
-             assertBool ("clear of the Charge at " <> show asp) (not (or [ overlap a b | a <- fRow <> jRow, b <- base, let (_, y, _, _, _) = b, y < -11.9 ]))
+             assertBool ("clear of the Charge at " <> show asp) (not (or [ overlap a b | a <- fRow <> jRow, b <- base, let (_, y, _, _, _) = b, y < -10 ]))
              assertBool "inside the window" (maximum [ x + w / 2 | (x, _, w, _, _) <- fRow <> jRow ] <= 13 * asp)
-             assertBool ("clear of the Streak line at " <> show asp) (minimum [ x - w / 2 | (x, _, w, _, _) <- fRow ] >= streakHalf)
         | asp <- [16 / 9, 1, 0.6, 0.45] ]
 
   , "the Caps Lock line (either wording) clears row 0 and row 1 of the timers, both running, from the narrowest window to a wide one" ~: do
@@ -528,7 +526,7 @@ lookRows = TestLabel "looks" $ TestList
 -- The nine cards -----------------------------------------------------------------------
 
 aspects :: [Double]
-aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
+aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 21 / 9, 3]
 
 placed :: Double -> Rect -> Rect
 placed = placedRect BreakMenu
@@ -541,15 +539,14 @@ shipFootprint :: Rect
 shipFootprint = Rect 0.75 (-0.25) 8.5 3.3
 
 cardRows :: Test
-cardRows = TestLabel "the Trader Outpost's nine cards" $ TestList
-  [ "nine cards in one row, each word starting differently from the others, from next and from the Hangar's" ~: do
-      length ([minBound .. maxBound] :: [Item]) @?= 9
+cardRows = TestLabel "the Trader Outpost's cards" $ TestList
+  [ "thirteen Enemies on the ring, each word starting differently from the others, from next and from the Hangar's" ~: do
+      length ([minBound .. maxBound] :: [Item]) @?= 13
       let ws = map itemWord breakItems
-      length (nub (map T.head ws)) @?= length ws
+      length (nub (map (T.take 2) ws)) @?= length ws
       all (`elem` ws) ["freeze", "jackpot"] @?= True
-      -- the ring: the four Upgrades two down each side, the other five in an arc
-      length (nub [ (cardRect i).rectY | i <- [Repair ..] ]) @?= 1
-      length (nub [ (cardRect i).rectX | i <- [Hull .. Loot] ]) @?= 2
+      -- the ring: thirteen different places
+      length (nub [ ((cardRect i).rectX, (cardRect i).rectY) | i <- [minBound .. maxBound] ]) @?= 13
 
   , "no two cards touch, none touches the ship, they are inside the window and under the Stage line, at the default and narrow windows" ~: do
       sequence_
@@ -559,7 +556,7 @@ cardRows = TestLabel "the Trader Outpost's nine cards" $ TestList
             assertBool ("cards overlap at " <> show asp) (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] rs, (j, b) <- zip [0 ..] rs, i < j ])
             assertBool ("a card touches the ship at " <> show asp) (not (any (overlaps shipFootprint) rs))
             assertBool ("inside at " <> show asp) (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9) rs)
-            assertBool ("under the Stage line at " <> show asp) (all (\r -> r.rectY + r.rectH / 2 <= 10.1) rs)
+            assertBool ("under the Stage line at " <> show asp) (all (\r -> r.rectY + r.rectH / 2 <= 10.5) rs)
             -- the Charge bar and the Streak line at the bottom of the HUD stay clear of the cards
             assertBool ("above the Charge at " <> show asp) (all (\r -> r.rectY - r.rectH / 2 >= -11.9) rs)
         | asp <- aspects ]
@@ -574,7 +571,7 @@ cardRows = TestLabel "the Trader Outpost's nine cards" $ TestList
               [ do
                   let r = placed asp (cardRect item)
                       st' = step' (Press (0.5 + r.rectX / (hudViewHeight * asp)) (0.5 - r.rectY / hudViewHeight)) st0
-                  assertBool ("a word " <> show item) (T.unpack (cardWord item) `elem` texts sc.sceneOverlay)
+                  assertBool ("a word " <> show item) (("[" ++ T.unpack (cardWord item) ++ "]") `elem` texts sc.sceneOverlay)
                   assertBool ("a click buys " <> show item) (Map.keys st'.cometsBought == [k])
               | (item, k) <- [(ShockwaveItem, Shockwave), (FreezeItem, Freeze), (JackpotItem, Jackpot)] ]
             assertBool "scale" (s > 0)

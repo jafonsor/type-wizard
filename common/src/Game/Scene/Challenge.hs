@@ -6,8 +6,8 @@
 -- the range circle are the world's ("Game.Scene.World"), because the circle is
 -- in the field's units round the Player.
 --
--- The nodes sit in two groups scaled about their own edges (as the Break's do,
--- "Game.Menu.groupShift"), so a window too narrow for the Words shrinks them
+-- The nodes sit in two groups scaled about their own edges (the Break's ring is
+-- moved outward as it shrinks, "Game.Menu.placeUnit"), so a window too narrow for the Words shrinks them
 -- without moving them onto the Player, which stays unscaled.
 module Game.Scene.Challenge
   ( challengeNodes

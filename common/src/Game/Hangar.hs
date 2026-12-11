@@ -30,6 +30,11 @@ module Game.Hangar
   , unlockVerdict
   , canUnlock
   , unlockComet
+  , powerPrice
+  , unlockPowerVerdict
+  , canUnlockPower
+  , unlockPower
+  , switchPower
   ) where
 
 import Data.Map.Strict (Map)
@@ -37,6 +42,7 @@ import Data.Map.Strict qualified as Map
 
 import Data.Set qualified as Set
 
+import Game.Power (Power (..))
 import Game.Save (CometKind, Owned (..), Save (..), Upgrade (..), ownedRank, upgradeOn)
 import Game.Settings (Settings (..))
 
@@ -122,6 +128,39 @@ unlockComet :: Settings -> CometKind -> Save -> Save
 unlockComet cfg k sv
   | not (canUnlock cfg sv k) = sv
   | otherwise = sv { bolts = sv.bolts - cfg.cometUnlockPrice, unlockedComets = Set.insert k sv.unlockedComets }
+
+-- | What a Power costs to unlock in the Hangar, in Bolts (settings; the defaults
+-- are amendment A6's 20, 30, 40 and 50, 140 together, so the whole Hangar is 1050).
+powerPrice :: Settings -> Power -> Int
+powerPrice cfg = \case
+  Restore -> cfg.restoreUnlockPrice
+  Freeze -> cfg.freezeUnlockPrice
+  PushBack -> cfg.pushUnlockPrice
+  DoublePoints -> cfg.doubleUnlockPrice
+
+-- | 'Nothing' when the Power can be unlocked now, else why not (once, no refund).
+unlockPowerVerdict :: Settings -> Save -> Power -> Maybe WhyNot
+unlockPowerVerdict cfg sv p
+  | p `Set.member` sv.ownedPowers = Just AlreadyUnlocked
+  | sv.bolts < powerPrice cfg p = Just NotEnoughBolts
+  | otherwise = Nothing
+
+canUnlockPower :: Settings -> Save -> Power -> Bool
+canUnlockPower cfg sv p = unlockPowerVerdict cfg sv p == Nothing
+
+-- | Unlocks the Power if it can be: the price leaves the Bolts. It is on.
+unlockPower :: Settings -> Save -> Power -> Save
+unlockPower cfg sv p
+  | not (canUnlockPower cfg sv p) = sv
+  | otherwise = sv { bolts = sv.bolts - powerPrice cfg p, ownedPowers = Set.insert p sv.ownedPowers }
+
+-- | Switches an owned Power off, or on again; a Power not owned has no switch.
+-- A switched-off Power never spawns.
+switchPower :: Power -> Save -> Save
+switchPower p sv
+  | p `Set.notMember` sv.ownedPowers = sv
+  | p `Set.member` sv.powersOff = sv { powersOff = Set.delete p sv.powersOff }
+  | otherwise = sv { powersOff = Set.insert p sv.powersOff }
 
 -- | Ranks above the maximum in force are cut to it, with no refund; an Upgrade
 -- left with no rank is not owned, and its switch goes with it.

@@ -99,7 +99,7 @@ fieldTable defaults =
       "How long the Player is safe after a Hit; an Enemy still touching the Player when this ends Hits again."
       Rules (.gracePeriod) (\v s -> s {gracePeriod = v}) (const 0) (const 3600)
   , whole "streakGroupSize" "Streak group size"
-      "How many Kills without a Typo fill the Streak Meter and add 1 to the Bonus; lower means more Points."
+      "How many Kills without a Typo take a Shot's colour along its ramp from the first colour to the last."
       Rules (.streakGroupSize) (\v s -> s {streakGroupSize = v}) (const 1) (const 10000)
 
   , real "breather" "Breather (s)"
@@ -188,51 +188,36 @@ fieldTable defaults =
   , whole "hangarPointsRanks" "More Points ranks in the Hangar"
       "The most permanent ranks of More Points the Hangar sells; owned ranks above it are cut, with no refund."
       Upgrades (.hangarPointsRanks) (\v s -> s {hangarPointsRanks = v}) (const 0) (const 3)
-  , real "chargeLevelSize" "Charge Level size (x pace)"
-      "How many letters one of the Charge's four Levels holds, as a multiple of the Stage's pace in words a minute."
-      Charge (.chargeLevelSize) (\v s -> s {chargeLevelSize = v}) (const 0.01) (const 10)
-  , real "chargeDrain1" "Charge drain, Level 1 (x pace / 12)"
-      "How fast the lowest quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
-      Charge (.chargeDrain1) (\v s -> s {chargeDrain1 = v}) (const 0) (const 100)
-  , real "chargeDrain2" "Charge drain, Level 2 (x pace / 12)"
-      "How fast the second quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
-      Charge (.chargeDrain2) (\v s -> s {chargeDrain2 = v}) (const 0) (const 100)
-  , real "chargeDrain3" "Charge drain, Level 3 (x pace / 12)"
-      "How fast the third quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
-      Charge (.chargeDrain3) (\v s -> s {chargeDrain3 = v}) (const 0) (const 100)
-  , real "chargeDrain4" "Charge drain, Level 4 (x pace / 12)"
-      "How fast the top quarter of the Charge drains, in letters a second as a multiple of the Stage's pace over 12."
-      Charge (.chargeDrain4) (\v s -> s {chargeDrain4 = v}) (const 0) (const 100)
   , real "chargeHold" "Sticky Fill hold (s)"
       "How many seconds the Sticky Fill stays put once the Charge has fallen below it, before it slides down."
       Charge (.chargeHold) (\v s -> s {chargeHold = v}) (const 0) (const 60)
-  , real "chargeSlide" "Sticky Fill slide (Levels/s)"
-      "How fast the Sticky Fill closes on the Charge once its hold is over, in Levels a second beyond the drain; it eases in."
+  , real "chargeSlide" "Sticky Fill slide (Steps/s)"
+      "How fast the Sticky Fill closes on the Charge once its hold is over, in Steps a second beyond the drain; it eases in."
       Charge (.chargeSlide) (\v s -> s {chargeSlide = v}) (const 0) (const 100)
-  , real "doubleSeconds1" "Double Points, Charge Level 1 (s)"
-      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 1; more time adds to what is left."
-      Powers (.doubleSeconds1) (\v s -> s {doubleSeconds1 = v}) (const 0) (const 600)
-  , real "doubleSeconds2" "Double Points, Charge Level 2 (s)"
-      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 2."
-      Powers (.doubleSeconds2) (\v s -> s {doubleSeconds2 = v}) (const 0) (const 600)
-  , real "doubleSeconds3" "Double Points, Charge Level 3 (s)"
-      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 3."
-      Powers (.doubleSeconds3) (\v s -> s {doubleSeconds3 = v}) (const 0) (const 600)
-  , real "doubleSeconds4" "Double Points, Charge Level 4 (s)"
-      "How many seconds double Points lasts when its Power Enemy is killed at Charge Level 4."
-      Powers (.doubleSeconds4) (\v s -> s {doubleSeconds4 = v}) (const 0) (const 600)
-  , real "reach1" "Reach, Charge Level 1 (units)"
-      "How far from the Player, centre to centre, a Freeze or Push back Power Enemy killed at Charge Level 1 reaches."
-      Powers (.reach1) (\v s -> s {reach1 = v}) (const 0) (const 100)
-  , real "reach2" "Reach, Charge Level 2 (units)"
-      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Level 2 reaches."
-      Powers (.reach2) (\v s -> s {reach2 = v}) (const 0) (const 100)
-  , real "reach3" "Reach, Charge Level 3 (units)"
-      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Level 3 reaches."
-      Powers (.reach3) (\v s -> s {reach3 = v}) (const 0) (const 100)
-  , real "reach4" "Reach, Charge Level 4 (units)"
-      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Level 4 reaches."
-      Powers (.reach4) (\v s -> s {reach4 = v}) (const 0) (const 100)
+  , real "rhythmFill" "Rhythm fill (s)"
+      "Seconds of steady typing that fill the Rhythm once; a full Rhythm pays its Bonus and starts again."
+      Charge (.rhythmFill) (\v s -> s {rhythmFill = v}) (const 0.5) (const 600)
+  , real "rhythmGap" "Rhythm gap (s)"
+      "The longest pause between two correct letters that still counts as steady typing; a longer one stops the Rhythm's fill."
+      Charge (.rhythmGap) (\v s -> s {rhythmGap = v}) (const 0.1) (const 60)
+  , whole "bonusFirst" "Rhythm Bonus, Charge Step 1"
+      "The Bonus a full Rhythm adds at Charge Step 1, rising in five even groups of Steps to the Step 20 value."
+      Charge (.bonusFirst) (\v s -> s {bonusFirst = v}) (const 0) (const 100)
+  , whole "bonusLast" "Rhythm Bonus, Charge Step 20"
+      "The Bonus a full Rhythm adds at Charge Step 20, the last of the five groups of Steps."
+      Charge (.bonusLast) (\v s -> s {bonusLast = v}) (const 0) (const 100)
+  , real "doubleSecondsStep1" "Double Points, Charge Step 1 (s)"
+      "Seconds of double Points from a Power Enemy killed at Charge Step 1, rising evenly to Step 20; more time adds."
+      Powers (.doubleSecondsStep1) (\v s -> s {doubleSecondsStep1 = v}) (const 0) (const 600)
+  , real "doubleSecondsStep20" "Double Points, Charge Step 20 (s)"
+      "How many seconds double Points lasts when its Power Enemy is killed at Charge Step 20."
+      Powers (.doubleSecondsStep20) (\v s -> s {doubleSecondsStep20 = v}) (const 0) (const 600)
+  , real "reachStep1" "Reach, Charge Step 1 (units)"
+      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Step 1 reaches, rising evenly to Step 20."
+      Powers (.reachStep1) (\v s -> s {reachStep1 = v}) (const 0) (const 100)
+  , real "reachStep20" "Reach, Charge Step 20 (units)"
+      "How far from the Player a Freeze or Push back Power Enemy killed at Charge Step 20 reaches."
+      Powers (.reachStep20) (\v s -> s {reachStep20 = v}) (const 0) (const 100)
   , real "freezeSeconds" "Freeze time (s)"
       "How many seconds a Freeze Power Enemy stops each Enemy within its reach; freezing it again adds time."
       Powers (.freezeSeconds) (\v s -> s {freezeSeconds = v}) (const 0) (const 600)
@@ -248,18 +233,12 @@ fieldTable defaults =
   , whole "cometSymbolsMax" "Comet Word symbols, most"
       "The most symbols a Comet's Word can have; set below the fewest, the two swap places."
       Comets (.cometSymbolsMax) (\v s -> s {cometSymbolsMax = v}) (const 1) (const 20)
-  , real "cometReach1" "Comet reach, Charge Level 1 (units)"
-      "How far from where a Comet is killed at Charge Level 1 its effect reaches, centre to centre."
-      Comets (.cometReach1) (\v s -> s {cometReach1 = v}) (const 0) (const 100)
-  , real "cometReach2" "Comet reach, Charge Level 2 (units)"
-      "How far from where a Comet is killed at Charge Level 2 its effect reaches."
-      Comets (.cometReach2) (\v s -> s {cometReach2 = v}) (const 0) (const 100)
-  , real "cometReach3" "Comet reach, Charge Level 3 (units)"
-      "How far from where a Comet is killed at Charge Level 3 its effect reaches."
-      Comets (.cometReach3) (\v s -> s {cometReach3 = v}) (const 0) (const 100)
-  , real "cometReach4" "Comet reach, Charge Level 4 (units)"
-      "How far from where a Comet is killed at Charge Level 4 its effect reaches."
-      Comets (.cometReach4) (\v s -> s {cometReach4 = v}) (const 0) (const 100)
+  , real "cometReachStep1" "Comet reach, Charge Step 1 (units)"
+      "How far from where a Comet is killed at Charge Step 1 its effect reaches, centre to centre; the Steps between are even."
+      Comets (.cometReachStep1) (\v s -> s {cometReachStep1 = v}) (const 0) (const 100)
+  , real "cometReachStep20" "Comet reach, Charge Step 20 (units)"
+      "How far from where a Comet is killed at Charge Step 20 its effect reaches."
+      Comets (.cometReachStep20) (\v s -> s {cometReachStep20 = v}) (const 0) (const 100)
   , real "shockwavePush" "Shockwave push (units)"
       "How many units a Shockwave Comet slides each Enemy in its reach away from the Player, with no ranks bought."
       Comets (.shockwavePush) (\v s -> s {shockwavePush = v}) (const 0) (const 1000)
@@ -323,6 +302,15 @@ fieldTable defaults =
   , whole "bombStep" "Bomb price step (Points)"
       "What each Bomb already bought this Round adds to the price of the next one."
       Prices (.bombStep) (\v s -> s {bombStep = v}) (const 0) (const 1000000)
+  , whole "extraPrice1" "Extra Power Enemy 1 price (Points)"
+      "What the first extra Power Enemy bought in a Break costs at the Trader Outpost, in the Round's Points."
+      Prices (.extraPrice1) (\v s -> s {extraPrice1 = v}) (const 0) (const 1000000)
+  , whole "extraPrice2" "Extra Power Enemy 2 price (Points)"
+      "What the second extra Power Enemy bought in a Break costs at the Trader Outpost, in the Round's Points."
+      Prices (.extraPrice2) (\v s -> s {extraPrice2 = v}) (const 0) (const 1000000)
+  , whole "extraPrice3" "Extra Power Enemy 3 price (Points)"
+      "What the third extra Power Enemy bought in a Break costs at the Trader Outpost, in the Round's Points."
+      Prices (.extraPrice3) (\v s -> s {extraPrice3 = v}) (const 0) (const 1000000)
   , whole "cometKindPrice" "Comet kind price (Points)"
       "What a Comet kind costs at the Trader Outpost, in the Round's Points, once a Round, after it is unlocked in the Hangar."
       Prices (.cometKindPrice) (\v s -> s {cometKindPrice = v}) (const 0) (const 1000000)
@@ -335,6 +323,18 @@ fieldTable defaults =
   , whole "cometUnlockPrice" "Comet unlock price (Bolts)"
       "What unlocking a Comet kind costs in the Hangar, in Bolts."
       Prices (.cometUnlockPrice) (\v s -> s {cometUnlockPrice = v}) (const 0) (const 1000000)
+  , whole "restoreUnlockPrice" "Restore a Life unlock price (Bolts)"
+      "What unlocking the Restore a Life Power costs in the Hangar, in Bolts; it is bought once and not refunded."
+      Prices (.restoreUnlockPrice) (\v s -> s {restoreUnlockPrice = v}) (const 0) (const 1000000)
+  , whole "freezeUnlockPrice" "Freeze unlock price (Bolts)"
+      "What unlocking the Freeze Power costs in the Hangar, in Bolts; it is bought once and not refunded."
+      Prices (.freezeUnlockPrice) (\v s -> s {freezeUnlockPrice = v}) (const 0) (const 1000000)
+  , whole "pushUnlockPrice" "Push back unlock price (Bolts)"
+      "What unlocking the Push back Power costs in the Hangar, in Bolts; it is bought once and not refunded."
+      Prices (.pushUnlockPrice) (\v s -> s {pushUnlockPrice = v}) (const 0) (const 1000000)
+  , whole "doubleUnlockPrice" "Double Points unlock price (Bolts)"
+      "What unlocking the Double Points Power costs in the Hangar, in Bolts; it is bought once and not refunded."
+      Prices (.doubleUnlockPrice) (\v s -> s {doubleUnlockPrice = v}) (const 0) (const 1000000)
   , whole "hangarPrice1" "Hangar rank 1 price (Bolts)"
       "What the first permanent rank of any Upgrade costs in the Hangar, in Bolts."
       Prices (.hangarPrice1) (\v s -> s {hangarPrice1 = v}) (const 0) (const 1000000)
@@ -391,6 +391,27 @@ fieldTable defaults =
   , real "cursorPulsePeriod" "Cursor pulse period (s)"
       "How long one in-and-out pulse of the Cursor takes; higher pulses more slowly."
       Animation (.cursorPulsePeriod) (\v s -> s {cursorPulsePeriod = v}) (const 0.01) (const 60)
+  , real "explodeReturnTime" "Item explode-and-return time (s)"
+      "How long a bought item's Enemy is gone from the Outpost or Hangar ring before it returns with its new state."
+      Animation (.explodeReturnTime) (\v s -> s {explodeReturnTime = v}) (const 0) (const 60)
+  , real "floatPixels" "Menu Enemy float (px)"
+      "How many field pixels a menu Enemy's sprite drifts toward and away from the ship; 0 keeps it still."
+      Animation (.floatPixels) (\v s -> s {floatPixels = v}) (const 0) (const 100)
+  , real "shakeTime" "Menu shake time (s)"
+      "How long a menu Enemy shakes when its word is typed but cannot be bought."
+      Animation (.shakeTime) (\v s -> s {shakeTime = v}) (const 0) (const 60)
+  , real "rangeFade" "Focus circle fade (s)"
+      "How long the Focus circle takes to fade out after a Typo or a Tab."
+      Animation (.rangeFade) (\v s -> s {rangeFade = v}) (const 0.01) (const 60)
+  , real "starHueEase" "Star hue ease (s)"
+      "About how long the stars take to settle on the hue of a new Charge Step."
+      Animation (.starHueEase) (\v s -> s {starHueEase = v}) (const 0.1) (const 60)
+  , real "otherWordsPercent" "Other Words brightness (%)"
+      "How much of its brightness each other Word keeps while the Player types one; 100 leaves them as they are."
+      Animation (.otherWordsPercent) (\v s -> s {otherWordsPercent = v}) (const 0) (const 100)
+  , real "unaffordablePercent" "Unaffordable opacity (%)"
+      "How opaque a menu Enemy is when the Player cannot pay for its item; 100 shows it like any other."
+      Animation (.unaffordablePercent) (\v s -> s {unaffordablePercent = v}) (const 0) (const 100)
 
   , real "maxTickDt" "Longest tick (s)"
       "The most time the Round can advance in one screen update; a longer gap slows play, and higher allows bigger jumps."
@@ -436,10 +457,10 @@ fieldTable defaults =
       "During Lock, the colour of the letter you must type next, and of the Cursor."
       (.letterLockColour) (\v s -> s {letterLockColour = v})
   , colour "shotStartColour" "Shot ramp start"
-      "The Shot, Plus Signs, Streak Meter and +N Bonus start at this colour and shift to the end one as the Streak grows."
+      "The Shot and Plus Signs start at this colour and shift to the end one as the Streak grows."
       (.shotStartColour) (\v s -> s {shotStartColour = v})
   , colour "shotEndColour" "Shot ramp end"
-      "The colour the Shot, Plus Signs, Streak Meter and +N Bonus reach once one Streak has filled the Meter 10 times."
+      "The colour the Shot and Plus Signs reach once the Streak has gone through ten Streak groups."
       (.shotEndColour) (\v s -> s {shotEndColour = v})
 
   , (whole "startingStage" "Starting Stage"

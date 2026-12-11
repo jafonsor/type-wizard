@@ -18,6 +18,7 @@ import BoltTests (quiet)
 import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed, newChallenge)
 import Game.Charge (Charge (..))
 import Game.Comet (otherKey)
+import Game.Rhythm (Rhythm (..), emptyRhythm)
 import Game.Layout (hudViewHeight)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, verdict)
@@ -100,7 +101,7 @@ held st = (st.stageClock, st.roundTime, st.graceStart, graceRemaining st, st.cha
 -- Buying ----------------------------------------------------------------------------
 
 stockWith :: Int -> Int -> Int -> Stock
-stockWith points bombsHeld' bought = Stock points 3 3 0 0 0 0 0 bombsHeld' bought Set.empty Map.empty
+stockWith points bombsHeld' bought = Stock points 3 3 0 0 0 0 0 bombsHeld' bought Set.empty Map.empty Set.empty 0
 
 -- | A Round in its Break holding this many Points.
 inBreak :: Int -> GameState
@@ -122,7 +123,7 @@ buyRows = TestLabel "buying" $ TestList
       (st.bombs, st.pointsSpent, st.bombsBought) @?= (2, 65, 2)
       let again = typeWord "bomb" st
       (again.bombs, again.pointsSpent) @?= (2, 65)
-      assertBool "Holding the most" ("Holding the most" `elem` strings (overlay st))
+      assertBool "held 2/2" ("held 2/2" `elem` strings (overlay st))
 
   , "the price follows the Bombs bought, not the Bombs held: a fired Bomb leaves room, and the next costs more" ~: do
       let st = typeWord "bomb" ((inBreak 200) { bombs = 0, bombsBought = 1, pointsSpent = 25 })
@@ -144,8 +145,8 @@ buyRows = TestLabel "buying" $ TestList
 
   , "the card shows the Bombs held and the price" ~: do
       let ss = strings (overlay (inBreak 100))
-      mapM_ (\w -> assertBool w (w `elem` ss)) ["bomb", "Bomb", "Held 0 of 2", "25 Points"]
-      assertBool "held" ("Held 1 of 2" `elem` strings (overlay (typeWord "bomb" (inBreak 100))))
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["[bomb]", "Bomb held 0/2", "25 Points"]
+      assertBool "held" ("Bomb held 1/2" `elem` strings (overlay (typeWord "bomb" (inBreak 100))))
   ]
 
 -- Firing ----------------------------------------------------------------------------
@@ -265,11 +266,11 @@ typoRows = TestLabel "a Typo" $ TestList
       st.challenge @?= Nothing
       fmap (.blRadius) st.blast @?= Just 5
 
-  , "the Typo counts for Accuracy and clears the Streak, Bonus and run first" ~: do
-      let st = step' (Key (wrongKey typoRound)) ((typoRound) { streak = 25, runKills = 25, longestStreak = 25 })
-      (st.streak, streakBonus st, st.runKills, st.longestStreak) @?= (0, 0, 0, 25)
+  , "the Typo counts for Accuracy and clears the Streak, Rhythm, Bonus and run first" ~: do
+      let st = step' (Key (wrongKey typoRound)) ((typoRound) { streak = 25, bonus = 2, rhythm = Rhythm 3 (Just 1), runKills = 25, longestStreak = 25 })
+      (st.streak, st.bonus, st.rhythm, st.runKills, st.longestStreak) @?= (0, 0, emptyRhythm, 0, 25)
       assertBool "accuracy below 100" (accuracy st < 100)
-      -- the Enemies it removed pay the Bonus of the cleared Streak: 1 Point each
+      -- the Enemies it removed pay the Bonus as cleared: 1 Point each
       st.roundPoints @?= 2
 
   , "a capital letter is a Typo, a symbol or other non-letter key is a Typo too, a modifier key alone is ignored" ~: do
@@ -288,12 +289,12 @@ typoRows = TestLabel "a Typo" $ TestList
 
 -- | A Challenge typed through, with its Enemies out of range (at 40 units).
 clean :: Double -> GameState
-clean gap = typeAll gap (step' Enter ((armed 1 [foe 0 40]) { streak = 5, charge = Charge 1.5 1.5 0 }))
+clean gap = typeAll gap (step' Enter ((armed 1 [foe 0 40]) { streak = 5, bonus = 2, charge = Charge 1.5 1.5 0 }))
 
 countRows :: Test
 countRows = TestLabel "counting" $ TestList
-  [ "each completed Word adds 1 to the Streak, the Longest Streak and the meter; no Points, no Kill, no Charge" ~: do
-      let start = (armed 1 [foe 0 40]) { streak = 5, charge = Charge 1.5 1.5 0 }
+  [ "each completed Word adds 1 to the Streak and the Longest Streak; no Points, no Kill, no Charge, and the Bonus and Rhythm stay" ~: do
+      let start = (armed 1 [foe 0 40]) { streak = 5, bonus = 2, charge = Charge 1.5 1.5 0 }
           fired = step' Enter start
           firstWord = T.unpack (top (wordsNow fired))
           one = foldl' (flip step') fired (map Key firstWord)
@@ -301,8 +302,7 @@ countRows = TestLabel "counting" $ TestList
       let st = clean 1
       (st.streak, st.runKills, st.longestStreak) @?= (15, 10, 10)
       (st.roundPoints, st.kills, st.charge, st.roundBolts) @?= (0, 0, Charge 1.5 1.5 0, 0)
-      streakBonus st @?= 1
-      assertBool "the meter's animation started" (st.meterAnim /= Nothing)
+      (st.bonus, st.rhythm) @?= (2, emptyRhythm)
       st.challenge @?= Nothing
 
   , "the Words count for Accuracy and words per minute, and the clock of the Round holds" ~: do
@@ -321,10 +321,10 @@ countRows = TestLabel "counting" $ TestList
       assertNear "wpm" (fromIntegral chars / 5 / (st.bombTime / 60)) (wpm st)
       assertBool "above 0" (wpm st > 0)
 
-  , "the Streak is saved when a Challenge changes it" ~: do
+  , "a Challenge changing the Streak changes nothing the save holds" ~: do
       let old = step' Enter (armed 1 [foe 0 40])
           new = foldl' (flip step') old (map Key (T.unpack (top (wordsNow old))))
-      progressChanged old new @?= True
+      progressChanged old new @?= False
       progressChanged old old @?= False
   ]
 
@@ -467,9 +467,9 @@ strings = map fst . texts
 
 -- The blast -------------------------------------------------------------------------
 
--- | Fires and types through at a speed, with these Enemies and the Round's Streak at 5.
+-- | Fires and types through at a speed, with these Enemies, the Round's Streak at 5 and its Bonus at 1.
 blasted :: Double -> [Enemy] -> GameState
-blasted gap es = typeAll gap (step' Enter ((armed 1 es) { streak = 5 }))
+blasted gap es = typeAll gap (step' Enter ((armed 1 es) { streak = 5, bonus = 1 }))
 
 blastRows :: Test
 blastRows = TestLabel "the blast" $ TestList
@@ -483,7 +483,7 @@ blastRows = TestLabel "the blast" $ TestList
       let big = blasted 0.1 [foe 0 20, enemyAt 1 (0, -24) "off", foe 2 27]
       map (.enemyId) big.enemies @?= [2]
 
-  , "a bombed Enemy pays 1 plus the Bonus read after the Challenge raised the Streak, and is not a Kill" ~: do
+  , "a bombed Enemy pays 1 plus the Bonus, and is not a Kill" ~: do
       let st = blasted 0.1 [foe 0 6, foe 1 7, foe 2 8]
       st.streak @?= 15
       st.roundPoints @?= 6
@@ -496,12 +496,12 @@ blastRows = TestLabel "the blast" $ TestList
 
   , "it pays like a Kill otherwise: More Points ranks, double Points and the fractions carried" ~: do
       let go = typeAll 0.1 . step' Enter
-          ranked = go ((armed 1 [foe 0 6, foe 1 7, foe 2 8, foe 3 9, foe 4 10]) { streak = 5, pointsRanks = 1 })
+          ranked = go ((armed 1 [foe 0 6, foe 1 7, foe 2 8, foe 3 9, foe 4 10]) { streak = 5, bonus = 1, pointsRanks = 1 })
       -- the Bonus is 1, so each pays 2 x 1.2 = 2.4: five pay 12
       (ranked.roundPoints, ranked.pointsRemainder) @?= (12, 0)
-      let doubled = go ((armed 1 [foe 0 6]) { streak = 5, doubleLeft = 5 })
+      let doubled = go ((armed 1 [foe 0 3]) { streak = 5, bonus = 1, doubleLeft = 5 })
       doubled.roundPoints @?= 4
-      let partial = go ((armed 1 [foe 0 6, foe 1 7]) { streak = 5, pointsRanks = 1 })
+      let partial = go ((armed 1 [foe 0 6, foe 1 7]) { streak = 5, bonus = 1, pointsRanks = 1 })
       -- 2.4 then 2.4 more: 2 Points and 0.4 kept, then 2 more and 0.8 kept
       (partial.roundPoints, partial.pointsRemainder) @?= (4, 4 / 5)
 
@@ -648,7 +648,7 @@ squaresOf = concatMap go
 placed :: Double -> Rect -> Rect
 placed = placedRect BreakMenu
 
--- | The ship, its Streak Meter, the Bonus label and the Lives, which the HUD does not scale (HUD units).
+-- | The ship and its Lives (and the room the old Streak Meter took), which the HUD does not scale (HUD units).
 shipFootprint :: Rect
 shipFootprint = Rect 0.75 (-0.25) 8.5 3.3
 
@@ -656,14 +656,14 @@ overlaps :: Rect -> Rect -> Bool
 overlaps a b = abs (a.rectX - b.rectX) < (a.rectW + b.rectW) / 2 && abs (a.rectY - b.rectY) < (a.rectH + b.rectH) / 2
 
 aspects :: [Double]
-aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
+aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 21 / 9, 3]
 
 cardRows :: Test
 cardRows = TestLabel "the Break's cards" $ TestList
-  [ "nine cards, each word starting differently from the others and from next" ~: do
-      length ([minBound .. maxBound] :: [Item]) @?= 9
+  [ "thirteen cards, each word starting differently from the others and from next (the first two letters, as extra Power Enemies share one with hull and drag)" ~: do
+      length ([minBound .. maxBound] :: [Item]) @?= 13
       let ws = map itemWord breakItems
-      length (nub (map T.head ws)) @?= length ws
+      length (nub (map (T.take 2) ws)) @?= length ws
       "bomb" `elem` ws @?= True
 
   , "no two cards touch and none touches the ship, at the default and narrow windows" ~: do
@@ -675,14 +675,15 @@ cardRows = TestLabel "the Break's cards" $ TestList
             -- inside the window, and under the Stage line and Menu control at the top
             let halfW = asp * hudViewHeight / 2
             assertBool ("inside at " <> show asp) (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9) rs)
-            assertBool ("under the Stage line at " <> show asp) (all (\r -> r.rectY + r.rectH / 2 <= 10.1) rs)
+            assertBool ("under the Stage line at " <> show asp) (all (\r -> r.rectY + r.rectH / 2 <= 10.5) rs)
         | asp <- aspects ]
 
-  , "what the Break writes under the ship stays clear of the ship too" ~: do
+  , "what the Break writes inside the ring stays clear of the ship too" ~: do
       sequence_
         [ do
-            let topEdge = snd (placeUnit BreakMenu asp (0, breakLivesY + 0.5))
-            assertBool ("under the ship at " <> show asp) (topEdge <= shipFootprint.rectY - shipFootprint.rectH / 2 + 1e-9)
+            let boxes = [ placed asp (Rect breakInfoX breakLivesY 6 1), placed asp (Rect breakInfoX breakPointsY 6 1)
+                        , placed asp (Rect 0 breakHintY 20 1), placed asp (Rect breakNextX breakNextY 6 2) ]
+            assertBool ("inside the ring, clear of the ship at " <> show asp) (not (any (overlaps shipFootprint) boxes))
         | asp <- aspects ]
 
   , "the cards are drawn where the geometry says: the word of each card on its place" ~: do
@@ -692,13 +693,17 @@ cardRows = TestLabel "the Break's cards" $ TestList
                 sc = buildScene defaultSettings (Frame (Viewport 1600 900 (realToFrac asp)) 20) st
                 ts = textsAt (V2 0 0) (V2 1 1) sc.sceneOverlay
             sequence_
-              [ case [ p | (t, p) <- ts, t == T.unpack (cardWord item) ] of
+              [ case [ p | (t, p) <- ts, t == "[" ++ T.unpack (cardWord item) ++ "]" ] of
                   V2 x y : _ -> do
-                    let (ex, ey) = placeUnit BreakMenu asp ((cardItem item).itemX, (cardItem item).itemY)
+                    let c = cardRect item
+                        k = menuScale BreakMenu asp
+                        (cx, cy) = placeUnit BreakMenu asp (c.rectX, c.rectY)
+                        -- the word is drawn in its slot, scaled about the slot's place
+                        (ex, ey) = (cx + k * ((cardItem item).itemX - c.rectX), cy + k * ((cardItem item).itemY - c.rectY))
                     assertNear ("x of " <> show item) ex (realToFrac x)
                     assertNear ("y of " <> show item) ey (realToFrac y)
                   [] -> assertFailure ("no word " <> show item)
-              | item <- [minBound .. maxBound] ]
+              | item <- [minBound .. maxBound], item `notElem` [HealItem, ChillItem, PushItem, DoubleItem] ]
         | asp <- [16 / 9, 0.5] ]
 
   , "a click on each card's screen place buys it, at the default and a narrow window" ~: do

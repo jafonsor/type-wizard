@@ -17,8 +17,7 @@
 -- * read when a record is made, which keeps it: the Shot and Plus Signs at a
 --   Kill ("Game.KillAnim"), the Camera slide and the Cursor at a change of Focus
 --   ("Game.Camera", "Game.Cursor"), the Grace Period at a Hit
---   ("Game.State.Hits"), the Streak Meter's animation at a Kill or Typo
---   ("Game.Meter");
+--   ("Game.State.Hits");
 -- * read when a Stage starts: the extra letters and the Extra Enemy letters
 --   (the plan of the Extra Enemies, "Game.State.Stage");
 -- * read at 'Start' only: Starting Lives and the Starting Stage.
@@ -32,13 +31,13 @@
 --   and Extra Enemies);
 -- * "Game.State.Stage": a Stage's Waves, the pace in force and how a Stage ends;
 -- * "Game.State.Typing": the typing table and which Words are Visible;
--- * "Game.State.Score": what a Kill and a Typo do, the Streak and the counters;
+-- * "Game.State.Score": what a Kill and a Typo do, the Streak, the Bonus and the counters;
 -- * "Game.State.Hits": Hits, Lives, the Grace Period and the Hit feedback;
 -- * "Game.State.Round": how a Round starts and ends, and banking;
 -- * "Game.Enemy": an Enemy and how it moves;
 -- * the start-time records the scene builder animates: "Game.Camera",
---   "Game.Cursor", "Game.KillAnim" (the Shot and the Plus Signs) and
---   "Game.Meter" (the Streak Meter).
+--   "Game.Cursor" and "Game.KillAnim" (the Shot and the Plus Signs); the
+--   Rhythm ("Game.Rhythm") is pure and read by "Game.State.Score".
 --
 -- /Blur./ 'Blur' sets 'paused' (Running only): Ticks then only move
 -- 'lastTime' forward (dt 0, no spawn, no movement, no Grace progress). 'Focus'
@@ -70,7 +69,7 @@
 -- 'Key' there types a word of the menu, never a Keystroke, 'Tab' drops a
 -- half-typed word, 'Enter' does nothing and a 'Press' on a word does what
 -- typing it does. 'Escape' does nothing on the start page and leaves for it
--- from a Round (the Break included), the winning screen or the Summary; a
+-- from a Round (the Break included), the Summary; a
 -- 'Press' on the Menu control of the HUD leaves too. A finished word of the
 -- start page is a request for the page (@menuRequest@, counted by @menuSeq@):
 -- start a Round, open the Settings page, reset the progress.
@@ -137,6 +136,8 @@ module Game.State
   , wpm
   , correctChars
   , focusedEnemy
+  , rangeShown
+  , focusRange
   , wordVisible
     -- * Kill animations
   , KillAnim (..)
@@ -161,18 +162,10 @@ module Game.State
     -- * Cursor
   , CursorAnim (..)
   , cursorScaleAt
-    -- * Hit and Streak feedback
-  , MeterKind (..)
-  , MeterView (..)
-  , LabelView (..)
-  , MeterAnim (..)
-  , meterViewAt
-  , meterAnimEnd
+    -- * Hit feedback
   , playerAlphaAt
   , hitFlashAt
     -- * Scoring
-  , streakBonus
-  , meterFill
   , progressSave
   , progressChanged
     -- * Hits and Round end
@@ -185,25 +178,25 @@ import Data.Maybe (fromMaybe)
 
 import Game.Bomb (blastShown)
 import Game.Comet (burstShown, isKeystroke, otherKey)
-import Game.Charge (chargeAdvance, chargeLevel, chargeRules)
+import Game.Charge (Charge (..), chargeAdvance, chargeRules, chargeStep, lensEase)
 import Game.Reach (reachAdvance)
+import Game.Rhythm (emptyRhythm, payoutEnd)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
 import Game.Enemy (Comet (..), Enemy (..), HullShape (..), Mini (..), Slide (..), Vec2 (..), advance, isComet, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, plainEnemy, shownWords, isFrozen, isSliding)
 import Game.Heading (HeadingAnim (..), headingAt, turnToward)
 import Game.Layout (breakDelay, capitalsHintTime)
 import Game.KillAnim (Dying (..), KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
-import Game.Meter (LabelView (..), MeterAnim (..), MeterKind (..), MeterView (..), meterAnimEnd)
 import Game.Save (Save, Upgrade (..))
 import Game.Outpost (slowFactor)
 import Game.Settings (Settings (..))
 import Game.State.Bombs (bombKey, bombTick, canFire, fireBomb)
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
-import Game.Menu (menuShotEnd)
+import Game.Menu (blastEnd, menuShotEnd, shakeEnd)
 import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
 import Game.State.Round (leaveToStart, startRound)
-import Game.State.Score (accuracy, correctChars, meterFill, meterViewAt, progressChanged, progressSave, reachCue, streakBonus, wpm)
+import Game.State.Score (accuracy, correctChars, progressChanged, progressSave, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
 import Game.State.Stage (clearField, inBreather, lengthAt, lengthOver, miniMoment, openBreak, paceInForce, planBolts, planComets, planExtras, planPowers, stageCleared, waveReached, waveTimeAt)
 import Game.State.Typing (keystroke, wordVisible)
@@ -214,9 +207,8 @@ data Input
   | Tab -- ^ clears Focus and Lock
   | Tick Double -- ^ the frame time in seconds (the rAF clock)
   | Start Seed Save
-    -- ^ the seed, and the saved progress carried in: the Streak (the Bonus
-    -- and the meter follow from it). The page reads it
-    -- from the app's @Dynamic Save@ when it fires this.
+    -- ^ the seed, and the saved progress carried in (Bolts, the Hangar; no Streak
+    -- or Bonus). The page reads it from the app's @Dynamic Save@ when it fires this.
   | Aspect Double
     -- ^ the view's width over height; where an Enemy spawns, the Camera's
     -- target and which Words are Visible depend on it. It is an input (not
@@ -252,7 +244,15 @@ step :: Settings -> Words -> Input -> GameState -> GameState
 step settings ws input st = cutSavedRanks (followCursor (turnShip st (retarget st new)))
   where
     current = st { liveSettings = settings }
-    new = stepRules settings ws input current
+    new = easeLens input current (stepRules settings ws input current)
+
+-- | A Tick of a Round in play moves the HUD's lens on toward the Sticky Fill's
+-- top by the clamped step ('lensEase'); nothing else moves it.
+easeLens :: Input -> GameState -> GameState -> GameState
+easeLens (Tick now) old new
+  | old.phase == Running, not old.paused, Just prev <- old.lastTime =
+      new { lensAt = lensEase (max 0 (min old.liveSettings.maxTickDt (now - prev))) new.charge.chSticky old.lensAt }
+easeLens _ _ new = new
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of
@@ -262,7 +262,7 @@ stepRules settings ws input st = case input of
   Tick now | st.phase == Running, st.challenge /= Nothing -> expire now (bombTick now st)
   Tick now | st.phase == Running -> expire now (tick ws now st)
   Tick now | st.phase == Idle -> expire now st { lastTime = Just now } -- the start page: time for the ship's turns
-  Tick now | st.phase == Over -> expire now (overTick now st) -- finish the animations behind the screens, time the winning screen
+  Tick now | st.phase == Over -> expire now (overTick now st) -- finish the animations behind the screens, time the Summary of a won Round
   Key _ | st.phase == Running, st.paused -> wake st
   Enter | st.phase == Running, st.paused -> wake st
   Tab | st.phase == Running, st.paused -> wake st
@@ -296,11 +296,11 @@ stepRules settings ws input st = case input of
   _ -> st
 
 -- | A Tick of an ended Round: the time moves on (the ship turns on the menus),
--- and a won Round's field has stood for 'breakDelay' seconds, the winning
--- screen opens.
+-- and a won Round's field has stood for 'breakDelay' seconds, the Round
+-- Summary opens.
 overTick :: Double -> GameState -> GameState
 overTick now st = case st.overScreen of
-  WinWait since | now >= since + breakDelay -> st' { overScreen = WinningScreen }
+  WinWait since | now >= since + breakDelay -> st' { overScreen = SummaryScreen }
   _ -> st'
   where st' = st { lastTime = Just now }
 
@@ -332,13 +332,15 @@ tick ws now st = case st.stageStatus of
     clock = st.stageClock + dt
     waved = waveTimeAt cfg st.currentStage clock - waveTimeAt cfg st.currentStage st.stageClock
     pastLength = if lengthOver st { stageClock = clock } then clock - max st.stageClock (lengthAt st) else 0
+    charge' = chargeAdvance (chargeRules cfg) dt st.charge
     st' = st
       { lastTime = Just now
       , roundTime = st.roundTime + dt
       , stageClock = clock
-      , charge = chargeAdvance (chargeRules cfg st.currentStage) dt st.charge
+      , charge = charge'
+      , rhythm = if chargeStep charge' < chargeStep st.charge then emptyRhythm else st.rhythm
       , doubleLeft = max 0 (st.doubleLeft - dt)
-      , reachCircles = reachAdvance dt (reachCue st) (chargeLevel st.charge) st.reachCircles
+      , reachCircles = reachAdvance cfg dt (focusRange st) (chargeStep st.charge) st.reachCircles
       , sinceSpawn = st.sinceSpawn + waved + pastLength
       , enemies = map (advance cfg st.currentStage (slowFactor cfg (totalRanks SlowerEnemies st)) (st.roundTime + dt) dt st.playerPos) st.enemies
       }
@@ -347,13 +349,13 @@ tick ws now st = case st.stageStatus of
 expire :: Double -> GameState -> GameState
 expire now st = st
   { killAnims = filter ((> now) . killAnimEnd) st.killAnims
+  , bonusPayouts = filter ((> now) . payoutEnd) st.bonusPayouts
   , menuShots = filter ((> now) . menuShotEnd) st.menuShots
+  , menuBlasts = filter ((> now) . blastEnd st.liveSettings) st.menuBlasts
+  , menuShakes = filter ((> now) . shakeEnd st.liveSettings) st.menuShakes
   , hitAt = liveHit now st
   , capsHintAt = case st.capsHintAt of
       Just h | now < h + capitalsHintTime -> Just h
-      _ -> Nothing
-  , meterAnim = case st.meterAnim of
-      Just a | now < meterAnimEnd a -> Just a
       _ -> Nothing
   , blast = case st.blast of
       Just b | blastShown now b -> Just b

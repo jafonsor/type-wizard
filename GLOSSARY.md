@@ -57,7 +57,7 @@ The state of one Enemy being the target of the typed letters. It begins when a k
 _Avoid_: Target, lock-on, selection
 
 **Typo**:
-A wrong character typed while an Enemy is Focused or during a Bomb Challenge, a letter in the wrong case included. It clears the Streak. It puts a Focused Word in Lock, and sets off a Bomb at its lowest range. A character typed with no Focus and no matching Visible Word is not a Typo.
+A wrong character typed while an Enemy is Focused or during a Bomb Challenge, a letter in the wrong case included. It clears the Streak, the Rhythm and the Bonus. It puts a Focused Word in Lock, and sets off a Bomb at its lowest range. A character typed with no Focus and no matching Visible Word is not a Typo.
 _Avoid_: Mistake, error
 
 **Keystroke**:
@@ -97,19 +97,19 @@ An ordinary Enemy with a special mark, which awards Bolts instead of Points. It 
 _Avoid_: Coin enemy, treasure enemy
 
 **Power**:
-A momentary effect given by a Power Enemy: restoring a Life, freezing Enemies, pushing them back or doubling Points.
+A momentary effect given by a Power Enemy: restoring a Life, freezing Enemies, pushing them back or doubling Points. Each kind is owned through the Hangar (unlocked once with Bolts, then switched on or off) before any Power Enemy of it appears. Freeze and Push back act on the Enemies inside the reach circle round the Player, and doubled Points are paid only for Kills inside it.
 _Avoid_: Power-up, item
 
 **Charge**:
 A bar, kept through a Round, that each correct letter or symbol typed on an Enemy fills and that drains all the time, faster the higher it stands. It holds still during a Break and a Bomb Challenge.
-_Avoid_: Combo, energy, Streak, rhythm
+_Avoid_: Combo, energy, Streak
 
-**Charge Level**:
-One of the four equal parts of the Charge: the one the Sticky Fill reaches. The higher it is, the farther a freeze or push back Power or a Comet's effect reaches and the longer a Power that doubles Points lasts.
-_Avoid_: Range, stage
+**Charge Step**:
+One of the 20 equal parts of the Charge (8 letters each, the empty bar is Step 1): the one the Sticky Fill reaches. The higher it is, the farther a freeze or push back Power or a Comet's effect reaches and the longer a Power that doubles Points lasts. Renamed from Charge Level.
+_Avoid_: Charge Level, Range, stage
 
 **Sticky Fill**:
-The paler fill of the Charge that rises with it and, when it drains, waits before sliding down to meet it.
+The paler fill of the Charge that rises with it and, when it drains, waits before sliding down to meet it. The Charge's lens is centred on its top, and the gap between it and the real fill is drawn dimmed.
 _Avoid_: Ghost bar, trail
 
 **Upgrade**:
@@ -133,7 +133,7 @@ What a Break shows: the place to spend the Round's Points between Stages, on Upg
 _Avoid_: Shop, store, market
 
 **Hangar**:
-The place between Rounds that sells permanent Upgrades, and unlocks Comet kinds, for Bolts.
+The place between Rounds that sells permanent Upgrades, and unlocks Comet kinds and Power kinds, for Bolts.
 _Avoid_: Store, shop
 
 **Furthest Stage**:
@@ -147,23 +147,23 @@ _Avoid_: Game, session, run
 ## Scoring
 
 **Streak**:
-The count of Words completed without a typo. A typo clears it. It carries over between Rounds and is not affected by death.
+The count of Words completed without a typo, from 0 at each Round start. A typo clears it. It is only data: it has no effect on Points, and it is not carried between Rounds or saved.
 _Avoid_: Combo, chain
 
 **Longest Streak**:
-The longest run of consecutive Words completed within the current Round, counted from 0 at Round start regardless of the Streak carried in.
+The longest run of consecutive Words completed within the current Round, counted from 0 at Round start.
 _Avoid_: Best streak, record
 
 **Bonus**:
-The +N added to the points of each completed Word, equal to the number of completed groups of 10 in the Streak. It is kept after death and cleared with the Streak.
+The +N added to the points of each completed Word: the sum of the Rhythm's payouts. A typo clears it. It is not carried between Rounds or saved.
 _Avoid_: Multiplier, combo level
 
-**Streak Meter**:
-The indicator next to the Player that fills over each group of 10 completed Words in the Streak. When it fills, the Bonus rises by one, and the meter then clears.
-_Avoid_: Progress bar, combo bar
+**Rhythm**:
+A hidden progress that fills while the Player keeps typing (each correct letter within 1.5 s of the last; one full fill takes 6 s of steady typing). It keeps its value when the Charge Step rises and is cleared when the Charge Step falls or on a typo. A full Rhythm pays Bonus +N, N growing with the Charge Step (+1 at Step 1 to +5 at Step 20), and starts again.
+_Avoid_: Streak bar
 
 **Points**:
-What a completed Word on an Enemy, or an Enemy removed by a Bomb, awards: 1 plus the Bonus. A Bomb Challenge's Words award none. They are spent at the Trader Outpost and end with the Round. A Bolt Enemy awards Bolts instead.
+What a completed Word on an Enemy, or an Enemy removed by a Bomb, awards: 1 plus the Bonus, with no bonus for distance. A double Points Power doubles it only for a Kill inside the Focus circle. A Bomb Challenge's Words award none. They are spent at the Trader Outpost and end with the Round. A Bolt Enemy awards Bolts instead.
 _Avoid_: Score, XP
 
 **Bolts**:
@@ -171,7 +171,7 @@ The currency of the Hangar, kept between Rounds until spent. Only a Bolt Enemy a
 _Avoid_: Coins, runes, gems
 
 **Round Summary**:
-What is shown at the end of a Round (after the winning screen, if it was won): the Points and Bolts earned in it, the active Upgrades, words per minute, accuracy, Kills, Longest Streak, the current Streak and the Furthest Stage.
+What is shown at the end of a Round (a won Round shows it 1 s after the Stage 18 Boss's Kill): the Points and Bolts earned in it, the active Upgrades, words per minute, accuracy, Kills, Longest Streak and the Furthest Stage.
 _Avoid_: Results screen, game over
 
 **Accuracy**:
@@ -192,6 +192,10 @@ _Avoid_: Viewport
 A "+" spawned at an Enemy for each point earned from it, by a completed Word or a Bomb, with no limit on their number. The signs are slightly spread, overlap, and leave one after another, animating slowly towards the Player.
 _Avoid_: Coin, particle
 
+**Focus circle**:
+The one range drawn on the field: while a Power Enemy with a range (Freeze, Push back) or a Comet is Focused and a letter of it is typed, a circle shows how far its effect reaches at the Charge Step, round the Player or round the Comet. It fades on a Typo or a Tab and is shown only once the Player owns a Power with a range or a Comet kind. The other Words dim while it shows, and the stars shift hue with the Charge Step.
+_Avoid_: Range ring, reach circle
+
 **Cursor**:
 The pair of brackets animated around the Focused Enemy. It appears when Focus begins, follows the Enemy, turns red during Lock, and disappears when Focus ends.
 _Avoid_: Reticle, selection box
@@ -205,7 +209,7 @@ Within the world, Enemy bodies are drawn first and Words above all of them. Of t
 _Avoid_: Z-index, layers
 
 **Phase**:
-Where a Round is: Idle (no Round yet), Running, or Over (the Round has ended: the Round Summary is shown, after a screen of its own for a won Round).
+Where a Round is: Idle (no Round yet), Running, or Over (the Round has ended: the Round Summary is shown, a second after the Kill for a won Round).
 _Avoid_: Mode, screen
 
 **Viewport**:

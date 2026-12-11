@@ -9,7 +9,7 @@ import Data.Set qualified as Set
 import Test.HUnit
 
 import Game.Save (CometKind (..), Owned (..), Save (..), Upgrade (..), emptySave)
-import Game.Save qualified as Sv
+import Game.Rhythm (emptyRhythm)
 import Game.Settings (Settings (..))
 import Game.State
 import Game.Summary (endedText, fixed1, stagesPassed, summaryRows)
@@ -23,12 +23,12 @@ cfg = tinyCfg { stagePaces = quietStages, gracePeriod = 0.5, startingLives = 3, 
 
 -- | A Running Round holding these Enemies, with a first Tick at 100 (dt 0).
 roundOf :: Settings -> Save -> [Enemy] -> GameState
-roundOf c save es = step c testWords (Tick 100)
-  (handPlaced es (step c testWords (Start 1 save) initialState))
+roundOf = roundOfWith id
 
--- | A Save with this Streak.
-sv :: Int -> Save
-sv s = emptySave { Sv.streak = s }
+-- | 'roundOf' with the state changed (a Streak and Bonus, say) before its first Tick.
+roundOfWith :: (GameState -> GameState) -> Settings -> Save -> [Enemy] -> GameState
+roundOfWith f c save es = step c testWords (Tick 100)
+  (f (handPlaced es (step c testWords (Start 1 save) initialState)))
 
 -- | The Round Result of a state that has one.
 resultOf :: GameState -> RoundResult
@@ -81,12 +81,12 @@ hitRows = TestLabel "hit" $ TestList
       [ distanceToPlayer st e > 1.1 | st <- sts, e <- st.enemies ] @?= replicate 4 True
 
   , "a Hit never touches the Streak, Bonus, runs or Points" ~: do
-      let carried = (sv 7)
-          st0 = roundOf cfg carried []
-          st = roundOf cfg carried [touch 0]
+      let marked s = s { streak = 7, bonus = 3 }
+          st0 = roundOfWith marked cfg emptySave []
+          st = roundOfWith marked cfg emptySave [touch 0]
       st.lives @?= 2
-      (st.streak, streakBonus st, st.runKills, st.longestStreak, st.roundPoints) @?= (st0.streak, streakBonus st0, st0.runKills, st0.longestStreak, st0.roundPoints)
-      st.streak @?= 7
+      (st.streak, st.bonus, st.runKills, st.longestStreak, st.roundPoints) @?= (st0.streak, st0.bonus, st0.runKills, st0.longestStreak, st0.roundPoints)
+      (st.streak, st.bonus) @?= (7, 3)
 
   , "an Enemy is not removed by touching" ~: do
       let c = cfg { startingLives = 10 }
@@ -190,7 +190,7 @@ overRows = TestLabel "over" $ TestList
       let c = spawnEvery 0.5 cfg { startingLives = 1 }
           over = typeKeys c "d" (roundOf c emptySave [enemyAt 0 (8, 0) "dog", touch 1])
       over.phase @?= Over
-      let later = foldl' (flip (press c)) over ([Tick 101, Tick 105, Tick 150] <> map Key "cdogxyz" <> [Tab, Blur, Click, Focus])
+      let later = foldl' (flip (press c)) over ([Tick 101, Tick 105, Tick 150] <> map Key "dogxyz" <> [Tab, Blur, Click, Focus])
       -- Blur, Focus and Aspect are not Round input either way
       (later { windowFocused = over.windowFocused, hitAt = over.hitAt, lastTime = over.lastTime }) @?= over -- the Hit flash record expires on Ticks; the time moves on
       later.enemies @?= []
@@ -210,19 +210,19 @@ overRows = TestLabel "over" $ TestList
       later.lives @?= 1 -- the 0.5 s Grace ended on time, and the next Hit took one Life
   ]
 
--- | A Round with a Typo, a Kill and a later Hit: carried in Streak 7.
+-- | A Round with a Typo, a Kill and a later Hit, from a Streak of 7.
 finished :: GameState
 finished = step c testWords (Tick 160) withTouch
   where
     c = cfg { startingLives = 1 }
     start = step c testWords (Tick 100) (handPlaced [enemyAt 0 (6, 0) "cat", enemyAt 1 (0, 9) "dog"]
-      (step c testWords (Start 1 (sv 7)) initialState))
+      (step c testWords (Start 1 emptySave) initialState)) { streak = 7, bonus = 3 }
     typed = typeKeys c "cat" (press c Tab (typeKeys c "dx" start))
     withTouch = typed { enemies = typed.enemies <> [touch 5] }
 
 resultRows :: Test
 resultRows = TestLabel "result" $ TestList
-  [ "the Round Result: Points, Kills, Longest Streak, final Streak, Accuracy and WPM at Round end" ~: do
+  [ "the Round Result: Points, Kills, Longest Streak, Accuracy and WPM at Round end" ~: do
       finished.phase @?= Over
       -- "dx": d correct, x a Typo (Streak 7 -> 0); Tab; then "cat" is a Kill (Streak 1, 1 Point)
       -- correct 1 + 3 = 4, wrong 1, from Round time 0 to 60 s
@@ -232,7 +232,6 @@ resultRows = TestLabel "result" $ TestList
           r.resPoints @?= 1
           r.resKills @?= 1
           r.resLongestStreak @?= 1
-          r.resStreak @?= 1
           r.resAccuracy @?= 80
           r.resWpm @?= 0.8 -- (4 chars / 5) over 1 minute
 
@@ -241,20 +240,19 @@ resultRows = TestLabel "result" $ TestList
       (r.resWpm, r.resAccuracy) @?= (wpm finished, accuracy finished)
       finished.roundPoints @?= r.resPoints
 
-  , "a Round with no Keystrokes: Accuracy 100, WPM 0, Points 0, Streak as carried in" ~: do
+  , "a Round with no Keystrokes: Accuracy 100, WPM 0, Points 0, Longest Streak 0" ~: do
       let c = cfg { startingLives = 1 }
-          st = roundOf c (sv 4) [touch 0]
+          st = roundOfWith (\s -> s { streak = 4 }) c emptySave [touch 0]
           r = resultOf st
-      (r.resPoints, r.resWpm, r.resAccuracy, r.resKills, r.resLongestStreak, r.resStreak) @?= (0, 0, 100, 0, 0, 4)
+      (r.resPoints, r.resWpm, r.resAccuracy, r.resKills, r.resLongestStreak) @?= (0, 0, 100, 0, 0)
 
-  , "Start after Over resets the Round but carries the Streak, and the Round's Points end with it" ~: do
-      let r = resultOf finished
-          saved = progressSave finished (sv 0)
+  , "Start after Over resets the Round, the Streak and the Bonus, and the Round's Points end with it" ~: do
+      let saved = progressSave finished emptySave
           again = step cfg testWords (Start 2 saved) finished
       again.phase @?= Running
       (again.lives, again.graceStart, again.roundResult, again.enemies, again.roundPoints, again.kills, again.longestStreak)
         @?= (3, Nothing, Nothing, [], 0, 0, 0)
-      again.streak @?= r.resStreak
+      (again.streak, again.bonus, again.rhythm) @?= (0, 0, emptyRhythm)
       again.roundPoints @?= 0
       (again.correctKeys, again.wrongKeys, again.roundTime) @?= (0, 0, 0)
       again.focus @?= NoFocus
@@ -262,9 +260,9 @@ resultRows = TestLabel "result" $ TestList
 
 bankRows :: Test
 bankRows = TestLabel "nothing banked" $ TestList
-  [ "nothing is banked at Round end: the save after a Round with Points differs from the one before only in the Streak and Bonus" ~: do
+  [ "nothing is banked at Round end: the save after a Round with Points differs from the one before only in the Furthest Stage" ~: do
       let before = emptySave
-            { bolts = 77, furthestStage = Just 4, won = True, streak = 3, bonus = 0
+            { bolts = 77, furthestStage = Just 4, won = True
             , unlockedComets = Set.fromList [Freeze], hangar = Map.fromList [(MaxLife, Owned 2 False)] }
           start = roundOf cfg { startingLives = 1 } before [enemyAt 0 (6, 0) "cat"]
           killed = typeKeys cfg "cat" start
@@ -274,18 +272,18 @@ bankRows = TestLabel "nothing banked" $ TestList
           after = progressSave over before
       over.phase @?= Over
       over.roundPoints @?= 1
-      after @?= before { streak = 4, bonus = 0 }
-      assertBool "the Round's Point is in no saved field" (all (\sv' -> sv' { streak = 0, bonus = 0 } == before { streak = 0, bonus = 0 }) stored)
+      after @?= before
+      assertBool "the Round's Point is in no saved field" (all (== before) stored)
 
   , "re-emitted Over states change nothing in the save" ~: do
-      let start = roundOf cfg { startingLives = 1 } (sv 3) [enemyAt 0 (6, 0) "cat"]
+      let start = roundOf cfg { startingLives = 1 } emptySave [enemyAt 0 (6, 0) "cat"]
           over = step cfg { startingLives = 1 } testWords (Tick 101) (typeKeys cfg "cat" start) { enemies = [touch 1] }
           again = [over, step cfg testWords (Tick 102) over, press cfg (Key 'a') over, over]
-      map (`progressSave` sv 3) again @?= replicate 4 (progressSave over (sv 3))
+      map (`progressSave` emptySave) again @?= replicate 4 (progressSave over emptySave)
 
   , "an Over state met by more Ticks and keys pays no Points and records no second result" ~: do
       let c = cfg { startingLives = 1 }
-          start = roundOf c (sv 3) [enemyAt 0 (6, 0) "cat"]
+          start = roundOf c emptySave [enemyAt 0 (6, 0) "cat"]
           over = step c testWords (Tick 101) (typeKeys c "cat" start) { enemies = [touch 1] }
           -- an Enemy back on the field (one touching, one to type) would pay or end the Round again
           haunted = over { enemies = [touch 2, enemyAt 3 (6, 0) "dog"] }
@@ -369,14 +367,14 @@ blurRows = TestLabel "blur" $ TestList
 
 summaryRowsTests :: Test
 summaryRowsTests = TestLabel "summary rows" $ TestList
-  [ "the seven statistics, in order, with the formatted values" ~: do
-      let r = RoundResult { resPoints = 12, resBolts = 0, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2, resWon = False, resStage = 4, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 }
+  [ "the six statistics, in order, with the formatted values" ~: do
+      let r = RoundResult { resPoints = 12, resBolts = 0, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resWon = False, resStage = 4, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 }
       summaryRows r @?=
         [ ("points", "Points", "12"), ("bolts", "Bolts", "0"), ("wpm", "Words per minute", "41.3")
-        , ("accuracy", "Accuracy", "93.3%"), ("kills", "Kills", "9"), ("longest", "Longest Streak", "6"), ("streak", "Streak", "2") ]
+        , ("accuracy", "Accuracy", "93.3%"), ("kills", "Kills", "9"), ("longest", "Longest Streak", "6") ]
 
   , "a won Round says it was won" ~: do
-      let r = RoundResult { resPoints = 12, resBolts = 0, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resStreak = 2, resWon = True, resStage = 18, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 }
+      let r = RoundResult { resPoints = 12, resBolts = 0, resWpm = 41.26, resAccuracy = 93.333, resKills = 9, resLongestStreak = 6, resWon = True, resStage = 18, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 }
       (endedText r, stagesPassed r) @?= ("Round won", 18)
       (endedText r { resWon = False, resStage = 4, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 }, stagesPassed r { resWon = False, resStage = 4, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 }) @?= ("Lost in Stage 4", 3)
       stagesPassed r { resWon = False, resStage = 1, resLifeRanks = 0, resGraceRanks = 0, resSlowRanks = 0, resPointsRanks = 0 } @?= 0

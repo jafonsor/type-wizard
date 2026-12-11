@@ -16,10 +16,11 @@ import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf8)
 
 import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed)
-import Game.Charge (Charge (..), chargeLevel)
+import Game.Charge (Charge (..), chargeStep)
 import Game.Comet (Burst (..))
 import Game.Menu (MenuTyping (..))
 import Game.Reach (Reach (..))
+import Game.Rhythm (Rhythm (..))
 import Game.Save (Owned (..), Save (..), upgradeKey)
 import Game.State
 
@@ -44,11 +45,10 @@ stateSummary st = object
   , "typos" .= st.typos
   , "kills" .= st.kills
   , "streak" .= st.streak
-  , "bonus" .= streakBonus st
+  , "bonus" .= st.bonus
+  , "rhythm" .= object ["fill" .= st.rhythm.rhFill, "last" .= st.rhythm.rhLast]
   , "roundPoints" .= st.roundPoints
   , "longestStreak" .= st.longestStreak
-  , "meter" .= meterFill st
-  , "groupCompletedAt" .= st.groupCompletedAt
   , "accuracy" .= accuracy st
   , "wpm" .= wpm st
   , "lives" .= st.lives
@@ -82,8 +82,8 @@ stateSummary st = object
       , "radius" .= blastRadius st.liveSettings st.currentStage (challengeSpeed c) ]) st.challenge
   , "blast" .= fmap (\b -> object ["start" .= b.blStart, "radius" .= b.blRadius]) st.blast
   , "doubleLeft" .= st.doubleLeft
-  , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "levels" .= st.reachCircles.rcLevels, "power" .= show st.reachCircles.rcPower ]
-  , "charge" .= object [ "fill" .= st.charge.chFill, "sticky" .= st.charge.chSticky, "below" .= st.charge.chBelow, "level" .= chargeLevel st.charge ]
+  , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "radius" .= st.reachCircles.rcRadius, "hue" .= st.reachCircles.rcHue, "range" .= rangeShown st ]
+  , "charge" .= object [ "fill" .= st.charge.chFill, "sticky" .= st.charge.chSticky, "below" .= st.charge.chBelow, "step" .= chargeStep st.charge ]
   , "graceActive" .= graceActive st
   , "graceRemaining" .= graceRemaining st
   , "paused" .= st.paused
@@ -121,7 +121,7 @@ stateSummary st = object
   , "roundResult" .= fmap resultSummary st.roundResult
   , "minisSpawned" .= st.minisSpawned
   , "bossSpawned" .= st.bossSpawned
-  , "overScreen" .= case st.overScreen of { WinWait t -> "winWait " <> show t; WinningScreen -> "winning"; SummaryScreen -> "summary" }
+  , "overScreen" .= case st.overScreen of { WinWait t -> "winWait " <> show t; SummaryScreen -> "summary" }
   , "stageStatus" .= case st.stageStatus of { Fighting -> "fighting"; Cleared t -> "cleared " <> show t; InBreak -> "break" }
   , "enemies" .=
       [ object
@@ -134,22 +134,14 @@ stateSummary st = object
   ]
 
 -- | The feedback evaluated at 'lastTime' (what the last frame's builder saw,
--- give or take a frame): the Player's alpha, the red overlay's alpha, and the
--- meter's view; plus the meter record's kind and start.
+-- give or take a frame): the Player's alpha and the red overlay's alpha.
 feedbackSummary :: GameState -> Value
 feedbackSummary st = object
   [ "playerAlpha" .= playerAlphaAt st t
   , "flashAlpha" .= hitFlashAt st t
-  , "meterFill" .= v.mvFill
-  , "meterWhite" .= v.mvWhite
-  , "labelBonus" .= fmap (.lvBonus) v.mvLabel
-  , "labelScale" .= fmap (.lvScale) v.mvLabel
-  , "labelAlpha" .= fmap (.lvAlpha) v.mvLabel
-  , "meterAnim" .= fmap (\a -> object ["kind" .= show a.maKind, "start" .= a.maStart, "end" .= meterAnimEnd a]) st.meterAnim
   ]
   where
     t = fromMaybe 0 st.lastTime
-    v = meterViewAt st t
 
 vec :: Vec2 -> Value
 vec p = object ["x" .= p.vx, "y" .= p.vy]
@@ -158,7 +150,7 @@ resultSummary :: RoundResult -> Value
 resultSummary r = object
   [ "points" .= r.resPoints, "bolts" .= r.resBolts, "wpm" .= r.resWpm
   , "accuracy" .= r.resAccuracy, "kills" .= r.resKills
-  , "longestStreak" .= r.resLongestStreak, "streak" .= r.resStreak
+  , "longestStreak" .= r.resLongestStreak
   , "won" .= r.resWon, "stage" .= r.resStage ]
 
 -- | The summary as JSON text.

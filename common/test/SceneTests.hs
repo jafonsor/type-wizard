@@ -7,8 +7,10 @@ import Renderer
 import Renderer.Internal (glyphAspect, spriteDirections, spritePixels)
 import Test.HUnit hiding (Node)
 
-import Game.Layout (dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
-import Game.Save (Save, emptySave)
+import Game.Layout (chargeLensOffset, hudMargin, dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
+import Game.Charge (Charge (..))
+import Game.Rhythm (Payout (..), Rhythm (..))
+import Game.Save (emptySave)
 import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
@@ -378,72 +380,19 @@ sceneTests = TestLabel "scene" $ TestList
       length (wordTexts (sceneOf defaultSettings st)) @?= 1
       length (enemySquares (sceneOf defaultSettings st)) @?= 1
 
-  , "the meter group follows the Player: ten dim 5-pixel squares, 2 pixels apart, centred 1.6 above its centre" ~:
-      case meterOf (scoredRound tinyCfg emptySave []) of
-        Just (Group (Transform p _ _) kids) -> do
-          p @?= V2 0 0
-          let tracks = take 10 [ (q, sz, c) | k <- kids, Just (q, sz, c) <- [squareAt k] ]
-          assertBool "centred 0.4375 apart" (and (zipWith (\(V2 x y, _, _) i -> abs (x - (fromIntegral i - 4.5) * 0.4375) < 1e-5 && y == 1.6) tracks [0 :: Int ..]))
-          assertBool "all 0.3125 and dim" (all (\(_, sz, c) -> sz == V2 0.3125 0.3125 && c == hexColour "#2a3140") tracks)
-        other -> assertFailure ("no meter group: " <> show other)
-
-  , "Streak 0: nothing lit, and no \"+N\" label" ~: do
-      litCount (scoredRound tinyCfg emptySave []) @?= 0
-      meterLabel (scoredRound tinyCfg emptySave []) @?= Nothing
-
-  , "the squares lit are ten times (Streak mod group) / group, from the left" ~: do
-      litCount (scoredRound tinyCfg (carried 4) []) @?= 4
-      assertBool "the first four places" (and (zipWith (\(V2 x y, _) i -> abs (x - (fromIntegral i - 4.5) * 0.4375) < 1e-5 && y == 1.6) (litSquares (scoredRound tinyCfg (carried 4) [])) [0 :: Int ..]))
-      litCount (scoredRound tinyCfg (carried 5) []) @?= 5
-      litCount (scoredRound tinyCfg (carried 29) []) @?= 9
-
-  , "whatever the group size, ten squares show the share filled" ~: do
-      let cfg g = tinyCfg { streakGroupSize = g }
-      litCount (scoredRound (cfg 4) (carried 3) []) @?= 8 -- 3/4 of ten squares: 7 whole and half of the eighth
-      litCount (scoredRound (cfg 4) (carried 4) []) @?= 0
-      litCount (scoredRound (cfg 20) (carried 10) []) @?= 5
-      litCount (scoredRound (cfg 20) (carried 19) []) @?= 10
-      length (meterTracks (scoredRound (cfg 4) emptySave [])) @?= 10
-      length (meterTracks (scoredRound (cfg 20) emptySave [])) @?= 10
-
-  , "a share that is not whole squares lights the last one part of the way from its left edge" ~: do
-      case litSquares (scoredRound tinyCfg { streakGroupSize = 4 } (carried 3) []) of
-        sqs@(_ : _) -> do
-          length sqs @?= 8
-          let (V2 x y, V2 w h) = last sqs
-          (w, h) @?= (0.15625, 0.3125)
-          assertBool "left aligned in the eighth square (its left edge is 0.9375)" (abs (x - 1.015625) < 1e-4)
-          y @?= 1.6
-        [] -> assertFailure "nothing lit"
-
-  , "the lit squares are in the Shot colour of the Streak" ~: do
-      meterFillColour (scoredRound tinyCfg (carried 5) []) @?= Just (hexColour "#4aa3ff")
-      meterFillColour (scoredRound tinyCfg (carried 55) []) @?= Just (shotColour defaultSettings 55)
-      meterFillColour (scoredRound tinyCfg (carried 55) []) /= meterFillColour (scoredRound tinyCfg (carried 5) []) @? "the colour moves along the ramp"
-
-  , "the \"+N\" label is hidden at Bonus 0 and shown from Bonus 1, right of the squares" ~: do
-      meterLabel (scoredRound tinyCfg (carried 9) []) @?= Nothing
-      case meterLabel (scoredRound tinyCfg (carried 10) []) of
-        Just (V2 x y, anchor, str) -> do
-          assertBool "right of the ten squares (they end at 2.125)" (x > 2.125)
-          y @?= 1.6
-          anchor @?= AnchorLeft
-          str @?= "+1"
-        Nothing -> assertFailure "no label at Bonus 1"
-      fmap (\(_, _, str) -> str) (meterLabel (scoredRound tinyCfg (carried 34) [])) @?= Just "+3"
-
-  , "a Typo hides the label and empties the meter" ~: do
-      let st = keys "cx" (scoredRound tinyCfg (carried 34) [enemyAt 0 (6, 0) "cat"])
-      meterLabel st @?= Nothing
-      litCount st @?= 0
+  , "there is no Streak Meter: what the Player carries is the Lives, all under it, and no text" ~: do
+      let st = (scoredRound tinyCfg emptySave []) { streak = 40, bonus = 3 }
+      assertBool "some Lives" (not (null (meterKids st)))
+      assertBool "only squares under the Player" (all (\k -> maybe False (\(V2 _ y, _, _) -> y < 0) (squareAt k)) (meterKids st))
+      assertBool "no text" (all (\k -> textOf k == Nothing) (meterKids st))
 
   , "the HUD: top-left \"Points\" above a large number, top-centre the Stage line, bottom-centre \"Streak N\"" ~: do
-      let st = (scoredRound tinyCfg emptySave { Sv.bolts = 321, Sv.streak = 12 } []) { roundPoints = 8 }
+      let st = (scoredRound tinyCfg emptySave { Sv.bolts = 321 } []) { roundPoints = 8, streak = 12 }
           sc = sceneOf defaultSettings st
           hud = [ (p, a, h, str) | n <- sc.sceneOverlay, Just (p, a, h, str, _) <- [textOf n] ]
-      map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Charge", "Streak 12", "321", "Menu"]
+      map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Charge", "Bonus 0", "Streak 12", "321", "Menu"]
       case hud of
-        [(V2 x1 y1, a1, h1, _), (V2 x2 y2, a2, h2, _), (V2 x3 y3, a3, _, _), _, (V2 x4 y4, a4, _, _), (V2 x5 y5, a5, h5, _), _] -> do
+        [(V2 x1 y1, a1, h1, _), (V2 x2 y2, a2, h2, _), (V2 x3 y3, a3, _, _), _, _, (V2 x4 y4, a4, _, _), (V2 x5 y5, a5, h5, _), _] -> do
           (a1, a2, a3, a4) @?= (AnchorLeft, AnchorLeft, AnchorCentre, AnchorCentre)
           (x1, x2) @?= (-halfW + 0.6, -halfW + 0.6)
           assertBool "top-left, the label above the number" (y1 > y2 && y2 > 0 && y1 < halfH)
@@ -454,7 +403,7 @@ sceneTests = TestLabel "scene" $ TestList
           assertBool "bottom-centre" (y4 < 0 && y4 > -halfH)
           -- the saved Bolts of the Round's start, under the Points, left-aligned with them
           (a5, h5, x5 > x2, y5 < y2 && y5 > 0) @?= (AnchorLeft, 1, True, True)
-        _ -> assertFailure "seven HUD lines expected"
+        _ -> assertFailure "eight HUD lines expected"
 
   , "the Points are large only while they fit: 7 digits are drawn at the HUD's height in the narrowest window" ~: do
       let pointsHeight asp n =
@@ -538,7 +487,7 @@ sceneTests = TestLabel "scene" $ TestList
 
   , "the Lives and the Streak Meter draw in the world with the Player; the overlay has only the Stage segments and the Menu control's frame" ~: do
       let sc = sceneOf defaultSettings (scoredRound tinyCfg { startingLives = 3 } emptySave [])
-      length [ () | Square {} <- sc.sceneOverlay ] @?= 3 + 4 + 40 -- the Charge adds its forty squares
+      length [ () | Square {} <- sc.sceneOverlay ] @?= 3 + 4 + 20 + 3 + 1 -- the Charge adds its strip's 20, the lens's three Steps (an empty bar) and its mark
       length (livesWhite' (scoredRound tinyCfg { startingLives = 3 } emptySave [])) @?= 3
 
   , "the Hit flash is the last overlay node, over every HUD node (nothing of the HUD is drawn over it)" ~: do
@@ -557,7 +506,7 @@ sceneTests = TestLabel "scene" $ TestList
   , "no overlap: every HUD item is inside the view, apart, and clear of the Menu control, from narrow to wide windows" ~:
       sequence_
         [ do
-            let st = (scoredRound tinyCfg { startingLives = 3 } emptySave []) { roundPoints = pts, streak = 123456, currentStage = stg, stageClock = 9 }
+            let st = (scoredRound tinyCfg { startingLives = 3 } emptySave []) { roundPoints = pts, streak = 123456, currentStage = stg, stageClock = 9, bonus = 12, rhythm = Rhythm 3 (Just 0), bonusPayouts = [Payout 12.3 2 3], charge = Charge 6.5 8 0, lensAt = 8 }
                 items = [ (lbl, r) | (lbl, Just r) <- map (\n -> (take 12 (show n), hudRect n)) (buildScene defaultSettings (Frame (Viewport 800 (800 / asp) asp) 12.5) st).sceneOverlay ]
                 hw = halfH * asp
                 menu = (realToFrac (stageBlockWidth / 2 + menuGap), realToFrac (stageBlockWidth / 2 + menuGap + 3.5), halfH - 2.4, halfH)
@@ -566,9 +515,17 @@ sceneTests = TestLabel "scene" $ TestList
             assertBool ("everything in view at asp " <> show asp) (all (inView . snd) items)
             -- the control's own nodes (its frame and its word) are the ones inside its place
             let inside (x0, x1, y0, y1) = let (m0, m1, n0, n1) = menu in x0 >= m0 - 1e-4 && x1 <= m1 + 1e-4 && y0 >= n0 && y1 <= n1
-                (control, others) = partition (inside . snd) items
+                (control, others0) = partition (inside . snd) items
+                -- the Charge (strip, lens, glow, label, Bonus counter, the +N in flight) is one block,
+                -- its parts on one another by design: all of it lies below the Streak line
+                chargeY = negate halfH + realToFrac hudMargin + realToFrac chargeLensOffset + 0.25
+                (chargeParts, others) = partition (\(_, (_, _, y0, _)) -> y0 < chargeY) others0
+                block = ( minimum [ x0 | (_, (x0, _, _, _)) <- chargeParts ], maximum [ x1 | (_, (_, x1, _, _)) <- chargeParts ]
+                        , minimum [ y0 | (_, (_, _, y0, _)) <- chargeParts ], maximum [ y1 | (_, (_, _, _, y1)) <- chargeParts ] )
             length control @?= 5
-            assertBool ("clear of the Menu control at asp " <> show asp <> " with " <> show pts <> " Points") (all (apart menu . snd) others)
+            assertBool "the Charge's parts are there" (length chargeParts > 20)
+            assertBool ("clear of the Menu control at asp " <> show asp <> " with " <> show pts <> " Points") (all (apart menu . snd) (("charge", block) : others))
+            assertBool ("the Charge is clear of every other HUD item at asp " <> show asp) (all (apart block . snd) others)
             sequence_ [ assertBool ("apart at asp " <> show asp <> ": " <> la <> " and " <> lb) (apart ra rb)
                       | (i, (la, ra)) <- zip [0 :: Int ..] others, (j, (lb, rb)) <- zip [0 ..] others, i < j ]
         | asp <- [0.5, 0.7, 1, 16 / 9, 2.4, 3.5 :: Float]
@@ -712,45 +669,17 @@ isInfixOf' needle hay = any (\i -> take (length needle) (drop i hay) == needle) 
 
 -- Scoring display -------------------------------------------------------------
 
-carried :: Int -> Save
-carried n = emptySave { Sv.streak = n }
-
--- | The meter group: the node right after the Player.
+-- | What the Player carries: the node right after the Player (the Lives).
 meterOf :: GameState -> Maybe Node
 meterOf st = case (sceneOf defaultSettings st).sceneWorld of
   _ : _ : _ : g@(Group {}) : _ -> Just g
   _ -> Nothing
 
--- | The squares and texts inside the meter group (track first).
+-- | The nodes inside it.
 meterKids :: GameState -> [Node]
 meterKids st = case meterOf st of
   Just (Group _ kids) -> kids
   _ -> []
-
--- | The squares of the meter's row, tracks first (ten) and then the lit ones.
-meterRow :: GameState -> [(V2, V2, Colour)]
-meterRow st = [ (p, sz, c) | k <- meterKids st, Just (p@(V2 _ y), sz, c) <- [squareAt k], y == 1.6 ]
-
-meterTracks :: GameState -> [(V2, V2, Colour)]
-meterTracks = take 10 . meterRow
-
--- | The lit squares, as (centre, size); the last may be partly lit.
-litSquares :: GameState -> [(V2, V2)]
-litSquares st = [ (p, sz) | (p, sz, _) <- drop 10 (meterRow st) ]
-
-litCount :: GameState -> Int
-litCount = length . litSquares
-
-meterFillColour :: GameState -> Maybe Colour
-meterFillColour st = case drop 10 (meterRow st) of
-  (_, _, c) : _ -> Just c
-  [] -> Nothing
-
--- | The "+N" label: position, anchor, text.
-meterLabel :: GameState -> Maybe (V2, Anchor, String)
-meterLabel st = case [ (p, a, str) | n <- meterKids st, Just (p, a, _, str, _) <- [textOf n] ] of
-  x : _ -> Just x
-  [] -> Nothing
 
 near4 :: Colour -> Colour -> Bool
 near4 (Colour a b c d) (Colour a' b' c' d') = all (< (1e-5 :: Float)) [abs (a - a'), abs (b - b'), abs (c - c'), abs (d - d')]

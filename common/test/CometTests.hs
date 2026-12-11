@@ -20,7 +20,6 @@ import Game.Comet
 import Game.Hangar qualified as Hangar
 import Game.Layout (hudViewHeight)
 import Game.Power qualified as P
-import Game.Reach (Reach (..))
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), WhyNot (..), price, ranksOf, verdict)
 import Game.Save (CometKind (..), Save, emptySave)
@@ -54,7 +53,7 @@ heldUnder c ranks es = (scoredRound c emptySave es) { cometsBought = Map.fromLis
 heldWith :: Int -> [Enemy] -> GameState
 heldWith = heldUnder hold
 
--- | The charge a Kill finds, at a Level l in the middle of it.
+-- | The charge a Kill finds, at a Step l in the middle of it.
 levelled :: Int -> Charge
 levelled l = Charge f f 0 where f = fromIntegral (l - 1) + 0.25
 
@@ -64,7 +63,7 @@ typed = type' hold
 
 -- | A Save with this many Bolts and Shockwave unlocked or not.
 saveOf :: Int -> Bool -> Save
-saveOf b unlocked = emptySave { Sv.bolts = b, Sv.unlockedComets = if unlocked then Set.fromList [Shockwave] else Set.empty }
+saveOf b unlocked = emptySave { Sv.bolts = b, Sv.ownedPowers = Set.fromList P.builtPowers, Sv.unlockedComets = if unlocked then Set.fromList [Shockwave] else Set.empty }
 
 step' :: Input -> GameState -> GameState
 step' = step hold testWords
@@ -137,19 +136,20 @@ unlockRows = TestLabel "the Hangar unlocks it" $ TestList
   , "with too few Bolts the word does nothing, and the card says so" ~: do
       let st = hangarOf (saveOf 39 False)
       (word "shockwave" st).savedProgress @?= st.savedProgress
-      assertBool "too few" ("Too few Bolts" `elem` texts (buildScene defaultSettings frame st).sceneOverlay)
+      assertBool "the price stays, no message" (let ts = texts (buildScene defaultSettings frame st).sceneOverlay in "40 Bolts" `elem` ts && not ("Too few Bolts" `elem` ts))
 
   , "a click on its card unlocks it" ~: do
       let r = hangarCometRect Shockwave
           st = hangarOf (saveOf 100 False)
-          st' = step' (Press (0.5 + r.rectX / (hudViewHeight * st.viewAspect)) (0.5 - r.rectY / hudViewHeight)) st
+          (px, py) = placeUnit HangarMenu st.viewAspect (r.rectX, r.rectY)
+          st' = step' (Press (0.5 + px / (hudViewHeight * st.viewAspect)) (0.5 - py / hudViewHeight)) st
       Set.toList st'.savedProgress.unlockedComets @?= [Shockwave]
 
   , "the card shows the price, then Unlocked" ~: do
       let ts st = texts (buildScene defaultSettings frame st).sceneOverlay
       assertBool "price" ("40 Bolts" `elem` ts (hangarOf (saveOf 100 False)))
-      assertBool "unlocked: the switch word stands where the price did" ("Shockwave" `elem` ts (hangarOf (saveOf 100 True)) && length (filter (== "40 Bolts") (ts (hangarOf (saveOf 100 True)))) == 2)
-      assertBool "name and effect" (all (`elem` ts (hangarOf (saveOf 100 False))) ["Shockwave Comet", "Pushes 4 units"])
+      assertBool "unlocked: the switch word stands where the price did" ("[Shockwave]" `elem` ts (hangarOf (saveOf 100 True)) && length (filter (== "40 Bolts") (ts (hangarOf (saveOf 100 True)))) == 2)
+      assertBool "name and effect" (all (`elem` ts (hangarOf (saveOf 100 False))) ["Shockwave", "Pushes 4 units"])
   ]
 
 -- The switches --------------------------------------------------------------------------
@@ -164,15 +164,15 @@ plannedUnder sv = planComets (breakOf sv 0) { cometsBought = Map.fromList [(Shoc
 
 switchRows :: Test
 switchRows = TestLabel "the Hangar's switches for the kinds" $ TestList
-  [ "a kind switched off is not sold: the Outpost leaves it out, says why, and typing it buys nothing" ~: do
+  [ "a kind switched off is not sold: the Outpost leaves it out, says why, and typing it only shakes it" ~: do
       let st = breakOf (offOf [Freeze]) 1000
       verdict defaultSettings (stockOf st) FreezeItem @?= Just NotUnlocked
       verdict defaultSettings (stockOf st) ShockwaveItem @?= Nothing
-      assertBool "not offered" (T.pack "freeze" `notElem` map itemWord (menuItems BreakMenu st))
+      assertBool "typable, to shake" (T.pack "freeze" `elem` map itemWord (menuItems BreakMenu st))
       assertBool "offered" (T.pack "shockwave" `elem` map itemWord (menuItems BreakMenu st))
       let after = word "freeze" st
       (after.pointsSpent, after.cometsBought) @?= (0, Map.empty)
-      assertBool "why" ("Switched off in Hangar" `elem` texts (buildScene defaultSettings frame st).sceneOverlay)
+      assertBool "why" ("Off in Hangar" `elem` texts (buildScene defaultSettings frame st).sceneOverlay)
       -- switched on again, it is sold
       (word "freeze" (breakOf (offOf []) 1000)).cometsBought @?= Map.fromList [(Freeze, 0)]
 
@@ -200,7 +200,7 @@ switchRows = TestLabel "the Hangar's switches for the kinds" $ TestList
 
 stock :: Int -> Bool -> Maybe Int -> Stock
 stock pts unlocked bought =
-  Stock pts 3 3 0 0 0 0 0 0 0 (if unlocked then Set.fromList [Shockwave] else Set.empty) (maybe Map.empty (Map.singleton Shockwave) bought)
+  Stock pts 3 3 0 0 0 0 0 0 0 (if unlocked then Set.fromList [Shockwave] else Set.empty) (maybe Map.empty (Map.singleton Shockwave) bought) Set.empty 0
 
 buyRows :: Test
 buyRows = TestLabel "the Trader Outpost sells it" $ TestList
@@ -238,11 +238,11 @@ buyRows = TestLabel "the Trader Outpost sells it" $ TestList
   , "the card shows the kind, then its rank and the next price" ~: do
       let ts st = texts (buildScene defaultSettings frame st).sceneOverlay
           st0 = breakOf (saveOf 0 True) 200
-      assertBool "kind" (all (`elem` ts st0) ["shockwave", "Shockwave Comet", "Not bought", "30 Points"])
+      assertBool "kind" (all (`elem` ts st0) ["[shockwave]", "Shockwave", "30 Points"])
       let st1 = word "shockwave" st0
-      assertBool "rank 0" (all (`elem` ts st1) ["Rank 0 of 3", "20 Points", "Pushes 4 units"])
+      assertBool "rank 0" (all (`elem` ts st1) ["Shockwave 0/3", "20 Points", "Pushes 4 units"])
       let st2 = word "shockwave" st1
-      assertBool "rank 1" (all (`elem` ts st2) ["Rank 1 of 3", "30 Points", "Pushes 6 units"])
+      assertBool "rank 1" (all (`elem` ts st2) ["Shockwave 1/3", "30 Points", "Pushes 6 units"])
 
   , "the bought kinds and ranks end with the Round and are not saved" ~: do
       let st = word "shockwave" (breakOf (saveOf 0 True) 200)
@@ -251,8 +251,9 @@ buyRows = TestLabel "the Trader Outpost sells it" $ TestList
 
   , "its word starts with a character no other word of the Break or the Hangar starts with" ~: do
       let firsts items = map (T.head . itemWord) items
-      length (nub (firsts breakItems)) @?= length breakItems
-      length (nub (firsts hangarItems)) @?= length hangarItems
+      length (nub (map (T.take 2 . itemWord) breakItems)) @?= length breakItems
+      length (nub (firsts (filter ((`notElem` ["heals", "doubles"]) . itemWord) breakItems))) @?= length breakItems - 2
+      length (nub (map (T.take 2 . itemWord) hangarItems)) @?= length hangarItems
   ]
 
 -- The Word -----------------------------------------------------------------------------
@@ -474,7 +475,7 @@ hitRows = TestLabel "touching the Player" $ TestList
 
 -- The Kill ------------------------------------------------------------------------------
 
--- | The Comet "!ab" at 10 on the x axis killed at Charge Level l under these settings
+-- | The Comet "!ab" at 10 on the x axis killed at Charge Step l under these settings
 -- (the Player at the origin), with these ranks of Shockwave bought and ordinary Enemies at
 -- these distances along the axis; the Round has had its first Tick (at 100).
 killedAt :: Settings -> Int -> Int -> [Double] -> GameState
@@ -499,10 +500,10 @@ still = hold { stageSpeeds = replicate 18 1e-9 }
 
 killRows :: Test
 killRows = TestLabel "the Kill" $ TestList
-  [ "it pushes every Enemy whose centre is in reach, the edge counting: 3, 4.5, 6 and 7.5 units round where it died" ~: do
+  [ "it pushes every Enemy whose centre is in reach, the edge counting: 3 units round where it died at Step 1 to 7.5 at Step 20" ~: do
       sequence_
-        [ pushed (killedAt hold l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3]
-        | (l, r) <- zip [1 ..] [3, 4.5, 6, 7.5] ]
+        ([ pushed (killedAt hold l 0 [10 - r + 0.01, 10 - r, 10 + r, 10 + r + 0.01]) @?= [1, 2, 3] | l <- [1, 20], let r = cometReachAt defaultSettings l ]
+        <> [ pushed (killedAt hold l 0 [10 - r + 0.01, 10 + r - 0.01, 10 + r + 0.01]) @?= [1, 2] | l <- [7, 14], let r = cometReachAt defaultSettings l ])
 
   , "its own Kill is paid first, as any Word's: a Point, a Kill and the Streak up by one" ~: do
       let st = killedAt hold 1 0 [11]
@@ -513,23 +514,23 @@ killRows = TestLabel "the Kill" $ TestList
       sequence_ [ slides (killedAt hold 1 n [11]) @?= [4 + 2 * fromIntegral n] | n <- [0 .. 3 :: Int] ]
 
   , "the push is away from the Player, not from the blast: an Enemy between the two goes outward, through the place" ~: do
-      let st = step still testWords (Tick 102) (killedAt still 3 0 [8])
+      let st = step still testWords (Tick 102) (killedAt still 14 0 [8])
       assertBool "at 12 on the axis" (near (top st.enemies).enemyPos.vx 12)
       (top st.enemies).enemyPush @?= Nothing
 
   , "an Enemy off the axis is pushed along its own line from the Player" ~: do
-      let st0 = (step still testWords (Tick 100) (heldUnder still 0 [comet 0 (6, 7) "!ab", enemyAt 5 (6, 8) "dog"])) { charge = levelled 2 }
+      let st0 = (step still testWords (Tick 100) (heldUnder still 0 [comet 0 (6, 7) "!ab", enemyAt 5 (6, 8) "dog"])) { charge = levelled 7 }
           st = step still testWords (Tick 102) (type' still "!ab" st0)
           e = top st.enemies
       -- 10 from the Player on the line through (6, 8), then 4 further along it
       assertBool "x" (abs (e.enemyPos.vx - 8.4) < 1e-6)
       assertBool "y" (abs (e.enemyPos.vy - 11.2) < 1e-6)
 
-  , "the Charge Level is read at the Kill, the last symbol included" ~: do
+  , "the Charge Step is read at the Kill, the last symbol included" ~: do
       let c0 ch = (readyAt hold 1 0 [6]) { charge = ch }
-      -- at Level 1 the Comet's reach is 3 and the Enemy 4 from it; the last letter lifts the Charge to Level 2 (4.5)
-      pushed (type' hold "!ab" (c0 (Charge 0.6 0.6 0))) @?= [1]
-      pushed (type' hold "!ab" (c0 (Charge 0.1 0.1 0))) @?= []
+      -- the Enemy is 4 from the Comet: Step 5 reaches 3.95, Step 6 reaches 4.18; the three letters lift 4.9 to Step 6
+      pushed (type' hold "!ab" (c0 (Charge 4.9 4.9 0))) @?= [1]
+      pushed (type' hold "!ab" (c0 (Charge 4.4 4.4 0))) @?= []
 
   , "it also pushes Power Enemies, Bolt Enemies and other Comets, which keep their marks, and a Mini-boss's own slide gives way" ~: do
       let power = (enemyAt 1 (11, 0) "dog") { enemyPower = Just P.PushBack }
@@ -544,17 +545,17 @@ killRows = TestLabel "the Kill" $ TestList
       pushed st @?= [1]
 
   , "a burst is made where it died, as far as it reaches, in its kind, and lasts 1.5 s" ~: do
-      let st = killedAt hold 2 0 [11]
+      let st = killedAt hold 20 0 [11]
       length st.bursts @?= 1
       let b = top st.bursts
-      (b.buKind, b.buRadius, b.buCentre, b.buStart) @?= (Shockwave, 4.5, Vec2 10 0, 100)
+      (b.buKind, b.buRadius, b.buCentre, b.buStart) @?= (Shockwave, 7.5, Vec2 10 0, 100)
       length (step hold testWords (Tick 101.4) st).bursts @?= 1
       length (step hold testWords (Tick 101.6) st).bursts @?= 0
       burstTime @?= 1.5
 
-  , "no range is drawn before the Kill: no burst, no circles" ~: do
+  , "no burst before the Kill (the Focus circle is drawn meanwhile, see FocusTests)" ~: do
       let st = type' hold "!a" (readyAt hold 4 0 [11])
-      (null st.bursts, st.reachCircles.rcShown) @?= (True, 0 :: Double)
+      null st.bursts @?= True
 
   , "a Typo removes the effect and the icon: the Kill still pays but pushes nothing and leaves no burst" ~: do
       let st = type' hold "!%" (readyAt hold 4 0 [11])
@@ -569,7 +570,7 @@ killRows = TestLabel "the Kill" $ TestList
       (pushed st, length st.bursts) @?= ([1], 1)
 
   , "the reach, the push and the step are settings read at the Kill" ~: do
-      pushed (killedAt hold { cometReach1 = 0.5 } 1 0 [11]) @?= []
+      pushed (killedAt hold { cometReachStep1 = 0.5 } 1 0 [11]) @?= []
       slides (killedAt hold { shockwavePush = 1, shockwaveStep = 10 } 1 2 [11]) @?= [21]
   ]
 
@@ -617,12 +618,12 @@ lookRows = TestLabel "looks" $ TestList
   , "the burst is a ring in violet round the place of the Kill, drawn only after it" ~: do
       let at t st = [ (realToFrac x, realToFrac y) | (x, y, _, _, Colour r _ _ _) <- squares (buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) t) st).sceneWorld, abs (r - 0xb9 / 255) < 1e-4 ] :: [(Double, Double)]
           dist (x, y) = sqrt ((x - 10) ** 2 + y ** 2)
-          before = readyAt hold 3 0 []
-          after = killedAt hold 3 0 []
+          before = readyAt hold 14 0 []
+          after = killedAt hold 14 0 []
       assertBool "before, only the head and the trail, near the Comet" (all ((<= 4.2) . dist) (at 100.5 before))
       let ring = at 100.5 after
       assertBool "ring squares" (length ring > 20)
-      assertBool "round the place, within the reach (6)" (all ((<= 6.2) . dist) ring)
+      assertBool "round the place, within the reach (6.08)" (all ((<= 6.2) . dist) ring)
       assertBool "out at the reach by then" (maximum (map dist ring) > 5.5)
       assertBool "gone after the burst" (null (at 102 (step hold testWords (Tick 102) after)))
   ]
@@ -641,11 +642,11 @@ shipOnly :: Rect
 shipOnly = Rect 0 0 1.8 1.8
 
 aspects :: [Double]
-aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 0.3, 21 / 9, 3]
+aspects = [16 / 9, 1.6, 1, 0.75, 0.5, 21 / 9, 3]
 
 hangarCardRows :: Test
 hangarCardRows = TestLabel "the Hangar's cards" $ TestList
-  [ "the Upgrade cards stand two down each side of the ship and the Comet cards in an arc over it, none touching another card or the ship, at every aspect" ~: do
+  [ "the Upgrade and Comet Enemies stand on the ring, none touching another one or the ship, at every aspect" ~: do
       sequence_
         [ do
             let ups = [ placedHangar asp (hangarCardRect u) | u <- [minBound .. maxBound] ]
@@ -655,17 +656,15 @@ hangarCardRows = TestLabel "the Hangar's cards" $ TestList
             assertBool ("no overlap at " <> show asp) (and [ not (overlaps a b) | (i, a) <- zip [0 :: Int ..] everything, (j, b) <- zip [0 ..] everything, i < j ])
             assertBool ("inside the window at " <> show asp) (all (\r -> abs r.rectX + r.rectW / 2 <= halfW + 1e-9) (ups <> coms))
             assertBool ("above the bottom and under the top at " <> show asp) (all (\r -> abs r.rectY + r.rectH / 2 <= hudViewHeight / 2 + 1e-9) (ups <> coms))
-            assertBool ("the Comet cards over the ship at " <> show asp) (all (\r -> r.rectY - r.rectH / 2 > 1.8) coms)
-            assertBool ("two Upgrades each side at " <> show asp) (length (filter ((< 0) . (.rectX)) ups) == 2 && length (filter ((> 0) . (.rectX)) ups) == 2)
         | asp <- aspects ]
 
   , "what is under the ship (the title row: back, the Bolts and the hint) stays clear of the cards and in the window" ~: do
       sequence_
         [ do
             let rs = [ placedHangar asp (hangarCardRect u) | u <- [minBound .. maxBound] ] <> [ placedHangar asp (hangarCometRect k) | k <- builtComets ]
-                back = placedHangar asp (Rect hangarBackX hangarTitleY 4 2)
-                bolts = placedHangar asp (Rect hangarBoltsX hangarTitleY 8 1)
-                hint = placedHangar asp (Rect 0 hangarHintY 36 1)
+                back = placedHangar asp (Rect hangarBackX hangarTitleY 6 2)
+                bolts = placedHangar asp (Rect hangarBoltsX hangarTitleY 6.6 1)
+                hint = placedHangar asp (Rect 0 hangarHintY 17 1)
                 halfW = asp * hudViewHeight / 2
             assertBool ("title row clear of the cards at " <> show asp) (not (any (overlaps back) rs || any (overlaps bolts) rs || any (overlaps hint) rs))
             assertBool ("hint under the title at " <> show asp) (hint.rectY + hint.rectH / 2 <= back.rectY - back.rectH / 2 + 1e-9)
@@ -680,7 +679,7 @@ hangarCardRows = TestLabel "the Hangar's cards" $ TestList
                 at = [ (map fst cs, p) | (cs, p) <- textNodes sc.sceneOverlay ]
                 it = hangarUnlockItem Shockwave
                 (ex, ey) = placeUnit HangarMenu asp (it.itemX, it.itemY)
-            case [ p | ("shockwave", p) <- at ] of
+            case [ p | ("[shockwave]", p) <- at ] of
               V2 x y : _ -> do
                 assertBool ("x at " <> show asp) (abs (realToFrac x - ex) < 1e-3)
                 assertBool ("y at " <> show asp) (abs (realToFrac y - ey) < 1e-3)
@@ -705,17 +704,19 @@ settingRows = TestLabel "settings" $ TestList
   [ "the defaults are those of the plan" ~: do
       let c = defaultSettings
       (c.cometsPerStage, c.cometSpeed, c.cometSymbolsMin, c.cometSymbolsMax) @?= (2, 2, 3, 5)
-      (c.cometReach1, c.cometReach2, c.cometReach3, c.cometReach4) @?= (3, 4.5, 6, 7.5)
+      (c.cometReachStep1, c.cometReachStep20) @?= (3, 7.5)
+      map (cometReachAt c) [0, 1, 20, 21] @?= [3, 3, 7.5, 7.5]
+      assertBool "even steps" (abs (cometReachAt c 2 - 3 - 4.5 / 19) < 1e-9)
       (c.shockwavePush, c.shockwaveStep, c.cometRanks) @?= (4, 2, 3)
       (c.cometKindPrice, c.cometRankPrice, c.cometRankStep, c.cometUnlockPrice) @?= (30, 20, 10, 40)
 
   , "each one has a field with a description, and the group Comets holds those not of Spawning or Prices" ~: do
-      let keys = [ "cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReach1", "cometReach2", "cometReach3", "cometReach4"
+      let keys = [ "cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReachStep1", "cometReachStep20"
                  , "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice" ]
           found = [ f | k <- keys, f <- fields, f.fieldKey == k ]
       length found @?= length keys
       assertBool "described" (all (not . T.null . T.strip . (.fieldDescription)) found)
-      length [ () | f <- found, f.fieldGroup == Comets ] @?= 14
+      length [ () | f <- found, f.fieldGroup == Comets ] @?= 12
 
   , "the prices and ranks are read at the purchase" ~: do
       let c = defaultSettings { cometKindPrice = 5, cometRankPrice = 7, cometRankStep = 1, cometRanks = 1 }

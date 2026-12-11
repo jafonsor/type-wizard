@@ -32,8 +32,8 @@ import Data.Set qualified as Set
 import Game.Hangar qualified as Hangar
 import Game.Heading (turnToward)
 import Game.Menu
-import Game.Outpost (Item (..), Stock (..), canBuy, price)
-import Game.Save (CometKind (..), Save (..), cometOn, ownedRank)
+import Game.Outpost (Item (..), Stock (..), canBuy, extraOf, price)
+import Game.Save (CometKind (..), Save (..), cometOn, ownedRank, powerOn)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Round (leaveToStart)
@@ -47,7 +47,6 @@ menuKind st = case st.phase of
   Running | st.stageStatus == InBreak -> Just BreakMenu
   Over -> case st.overScreen of
     WinWait _ -> Nothing
-    WinningScreen -> Just WinningMenu
     SummaryScreen -> Just SummaryMenu
   _ -> Nothing
 
@@ -86,6 +85,8 @@ stockOf st = Stock
   , stBombsBought = st.bombsBought
   , stUnlocked = Set.filter (`cometOn` st.savedProgress) st.savedProgress.unlockedComets
   , stComets = st.cometsBought
+  , stPowers = Set.filter (`powerOn` st.savedProgress) st.savedProgress.ownedPowers
+  , stExtras = length st.extraPowers
   }
 
 -- | The words of a menu that can be typed or clicked now: in the Break, an
@@ -93,18 +94,34 @@ stockOf st = Stock
 -- shows, and typing its word does nothing).
 menuItems :: MenuKind -> GameState -> [MenuItem]
 menuItems kind st = case kind of
-  BreakMenu -> [ i | i <- breakItems, available i ]
-  HangarMenu -> [ i | i <- hangarItems, available i ]
+  BreakMenu -> [ i | i <- breakItems, cardShown i.itemAction ]
+  HangarMenu -> [ i | i <- hangarItems, shown i.itemAction ]
   _ -> itemsOf kind st.settingsWord
   where
     sv = st.savedProgress
-    available i = case i.itemAction of
-      Buy item -> canBuy st.liveSettings (stockOf st) item
-      HangarBuy u -> Hangar.canBuy st.liveSettings sv u
+    -- an extra Power Enemy has its card only while its Power is owned and on
+    cardShown = \case
+      Buy item | Just p <- extraOf item -> powerOn p sv
+      _ -> True
+    -- a switch is there only once its item is owned; an unlock word only until it is
+    shown = \case
       HangarSwitch u -> ownedRank u sv > 0
       HangarCometSwitch k -> k `Set.member` sv.unlockedComets
-      HangarUnlock k -> Hangar.canUnlock st.liveSettings sv k
+      HangarPowerSwitch p -> p `Set.member` sv.ownedPowers
+      HangarUnlock k -> k `Set.notMember` sv.unlockedComets
+      HangarUnlockPower p -> p `Set.notMember` sv.ownedPowers
       _ -> True
+
+-- | Can this word's action be done now? A word of an Enemy that cannot be bought
+-- can still be typed, and then shakes its Enemy instead (spec A9).
+actionAvailable :: GameState -> MenuAction -> Bool
+actionAvailable st = \case
+  Buy item -> canBuy st.liveSettings (stockOf st) item
+  HangarBuy u -> Hangar.canBuy st.liveSettings sv u
+  HangarUnlock k -> Hangar.canUnlock st.liveSettings sv k
+  HangarUnlockPower p -> Hangar.canUnlockPower st.liveSettings sv p
+  _ -> True
+  where sv = st.savedProgress
 
 -- | Buys an item the Round can afford: the price leaves the Points, and a hull
 -- adds its Lives to the maximum (they arrive empty) while a repair fills one.
@@ -121,6 +138,8 @@ buyItem item st
       ShockwaveItem -> spent { cometsBought = bought Shockwave }
       FreezeItem -> spent { cometsBought = bought Freeze }
       JackpotItem -> spent { cometsBought = bought Jackpot }
+      _ | Just p <- extraOf item -> spent { extraPowers = st.extraPowers <> [p] }
+      _ -> spent
   where
     cfg = st.liveSettings
     stock = stockOf st
@@ -141,7 +160,8 @@ hangarChanged edit st = st { savedProgress = edit st.savedProgress, hangarSeq = 
 -- changed it: the Hangar's ranks, switches and the Bolts they cost are the
 -- state's.
 hangarSaveEdit :: GameState -> Save -> Save
-hangarSaveEdit st sv = sv { hangar = st.savedProgress.hangar, bolts = st.savedProgress.bolts, unlockedComets = st.savedProgress.unlockedComets, cometsOff = st.savedProgress.cometsOff }
+hangarSaveEdit st sv = sv { hangar = st.savedProgress.hangar, bolts = st.savedProgress.bolts, unlockedComets = st.savedProgress.unlockedComets, cometsOff = st.savedProgress.cometsOff
+  , ownedPowers = st.savedProgress.ownedPowers, powersOff = st.savedProgress.powersOff }
 
 -- | Cuts the saved ranks above the maximum in force, with no refund, and tells
 -- the page when it did. Run after every input, so lowering a maximum cuts at
@@ -162,8 +182,25 @@ turnTo i st = st { heading = turnToward (fromMaybe 0 st.lastTime) (itemAngle i) 
 
 -- | What a finished word does.
 finish :: GameState -> MenuAction -> GameState
-finish st action = act (shoot st) action
+finish st action
+  | not (actionAvailable st action) = shaken
+  | otherwise = act (blasting (shoot st)) action
   where
+    -- an Enemy that cannot be bought shakes: no Shot, no cost, the word resets
+    shaken = case [ i.itemWord | Just k <- [menuKind st], i <- itemsOf k False, i.itemAction == action ] of
+      w : _ -> st { menuTyping = Nothing, menuShakes = st.menuShakes <> [MenuShake w (fromMaybe 0 st.lastTime)] }
+      [] -> st { menuTyping = Nothing }
+    -- a purchase blasts its Enemy when the Shot arrives; it returns 'explodeReturnTime' later
+    blasting s = case (menuKind s, buys action) of
+      (Just k, True) | w : _ <- [ i.itemWord | i <- itemsOf k False, i.itemAction == action ] ->
+        s { menuBlasts = s.menuBlasts <> [MenuBlast w (fromMaybe 0 s.lastTime + s.liveSettings.shotDuration)] }
+      _ -> s
+    buys = \case
+      Buy _ -> True
+      HangarBuy _ -> True
+      HangarUnlock _ -> True
+      HangarUnlockPower _ -> True
+      _ -> False
     -- a finished word of a ring menu first fires a Shot from the ship to its card
     shoot s = case menuKind s >>= \k -> menuShotFor k (shotAt s) action of
       Just shot -> s { menuShots = s.menuShots <> [shot] }
@@ -178,7 +215,6 @@ act :: GameState -> MenuAction -> GameState
 act st = \case
   Next -> advanceStage st { menuTyping = Nothing }
   Buy item -> buyItem item st { menuTyping = Nothing }
-  ShowSummary -> st { menuTyping = Nothing, overScreen = SummaryScreen }
   ToStart -> leaveToStart st
   OpenHangar -> st { menuTyping = Nothing, hangarFrom = menuKind st }
   HangarBack -> closeHangar st
@@ -186,6 +222,8 @@ act st = \case
   HangarSwitch u -> hangarChanged (Hangar.switchUpgrade u) st
   HangarCometSwitch k -> hangarChanged (Hangar.switchComet k) st
   HangarUnlock k -> hangarChanged (Hangar.unlockComet st.liveSettings k) st
+  HangarPowerSwitch p -> hangarChanged (Hangar.switchPower p) st
+  HangarUnlockPower p -> hangarChanged (\sv -> Hangar.unlockPower st.liveSettings sv p) st
   a -> st { menuTyping = Nothing, menuRequest = Just a, menuSeq = st.menuSeq + 1 }
 
 -- | A press at these fractions of the window (from its left and its top) on
@@ -198,7 +236,7 @@ menuPress fr st = case menuKind st of
   Just kind ->
     let p = toMenuUnits kind st.viewAspect fr
         items = menuItems kind st
-    in case clickedItem items p of
+    in case clickedItemAt kind st.viewAspect items fr of
       Just i -> finish (turnTo i st) i.itemAction
       Nothing
         | kind == StartMenu, inRect resetRect p ->
@@ -213,7 +251,7 @@ controlPress :: (Double, Double) -> GameState -> Bool
 controlPress fr st = inRect menuControlRect (toHudUnits st.viewAspect fr)
 
 -- | Is the HUD (and so its Menu control) on show: in a Round, and behind the
--- second a won Round's field stands before the winning screen. In a Break the
+-- second a won Round's field stands before the Round Summary. In a Break the
 -- menu is drawn over it.
 hudShown :: GameState -> Bool
 hudShown st = case st.phase of

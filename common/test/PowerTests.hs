@@ -1,6 +1,6 @@
 -- | Power Enemies (spec sections 4, 7, 12, 15, 16 and 17): which
 -- spawns carry a Power, what a Kill without a Typo gives (restoring a Life,
--- doubling Points for a time the Charge Level sets), and how it is shown.
+-- doubling Points for a time the Charge Step sets), and how it is shown.
 module PowerTests (powerTests) where
 
 import Data.List (nub, sort)
@@ -156,47 +156,62 @@ effectRows = TestLabel "restoring a Life" $ TestList
       st.lives @?= 1
   ]
 
--- | The charge a Kill finds, at a Level l in the middle of it.
+-- | The charge a Kill finds, at a Step l in the middle of it.
 levelled :: Int -> Charge
 levelled l = Charge f f 0 where f = fromIntegral (l - 1) + 0.25
 
 doubleRows :: Test
 doubleRows = TestLabel "double Points" $ TestList
-  [ "the Charge Level at the Kill sets the time: 4, 7, 9 and 12 s" ~: do
+  [ "the Charge Step at the Kill sets the time: 4 s at Step 1 and 12 s at Step 20, in 20 even steps" ~: do
       let after l = (type' hold "cat" ((held [powerCat 0 (6, 0) DoublePoints]) { charge = levelled l })).doubleLeft
-      map after [1 .. 4] @?= [4, 7, 9, 12]
-      map (doubleSeconds hold) [0, 1, 2, 3, 4, 5] @?= [4, 4, 7, 9, 12, 12]
+      map after [1, 20] @?= [4, 12]
+      map (doubleSeconds hold) [0, 1, 20, 21] @?= [4, 4, 12, 12]
+      assertBool "even steps" (and [ abs (doubleSeconds hold k - (4 + 8 * fromIntegral (k - 1) / 19)) < 1e-9 | k <- [1 .. 20] ])
+      assertBool "read by the Step" (abs (after 11 - 4 - 80 / 19) < 1e-9)
       doubleLongest hold @?= 12
 
-  , "the last letter counts: a Kill whose last letter lifts the Charge to Level 2 reads Level 2" ~: do
-      let st0 = (held [powerCat 0 (6, 0) DoublePoints]) { charge = Charge 0.55 0.55 0 }
+  , "the last letter counts: a Kill whose last letter lifts the Charge to Step 2 reads Step 2" ~: do
+      let st0 = (held [powerCat 0 (6, 0) DoublePoints]) { charge = Charge 0.7 0.7 0 }
           before = type' hold "ca" st0
       (before.charge.chFill < 1, type' hold "t" before == before) @?= (True, False)
-      (type' hold "cat" st0).doubleLeft @?= 7
+      assertBool "Step 2's time" (abs ((type' hold "cat" st0).doubleLeft - doubleSeconds hold 2) < 1e-9)
+      assertBool "not Step 1's" (doubleSeconds hold 2 > doubleSeconds hold 1)
 
   , "it does not double the Kill that fired it, but the next Kill's award" ~: do
-      let st1 = type' hold "cat" (held [powerCat 0 (6, 0) DoublePoints, enemyAt 1 (7, 0) "cat"])
+      let st1 = type' hold "cat" (held [powerCat 0 (6, 0) DoublePoints, enemyAt 1 (3, 0) "dog"])
       (st1.roundPoints, st1.doubleLeft > 0) @?= (1, True)
-      (type' hold "cat" st1).roundPoints @?= 1 + 2
+      (type' hold "dog" st1).roundPoints @?= 1 + 2
 
   , "it doubles the Bonus and More Points as well, and keeps their fractions" ~: do
-      let st0 = (held [enemyAt 0 (6, 0) "cat", enemyAt 1 (7, 0) "cat"]) { doubleLeft = 5, pointsRanks = 1, streak = 9 }
+      let st0 = (held [enemyAt 0 (3, 0) "cat", enemyAt 1 (3.5, 0) "cat"]) { doubleLeft = 5, pointsRanks = 1, bonus = 1 }
           st = type' hold "cat" st0
-      -- the Streak is 10: Bonus 1, (1 + 1) x 1.2 x 2 = 4.8
+      -- Bonus 1: (1 + 1) x 1.2 x 2 = 4.8
       (st.roundPoints, st.pointsRemainder) @?= (4, 4 / 5)
 
   , "it doubles a Bolt Enemy's Bolts" ~: do
-      let st = type' hold "cat" ((held [(enemyAt 0 (6, 0) "cat") { enemyBolt = True }]) { doubleLeft = 5 })
+      let st = type' hold "cat" ((held [(enemyAt 0 (3, 0) "cat") { enemyBolt = True }]) { doubleLeft = 5 })
       (st.roundBolts, st.roundPoints) @?= (2, 0)
+
+  , "only a Kill inside the reach circle is doubled, Bonus included; just outside pays as normal" ~: do
+      let paidAt d l bn = (type' hold "cat" ((held [enemyAt 0 (d, 0) "cat"]) { doubleLeft = 5, bonus = bn, charge = levelled l })).roundPoints
+      -- Step 1 reaches 4: the edge counts, a little further does not
+      (paidAt 3.9 1 0, paidAt 4 1 0, paidAt 4.1 1 0) @?= (2, 2, 1)
+      -- the Bonus is doubled inside and not outside
+      (paidAt 3 1 2, paidAt 5 1 2) @?= (6, 3)
+      -- the circle follows the Charge Step at the Kill: 5 is outside at Step 1 and inside at Step 20 (12.5)
+      (paidAt 5 1 0, paidAt 5 20 0, paidAt 12.6 20 0) @?= (1, 2, 1)
+
+  , "double Points inside the circle stacks with a Jackpot, outside it the Jackpot pays alone" ~: do
+      let paidAt d = (type' hold "cat" ((held [(enemyAt 0 (d, 0) "cat") { enemyJackpot = 5 }]) { doubleLeft = 5 })).roundPoints
+      (paidAt 3, paidAt 6) @?= (4, 2)
 
   , "without it nothing is doubled" ~: do
       let st = type' hold "cat" (held [enemyAt 0 (6, 0) "cat"])
       st.roundPoints @?= 1
 
   , "gaining it again adds time, it does not get stronger" ~: do
-      -- a larger Level, so that six letters keep the Charge in Level 1
-      let c = hold { chargeLevelSize = 1 }
-          st = type' c "cat" (type' c "cat" (held [powerCat 0 (6, 0) DoublePoints, powerCat 1 (7, 0) DoublePoints]))
+      let c = hold
+          st = type' c "cat" (type' c "cat" (held [powerCat 0 (3, 0) DoublePoints, powerCat 1 (3.5, 0) DoublePoints]))
       (st.doubleLeft, st.roundPoints) @?= (8, 1 + 2)
 
   , "it runs down with the Ticks, to 0 and no further, and then awards are not doubled" ~: do
@@ -303,11 +318,11 @@ settingRows = TestLabel "settings" $ TestList
         S.Colour _ -> assertFailure "a number"
       assertBool "in the file" ("powerEnemies" `T.isInfixOf` renderDefaultsFile defaultSettings)
 
-  , "double Points lasts 4, 7, 9 and 12 s by default, 0 to 600, in the Powers group and the defaults file" ~: do
-      let keys = ["doubleSeconds1", "doubleSeconds2", "doubleSeconds3", "doubleSeconds4"]
-      map ((.fieldGroup) . fieldOf) keys @?= replicate 4 Powers
-      [ fieldBounds n defaultSettings | k <- keys, S.Num n <- [(fieldOf k).fieldSpec] ] @?= replicate 4 (0, 600)
-      map (doubleSeconds defaultSettings) [1 .. 4] @?= [4, 7, 9, 12]
+  , "double Points lasts 4 s at Step 1 and 12 s at Step 20 by default, 0 to 600, in the Powers group and the defaults file" ~: do
+      let keys = ["doubleSecondsStep1", "doubleSecondsStep20"]
+      map ((.fieldGroup) . fieldOf) keys @?= replicate 2 Powers
+      [ fieldBounds n defaultSettings | k <- keys, S.Num n <- [(fieldOf k).fieldSpec] ] @?= replicate 2 (0, 600)
+      map (doubleSeconds defaultSettings) [1, 20] @?= [4, 12]
       sequence_ [ assertBool "in the file" (k `T.isInfixOf` renderDefaultsFile defaultSettings) | k <- keys ]
 
   , "the number is read when a Stage starts: a change mid-Stage leaves the plan, the next Stage has the new number" ~: do
@@ -319,7 +334,7 @@ settingRows = TestLabel "settings" $ TestList
       length over.powerPlan @?= 9
 
   , "the time is read at the Kill" ~: do
-      let c = hold { doubleSeconds1 = 30 }
+      let c = hold { doubleSecondsStep1 = 30 }
           st = held [powerCat 0 (6, 0) DoublePoints]
       (type' c "cat" st).doubleLeft @?= 30
   ]

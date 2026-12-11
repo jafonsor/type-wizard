@@ -12,8 +12,7 @@ import Data.Text qualified as T
 import Renderer
 import Test.HUnit hiding (Node)
 
-import Game.Save (Save (bonus), emptySave)
-import Game.Save qualified as Sv
+import Game.Save (emptySave)
 import Game.Scene
 import Game.Settings (Field (..), Group (..), Settings (..), defaultSettings, fields, fieldsIn, setColour, setNumber, stageKey)
 import Game.Settings qualified as S
@@ -155,12 +154,17 @@ miniKeys =
 
 -- | The Trader Outpost's settings, read at the purchase ("OutpostTests").
 outpostKeys :: [Text]
-outpostKeys = ["lifePerRank", "outpostLifeRanks", "gracePerRank", "outpostGraceRanks", "slowerPerRank", "outpostSlowerRanks", "pointsPerRank", "outpostPointsRanks", "upgradeRankPrice", "upgradeRankStep", "restorePrice", "restoreStep", "bombPrice", "bombStep"]
+outpostKeys = ["lifePerRank", "outpostLifeRanks", "gracePerRank", "outpostGraceRanks", "slowerPerRank", "outpostSlowerRanks", "pointsPerRank", "outpostPointsRanks", "upgradeRankPrice", "upgradeRankStep", "restorePrice", "restoreStep", "bombPrice", "bombStep", "extraPrice1", "extraPrice2", "extraPrice3"]
 
 -- | The Hangar's settings, read at the purchase, and the maximum also at each input
 -- (a lowered maximum cuts the saved ranks) and at @Start@ (the ranks that count) ("HangarTests").
 hangarKeys :: [Text]
-hangarKeys = ["hangarLifeRanks", "hangarGraceRanks", "hangarSlowerRanks", "hangarPointsRanks", "hangarPrice1", "hangarPrice2", "hangarPrice3"]
+hangarKeys = ["hangarLifeRanks", "hangarGraceRanks", "hangarSlowerRanks", "hangarPointsRanks", "hangarPrice1", "hangarPrice2", "hangarPrice3", "restoreUnlockPrice", "freezeUnlockPrice", "pushUnlockPrice", "doubleUnlockPrice"]
+
+-- | The menu Enemies' and the Focus circle's looks, read at each draw and each Tick
+-- ("LookTests", "DisabledTests", "FocusTests").
+lookKeys :: [Text]
+lookKeys = ["explodeReturnTime", "floatPixels", "shakeTime", "rangeFade", "starHueEase", "otherWordsPercent", "unaffordablePercent"]
 
 -- | The Bolt Enemies' settings ("BoltTests"): the number is read when a Stage starts,
 -- and the saved Bolts are never read by the Round.
@@ -168,14 +172,15 @@ boltKeys :: [Text]
 boltKeys = ["boltEnemies", "savedBolts"]
 
 -- | The Charge's settings, read at every Tick and every correct letter
--- ("ChargeTests"): nothing is made from them.
+-- ("ChargeTests"), and the Rhythm's, read at every correct letter ("RhythmTests"):
+-- nothing is made from them.
 chargeKeys :: [Text]
-chargeKeys = ["chargeLevelSize", "chargeDrain1", "chargeDrain2", "chargeDrain3", "chargeDrain4", "chargeHold", "chargeSlide"]
+chargeKeys = ["chargeHold", "chargeSlide", "rhythmFill", "rhythmGap", "bonusFirst", "bonusLast"]
 
 -- | The Power Enemies' settings ("PowerTests"): the number is read when a Stage
 -- starts, the times, reaches and distance at the Kill.
 powerKeys :: [Text]
-powerKeys = ["powerEnemies", "doubleSeconds1", "doubleSeconds2", "doubleSeconds3", "doubleSeconds4", "reach1", "reach2", "reach3", "reach4", "freezeSeconds", "pushDistance"]
+powerKeys = ["powerEnemies", "doubleSecondsStep1", "doubleSecondsStep20", "reachStep1", "reachStep20", "freezeSeconds", "pushDistance"]
 
 -- | The Bombs' settings, read at the purchase (the price, the number held), at the
 -- firing (the Words) and at the blast (the radius and the speeds) ("BombTests").
@@ -186,9 +191,9 @@ bombKeys = ["bombsHeld", "bombWords", "bombLettersMin", "bombLettersMax", "bombR
 -- speed at the spawn and the Tick, the reach and the push at the Kill, the prices and
 -- the ranks at the purchase and the unlock ("CometTests").
 cometKeys :: [Text]
-cometKeys = ["cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReach1", "cometReach2", "cometReach3", "cometReach4", "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice"]
+cometKeys = ["cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReachStep1", "cometReachStep20", "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice"]
 
--- | Those with a rule of their own: the group size, the Grace Period, and the
+-- | Those with a rule of their own: the Shot's colour group size, the Grace Period, and the
 -- two that wait for the next Round.
 otherKeys :: [Text]
 otherKeys = ["streakGroupSize", "gracePeriod", "startingLives", "startingStage"]
@@ -230,18 +235,18 @@ movementRows = TestLabel "at once: movement and time" $ TestList
 
 -- | A Round that draws every colour: Enemies of the six Stages, one of them
 -- Locked with typed letters, a Kill in flight (the dying square, the Shot and,
--- later, the Plus Signs), the Streak Meter with its fill and Bonus, and the HUD.
+-- later, the Plus Signs) and the HUD.
 colourful :: GameState
 colourful = typed base "dox" (tickAt base 10.05 killed)
   where
     es = [ (enemyAt (i - 1) (3 * fromIntegral i, 4) w) { enemyStage = s }
          | (i, s, w) <- zip3 [1 :: Int ..] [1, 4 .. 16] ["cat", "dog", "elk", "fox", "gnu", "hen"] ]
-    start = tickAt base 10 (scoredRound base emptySave { Sv.streak = 52 } es)
+    start = tickAt base 10 ((scoredRound base emptySave es) { streak = 52, bonus = 5 })
     killed = typed base "cat" start
 
 paintRows :: Test
 paintRows = TestLabel "at once: colours" $ TestList
-  [ "the Round used here shows the dying square, the Shot, a Lock and the meter" ~: do
+  [ "the Round used here shows the dying square, the Shot, a Lock and the HUD" ~: do
       colourful.focus @?= Locked 1 2
       length colourful.killAnims @?= 1
       assertBool "Plus Signs to come" (activePlusSigns 10.4 colourful > 0)
@@ -339,7 +344,7 @@ cursorRows = TestLabel "the Cursor" $ TestList
                 changed = change base
                 later = typed changed "a" (tickAt changed 10 focused)
             later.cursor @?= focused.cursor
-            sequence_ [ sceneAt t later @?= sceneAt t focused { focus = later.focus, correctKeys = later.correctKeys }
+            sequence_ [ sceneAt t later @?= sceneAt t focused { focus = later.focus, correctKeys = later.correctKeys, charge = later.charge, lensAt = later.lensAt, rhythm = later.rhythm, bonusPayouts = later.bonusPayouts }
                       | t <- [10.05, 10.4, 11.9] ]
             assertBool (T.unpack key <> ": there is a Cursor") (focused.cursor /= Nothing)
         | (key, change) <- cursorChanges ]
@@ -359,10 +364,10 @@ cursorRows = TestLabel "the Cursor" $ TestList
   where
     shapeOf c = (c.cuSnapTime, c.cuSnapScale, c.cuPulseAmount, c.cuPulsePeriod)
 
--- | A Round carrying a Streak of 39, so that a Kill pays 5 Points and has 5
--- Plus Signs.
+-- | A Round with a Streak of 39 and a Bonus of 4, so that a Kill pays 5 Points
+-- and has 5 Plus Signs.
 streaked :: Settings -> [Enemy] -> GameState
-streaked c es = tickAt c 10 (scoredRound c emptySave { Sv.streak = 39 } es)
+streaked c es = tickAt c 10 ((scoredRound c emptySave es) { streak = 39, bonus = 4 })
 
 killRows :: Test
 killRows = TestLabel "Shots and Plus Signs" $ TestList
@@ -394,33 +399,23 @@ killRows = TestLabel "Shots and Plus Signs" $ TestList
 
 groupRows :: Test
 groupRows = TestLabel "streakGroupSize" $ TestList
-  [ "the Points already earned stay; the Bonus shown follows at once; the next Kill pays by the new size" ~: do
+  [ "the Points already earned stay and the next Kill pays 1 + Bonus whatever the size: it only places a Shot on the colour ramp" ~: do
       let first = typed base "cat" (streaked base [cat, dog])
           small = base { streakGroupSize = 4 }
           read' = tickAt small 20 first
           second = typed small "dog" read'
-      (first.roundPoints, streakBonus first) @?= (5, 4)
-      (read'.roundPoints, read'.streak, streakBonus read') @?= (5, 40, 10)
-      meterViewAt read' 20 @?= MeterView 0 False 40 4 (Just (LabelView 10 1 1))
-      (second.roundPoints - first.roundPoints, streakBonus second) @?= (1 + 41 `div` 4, 10)
-      (progressSave second emptySave).bonus @?= 10
+      (first.roundPoints, first.bonus) @?= (5, 4)
+      (read'.roundPoints, read'.streak, read'.bonus) @?= (5, 40, 4)
+      (second.roundPoints - first.roundPoints, second.bonus) @?= (5, 4)
 
-  , "the Shots, Plus Signs and Streak Meter animation already out keep their place on the colour ramp and their fill" ~: do
+  , "the Shots and Plus Signs already out keep their place on the colour ramp" ~: do
       let killed = typed base "cat" (streaked base [cat, dog])
           small = base { streakGroupSize = 4 }
           before = tickAt base 10.02 killed
           after = tickAt small 10.02 killed
-      assertBool "the meter is animating" (killed.meterAnim /= Nothing)
       after.killAnims @?= killed.killAnims
-      after.meterAnim @?= killed.meterAnim
-      -- the meter, the Shot and the signs, while their records last (the meter's for 0.4 s)
       sequence_ [ (sceneAt t after).sceneWorld @?= (sceneAt t before).sceneWorld | t <- [10.02, 10.1, 10.2, 10.35] ]
       assertBool "the colour would differ by the new size" (shotColour small 40 /= shotColour base 40)
-
-  , "a Typo's fade keeps the colour and Bonus it started with" ~: do
-      let typo = typed base "dx" (streaked base [cat, dog])
-          small = base { streakGroupSize = 4 }
-      meterViewAt (tickAt small 10.1 typo) 10.1 @?= meterViewAt (tickAt base 10.1 typo) 10.1
   ]
 
 graceRows :: Test
@@ -673,6 +668,6 @@ coverageRows :: Test
 coverageRows = TestLabel "coverage" $ TestList
   [ "every setting is in the list of one of the rules above" ~:
       sort (nub (map fst (movementChanges <> paintChanges <> cameraChanges <> cursorChanges <> killChanges)
-                   <> spawnKeys <> outpostKeys <> hangarKeys <> boltKeys <> powerKeys <> bombKeys <> cometKeys <> chargeKeys <> otherKeys))
+                   <> spawnKeys <> outpostKeys <> hangarKeys <> boltKeys <> powerKeys <> bombKeys <> cometKeys <> chargeKeys <> lookKeys <> otherKeys))
         @?= sort (map (.fieldKey) fields)
   ]

@@ -116,8 +116,8 @@ pageWidget settings save locked = \case
   Game -> sectionWith (lockedAttr <$> locked) "game" "Game" do
     (panelOpen, edits) <- gamePanel settings
     out <- gameCanvas gameWords settings save locked panelOpen hasSettingsPage
-    -- The Round's Points end with it: nothing is banked. The Streak and Bonus
-    -- are saved per Kill or Typo, and stored by the persistence above.
+    -- The Round's Points end with it: nothing is banked; the
+    -- progress is stored by the persistence above.
     pure (pageOnly (settingsPage' out))
       { settingsEdit = edits
       , saveEdit = leftmost [editSlot <$> goSave out, resetSlot <$ goReset out, boltsSet settings edits] }

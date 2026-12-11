@@ -16,7 +16,6 @@ import Renderer.Internal (glyphAspect)
 import Test.HUnit hiding (Node)
 
 import Game.Save (emptySave)
-import Game.Save qualified as Sv
 import Game.Scene
 import Game.Settings (Settings (..))
 import Game.State
@@ -178,7 +177,7 @@ ignoredRows :: Test
 ignoredRows = TestLabel "ignored" $ TestList
   [ "a letter that matches only hidden Words changes nothing: no Keystroke, no Typo, Streak and Accuracy untouched" ~: do
       let start = tickTo 10 (step cfg testWords (Aspect 2)
-                    (scoredRound cfg emptySave { Sv.streak = 7 } [enemyAt 0 (30, 0) "dog", enemyAt 1 (0, -15) "den"]))
+                    (scoredRound cfg emptySave [enemyAt 0 (30, 0) "dog", enemyAt 1 (0, -15) "den"]) { streak = 7 })
           st = typeKeys "dddqd" start
       st @?= start
       (st.correctKeys, st.wrongKeys, st.typos, st.streak, accuracy st, st.firstKeyAt) @?= (0, 0, 0, 7, 100, Nothing)

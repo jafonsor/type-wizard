@@ -8,7 +8,9 @@ import Data.Set qualified as Set
 import Data.Text (pack)
 import Test.HUnit
 
+import Game.Charge (Charge (..))
 import Game.Menu (MenuKind (..))
+import Game.Rhythm (Rhythm (..))
 import Game.Power qualified as P
 import Game.Save (CometKind (..), Save (..), Upgrade (..), emptySave)
 import Game.Settings (Settings (..), stageCount)
@@ -53,10 +55,20 @@ stagedTests = TestLabel "staged" $ TestList
       assertBool "seed changes the game" ((stage "?seed=7").rng /= (stage "?seed=8").rng)
       st.stagedWith @?= map pack ["stage=5", "lives=2", "streak=45", "bolts=33"]
 
-  , "bonus alone is the Streak that makes it" ~: do
+  , "bonus sets the Bonus, apart from the Streak" ~: do
       let st = stage "?bonus=3"
-      streakBonus st @?= 3
-      (stage "?bonus=3&streak=2").streak @?= 2
+      (st.bonus, st.streak) @?= (3, 0)
+      let both = stage "?bonus=3&streak=2"
+      (both.bonus, both.streak) @?= (3, 2)
+
+  , "charge sets the fill (in Steps, 0 to 20) with the Sticky Fill and the HUD's lens on it; rhythm fills the Rhythm (seconds)" ~: do
+      let st = stage "?charge=7.5&rhythm=3"
+      (st.charge.chFill, st.charge.chSticky, st.lensAt) @?= (7.5, 7.5, 7.5)
+      st.rhythm.rhFill @?= 3
+      (stage "?charge=99").charge.chFill @?= 20
+      (stage "?charge=-2").charge.chFill @?= 0
+      (stage "?rhythm=-1").rhythm.rhFill @?= 0
+      st.stagedWith @?= map pack ["charge=7.5", "rhythm=3.0"]
 
   , "upgrades are Hangar ranks that count in the Round" ~: do
       let st = stage "?upgrades=maxLife:2,gracePeriod:1"
@@ -125,7 +137,7 @@ stagedTests = TestLabel "staged" $ TestList
       menuKind o @?= Just SummaryMenu
       let w = stage "?phase=won&earned=9"
       w.phase @?= Over
-      menuKind w @?= Just WinningMenu
+      menuKind w @?= Just SummaryMenu
       fmap (.resWon) w.roundResult @?= Just True
       fmap (.resBolts) w.roundResult @?= Just 9
       fmap (.resStage) w.roundResult @?= Just stageCount

@@ -5,7 +5,7 @@
 -- Round Summary and the cards show.
 module HangarTests (hangarTests) where
 
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as T
@@ -53,10 +53,10 @@ summaryOf sv = step cfg testWords (Tick 100) run { lives = 1, enemies = [plainEn
 
 -- | A press at a place of the Hangar's menu (its own units).
 clickAt :: GameState -> (Double, Double) -> GameState
-clickAt st (x, y) = press (Press (0.5 + x * s / (hudViewHeight * a)) (0.5 - y * s / hudViewHeight)) st
+clickAt st p = press (Press (0.5 + px / (hudViewHeight * a)) (0.5 - py / hudViewHeight)) st
   where
     a = st.viewAspect
-    s = menuScale HangarMenu a
+    (px, py) = placeUnit HangarMenu a p
 
 frame :: Frame
 frame = Frame (Viewport 1600 900 (16 / 9)) 20
@@ -89,41 +89,25 @@ opening = TestLabel "opening and closing" $ TestList
       menuKind closed @?= Just StartMenu
       (closed.phase, closed.hangarFrom) @?= (Idle, Nothing)
 
-  , "hangar on the Round Summary opens it, back returns to that Summary with its Round" ~: do
-      let sm = summaryOf emptySave
-          open = typeWord "hangar" sm
-      menuKind sm @?= Just SummaryMenu
-      (menuKind open, open.hangarFrom, open.phase) @?= (Just HangarMenu, Just SummaryMenu, Over)
-      let closed = typeWord "back" open
-      (menuKind closed, closed.roundResult == sm.roundResult, closed.phase) @?= (Just SummaryMenu, True, Over)
-
-  , "Escape in the Hangar returns to where it was opened from, from either screen" ~: do
+  , "Escape in the Hangar returns to the start page" ~: do
       let fromStart = press Escape (hangarOf emptySave)
-          fromSummary = press Escape (typeWord "hangar" (summaryOf emptySave))
       (menuKind fromStart, fromStart.phase) @?= (Just StartMenu, Idle)
-      (menuKind fromSummary, fromSummary.phase) @?= (Just SummaryMenu, Over)
 
-  , "the hangar word can be clicked on both screens, and back too" ~: do
-      let atStart st = pressAt StartMenu st (0, startHangarY)
-          atSummary st = pressAt SummaryMenu st (0, summaryHangarY)
-      menuKind (atStart (startPage emptySave)) @?= Just HangarMenu
-      menuKind (atSummary (summaryOf emptySave)) @?= Just HangarMenu
+  , "the hangar word can be clicked on the start page, and back too; the Summary has no hangar word" ~: do
+      menuKind (pressAt StartMenu (startPage emptySave) (0, startHangarY)) @?= Just HangarMenu
       menuKind (clickAt (hangarOf emptySave) (hangarBackX, hangarTitleY)) @?= Just StartMenu
-
-  , "the winning screen has no hangar word; the start page's words still start with different letters" ~: do
-      map itemWord winningItems @?= ["summary"]
       assertBool "hangar on start" ("hangar" `elem` map itemWord (startItems False))
-      assertBool "hangar on summary" ("hangar" `elem` map itemWord summaryItems)
+      assertBool "no hangar on summary" ("hangar" `notElem` map itemWord summaryItems)
 
   , "typing in the Hangar counts towards nothing and opening it changes no Round counter" ~: do
       let open = typeWord "hull" (hangarOf (saveWith 100 []))
       (open.correctKeys, open.wrongKeys, open.typos, open.streak) @?= (0, 0, 0, 0)
   ]
   where
-    pressAt kind st (x, y) = press (Press (0.5 + x * s / (hudViewHeight * a)) (0.5 - y * s / hudViewHeight)) st
+    pressAt kind st p = press (Press (0.5 + px / (hudViewHeight * a)) (0.5 - py / hudViewHeight)) st
       where
         a = st.viewAspect
-        s = menuScale kind a
+        (px, py) = placeUnit kind a p
 
 -- Buying ranks --------------------------------------------------------------------
 
@@ -140,13 +124,12 @@ buying = TestLabel "buying ranks" $ TestList
       map (\u -> ownedRank u (boltsAfter (T.unpack (upgradeWord u)) 9).savedProgress) [minBound .. maxBound]
         @?= [2, 3, 3, 3]
 
-  , "with too few Bolts the word does nothing: no Bolts spent, no rank, the ship does not turn" ~: do
-      let st = hangarOf (saveWith 24 [])
+  , "with too few Bolts the word does nothing but shake: no Bolts spent, no rank" ~: do
+      let st = hangarOf (saveWith 19 [])
           after = typeWord "hull" st
       after.savedProgress @?= st.savedProgress
-      after.heading @?= st.heading
       after.hangarSeq @?= st.hangarSeq
-      menuItems HangarMenu st `shouldNotContain` ["hull", "ward", "drag", "loot"]
+      assertBool "it shook" (not (null after.menuShakes))
 
   , "the whole Hangar of the four Upgrades costs 790 Bolts" ~: do
       let st = foldl' (flip typeWord) (hangarOf (saveWith 790 [])) (concat (zipWith replicate [2, 3, 3, 3] ["hull", "ward", "drag", "loot"]))
@@ -181,18 +164,17 @@ buying = TestLabel "buying ranks" $ TestList
       assertBool "Bolts" ("Bolts 70" `elem` ss)
       assertBool "price" ("25 Bolts" `elem` ss)
       let poor = strings (hangarOf (saveWith 10 []))
-      assertBool "too few" ("Too few Bolts" `elem` poor)
+      assertBool "the price stays" ("25 Bolts" `elem` poor)
+      assertBool "no message" (not ("Too few Bolts" `elem` poor))
       let full = strings (hangarOf (saveWith 10 [(MaxLife, 2, True)]))
-      assertBool "all ranks" ("All ranks bought" `elem` full)
+      assertBool "maxed" ("maxed" `elem` full)
 
   , "the start page shows the Bolts under hangar" ~: do
       let ss = texts (overlay (startPage (saveWith 321 [])))
-      case ([ p | ("hangar", p) <- ss ], [ p | ("Bolts 321", p) <- ss ]) of
+      case ([ p | ("[hangar]", p) <- ss ], [ p | ("Bolts 321", p) <- ss ]) of
         ([V2 hx hy], [V2 bx bY]) -> assertBool "under" (abs (hx - bx) < 0.01 && bY < hy)
         other -> assertFailure ("not drawn: " <> show other)
   ]
-  where
-    shouldNotContain items bad = assertBool ("offered: " <> show items) (not (any (`elem` bad) (map (T.unpack . itemWord) items)))
 
 -- Switches ------------------------------------------------------------------------
 
@@ -255,19 +237,20 @@ switches = TestLabel "switches" $ TestList
 
   , "an unlocked kind is drawn on (switch word) and a switched-off one still shows its word" ~: do
       let ss = strings (hangarOf emptySave { unlockedComets = Set.fromList [Shockwave, Freeze], cometsOff = Set.fromList [Freeze] })
-      assertBool "switch words" (all (`elem` ss) ["Shockwave", "Freeze"])
-      assertBool "locked kind has none" ("Jackpot" `notElem` ss)
+      assertBool "switch words" (all (`elem` ss) ["[Shockwave]", "[Freeze]"])
+      assertBool "locked kind has none" ("[Jackpot]" `notElem` ss)
 
   , "the switch word starts with a different character from every other word of the Hangar" ~: do
-      let firsts = map (T.head . itemWord) hangarItems
-      length firsts @?= 15
-      length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] firsts) @?= 15
+      -- (the Powers' words share a first letter with an Upgrade's and differ in the second)
+      let firsts = map (T.take 2 . itemWord) hangarItems
+      length firsts @?= 23
+      length (foldr (\c acc -> if c `elem` acc then acc else c : acc) [] firsts) @?= 23
 
   , "a switched-off Upgrade is drawn off, an owned one on, an unowned one 'Not owned'" ~: do
       let ss = strings (hangarOf (saveWith 0 [(MaxLife, 1, False), (GracePeriod, 1, True)]))
-      assertBool "switch words" (all (`elem` ss) ["Hull", "Ward"])
-      assertBool "no switch words for the rest" (not (any (`elem` ss) ["Drag", "Loot"]))
-      length (filter (== "Not owned") ss) @?= 2
+      assertBool "switch words" (all (`elem` ss) ["[Hull]", "[Ward]"])
+      assertBool "no switch words for the rest" (not (any (`elem` ss) ["[Drag]", "[Loot]"]))
+      assertBool "the unowned ones show rank 0" (any ("Slower Enemies 0/" `isPrefixOf`) ss && any ("More Points 0/" `isPrefixOf`) ss)
   ]
 
 -- Which ranks count -----------------------------------------------------------------
@@ -328,8 +311,8 @@ active = TestLabel "ranks in a Round" $ TestList
       let five = foldl' (flip typeWord) st (replicate 5 "ward")
       verdict defaultSettings (stockOf five) Ward @?= Just FullyRanked
 
-  , "a Hangar bought during a Round's Summary applies only from the next Round" ~: do
-      let sm = summaryOf emptySave
+  , "a Hangar bought after a Round applies only from the next Round" ~: do
+      let sm = typeWord "continue" (summaryOf emptySave)
           bought = typeWord "back" (typeWord "hull" (typeWord "hangar" sm { savedProgress = saveWith 100 [] }))
       bought.hangarRanks @?= Map.empty
       let next = step cfg testWords (Start 2 bought.savedProgress) bought
@@ -348,18 +331,18 @@ saving = TestLabel "saving" $ TestList
 
   , "the page's edit takes the ranks, switches and Bolts from the state and keeps the rest" ~: do
       let st = typeWord "Hull" (typeWord "hull" (hangarOf (saveWith 500 [])))
-          page = emptySave { streak = 7, bonus = 3, bolts = 500, furthestStage = Just 4, won = True }
+          page = emptySave { bolts = 500, furthestStage = Just 4, won = True }
           edited = hangarSaveEdit st page
       (edited.bolts, edited.hangar) @?= (475, Map.fromList [(MaxLife, Owned 1 False)])
-      (edited.streak, edited.bonus, edited.furthestStage, edited.won) @?= (7, 3, Just 4, True)
+      (edited.furthestStage, edited.won) @?= (Just 4, True)
 
   , "the Bolts of a Round are in the Hangar's Bolts the moment the Round is over" ~: do
-      let sm = (summaryOf emptySave) { savedProgress = saveWith 90 [] }
+      let sm = (typeWord "continue" (summaryOf emptySave)) { savedProgress = saveWith 90 [] }
       (typeWord "hull" (typeWord "hangar" sm)).savedProgress.bolts @?= 65
 
   , "leaving to the start page keeps what the Hangar changed" ~: do
-      let st = typeWord "hull" (typeWord "hangar" ((summaryOf emptySave) { savedProgress = saveWith 90 [] }))
-          home = typeWord "start" (typeWord "back" st)
+      let st = typeWord "hull" (typeWord "hangar" ((typeWord "continue" (summaryOf emptySave)) { savedProgress = saveWith 90 [] }))
+          home = typeWord "back" st
       (home.phase, ownedRank MaxLife home.savedProgress, home.hangarSeq) @?= (Idle, 1, 1)
   ]
 
@@ -423,20 +406,20 @@ drawn :: Test
 drawn = TestLabel "drawn" $ TestList
   [ "the Hangar draws a card word for each Upgrade, back, the title and the hint" ~: do
       let ss = strings (hangarOf (saveWith 1000 []))
-      mapM_ (\w -> assertBool w (w `elem` ss)) ["hull", "ward", "drag", "loot", "back", "Hangar", "Bolts 1000"]
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["[hull]", "[ward]", "[drag]", "[loot]", "[back]", "Hangar", "Bolts 1000"]
 
   , "a word being typed shows its letters in the typed colour" ~: do
       let st = typeWord "wa" (hangarOf (saveWith 1000 []))
-          typedWord = [ cs | Text _ _ _ cs <- flatten (overlay st), map fst cs == "ward" ]
+          typedWord = [ cs | Text _ _ _ cs <- flatten (overlay st), map fst cs == "[ward]" ]
       case typedWord of
-        [cs@((_, c0) : _)] -> length (filter ((== c0) . snd) cs) @?= 2
+        [cs@((_, c0) : _)] -> length (filter ((== c0) . snd) cs) @?= 4
         other -> assertFailure ("word nodes: " <> show (length other))
 
   , "the Hangar fits the window at a wide and a tall aspect" ~: do
       let wide = buildScene defaultSettings (Frame (Viewport 1600 900 (16 / 9)) 20) (hangarOf (saveWith 1000 [(MaxLife, 1, True)]))
           tall = buildScene defaultSettings (Frame (Viewport 400 900 (4 / 9)) 20) (hangarOf (saveWith 1000 [(MaxLife, 1, True)]))
       assertBool "scaled down when tall" (menuScale HangarMenu (4 / 9) < 1)
-      assertBool "wide near full size" (menuScale HangarMenu (16 / 9) > 0.85 && menuScale HangarMenu 3 == 1)
+      assertBool "wide near full size" (menuScale HangarMenu (16 / 9) > 0.5 && menuScale HangarMenu 4 == 1)
       assertBool "something drawn" (not (null wide.sceneOverlay) && not (null tall.sceneOverlay))
   ]
   where

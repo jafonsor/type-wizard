@@ -42,6 +42,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import System.Random.SplitMix (SMGen, nextDouble, nextInteger)
 
+import Game.Charge (stepCount, stepLerp)
 import Game.Enemy (Vec2)
 import Game.Save (CometKind (..))
 import Game.Settings (Settings (..))
@@ -118,18 +119,14 @@ drawCometKinds bought n bag0 g0 = go n (filter (`elem` bought) bag0) g0
         (keys, g') = foldr (\_ (acc, gg) -> let (u, g1) = nextDouble gg in (u : acc, g1)) ([], g) xs
         keyed = zip keys xs
 
--- | How far from where a Comet is killed its effect reaches at a Charge Level (1
--- to 4; others clamp), in units.
+-- | How far from where a Comet is killed its effect reaches at a Charge Step (1
+-- to 20; others clamp), in units.
 cometReachAt :: Settings -> Int -> Double
-cometReachAt cfg level = max 0 $ case max 1 (min 4 level) of
-  1 -> cfg.cometReach1
-  2 -> cfg.cometReach2
-  3 -> cfg.cometReach3
-  _ -> cfg.cometReach4
+cometReachAt cfg = max 0 . stepLerp cfg.cometReachStep1 cfg.cometReachStep20
 
--- | The longest of the four reaches.
+-- | The longest of the 20 reaches.
 cometReachLongest :: Settings -> Double
-cometReachLongest cfg = maximum [ cometReachAt cfg l | l <- [1 .. 4] ]
+cometReachLongest cfg = maximum [ cometReachAt cfg l | l <- [1, stepCount] ]
 
 -- | How far a Shockwave Comet pushes with this many ranks, in units.
 shockwavePushAt :: Settings -> Int -> Double

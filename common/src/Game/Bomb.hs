@@ -42,7 +42,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import System.Random.SplitMix (SMGen, nextInteger)
 
-import Game.Charge (Charge (..), ChargeRules (..), chargeAdvance, chargeRules, chargeSet, emptyCharge, levelCount)
+import Game.Charge (Charge (..), ChargeRules (..), chargeAdvance, chargeRules, chargeSet, emptyCharge, stepCount)
 import Game.Settings (Settings (..), stagePaceAt)
 import Game.Words (Words, bucket)
 
@@ -127,11 +127,11 @@ blastRadius cfg stage speed = cfg.bombRadiusMin + (cfg.bombRadiusMax - cfg.bombR
 
 -- | The radius the circle shows, in units: the Sticky Fill of the Challenge's bar.
 shownRadius :: Settings -> Challenge -> Double
-shownRadius cfg c = cfg.bombRadiusMin + (cfg.bombRadiusMax - cfg.bombRadiusMin) * c.bcShown.chSticky / fromIntegral levelCount
+shownRadius cfg c = cfg.bombRadiusMin + (cfg.bombRadiusMax - cfg.bombRadiusMin) * c.bcShown.chSticky / fromIntegral stepCount
 
 -- | The bar's fill follows the speed so far (a rise shows at once).
 shownSet :: Settings -> Int -> Challenge -> Challenge
-shownSet cfg stage c = c { bcShown = chargeSet (fromIntegral levelCount * share) c.bcShown }
+shownSet cfg stage c = c { bcShown = chargeSet (fromIntegral stepCount * share) c.bcShown }
   where
     share
       | hi <= lo = 0
@@ -141,6 +141,6 @@ shownSet cfg stage c = c { bcShown = chargeSet (fromIntegral levelCount * share)
 
 -- | The bar after this many seconds of the Challenge's clock: the Charge's hold
 -- and slide, with no drain.
-shownAdvance :: Settings -> Int -> Double -> Challenge -> Challenge
-shownAdvance cfg stage dt c = c { bcShown = chargeAdvance rules dt c.bcShown }
-  where rules = (chargeRules cfg stage) { crDrains = [0, 0, 0, 0] }
+shownAdvance :: Settings -> Double -> Challenge -> Challenge
+shownAdvance cfg dt c = c { bcShown = chargeAdvance rules dt c.bcShown }
+  where rules = (chargeRules cfg) { crDrains = replicate stepCount 0 }
