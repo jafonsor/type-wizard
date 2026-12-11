@@ -25,6 +25,7 @@ module Game.Enemy
   , isSliding
   , isFrozen
   , advance
+  , advanceBy
   , edgeDistance
   ) where
 
@@ -158,7 +159,12 @@ isFrozen e = e.enemyFrozen > 0
 -- ('enemyFrozen') does not approach (a slide still goes on), and its time runs
 -- down by @dt@, as does the time it is under a Jackpot ('enemyJackpot').
 advance :: Settings -> Int -> Double -> Double -> Double -> Vec2 -> Enemy -> Enemy
-advance cfg stage slow now dt player e = thaw $ case (e.enemyPush, e.enemyMini) of
+advance cfg stage slow = advanceBy cfg stage slow 1
+
+-- | 'advance' with the Enemy's approach (its change of place, not its timers or a
+-- slide) made @rush@ times as fast: a Speed-up.
+advanceBy :: Settings -> Int -> Double -> Double -> Double -> Double -> Vec2 -> Enemy -> Enemy
+advanceBy cfg stage slow rush now dt player e = thaw $ case (e.enemyPush, e.enemyMini) of
   (Just sl, _) -> slide sl (\x -> x { enemyPush = Nothing })
   (_, Just m) | Just sl <- m.mbSlide -> slide sl (\x -> x { enemyMini = Just m { mbSlide = Nothing } })
   (_, Just m) -> approach (m.mbSpeed * slow)
@@ -174,7 +180,7 @@ advance cfg stage slow now dt player e = thaw $ case (e.enemyPush, e.enemyMini) 
     approach speed
       | isFrozen e = e
       | d <= hitD = e
-      | otherwise = e { enemyPos = at' (max hitD (d - speed * dt)) }
+      | otherwise = e { enemyPos = at' (max hitD (d - speed * rush * dt)) }
     slide sl done
       | p >= 1 = done e { enemyPos = at' sl.slTo }
       | otherwise = e { enemyPos = at' (sl.slFrom + (sl.slTo - sl.slFrom) * (1 - (1 - p) * (1 - p))) }

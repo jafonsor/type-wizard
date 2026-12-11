@@ -24,6 +24,7 @@ module Game.State.Core
   , distanceKey
   , closestKey
   , carriedWords
+  , speedUp
   , drawListWord
   , capitalise
     -- * The Camera and the Kill animations now
@@ -236,6 +237,8 @@ data GameState = GameState
   , cursor :: Maybe CursorAnim
     -- ^ the Cursor's start-time record while an Enemy has Focus (see "Game.Cursor")
   , capsLock :: Bool
+  , spaceHeld :: Bool
+    -- ^ Space is down, as the key shim last reported it; a Speed-up only on the live field ("speedUp"); carries over a @Start@
     -- ^ Caps Lock is on, as the key shim last reported it (False until it
     -- reports; it carries over a @Start@)
   , capsHintAt :: Maybe Double
@@ -382,6 +385,7 @@ initialState = GameState
   , heading = restingHeading
   , cursor = Nothing
   , capsLock = False
+  , spaceHeld = False
   , capsHintAt = Nothing
   , hitAt = Nothing
   , animRng = Rng (mkSMGen 0)
@@ -423,6 +427,11 @@ focusedEnemy st = focusInfo st.focus >>= \(i, _) -> findEnemy i st
 rangeShown :: GameState -> Bool
 rangeShown st = not (Set.null (Set.intersection st.savedProgress.ownedPowers (Set.fromList [Freeze, PushBack])))
   || not (Set.null st.savedProgress.unlockedComets)
+
+-- | A Speed-up is on: Space is held while the field is live (a Round running, not
+-- paused, a Stage in play, no Bomb Challenge). Anywhere else Space is inert.
+speedUp :: GameState -> Bool
+speedUp st = st.spaceHeld && st.phase == Running && not st.paused && st.challenge == Nothing && st.stageStatus == Fighting
 
 -- | The Focus circle's goal (spec A5): the centre and the reach at the Charge Step
 -- of the Focused Enemy once a letter of its Word is typed, when it is a Power

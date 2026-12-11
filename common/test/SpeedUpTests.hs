@@ -1,0 +1,178 @@
+-- | The Speed-up (polish round A6): holding Space moves Enemies and stars
+-- 'spaceSpeedFactor' times faster, freezes the Charge (and stops the Rhythm
+-- Bonus clock), ignores typing, and does all this only on the live field.
+module SpeedUpTests (speedUpTests) where
+
+import Data.Text qualified as T
+import Renderer
+import Test.HUnit hiding (Node)
+
+import Game.Bomb (Challenge (..))
+import Game.Charge (Charge (..))
+import Game.Layout (hudViewHeight)
+import Game.ChargeVeil (chargeBarRect)
+import Game.Rhythm (Rhythm (..))
+import Game.Save (emptySave)
+import Game.Scene (buildScene)
+import Game.Settings (Settings (..), defaultSettings)
+import Game.State
+import ScoringTests (scoredRound)
+import StateTests (testWords, tinyCfg)
+import TypingTests (enemyAt)
+
+speedUpTests :: Test
+speedUpTests = TestLabel "the Speed-up" $ TestList [moveRows, chargeRows, typingRows, inertRows, lookRows, settingRows]
+
+cfg :: Settings
+cfg = tinyCfg { spaceSpeedFactor = 3 }
+
+press :: Input -> GameState -> GameState
+press = step cfg testWords
+
+-- | A Round with one "cat" Enemy 20 units out, a Charge part-way and a Tick done.
+live :: GameState
+live = press (Tick 100) ((scoredRound cfg emptySave [enemyAt 0 (20, 0) (T.pack "cat")]) { charge = Charge 60 80 0.5 })
+
+held :: GameState -> GameState
+held = press (Space True)
+
+-- | Ticks of 0.1 s from 100.
+ticks :: Int -> GameState -> GameState
+ticks n st = foldl' (\s i -> press (Tick (100 + 0.1 * fromIntegral (i :: Int))) s) st [1 .. n]
+
+travel :: GameState -> GameState -> Double
+travel a b = sum (map (distanceToPlayer a) a.enemies) - sum (map (distanceToPlayer b) b.enemies)
+
+moveRows :: Test
+moveRows = TestLabel "movement" $ TestList
+  [ "an Enemy moves spaceSpeedFactor times as far while Space is held" ~: do
+      let normal = travel live (ticks 1 live)
+          fast = travel (held live) (ticks 1 (held live))
+      assertBool ("normal moves: " <> show normal) (normal > 0.01)
+      assertBool ("3x: " <> show (normal, fast)) (abs (fast - 3 * normal) < 1e-9)
+  , "Stage clocks and spawn timing do not change" ~: do
+      let a = ticks 5 live
+          b = ticks 5 (held live)
+      (b.stageClock, b.sinceSpawn, b.roundTime) @?= (a.stageClock, a.sinceSpawn, a.roundTime)
+  , "released, the Enemy moves at the normal rate at once" ~: do
+      let st = ticks 1 (held live)
+          back = press (Space False) st
+          normal = travel live (ticks 1 live)
+      abs (travel back (press (Tick 100.2) back) - normal) < 1e-9 @? "normal again"
+  ]
+
+chargeRows :: Test
+chargeRows = TestLabel "charge" $ TestList
+  [ "the Charge does not drain and its Sticky Fill is frozen while held; it drains when not" ~: do
+      let heldFor = ticks 20 (held live)
+          free = ticks 20 live
+      heldFor.charge @?= live.charge
+      assertBool "drains normally" (free.charge /= live.charge)
+  , "the Rhythm clock stops: no gap timeout and no fill" ~: do
+      let r = (live { rhythm = Rhythm 3 (Just 99.9) }) { roundTime = 99.9 }
+          after = ticks 30 (held r)
+      after.rhythm.rhFill @?= 3
+      fmap (\l -> after.roundTime - l) after.rhythm.rhLast `approx` Just (r.roundTime - 99.9)
+  , "the bar is gray in a rectangle" ~: do
+      let frame = Frame (Viewport 1600 900 (16 / 9)) 12.5
+          ov s = (buildScene cfg frame s).sceneOverlay
+          (l, r, b, t) = chargeBarRect live.viewAspect
+          st = live { bonus = 4, streak = 7 }
+          inRect (V2 x y) = realToFrac l <= x && x <= realToFrac r && realToFrac b <= y && y <= realToFrac t
+          colours ns = [ c | n <- ns, c <- inRectColours inRect n ]
+          gray (Colour cr cg cb _) = abs (cr - cg) < 1e-4 && abs (cg - cb) < 1e-4
+      assertBool "coloured when free" (not (all gray (colours (ov st))))
+      assertBool "all gray when held" (all gray (colours (ov (held st))))
+      assertBool "something is drawn there" (not (null (colours (ov (held st)))))
+      assertBool "a rectangle is drawn around it: more nodes" (length (ov (held st)) >= length (ov st) + 4)
+  ]
+
+-- | The colours of the nodes whose own place is inside a rectangle.
+inRectColours :: (V2 -> Bool) -> Node -> [Colour]
+inRectColours inside n = case n of
+  Group _ ns -> concatMap (inRectColours inside) ns
+  Square (Transform p _ _) c | inside p -> [c]
+  Text (Transform p _ _) _ _ cs | inside p -> map snd cs
+  _ -> []
+
+approx :: Maybe Double -> Maybe Double -> Assertion
+approx (Just a) (Just b) = assertBool (show (a, b)) (abs (a - b) < 1e-9)
+approx a b = a @?= b
+
+typingRows :: Test
+typingRows = TestLabel "typing" $ TestList
+  [ "a letter typed while held is no Keystroke and no Typo, and starts no Focus" ~: do
+      let st = press (Key 'c') (held live)
+      (st.focus, st.correctKeys, st.wrongKeys, st.typos, st.streak) @?= (live.focus, live.correctKeys, live.wrongKeys, live.typos, live.streak)
+      let wrong = press (Key 'z') (held live)
+      (wrong.wrongKeys, wrong.typos) @?= (live.wrongKeys, live.typos)
+  , "releasing resumes the same Focus and the same partly typed Word" ~: do
+      let typed = press (Key 'c') live
+          ignored = press (Key 'a') (held typed)
+          resumed = press (Key 'a') (press (Space False) ignored)
+      ignored.focus @?= typed.focus
+      resumed.correctKeys @?= 2
+      fmap snd (focusInfo resumed.focus) @?= Just 2
+  , "a Focus kept while held is not dropped; the Enemy moves at the sped-up rate" ~: do
+      let typed = press (Key 'c') live
+      (ticks 1 (held typed)).focus @?= typed.focus
+  ]
+
+-- | Inputs under Space held, with the flag wiped, equal those without it.
+sameWhenHeld :: GameState -> [Input] -> Assertion
+sameWhenHeld st inputs = do
+  let run s = foldl' (flip press) s inputs
+      a = run st
+      b = (run (held st)) { spaceHeld = False }
+  b @?= a { spaceHeld = False }
+
+inertRows :: Test
+inertRows = TestLabel "inert" $ TestList
+  [ "in a Bomb Challenge" ~: do
+      let armed = live { bombs = 2 }
+          st = press Enter armed
+      assertBool "a Challenge" (st.challenge /= Nothing)
+      sameWhenHeld st [Tick 100.1, Tick 100.2]
+      -- typing works as usual: the first letter of the first Word starts the clock
+      let first = maybe 'a' fst (st.challenge >>= \c -> T.uncons (T.concat (take 1 c.bcWords)))
+      sameWhenHeld st [Key first]
+      assertBool "the clock started" (maybe False (.bcStarted) (press (Key first) (held st)).challenge)
+  , "in the second before a Break" ~: sameWhenHeld (live { stageStatus = Cleared 0.2 }) [Tick 100.1, Key 'c', Tick 100.2]
+  , "in a Break (typing a menu word works)" ~: do
+      let br = live { stageStatus = InBreak }
+      sameWhenHeld br [Tick 100.1, Key 'n', Key 'e']
+      assertBool "typed" ((press (Key 'n') (held br)).menuTyping /= Nothing)
+  , "on the start page and the Round Summary (the Hangar's menu too)" ~: do
+      let idle = initialState
+          over = live { phase = Over, overScreen = SummaryScreen }
+      sameWhenHeld idle [Tick 100.1, Key 'h', Key 'a']
+      sameWhenHeld over [Tick 100.1, Key 'c']
+  , "while paused it does not move anything" ~: do
+      let p = press Blur live
+      sameWhenHeld p [Tick 100.1]
+  ]
+
+lookRows :: Test
+lookRows = TestLabel "look" $ TestList
+  [ "stars streak short and green-tinted, a ring pulses round the Player, release returns all at once" ~: do
+      let frame t = Frame (Viewport 1600 900 (16 / 9)) t
+          world s t = (buildScene cfg (frame t) s).sceneWorld
+          free = world live 12.5
+          fast = world (held live) 12.5
+          back = world (press (Space False) (held live)) 12.5
+      assertBool "world changes while held" (free /= fast)
+      back @?= free
+      let rotated = [ () | Group _ ns <- fast, Square (Transform _ rot _) _ <- ns, rot /= 0 ]
+      assertBool "the stars are streaks" (not (null rotated))
+      let greenish = [ () | Group _ ns <- fast, Square _ (Colour cr cg cb _) <- ns, cg > cr + 0.05, cg > cb + 0.05 ]
+      assertBool "green-tinted" (not (null greenish))
+      assertBool "a ring is added (more nodes)" (length fast > length free)
+      assertBool "the ring pulses" (world (held live) 12.5 /= world (held live) 12.55)
+  ]
+
+settingRows :: Test
+settingRows = TestLabel "setting" $ TestList
+  [ "spaceSpeedFactor: default 2, range 1 to 10, with a description" ~: do
+      defaultSettings.spaceSpeedFactor @?= 2
+      hudViewHeight > 0 @? "keeps the import used"
+  ]

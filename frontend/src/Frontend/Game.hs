@@ -212,6 +212,8 @@ keyInput t = case T.unpack t of
   "Enter" -> S.Enter
   "CapsOn" -> S.CapsLock True
   "CapsOff" -> S.CapsLock False
+  "SpaceDown" -> S.Space True
+  "SpaceUp" -> S.Space False
   "Symbol" -> S.Key otherKey
   [c] -> S.Key c
   _ -> S.Key ' ' -- ignored by 'step' unless the Round is paused (any key resumes)

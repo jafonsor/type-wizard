@@ -139,6 +139,7 @@ module Game.State
   , rangeShown
   , focusRange
   , wordVisible
+  , speedUp
     -- * Kill animations
   , KillAnim (..)
   , Dying (..)
@@ -181,10 +182,10 @@ import Game.Comet (burstShown, isKeystroke, otherKey)
 import Game.ChargeVeil (chargeBehind, veilEase)
 import Game.Charge (Charge (..), chargeAdvance, chargeRules, chargeStep, lensEase)
 import Game.Reach (reachAdvance)
-import Game.Rhythm (emptyRhythm, payoutEnd)
+import Game.Rhythm (Rhythm (..), emptyRhythm, payoutEnd)
 import Game.Camera (CameraAnim (..), cameraCentreAt, cameraTarget, restingCamera, retargetCamera)
 import Game.Cursor (CursorAnim (..), cursorScaleAt, followFocus)
-import Game.Enemy (Comet (..), Enemy (..), HullShape (..), Mini (..), Slide (..), Vec2 (..), advance, isComet, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, plainEnemy, shownWords, isFrozen, isSliding)
+import Game.Enemy (Comet (..), Enemy (..), HullShape (..), Mini (..), Slide (..), Vec2 (..), advanceBy, isComet, edgeDistance, enemyBodySize, enemyWordOffset, hiddenWords, hullShape, isBoss, isMini, plainEnemy, shownWords, isFrozen, isSliding)
 import Game.Heading (HeadingAnim (..), headingAt, turnToward)
 import Game.Layout (breakDelay, capitalsHintTime)
 import Game.KillAnim (Dying (..), KillAnim (..), PlusSign (..), killAnimEnd, shotArrival, signEnd, signFlyStart)
@@ -231,6 +232,7 @@ data Input
   | Blur -- ^ the window lost focus: freeze the Round
   | Focus -- ^ the window has focus again (it does not resume by itself)
   | Click -- ^ a pointer press; resumes a paused Round that has its focus back
+  | Space Bool -- ^ Space went down (True) or up (False), as the key shim reports it (a hold key: Speed-up on the live field)
   | CapsLock Bool -- ^ the key shim's report of the Caps Lock state, whenever it changes
   | SettingsPanel Bool -- ^ the settings panel was opened ('True') or closed
   deriving stock (Eq, Show)
@@ -266,12 +268,13 @@ easeVeil _ _ new = new
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of
   Start seed carried -> planPowers (planBolts (planExtras (startRound settings seed carried st)))
-  SettingsPanel open -> st { panelOpen = open, paused = st.paused || (open && st.phase == Running) }
+  SettingsPanel open -> st { panelOpen = open, paused = st.paused || (open && st.phase == Running), spaceHeld = st.spaceHeld && not open }
   Tick now | st.phase == Running, st.paused -> expire now st { lastTime = Just now }
   Tick now | st.phase == Running, st.challenge /= Nothing -> expire now (bombTick now st)
   Tick now | st.phase == Running -> expire now (tick ws now st)
   Tick now | st.phase == Idle -> expire now st { lastTime = Just now } -- the start page: time for the ship's turns
   Tick now | st.phase == Over -> expire now (overTick now st) -- finish the animations behind the screens, time the Summary of a won Round
+  Space True | st.phase == Running, st.paused -> (wake st) { spaceHeld = True }
   Key _ | st.phase == Running, st.paused -> wake st
   Enter | st.phase == Running, st.paused -> wake st
   Tab | st.phase == Running, st.paused -> wake st
@@ -285,6 +288,7 @@ stepRules settings ws input st = case input of
   Saved sv -> st { savedProgress = sv }
   SaveNewer b -> st { saveNewer = b }
   SettingsWord b -> st { settingsWord = b }
+  Space b -> st { spaceHeld = b }
   CapsLock on -> st { capsLock = on }
   Escape | st.panelOpen -> st { panelOpen = False }
   Escape | Just _ <- st.hangarFrom -> closeHangar st
@@ -297,9 +301,10 @@ stepRules settings ws input st = case input of
   Tab | st.phase == Idle || st.phase == Over -> menuDrop st
   Key c | st.phase == Running, st.stageStatus == InBreak -> menuKey c st
   Tab | st.phase == Running, st.stageStatus == InBreak -> menuDrop st
+  Key _ | speedUp st -> st -- a Speed-up: typing is ignored, no Keystroke, no Typo, the Focus untouched
   Key c | st.phase == Running, st.stageStatus == Fighting, isKeystroke c -> keystroke ws c st
   Tab | st.phase == Running, st.stageStatus == Fighting -> st { focus = NoFocus }
-  Blur | st.phase == Running -> st { paused = True, windowFocused = False }
+  Blur | st.phase == Running -> st { paused = True, windowFocused = False, spaceHeld = False }
   Focus -> st { windowFocused = True }
   Aspect a | a > 0 && not (isInfinite a) -> st { viewAspect = a }
   _ -> st
@@ -341,17 +346,21 @@ tick ws now st = case st.stageStatus of
     clock = st.stageClock + dt
     waved = waveTimeAt cfg st.currentStage clock - waveTimeAt cfg st.currentStage st.stageClock
     pastLength = if lengthOver st { stageClock = clock } then clock - max st.stageClock (lengthAt st) else 0
-    charge' = chargeAdvance (chargeRules cfg) dt st.charge
+    up = speedUp st
+    rush = if up then max 1 cfg.spaceSpeedFactor else 1
+    -- a Speed-up freezes the Charge, and the Rhythm's clock stops with it: its last
+    -- letter moves on with the Round's time, so the gap does not grow and nothing fills
+    charge' = if up then st.charge else chargeAdvance (chargeRules cfg) dt st.charge
     st' = st
       { lastTime = Just now
       , roundTime = st.roundTime + dt
       , stageClock = clock
       , charge = charge'
-      , rhythm = if chargeStep charge' < chargeStep st.charge then emptyRhythm else st.rhythm
+      , rhythm = if chargeStep charge' < chargeStep st.charge then emptyRhythm else if up then st.rhythm { rhLast = (+ dt) <$> st.rhythm.rhLast } else st.rhythm
       , doubleLeft = max 0 (st.doubleLeft - dt)
       , reachCircles = reachAdvance cfg dt (focusRange st) (chargeStep st.charge) st.reachCircles
       , sinceSpawn = st.sinceSpawn + waved + pastLength
-      , enemies = map (advance cfg st.currentStage (slowFactor cfg (totalRanks SlowerEnemies st)) (st.roundTime + dt) dt st.playerPos) st.enemies
+      , enemies = map (advanceBy cfg st.currentStage (slowFactor cfg (totalRanks SlowerEnemies st)) rush (st.roundTime + dt) dt st.playerPos) st.enemies
       }
 
 -- | Drops the records that are over at this Tick's timestamp.

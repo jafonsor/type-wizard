@@ -412,6 +412,9 @@ fieldTable defaults =
   , real "unaffordablePercent" "Unaffordable opacity (%)"
       "How opaque a menu Enemy is when the Player cannot pay for its item; 100 shows it like any other."
       Animation (.unaffordablePercent) (\v s -> s {unaffordablePercent = v}) (const 0) (const 100)
+  , real "spaceSpeedFactor" "Space speed-up (times)"
+      "How many times faster Enemies and stars move while Space is held; 1 changes nothing."
+      Animation (.spaceSpeedFactor) (\v s -> s {spaceSpeedFactor = v}) (const 1) (const 10)
   , real "chargeBehindOpacity" "Charge bar behind Enemies (%)"
       "How much of the Charge bar still shows while an Enemy or a Word is behind it; 100 never fades it."
       Animation (.chargeBehindOpacity) (\v s -> s {chargeBehindOpacity = v}) (const 0) (const 100)

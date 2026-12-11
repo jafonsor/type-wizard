@@ -97,6 +97,7 @@ toRaw = \case
   S.Focus -> ('F', "", 0)
   S.Click -> ('C', "", 0)
   S.CapsLock b -> ('L', T.pack (show b), 0)
+  S.Space b -> ('Z', T.pack (show b), 0)
   S.SettingsPanel b -> ('O', T.pack (show b), 0)
 
 fromRaw :: Raw -> S.Input
@@ -116,6 +117,7 @@ fromRaw (c, t, d) = case c of
   'F' -> S.Focus
   'C' -> S.Click
   'L' -> S.CapsLock (read (T.unpack t))
+  'Z' -> S.Space (read (T.unpack t))
   _ -> S.SettingsPanel (read (T.unpack t))
   where
     save x = case decodeSave x of

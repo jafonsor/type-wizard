@@ -34,6 +34,9 @@
 //     "Other" is reported instead, so Enter on "Back to start" is not also
 //     Play again). Escape: reported as "Escape" (the game leaves for the start
 //     page, except on it).
+//   - Space (without ctrl/meta/alt): `preventDefault`, reported as "SpaceDown" on the
+//     press (not on a repeat) and "SpaceUp" on release (a `keyup` listener, also
+//     when the settings panel is open). The game holds a Speed-up while it is down.
 //   - any other key (without ctrl/meta/alt) is reported as "Other": the game
 //     ignores it, except that any key resumes a paused Round.
 //   - `event.repeat` (a held key) is ignored; Tab's default is still
@@ -84,6 +87,7 @@
       if (done) return;
       done = true;
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKeyUp, true);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("mousedown", onMouse, true);
@@ -127,6 +131,15 @@
         return;
       }
       if (e.key === "/" || e.key === "'") e.preventDefault();
+      if (e.key === " " && !e.shiftKey) {
+        // Space is a hold key (the Speed-up): down and up are reported, and the
+        // page never scrolls or presses a focused button with it
+        e.preventDefault();
+        if (e.repeat) return;
+        stats.events++;
+        callback("SpaceDown");
+        return;
+      }
       if (e.repeat) return;
       if (typeof e.key === "string" && e.key.length === 1 && /^[a-zA-Z!%()+,\-.\/:=?_]$/.test(e.key)) {
         stats.sent++;
@@ -143,6 +156,12 @@
       }
       // a printable key that is no letter or Comet symbol: a Typo in a Bomb Challenge
       callback(typeof e.key === "string" && e.key.length === 1 ? "Symbol" : "Other");
+    }
+
+    function onKeyUp(e) {
+      if (e.key !== " " || !alive()) return;
+      stats.events++;
+      callback("SpaceUp");
     }
 
     function onBlur() { if (alive()) { stats.events++; callback("Blur"); } }
@@ -162,6 +181,7 @@
 
     // Capture phase, so nothing on the page can swallow the key first.
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKeyUp, true);
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
     window.addEventListener("mousedown", onMouse, true);

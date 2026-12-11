@@ -282,6 +282,7 @@ test-suite common-test
                       DisabledTests
                       WatermarkTests
                       ChargeFadeTests
+                      SpeedUpTests
                       ExtraPowerTests
                       LookTests
                       MenuTests

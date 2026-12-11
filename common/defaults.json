@@ -241,6 +241,7 @@
   "starHueEase": 2,
   "otherWordsPercent": 70,
   "unaffordablePercent": 40,
+  "spaceSpeedFactor": 2,
   "chargeBehindOpacity": 35,
   "chargeFade": 0.2,
   "counterOpacity": 0.09,

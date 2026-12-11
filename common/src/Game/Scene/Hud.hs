@@ -39,7 +39,7 @@ import Game.Scene.Hull (bombIcon, hexNut, hexagonMark, powerIcon)
 import Game.Scene.Menu (breakNodes, menuControlNodes)
 import Game.Scene.Paint
 import Game.Settings (Settings (..), stageMinisAt)
-import Game.State (Enemy (..), GameState (..), KillAnim (..), Phase (..), StageStatus (..), capsLineAt, signEnd, waveReached)
+import Game.State (Enemy (..), GameState (..), KillAnim (..), Phase (..), StageStatus (..), capsLineAt, signEnd, speedUp, waveReached)
 
 -- | The HUD: Points, the Stage's line and its Waves, the Streak.
 hudNodes :: Settings -> Frame -> GameState -> [Node]
@@ -52,9 +52,10 @@ hudNodes cfg frame st =
   <> [ Square (Transform (V2 (miniX i) (top - h - sg - 0.1 - markSize * 0.75)) (pi / 4) (V2 markSize markSize)) (if i < st.minisSpawned then stageCol else trackColour)
      | i <- [0 .. minis - 1] ]
   <> [ hexagonMark (V2 hexX (top - h - sg / 2 - 0.1)) hexSize (if st.bossSpawned then stageCol else trackColour) ]
-  <> fadeNodes veilAlpha (chargeNodes cfg frame st)
+  <> grayed (fadeNodes veilAlpha (chargeNodes cfg frame st))
+  <> speedUpFrame
   <> timerNodes cfg frame st
-  <> fadeNodes veilAlpha [ line AnchorCentre 0 streakY h ("Streak " <> show st.streak) ]
+  <> grayed (fadeNodes veilAlpha [ line AnchorCentre 0 streakY h ("Streak " <> show st.streak) ])
   <> boltsAndBombs
   <> menuControlNodes cfg
   <> (if st.stageStatus == InBreak && st.phase == Running then breakNodes cfg frame st else [])
@@ -66,6 +67,17 @@ hudNodes cfg frame st =
     m = realToFrac hudMargin
     h = realToFrac hudTextHeight
     veilAlpha = V.chargeAlpha cfg st.chargeVeil
+    -- a Speed-up: the Charge is disabled, every colour of it a shade of gray, in a rectangle
+    grayed = if speedUp st then mapColours grayOf else id
+    speedUpFrame
+      | speedUp st = [ Square (Transform (V2 cx cy) 0 (V2 w t)) frameCol | (cx, cy, w, t) <- [(mx, y0, x1 - x0, bar), (mx, y1, x1 - x0, bar), (x0, my, bar, y1 - y0), (x1, my, bar, y1 - y0)] ]
+      | otherwise = []
+      where
+        (l, r, b, tp) = V.chargeBarRect (realToFrac frame.viewport.aspect)
+        (x0, x1, y0, y1) = (realToFrac l, realToFrac r, realToFrac b, realToFrac tp) :: (Float, Float, Float, Float)
+        (mx, my) = ((x0 + x1) / 2, (y0 + y1) / 2)
+        bar = 0.06 :: Float
+        frameCol = Colour 0.55 0.55 0.55 0.8
     sg = 0.25
     top = halfH - m
     left = negate halfW + m
@@ -126,15 +138,23 @@ hudNodes cfg frame st =
 fadeNodes :: Float -> [Node] -> [Node]
 fadeNodes a ns
   | a >= 1 = ns
-  | otherwise = map go ns
+  | otherwise = mapColours (\(Colour r g b al) -> Colour r g b (al * a)) ns
+
+-- | The nodes with every colour changed.
+mapColours :: (Colour -> Colour) -> [Node] -> [Node]
+mapColours f = map go
   where
     go n = case n of
       Group t cs -> Group t (map go cs)
-      Square t c -> Square t (dim c)
-      Triangle t c -> Triangle t (dim c)
-      Sprite t s d c -> Sprite t s d (dim c)
-      Text t an ht cs -> Text t an ht [ (ch, dim c) | (ch, c) <- cs ]
-    dim (Colour r g b al) = Colour r g b (al * a)
+      Square t c -> Square t (f c)
+      Triangle t c -> Triangle t (f c)
+      Sprite t s d c -> Sprite t s d (f c)
+      Text t an ht cs -> Text t an ht [ (ch, f c) | (ch, c) <- cs ]
+
+-- | A colour as the shade of gray of its brightness (its opacity kept).
+grayOf :: Colour -> Colour
+grayOf (Colour r g b al) = Colour y y y al
+  where y = 0.3 * r + 0.59 * g + 0.11 * b
 
 -- | The Bomb places' pixel and the distance between two places.
 bombPixel, bombPitch :: Float

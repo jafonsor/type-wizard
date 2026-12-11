@@ -37,16 +37,16 @@ import Game.Save (Save (..))
 import Game.Settings (Settings (..))
 import Game.State
   ( CursorAnim (..), Comet (..), Enemy (..), Focus (..), focusInfo, rangeShown, GameState (..), KillAnim (..), Phase (..), PlusSign (..), StageStatus (..), Vec2 (..)
-  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, enemyBodySize, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, playerAlphaAt, shotArrival, signEnd, signFlyStart, wordVisible )
+  , Dying (..), Mini (..), cursorScaleAt, distanceKey, enemyWordOffset, enemyBodySize, hiddenWords, hullShape, isBoss, isMini, shownWords, focusedEnemy, headingAt, hudShown, playerAlphaAt, shotArrival, signEnd, signFlyStart, speedUp, wordVisible )
 
 -- | The world's nodes at the frame time, back to front, under a Camera with
 -- this centre and world height.
 worldNodes :: Settings -> Frame -> V2 -> Float -> GameState -> [Node]
 worldNodes cfg frame centre worldH st =
   [ Square (at centre (worldH * frame.viewport.aspect + 4) (worldH + 4)) (hexColour cfg.backgroundColour)
-  , starNodes cfg (if rangeShown st then Just st.reachCircles.rcHue else Nothing) centre worldH frame.viewport.aspect
+  , starNodes cfg (if rangeShown st then Just st.reachCircles.rcHue else Nothing) (if speedUp st then Just (frame.time, v2 st.playerPos) else Nothing) centre worldH frame.viewport.aspect
   ] <> watermarkNodes cfg frame worldH st
-    <> [ playerNodes cfg frame.time st ] <> reachNodes st <> focusLineNodes st <> [ playerSideNodes frame.time st | hudShown st ]
+    <> [ playerNodes cfg frame.time st ] <> speedUpRing frame.time st <> reachNodes st <> focusLineNodes st <> [ playerSideNodes frame.time st | hudShown st ]
     <> concatMap (lowerWordNodes cfg st) (wordsFarthestFirst st)
     <> map (\e -> enemyBody cfg frame.time st.playerPos (restoreFocused st e) e) st.enemies
     <> concatMap (wordNodes cfg st.focus (rangeShown st)) (wordsFarthestFirst st)
@@ -92,8 +92,13 @@ watermarkNodes cfg frame worldH st = case amount of
 -- seven is the big one) and brightness all made from the cell's two numbers,
 -- so a star is where it was whenever it comes back into view, and no star moves
 -- or twinkles. The cells drawn are those that can reach the view.
-starNodes :: Settings -> Maybe Double -> V2 -> Float -> Float -> Node
-starNodes cfg hue (V2 cx cy) worldH asp = Group (at (V2 0 0) 1 1) (map star cells)
+--
+-- In a Speed-up (the frame time and the Player's place) each star is a short
+-- green-tinted streak along the line to the Player, and slides towards the Player
+-- over and over, so the stars rush to the centre; it is no memory, so the stars
+-- are as they were the moment the Speed-up ends.
+starNodes :: Settings -> Maybe Double -> Maybe (Double, V2) -> V2 -> Float -> Float -> Node
+starNodes cfg hue rush (V2 cx cy) worldH asp = Group (at (V2 0 0) 1 1) (map star cells)
   where
     cell = realToFrac starCell :: Float
     halfH = worldH / 2 + cell
@@ -104,11 +109,34 @@ starNodes cfg hue (V2 cx cy) worldH asp = Group (at (V2 0 0) 1 1) (map star cell
     Colour r g b _ = case hue of
       Nothing -> hexColour cfg.starColour
       Just h -> let Colour hr hg hb _ = hueColour h in Colour (hr * 0.55) (hg * 0.55) (hb * 0.55) 1
-    star (i, j) = Square (at (V2 ((fromIntegral i + unit 0) * cell) ((fromIntegral j + unit 1) * cell)) size size) (Colour r g b (0.45 + 0.55 * unit 3))
+    star (i, j) = case rush of
+      Nothing -> Square (at spot size size) (Colour r g b alpha)
+      Just (clock, V2 px py) ->
+        let V2 sx sy = spot
+            dx = px - sx
+            dy = py - sy
+            dist = sqrt (dx * dx + dy * dy)
+            along = let u = realToFrac clock * 0.7 + unit 4 in u - fromIntegral (floor u :: Int)
+            slide = min 1 (along * 0.6)
+            len = min 1.6 (0.4 + 0.05 * dist)
+            Colour gr gg gb _ = rushGreen
+        in Square (Transform (V2 (sx + dx * slide) (sy + dy * slide)) (atan2 dy dx) (V2 len size)) (Colour (0.4 * r + 0.6 * gr) (0.4 * g + 0.6 * gg) (0.4 * b + 0.6 * gb) (min 1 (alpha + 0.2)))
       where
+        spot = V2 ((fromIntegral i + unit 0) * cell) ((fromIntegral j + unit 1) * cell)
+        alpha = 0.45 + 0.55 * unit 3
         unit :: Int -> Float
         unit k = cellHash i j k
         size = realToFrac (if unit 2 > 6 / 7 then starBigSize else starSize)
+
+-- | The green of a Speed-up: the stars' tint and the ring round the Player.
+rushGreen :: Colour
+rushGreen = Colour 0.35 1 0.55 1
+
+-- | The ring that pulses round the Player during a Speed-up.
+speedUpRing :: Double -> GameState -> [Node]
+speedUpRing clock st
+  | speedUp st = [ powerRing (v2 st.playerPos) (1.9 + 0.25 * sin (realToFrac clock * 12)) rushGreen (0.7 + 0.3 * sin (realToFrac clock * 12)) ]
+  | otherwise = []
 
 -- | A number in @[0, 1)@ fixed by a cell and a purpose (a mixing of the three
 -- integers, the finalizer of MurmurHash3).
