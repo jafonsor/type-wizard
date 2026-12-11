@@ -27,4 +27,4 @@ Tests: `common/test/LookTests.hs` (new), `RingTests.hs`, and the old card tests 
 - Judgement calls: the 0.7 s explode-and-return and the 6 px float are constants in `Game.Menu` (`explodeReturnTime`, `floatPixels`), not settings (the settings ticket may move them). The Break and Hangar texts moved inside the ring (message over the ship, Lives and Points left, `next` / `back` right, hint under). The name line carries the ranks (`Maximum Life 0/3`, `Bomb held 0/2`); the Comets' names lost "Comet"; an owned Hangar Upgrade shows its price one line up and the switch in the last line (no effect line); "Not owned" is gone (rank 0/max says it); "Switched off in Hangar" became "Off in Hangar" to fit the slot. Ring menus no longer have the 0.68 floor; in a phone-width window (420x820) they shrink to about 0.09 and the text is tiny, but nothing overlaps.
 - Screenshots: `.scratch/streak-charge-and-menus-build/08-typable-look/` (Outpost and Hangar at 1280x720, 900x500, 600x400, 420x820).
 
-Closing commit: (recorded in the next commit)
+Closing commit: 9c803e5.
