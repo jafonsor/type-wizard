@@ -57,7 +57,7 @@ The state of one Enemy being the target of the typed letters. It begins when a k
 _Avoid_: Target, lock-on, selection
 
 **Typo**:
-A wrong character typed while an Enemy is Focused or during a Bomb Challenge, a letter in the wrong case included. It clears the Streak, the Rhythm and the Bonus. It puts a Focused Word in Lock. In a Bomb Challenge it animates the mistyped Word for a moment, then sets the Bomb off at its lowest range. A character typed with no Focus and no matching Visible Word is not a Typo.
+A wrong character typed while an Enemy is Focused or during a Bomb Challenge, a letter in the wrong case included. It clears the Streak, the Rhythm and the Bonus and empties the Charge. It puts a Focused Word in Lock. In a Bomb Challenge it animates the mistyped Word for a moment, then sets the Bomb off at its lowest range. A character typed with no Focus and no matching Visible Word is not a Typo.
 _Avoid_: Mistake, error
 
 **Keystroke**:
@@ -101,7 +101,7 @@ A momentary effect given by a Power Enemy: restoring a Life, freezing Enemies, p
 _Avoid_: Power-up, item
 
 **Charge**:
-A bar, kept through a Round, that each correct letter or symbol typed on an Enemy fills and that drains all the time, faster the higher it stands. It holds still during a Break and a Bomb Challenge. The bar goes transparent where an Enemy is behind it, and gray during a Speed-up.
+A bar, kept through a Round, that each correct letter or symbol typed on an Enemy fills and that drains all the time, faster the higher it stands. A Typo empties it at once (its Sticky Fill then slides down). It holds still during a Break and a Bomb Challenge. The bar goes transparent where an Enemy is behind it, and gray during a Speed-up.
 _Avoid_: Combo, energy, Streak
 
 **Charge Step**:
@@ -125,7 +125,7 @@ The list of Words typed to fire a Bomb, while the field is paused. The words per
 _Avoid_: Activation challenge, minigame
 
 **Speed-up**:
-Holding Space during a Round: it freezes the Charge, stops the Rhythm Bonus clock, ignores typing and moves Enemies and stars faster (a setting, 2 times by default).
+Holding Space during a Round: it freezes the Charge, stops the Rhythm Bonus clock, ignores typing and moves Enemies faster (a setting, 3 times by default) and streams the stars away from the Player as streaks, much faster than their drift (a setting, 12 times by default). The Charge is then framed in green.
 _Avoid_: Warp, fast-forward, pause
 
 **Break**:
@@ -163,7 +163,7 @@ The +N added to the points of each completed Word: the sum of the Rhythm's payou
 _Avoid_: Multiplier, combo level
 
 **Rhythm**:
-A hidden progress that fills while the Player keeps typing (each correct letter within 1.5 s of the last; one full fill takes 6 s of steady typing). It keeps its value when the Charge Step rises and is cleared when the Charge Step falls or on a typo. A full Rhythm pays Bonus +N, N growing with the Charge Step (+1 at Step 1 to +5 at Step 20), and starts again.
+A hidden progress that fills while the Player keeps typing (each correct letter within 1.5 s of the last; one full fill takes 6 s of steady typing). It keeps its value when the Charge Step rises and is cleared when the Charge Step falls or on a typo. Its glow is a border round the current Charge Step's rectangle that throbs slowly, brighter and wider as the Rhythm fills. A full Rhythm pays Bonus +N, N growing with the Charge Step (+1 at Step 1 to +5 at Step 20), and starts again.
 _Avoid_: Streak bar
 
 **Points**:

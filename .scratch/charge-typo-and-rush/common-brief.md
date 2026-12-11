@@ -1,0 +1,6 @@
+# Common brief for the implementers
+
+Spec: `spec.md` (this folder). Vocabulary: `/GLOSSARY.md` (already edited). Rules: `/AGENTS.md` ("Builds", "Implementing a spec"): work directly on `main` in the main checkout and commit there; no worktrees or branches; cabal and `tools/check.sh`, never `nix build`; test first with the `tdd` skill (red for the right reason, then green; list each criterion with its red-then-green evidence in the report); `tools/gates.sh` once when the ticket is done; close the ticket file as the tracker says (`docs/agents/issue-tracker.md`: tick criteria, `**Status:** done`, closing commit under `## Comments`). Commit message ends with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+
+`tools/dev.sh` is already running (http://localhost:3003/?hook, type `play`); do not stop it. Screenshots: ONE per screen, at 600x400 only (`--size 600x400`), saved under `.scratch/charge-typo-and-rush-build/<ticket>/`. Any HUD line moved or added: check overlap at narrow windows (geometry tests).
+New settings follow the existing ones (defaults.json, Settings page entry with description per ADR 0005, README table, LiveSettingsTests key lists). Changed defaults need no migration (ADR 0007).
