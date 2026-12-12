@@ -6,6 +6,7 @@ module Game.Sound
   ( SoundKind (..)
   , SoundEvent (..)
   , shotParam
+  , stepUp
   ) where
 
 -- | What sounded. An Impact is a Shot landing on its Enemy.
@@ -18,6 +19,13 @@ data SoundKind
   | ImpactBolt
   | ImpactPower
   | EnemyExplosion
+  | PointsCollected -- ^ a Plus Sign reaches the counter
+  | BoltCollected -- ^ a hex nut reaches the counter
+  | ChargeStepUp -- ^ param: the Step reached, 1 to 20
+  | Typo -- ^ param: 0 for the Typo, 1 for a further wrong letter while Locked (half gain)
+  | BonusLost -- ^ a Typo cleared a Bonus above 0
+  | PlayerHit
+  | LifeRestored
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | One sound: its kind, its modulation value (0 when it has none) and its
@@ -38,3 +46,10 @@ shotParam bonus = b / (b + shotParamHalf)
 -- | The Bonus at which the Shot fired's value is one half.
 shotParamHalf :: Double
 shotParamHalf = 30
+
+-- | The Charge Step up's event for a move from one Step to another: only a rise
+-- sounds, and a jump of several Steps sounds the highest (the new Step) alone.
+stepUp :: Int -> Int -> Maybe SoundEvent
+stepUp old new
+  | new > old = Just (SoundEvent ChargeStepUp (fromIntegral new) 0)
+  | otherwise = Nothing

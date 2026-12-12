@@ -15,7 +15,7 @@ const test = (name, f) => { try { f(); console.log("ok   " + name); } catch (e) 
 test("every code has a tier, the key click none", () => {
   assert.equal(M.tier(C.keyPress), null);
   const want = { shotFired: 2, impactOrdinary: 2, impactArmour: 2, impactComet: 2, impactBolt: 2, impactPower: 2, enemyExplosion: 2,
-    pointsCollected: 1, boltCollected: 1, chargeStepUp: 2, upgradeBought: 2, cannotBuy: 2, typo: 3, playerHit: 3 };
+    pointsCollected: 1, boltCollected: 1, chargeStepUp: 2, upgradeBought: 2, cannotBuy: 2, typo: 3, playerHit: 3, bonusLost: 2, lifeRestored: 2 };
   for (const n of A.codes) if (n !== "keyPress") assert.equal(M.tier(C[n]), want[n], n);
 });
 
@@ -151,6 +151,65 @@ test("no key click while muted (a paused Round, a Speed-up)", () => {
   A.setClickMuted(false);
   A.keyClick();
   assert.equal(A.stats.calls[C.keyPress], c0 + 1);
+});
+
+// Ticket 10: pickups, Charge Steps, hazards.
+const freqs = (code, p) => A.layers(code, p).map((l) => l.f0);
+
+test("Points collected rise a semitone per tick within a burst and reset after 300 ms of quiet", () => {
+  const r = M.createRise();
+  const seq = [];
+  for (const t of [0, 0.04, 0.08, 0.12]) { seq.push(r.peek(t)); r.commit(t); }
+  assert.deepEqual(seq, [0, 1, 2, 3]);
+  assert.equal(r.peek(0.12 + 0.29), 4, "still the burst after 290 ms");
+  assert.equal(r.peek(0.12 + 0.3), 0, "reset after 300 ms of quiet");
+  assert.equal(r.peek(5), 0);
+});
+
+test("a refused tick does not raise the pitch (peek alone changes nothing)", () => {
+  const r = M.createRise();
+  r.peek(0); r.peek(0.01);
+  assert.equal(r.peek(0.02), 0);
+});
+
+test("the rise stops at an octave", () => {
+  const r = M.createRise();
+  let n = 0;
+  for (let i = 0; i < 40; i++) { n = r.peek(i * 0.04); r.commit(i * 0.04); }
+  assert.equal(n, 12);
+});
+
+test("the Points collected tick is the picked 900 Hz, a semitone higher per step of the rise", () => {
+  assert.equal(freqs(C.pointsCollected, 0)[0], 900);
+  assert.ok(Math.abs(freqs(C.pointsCollected, 12)[0] - 1800) < 1e-9);
+  assert.ok(Math.abs(freqs(C.pointsCollected, 1)[0] - 900 * Math.pow(2, 1 / 12)) < 1e-9);
+});
+
+test("Charge Step 1 to 20 is one pentatonic pluck each, from 147 Hz, rising", () => {
+  const base = []; for (let s = 1; s <= 20; s++) base.push(freqs(C.chargeStepUp, s)[0]);
+  assert.equal(base[0], 147);
+  assert.ok(Math.abs(base[1] - 147 * Math.pow(2, 2 / 12)) < 1e-9);
+  assert.ok(Math.abs(base[5] - 294) < 1e-9, "step 6 is an octave above step 1");
+  assert.ok(Math.abs(base[19] - 147 * Math.pow(2, 45 / 12)) < 1e-6, "step 20 is about 1980 Hz");
+  for (let i = 1; i < 20; i++) assert.ok(base[i] > base[i - 1], "step " + (i + 1));
+});
+
+test("the Charge Step's overtone is dropped from any note above 1500 Hz", () => {
+  for (let s = 1; s <= 20; s++) {
+    const ls = A.layers(C.chargeStepUp, s), f = ls[0].f0;
+    assert.equal(ls.length, 2 * f <= 1500 ? 2 : 1, "step " + s);
+  }
+  assert.equal(A.layers(C.chargeStepUp, 1).length, 2);
+  assert.equal(A.layers(C.chargeStepUp, 20).length, 1);
+});
+
+test("the Typo repeated while Locked has half the gain", () => {
+  assert.equal(A.layers(C.typo, 1)[0].g, A.layers(C.typo, 0)[0].g / 2);
+});
+
+test("Bonus lost and Life restored have recipes", () => {
+  assert.ok(A.layers(C.bonusLost, 0).length >= 1);
+  assert.ok(A.layers(C.lifeRestored, 0).length >= 3, "an arpeggio");
 });
 
 if (failed) { console.log(failed + " failed"); process.exit(1); }

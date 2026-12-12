@@ -41,7 +41,7 @@ import Game.Charge (chargeAdd, chargeRules, chargeSet, chargeStep)
 import Game.Comet (Burst (..), cometReachAt, freezeCometAt, jackpotAt, shockwavePushAt)
 import Game.Enemy (Comet (..), Enemy (..), Mini (..), Slide (..), Vec2 (..))
 import Data.Map.Strict qualified as Map
-import Game.KillAnim (KillAnim (..), newKillAnim)
+import Game.KillAnim (KillAnim (..), newKillAnim, signEnd)
 import Game.Outpost (pointsFactor)
 import Game.Power (Power (..), doubleSeconds, reachAt)
 import Game.Reach (Reach (..))
@@ -156,7 +156,7 @@ payWord removed e st = st
   , runKills = run
   , longestStreak = max st.longestStreak run
   , killAnims = st.killAnims <> [anim]
-  , soundOut = st.soundOut <> killSounds st.bonus removed e anim.kaShotDur
+  , soundOut = st.soundOut <> killSounds st.bonus removed e anim.kaShotDur <> signSounds anim
   , animRng = Rng g'
   }
   where
@@ -186,6 +186,13 @@ killSounds bonusNow removed e flight =
       | e.enemyBolt = ImpactBolt
       | isJust e.enemyPower = ImpactPower
       | otherwise = ImpactOrdinary
+
+-- | What the Plus Signs (or hex nuts) of a record sound like: one Points (or
+-- Bolt) collected at each one's arrival at the counter, in seconds from the
+-- record's start.
+signSounds :: KillAnim -> [SoundEvent]
+signSounds a = [ SoundEvent kind 0 (signEnd a p - a.kaStart) | p <- a.kaSigns ]
+  where kind = if a.kaBolt then BoltCollected else PointsCollected
 
 -- | A Typo at letter k of Enemy i: the Word locks, expecting the same letter,
 -- and the Streak (so the Bonus and the meter) clears at once, and the Enemy
@@ -242,6 +249,7 @@ payBombed e st = st
   , roundPoints = st.roundPoints + paid
   , pointsRemainder = remainder
   , killAnims = st.killAnims <> [anim]
+  , soundOut = st.soundOut <> signSounds anim
   , animRng = Rng g'
   }
   where

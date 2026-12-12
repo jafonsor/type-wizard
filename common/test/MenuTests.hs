@@ -569,7 +569,7 @@ endScreens = TestLabel "Round Summary" $ TestList
   , "Enter does nothing on every menu, half-typed or not; Escape does nothing on the start page" ~: do
       let sp = startPage True emptySave
           menus = [sp, typeWord "pl" sp, breakPage, typeWord "ne" breakPage, summaryPage, typeWord "co" summaryPage, lostPage, typeWord "co" lostPage, sp { hangarFrom = Just StartMenu }]
-      mapM_ (\m -> press Enter m @?= m) menus
+      mapM_ (\m -> press Enter m @?= m { soundOut = [] }) menus
       press Escape sp @?= sp
 
   , "a lost Round shows the Summary at once" ~: do

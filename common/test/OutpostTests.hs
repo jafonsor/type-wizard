@@ -75,8 +75,8 @@ sameState what a0 b0 = assertBool (what <> " changed: " <> show diff) (a == b)
   where
     -- a word that cannot be done only shakes its Enemy (checked in DisabledTests)
     -- and the ship turns to the word's first letter
-    a = a0 { menuShakes = [] }
-    b = b0 { menuShakes = [], heading = a0.heading }
+    a = a0 { menuShakes = [], soundOut = [] }
+    b = b0 { menuShakes = [], soundOut = [], heading = a0.heading }
     diff = [ (x, y) | (x, y) <- zip (pieces a) (pieces b), x /= y ]
     pieces = splitOn ", " . show
     splitOn d t = case breakOn d t of

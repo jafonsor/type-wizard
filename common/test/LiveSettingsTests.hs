@@ -647,9 +647,9 @@ panelRows = TestLabel "settings panel" $ TestList
           over = roundOf c [enemyAt 0 (1.1, 0) "cat"]
           open = panel c True over
       over.phase @?= Over
-      open @?= over { panelOpen = True }
-      sequence_ [ step c allStages i open @?= open | i <- [Key 'x', Tab, Click] ]
-      panel c False open @?= over
+      open @?= over { panelOpen = True, soundOut = [] }
+      sequence_ [ step c allStages i open @?= open { soundOut = [] } | i <- [Key 'x', Tab, Click] ]
+      panel c False open @?= over { soundOut = [] }
 
   , "a Round that starts while it is open starts paused and spawns nothing until it is closed and resumed" ~: do
       let c = base { startingLives = 1 }

@@ -43,6 +43,8 @@ data Code
   | CannotBuy
   | Typo
   | PlayerHit
+  | BonusLost
+  | LifeRestored
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | The number @audio.js@ knows the sound by.
@@ -65,6 +67,13 @@ soundCode = \case
   S.ImpactBolt -> ImpactBolt
   S.ImpactPower -> ImpactPower
   S.EnemyExplosion -> EnemyExplosion
+  S.PointsCollected -> PointsCollected
+  S.BoltCollected -> BoltCollected
+  S.ChargeStepUp -> ChargeStepUp
+  S.Typo -> Typo
+  S.BonusLost -> BonusLost
+  S.PlayerHit -> PlayerHit
+  S.LifeRestored -> LifeRestored
 
 -- | One event of the step's @soundOut@ as a call of @audio.js@.
 playEvent :: SoundEvent -> JSM ()

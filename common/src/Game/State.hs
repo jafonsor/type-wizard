@@ -178,9 +178,12 @@ module Game.State
   ) where
 
 import Data.Char (isAsciiLower, isAsciiUpper)
-import Data.Maybe (fromMaybe)
+import Data.List (maximumBy)
+import Data.Maybe (catMaybes, fromMaybe)
+import Data.Ord (comparing)
 
-import Game.Bomb (blastShown)
+import Game.Bomb (Challenge (..), blastShown)
+import Game.Sound (SoundEvent (..), SoundKind (..), stepUp)
 import Game.Comet (burstShown, isKeystroke, otherKey)
 import Game.ChargeVeil (chargeBehind, veilEase)
 import Game.Charge (Charge (..), chargeAdvance, chargeRules, chargeStep, lensEase)
@@ -255,9 +258,39 @@ step settings ws input st
   | st.phase == Running && st.paused = result { soundOut = [] } -- a paused Round makes no game sound (spec "Sound" section 5)
   | otherwise = result
   where
-    result = cutSavedRanks (followCursor (turnShip st (retarget st new)))
+    result = cutSavedRanks (followCursor (turnShip st (retarget st new))) `withSounds` input
+    withSounds r i = r { soundOut = r.soundOut <> inputSounds i st r }
     current = st { liveSettings = settings, soundOut = [] }
     new = easeVeil input current (easeLens input current (stepRules settings ws input current))
+
+-- | The sounds an input made that are read off what changed (spec "Sound"
+-- section 6) rather than reported by one rule: the Typo (and a further wrong
+-- letter while Locked, at half gain) with Bonus lost when the Bonus was above 0,
+-- the Charge Step up (or the Bomb Challenge's range Step) on a rise only, the
+-- Player Hit and the Life restored. Only a Round in play makes them.
+inputSounds :: Input -> GameState -> GameState -> [SoundEvent]
+inputSounds input old new
+  | old.phase /= Running = []
+  | otherwise = typo <> stepSound <> lifeSounds
+  where
+    typo
+      | new.typos > old.typos = SoundEvent Typo 0 0 : [ SoundEvent BonusLost 0 0 | old.bonus > 0 ]
+      | new.wrongKeys > old.wrongKeys = [SoundEvent Typo 1 0]
+      | otherwise = []
+    -- the Charge's Step and the Bomb Challenge's range Step (once it runs): the
+    -- highest rise sounds
+    stepSound = case catMaybes [stepUp (chargeStep old.charge) (chargeStep new.charge), bombRise] of
+      [] -> []
+      es -> [maximumBy (comparing (.soundParam)) es]
+    bombRise = case (old.challenge, new.challenge) of
+      (Just a, Just b) -> stepUp (chargeStep a.bcShown) (chargeStep b.bcShown)
+      _ -> Nothing
+    isTick = case input of Tick _ -> True; _ -> False
+    lifeSounds
+      | not (new.phase == Running || isTick) = [] -- leaving the Round resets the Lives
+      | new.lives < old.lives = [SoundEvent PlayerHit 0 0]
+      | new.lives > old.lives = [SoundEvent LifeRestored 0 0]
+      | otherwise = []
 
 -- | A Tick of a Round in play moves the HUD's lens on toward the Sticky Fill's
 -- top by the clamped step ('lensEase'); nothing else moves it.

@@ -59,10 +59,12 @@
     ["impactBolt", "combat", 2, 0.03, function () { return [osc("triangle", 2100, 2000, 0.12, 0.4), noise("highpass", 5000, 5000, 0.7, 0.02, 0.3)]; }],
     ["impactPower", "combat", 2, 0.03, function () { return [osc("sine", 880, 880, 0.07, 0.3), osc("sine", 1175, 1175, 0.07, 0.3, 0.05), osc("sine", 1480, 1480, 0.12, 0.3, 0.1)]; }],
     ["enemyExplosion", "combat", 2, 0.05, function () { return [noise("lowpass", 2500, 200, 0.7, 0.35, 0.7)]; }],
-    ["pointsCollected", "pickups", 1, 0.10, function () { return [osc("triangle", 900, 900, 0.025, 0.35)]; }],
+    // param: the semitones of the rise within a burst (createRise), 0 to 12
+    ["pointsCollected", "pickups", 1, 0.10, function (n) { var f = 900 * Math.pow(2, (n || 0) / 12); return [osc("triangle", f, f, 0.025, 0.35)]; }],
     ["boltCollected", "pickups", 1, 0.02, function () { return [osc("triangle", 988, 988, 0.06, 0.4), osc("triangle", 1319, 1319, 0.12, 0.4, 0.06)]; }],
-    ["chargeStepUp", "progress", 2, 0, function (i) {
-      i = Math.max(0, Math.min(19, Math.round(i)));
+    // param: the Charge Step, 1 to 20 (or the Bomb Challenge's range Step)
+    ["chargeStepUp", "progress", 2, 0, function (step) {
+      var i = Math.max(0, Math.min(19, Math.round(step) - 1));
       var f = 147 * Math.pow(2, (PENT[i % 5] + 12 * Math.floor(i / 5)) / 12);
       var ls = [osc("sine", f, f, 0.1, 0.4)];
       if (2 * f <= 1500) ls.push(osc("triangle", 2 * f, 2 * f, 0.06, 0.12));
@@ -70,14 +72,33 @@
     }],
     ["upgradeBought", "shop", 2, 0, function () { return [osc("sine", 2093, 2093, 0.25, 0.35), osc("sine", 3136, 3136, 0.2, 0.2), noise("highpass", 6000, 6000, 0.7, 0.03, 0.3)]; }],
     ["cannotBuy", "shop", 2, 0.02, function () { return [osc("square", 110, 110, 0.07, 0.25), osc("square", 110, 110, 0.09, 0.25, 0.1)]; }],
-    ["typo", "hazards", 3, 0.04, function () { return [osc("sawtooth", 140, 120, 0.08, 0.3)]; }],
-    ["playerHit", "hazards", 3, 0.03, function () { return [osc("sawtooth", 400, 100, 0.3, 0.3), noise("bandpass", 1000, 300, 1, 0.15, 0.3)]; }]
+    // param 1: a further wrong letter while Locked, at half gain
+    ["typo", "hazards", 3, 0.04, function (again) { return [osc("sawtooth", 140, 120, 0.08, again ? 0.15 : 0.3)]; }],
+    ["playerHit", "hazards", 3, 0.03, function () { return [osc("sawtooth", 400, 100, 0.3, 0.3), noise("bandpass", 1000, 300, 1, 0.15, 0.3)]; }],
+    // new (spec section 3, first draft): a short falling slide under the Typo buzz
+    ["bonusLost", "hazards", 2, 0.03, function () { return [osc("sine", 520, 130, 0.16, 0.3), osc("triangle", 260, 65, 0.16, 0.2)]; }],
+    // new: an upward arpeggio, C5 E5 G5 C6
+    ["lifeRestored", "progress", 2, 0.01, function () {
+      return [osc("triangle", 523, 523, 0.09, 0.3), osc("triangle", 659, 659, 0.09, 0.3, 0.07),
+        osc("triangle", 784, 784, 0.09, 0.3, 0.14), osc("triangle", 1047, 1047, 0.2, 0.3, 0.21)];
+    }]
   ];
 
 
   // The mix, pure (no AudioContext; times in seconds on one clock). `request` decides whether
   // a sound plays, at what gain, and which live sounds it cuts; the caller makes the cut.
   var BURST_GROUP = { 2: "impact", 3: "impact", 4: "impact", 5: "impact", 6: "impact", 7: "explosion" };
+
+  // The Points collected rise: a semitone higher per tick within a burst, back to the base
+  // after 300 ms of quiet, up to an octave. `peek` says the semitone a tick at time t would
+  // have; `commit` makes it count (a tick the mix refuses does not raise the next).
+  var RISE_QUIET = 0.3, RISE_MAX = 12;
+  function createRise() {
+    var last = null, n = -1;
+    function peek(t) { return last !== null && Math.abs(t - last) < RISE_QUIET - 1e-9 ? Math.min(RISE_MAX, n + 1) : 0; }
+    return { peek: peek, commit: function (t) { n = peek(t); last = t; } };
+  }
+  var pointsRise = createRise();
 
   function tierOf(code) { var t = CODES[code][2]; return t === 0 ? null : t; }
 
@@ -117,6 +138,7 @@
     }
     return { request: request, live: function (now) { return live(now).length; } };
   }
+  var POINTS_CODE = CODES.map(function (r) { return r[0]; }).indexOf("pointsCollected");
   var theMix = createMix(VOICE_CAP);
 
   function ensure() {
@@ -197,13 +219,15 @@
     var jg = 1 + (jit > 0 ? (Math.random() - 0.5) * 0.3 : 0);
     var d = Math.max(0, delay || 0);
     var t0 = ctx.currentTime + d;
-    var layers = r[4](param || 0);
+    var rises = code === POINTS_CODE;
+    var layers = r[4](rises ? pointsRise.peek(t0) : param || 0);
     var dur = 0;
     for (var i = 0; i < layers.length; i++) dur = Math.max(dur, layers[i].at + 0.002 + layers[i].dur * 1.5);
     var handle = [];
     var res = theMix.request(code, t0, dur, ctx.currentTime, handle);
     if (!res.play) { drop(res.reason); return; }
     res.cut.forEach(cutHandle);
+    if (rises) pointsRise.commit(t0);
     stats.played++;
     for (var j = 0; j < layers.length; j++) layer(layers[j], t0, jp, jg, FAM[r[1]], gainScale * res.gain, handle);
   }
@@ -258,7 +282,8 @@
   window.TypeWizardAudio = {
     play: play,
     setClickMuted: setClickMuted,
-    mix: { create: createMix, tier: tierOf, masterGain: masterGain, FAM: FAM },
+    layers: function (code, param) { return CODES[code][4](param || 0); },
+    mix: { create: createMix, createRise: createRise, tier: tierOf, masterGain: masterGain, FAM: FAM },
     keyClick: keyClick,
     resume: resume,
     configure: configure,
