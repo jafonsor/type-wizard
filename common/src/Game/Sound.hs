@@ -7,6 +7,7 @@ module Game.Sound
   , SoundEvent (..)
   , shotParam
   , stepUp
+  , powerNoteDelay
   ) where
 
 -- | What sounded. An Impact is a Shot landing on its Enemy.
@@ -26,6 +27,13 @@ data SoundKind
   | BonusLost -- ^ a Typo cleared a Bonus above 0
   | PlayerHit
   | LifeRestored
+  | CometShockwave -- ^ a Shockwave Comet's effect, at its Impact
+  | CometFreeze
+  | CometJackpot
+  | PowerPicked -- ^ the second note after the Power Enemy's trill; param: 0 Restore, 1 double Points, 2 Freeze, 3 Push back
+  | UpgradeBought -- ^ the purchase's Shot arrives
+  | CannotBuy -- ^ a word typed that cannot be bought
+  | MenuConfirmed -- ^ a menu word completed
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | One sound: its kind, its modulation value (0 when it has none) and its
@@ -53,3 +61,8 @@ stepUp :: Int -> Int -> Maybe SoundEvent
 stepUp old new
   | new > old = Just (SoundEvent ChargeStepUp (fromIntegral new) 0)
   | otherwise = Nothing
+
+-- | Seconds after a Power Enemy's Impact that its second note (and the Life
+-- restored of a Restore) sounds: the Impact's trill lasts about 0.2 s.
+powerNoteDelay :: Double
+powerNoteDelay = 0.22

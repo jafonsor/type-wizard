@@ -49,7 +49,7 @@ import Game.Rhythm (Payout (..), emptyRhythm, rhythmLetter)
 import Game.Save (Save (..), Upgrade (..))
 import Game.Save qualified as Save
 import Game.Settings (Settings (..))
-import Game.Sound (SoundEvent (..), SoundKind (..), shotParam)
+import Game.Sound (SoundEvent (..), SoundKind (..), powerNoteDelay, shotParam)
 import Game.State.Core
 
 -- | The Kill: the Enemy goes, the Kill count goes up and its Word is paid for
@@ -69,14 +69,34 @@ onKill e st = fireComet e $ givePower e.enemyPower (payWord True e st)
 -- first), to what is left.
 givePower :: Maybe Power -> GameState -> GameState
 givePower Nothing st = st
-givePower (Just Restore) st = st { lives = if st.lives < st.maxLives then st.lives + 1 else st.lives }
-givePower (Just DoublePoints) st = st { doubleLeft = st.doubleLeft + doubleSeconds st.liveSettings (chargeStep st.charge) }
-givePower (Just Freeze) st = (rangeBurst Save.Freeze st) { enemies = map freeze st.enemies }
+givePower (Just p) st = (givePower' p st) { soundOut = st.soundOut <> powerSounds p st }
+
+-- | What a Power's Kill sounds like beyond the Impact's trill: the second note by
+-- kind and, for a Restore that fills a Life, the Life restored, both just after
+-- the trill (the Kill's Shot has landed, spec "Sound" section 6).
+powerSounds :: Power -> GameState -> [SoundEvent]
+powerSounds p st =
+  SoundEvent PowerPicked (fromIntegral (fromEnum (kindIndex p))) at
+    : [ SoundEvent LifeRestored 0 at | p == Restore, st.lives < st.maxLives ]
+  where
+    at = shotFlight st + powerNoteDelay
+    kindIndex = \case { Restore -> 0 :: Int; DoublePoints -> 1; Freeze -> 2; PushBack -> 3 }
+
+-- | The flight time of the Shot of the Kill just paid ('payWord' has added its record).
+shotFlight :: GameState -> Double
+shotFlight st = case reverse st.killAnims of
+  a : _ -> a.kaShotDur
+  [] -> 0
+
+givePower' :: Power -> GameState -> GameState
+givePower' Restore st = st { lives = if st.lives < st.maxLives then st.lives + 1 else st.lives }
+givePower' DoublePoints st = st { doubleLeft = st.doubleLeft + doubleSeconds st.liveSettings (chargeStep st.charge) }
+givePower' Freeze st = (rangeBurst Save.Freeze st) { enemies = map freeze st.enemies }
   where
     freeze e
       | inReach st e = e { enemyFrozen = e.enemyFrozen + max 0 st.liveSettings.freezeSeconds }
       | otherwise = e
-givePower (Just PushBack) st = (rangeBurst Save.Shockwave st) { enemies = map push st.enemies }
+givePower' PushBack st = (rangeBurst Save.Shockwave st) { enemies = map push st.enemies }
   where
     push e
       | inReach st e = pushAway st (max 0 st.liveSettings.pushDistance) e
@@ -119,7 +139,9 @@ fireComet e st = case e.enemyComet of
       Save.Shockwave -> st { enemies = [ if near x then pushAway st (shockwavePushAt cfg (ranksOfKind Save.Shockwave)) x else x | x <- st.enemies ] }
       Save.Freeze -> st { enemies = [ if near x then x { enemyFrozen = x.enemyFrozen + freezeCometAt cfg (ranksOfKind Save.Freeze) } else x | x <- st.enemies ] }
       Save.Jackpot -> st { enemies = [ if near x then x { enemyJackpot = x.enemyJackpot + jackpotAt cfg (ranksOfKind Save.Jackpot) } else x | x <- st.enemies ] }
-    burst kind s = s { bursts = s.bursts <> [Burst (fromMaybe 0 st.lastTime) e.enemyPos radius kind] }
+    burst kind s = s { bursts = s.bursts <> [Burst (fromMaybe 0 st.lastTime) e.enemyPos radius kind]
+      , soundOut = s.soundOut <> [SoundEvent (cometSound kind) 0 (shotFlight st)] }
+    cometSound = \case { Save.Shockwave -> CometShockwave; Save.Freeze -> CometFreeze; Save.Jackpot -> CometJackpot }
 
 -- | Is the Enemy's centre within the reach of the Charge Level now, round the
 -- Player? (The edge counts.) Whoever is there at the moment of the Kill is

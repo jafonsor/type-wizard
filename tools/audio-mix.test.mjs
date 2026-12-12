@@ -15,7 +15,8 @@ const test = (name, f) => { try { f(); console.log("ok   " + name); } catch (e) 
 test("every code has a tier, the key click none", () => {
   assert.equal(M.tier(C.keyPress), null);
   const want = { shotFired: 2, impactOrdinary: 2, impactArmour: 2, impactComet: 2, impactBolt: 2, impactPower: 2, enemyExplosion: 2,
-    pointsCollected: 1, boltCollected: 1, chargeStepUp: 2, upgradeBought: 2, cannotBuy: 2, typo: 3, playerHit: 3, bonusLost: 2, lifeRestored: 2 };
+    pointsCollected: 1, boltCollected: 1, chargeStepUp: 2, upgradeBought: 2, cannotBuy: 2, typo: 3, playerHit: 3, bonusLost: 2, lifeRestored: 2,
+    cometShockwave: 2, cometFreeze: 2, cometJackpot: 2, powerPicked: 2, menuConfirmed: 2 };
   for (const n of A.codes) if (n !== "keyPress") assert.equal(M.tier(C[n]), want[n], n);
 });
 
@@ -210,6 +211,50 @@ test("the Typo repeated while Locked has half the gain", () => {
 test("Bonus lost and Life restored have recipes", () => {
   assert.ok(A.layers(C.bonusLost, 0).length >= 1);
   assert.ok(A.layers(C.lifeRestored, 0).length >= 3, "an arpeggio");
+});
+
+// Ticket 11: Comets, Powers, shop and menus.
+test("the Comet effects, Power picked up and Menu word confirmed have recipes in their families", () => {
+  for (const n of ["cometShockwave", "cometFreeze", "cometJackpot", "powerPicked", "menuConfirmed"]) {
+    assert.ok(C[n] !== undefined, n);
+    assert.ok(A.layers(C[n], 0).length >= 1, n);
+  }
+});
+
+test("the Shockwave is the Enemy explosion plus a low sweep", () => {
+  const ex = A.layers(C.enemyExplosion, 0), sw = A.layers(C.cometShockwave, 0);
+  assert.ok(sw.length > ex.length);
+  assert.ok(sw.some((l) => l.k === "n" && l.type === "lowpass"), "the noise sweep");
+  assert.ok(sw.some((l) => l.k === "o" && Math.max(l.f0, l.f1) <= 200), "the low sweep");
+});
+
+test("the Freeze is a glassy ring: high sines, a long decay", () => {
+  const l = A.layers(C.cometFreeze, 0);
+  assert.ok(l.every((x) => x.k === "o" || x.type === "highpass"));
+  assert.ok(l.some((x) => x.k === "o" && x.wave === "sine" && x.f0 >= 2000 && x.dur >= 0.2));
+});
+
+test("the Jackpot is a coin ding: two rising notes", () => {
+  const l = A.layers(C.cometJackpot, 0).filter((x) => x.k === "o");
+  assert.ok(l.length >= 2);
+  assert.ok(l[1].at > l[0].at && l[1].f0 > l[0].f0);
+});
+
+test("Power picked up is a second note by kind: four different pitches", () => {
+  const f = [0, 1, 2, 3].map((k) => A.layers(C.powerPicked, k)[0].f0);
+  assert.equal(new Set(f).size, 4);
+  assert.deepEqual(A.layers(C.powerPicked, 9).map((x) => x.f0), A.layers(C.powerPicked, 3).map((x) => x.f0), "an unknown kind clamps");
+});
+
+test("Menu word confirmed is the Points tick one octave up", () => {
+  const t = A.layers(C.menuConfirmed, 0)[0], p = A.layers(C.pointsCollected, 0)[0];
+  assert.equal(t.wave, p.wave);
+  assert.equal(t.f0, 2 * p.f0);
+});
+
+test("Upgrade bought and Cannot buy keep the picked recipes", () => {
+  assert.equal(A.layers(C.upgradeBought, 0)[0].f0, 2093);
+  assert.equal(A.layers(C.cannotBuy, 0).length, 2);
 });
 
 if (failed) { console.log(failed + " failed"); process.exit(1); }

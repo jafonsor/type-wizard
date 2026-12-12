@@ -47,6 +47,7 @@
   function noise(type, f0, f1, q, dur, g, at) { return { k: "n", type: type, f0: f0, f1: f1, q: q, dur: dur, g: g, at: at || 0 }; }
 
   var PENT = [0, 2, 4, 7, 9];
+  var POWER_NOTES = [1568, 1760, 1976, 2349]; // G6 A6 B6 D7
 
   // Each recipe: [name, family, tier, jitter, layers(param)]. The index is the code.
   // The tier (spec section 5): 3 always plays, 2 normal, 1 first to go; 0 is the key click, outside the tiers.
@@ -81,7 +82,20 @@
     ["lifeRestored", "progress", 2, 0.01, function () {
       return [osc("triangle", 523, 523, 0.09, 0.3), osc("triangle", 659, 659, 0.09, 0.3, 0.07),
         osc("triangle", 784, 784, 0.09, 0.3, 0.14), osc("triangle", 1047, 1047, 0.2, 0.3, 0.21)];
-    }]
+    }],
+    // new: the Enemy explosion plus a low sweep
+    ["cometShockwave", "progress", 2, 0.05, function () { return [noise("lowpass", 2500, 200, 0.7, 0.35, 0.7), osc("sine", 160, 45, 0.3, 0.5)]; }],
+    // new: a glassy ring, high sines with a long decay and a bright click
+    ["cometFreeze", "progress", 2, 0.03, function () { return [osc("sine", 2637, 2637, 0.35, 0.3), osc("sine", 3951, 3951, 0.3, 0.18, 0.02), noise("highpass", 7000, 7000, 0.7, 0.02, 0.2)]; }],
+    // new: a coin ding, two rising notes
+    ["cometJackpot", "progress", 2, 0.02, function () { return [osc("triangle", 1319, 1319, 0.06, 0.35), osc("triangle", 1760, 1760, 0.22, 0.35, 0.07)]; }],
+    // new: the note after the Power's trill, by kind (param 0 Restore, 1 double Points, 2 Freeze, 3 Push back)
+    ["powerPicked", "progress", 2, 0.02, function (kind) {
+      var f = POWER_NOTES[Math.max(0, Math.min(3, Math.round(kind)))];
+      return [osc("sine", f, f, 0.16, 0.3), osc("triangle", 2 * f, 2 * f, 0.08, 0.1)];
+    }],
+    // new: the Points tick one octave up
+    ["menuConfirmed", "menus", 2, 0.10, function () { return [osc("triangle", 1800, 1800, 0.025, 0.35)]; }]
   ];
 
 

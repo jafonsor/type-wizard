@@ -45,6 +45,11 @@ data Code
   | PlayerHit
   | BonusLost
   | LifeRestored
+  | CometShockwave
+  | CometFreeze
+  | CometJackpot
+  | PowerPicked
+  | MenuConfirmed
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | The number @audio.js@ knows the sound by.
@@ -74,6 +79,13 @@ soundCode = \case
   S.BonusLost -> BonusLost
   S.PlayerHit -> PlayerHit
   S.LifeRestored -> LifeRestored
+  S.CometShockwave -> CometShockwave
+  S.CometFreeze -> CometFreeze
+  S.CometJackpot -> CometJackpot
+  S.PowerPicked -> PowerPicked
+  S.UpgradeBought -> UpgradeBought
+  S.CannotBuy -> CannotBuy
+  S.MenuConfirmed -> MenuConfirmed
 
 -- | One event of the step's @soundOut@ as a call of @audio.js@.
 playEvent :: SoundEvent -> JSM ()

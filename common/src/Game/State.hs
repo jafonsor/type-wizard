@@ -267,7 +267,7 @@ step settings ws input st
 -- section 6) rather than reported by one rule: the Typo (and a further wrong
 -- letter while Locked, at half gain) with Bonus lost when the Bonus was above 0,
 -- the Charge Step up (or the Bomb Challenge's range Step) on a rise only, the
--- Player Hit and the Life restored. Only a Round in play makes them.
+-- Player Hit (the Life restored comes with the Power's note, 'Game.State.Score'). Only a Round in play makes them.
 inputSounds :: Input -> GameState -> GameState -> [SoundEvent]
 inputSounds input old new
   | old.phase /= Running = []
@@ -289,7 +289,6 @@ inputSounds input old new
     lifeSounds
       | not (new.phase == Running || isTick) = [] -- leaving the Round resets the Lives
       | new.lives < old.lives = [SoundEvent PlayerHit 0 0]
-      | new.lives > old.lives = [SoundEvent LifeRestored 0 0]
       | otherwise = []
 
 -- | A Tick of a Round in play moves the HUD's lens on toward the Sticky Fill's

@@ -7,7 +7,9 @@ import Test.HUnit
 
 import Game.Charge (Charge (..))
 import Game.Power (Power (..))
+import Game.Power qualified as P
 import Game.Save (CometKind (..), emptySave)
+import Game.Save qualified as Sv
 import Game.Settings (Settings (..))
 import Game.Sound
 import Game.State
@@ -43,6 +45,10 @@ combat = filter ((`notElem` [PointsCollected, BoltCollected]) . fst)
 
 mini :: Bool -> Enemy
 mini boss = cat { enemyMini = Just Mini { mbLater = [], mbToShow = [], mbDone = 0, mbTotal = 1, mbSpeed = 1, mbSlide = Nothing, mbBoss = boss } }
+
+-- | A Round in its Break holding these Points and Lives (3 at most).
+shopWith :: Int -> Int -> GameState
+shopWith pts lv = (roundOf []) { stageStatus = InBreak, currentStage = 3, roundPoints = pts, lives = lv, maxLives = 3 }
 
 soundTests :: Test
 soundTests = TestLabel "sound" $ TestList
@@ -121,9 +127,9 @@ soundTests = TestLabel "sound" $ TestList
       killed b @?= [(ShotFired, 0), (ImpactArmour, 0.12)]
 
   , "a Comet, a Bolt Enemy and a Power Enemy each have their Impact" ~: do
-      map fst (killed cat { enemyComet = Just (Comet Shockwave False) }) @?= [ShotFired, ImpactComet, EnemyExplosion]
+      map fst (killed cat { enemyComet = Just (Comet Shockwave False) }) @?= [ShotFired, ImpactComet, EnemyExplosion, CometShockwave]
       map fst (killed cat { enemyBolt = True }) @?= [ShotFired, ImpactBolt, EnemyExplosion]
-      map fst (killed cat { enemyPower = Just Restore }) @?= [ShotFired, ImpactPower, EnemyExplosion]
+      map fst (killed cat { enemyPower = Just Restore }) @?= [ShotFired, ImpactPower, EnemyExplosion, PowerPicked]
 
   , "the Shot fired carries p of the Bonus at the Kill; the other events carry 0" ~: do
       let st = typed "cat" (roundOf [cat]) { bonus = 30 }
@@ -154,4 +160,42 @@ soundTests = TestLabel "sound" $ TestList
       keyClickMuted (step cfg testWords (Space False) (step cfg testWords (Space True) live)) @?= False
       keyClickMuted (step cfg testWords (SettingsPanel True) live) @?= True
       keyClickMuted initialState @?= False
+
+  , "a Comet's effect sounds at its Impact (the Shot's arrival), by kind" ~: do
+      let comet k = killed cat { enemyComet = Just (Comet k False) }
+      comet Shockwave @?= [(ShotFired, 0), (ImpactComet, 0.12), (EnemyExplosion, 0.12), (CometShockwave, 0.12)]
+      map fst (comet Sv.Freeze) @?= [ShotFired, ImpactComet, EnemyExplosion, CometFreeze]
+      map fst (comet Jackpot) @?= [ShotFired, ImpactComet, EnemyExplosion, CometJackpot]
+      -- a Comet that a Typo spoiled does nothing
+      map fst (killed cat { enemyComet = Just (Comet Sv.Freeze True) }) @?= [ShotFired, ImpactComet, EnemyExplosion]
+
+  , "a Power Enemy's Kill sounds Power picked up after the trill, the Power's kind as the param" ~: do
+      let picked p = [ (s.soundParam, s.soundDelay) | s <- (typed "cat" (roundOf [cat { enemyPower = Just p }])).soundOut, s.soundKind == PowerPicked ]
+      picked Restore @?= [(0, 0.12 + powerNoteDelay)]
+      map (map fst . picked) [DoublePoints, P.Freeze, PushBack] @?= [[1], [2], [3]]
+      assertBool "after the trill" (powerNoteDelay >= 0.2)
+      assertBool "none for an ordinary Kill" (PowerPicked `notElem` map fst (killed cat))
+
+  , "Life restored comes with the Power's note at the Shot's arrival, not at the key" ~: do
+      let st = typed "cat" (roundOf [cat { enemyPower = Just Restore }]) { lives = 1, maxLives = 3 }
+      [ s.soundDelay | s <- st.soundOut, s.soundKind == LifeRestored ] @?= [0.12 + powerNoteDelay]
+
+  , "Upgrade bought sounds when the purchase's Shot arrives" ~: do
+      let st = typed "hull" (shopWith 100 2)
+      [ (s.soundKind, s.soundDelay) | s <- st.soundOut ] @?= [(UpgradeBought, 0.12)]
+
+  , "Cannot buy sounds at once on a word typed that cannot be bought" ~: do
+      let poor = typed "hull" (shopWith 15 2)
+      [ (s.soundKind, s.soundDelay) | s <- poor.soundOut ] @?= [(CannotBuy, 0)]
+      map (.soundKind) (typed "repair" (shopWith 500 3)).soundOut @?= [CannotBuy]
+
+  , "a menu word completed sounds Menu word confirmed, once, at the last letter" ~: do
+      report (typed "sett" initialState) @?= []
+      report (typed "settings" initialState) @?= [(MenuConfirmed, 0)]
+      map (.soundKind) (typed "next" (shopWith 0 3)).soundOut @?= [MenuConfirmed]
+
+  , "the Settings menu's own words keep their sample, with no Menu word confirmed" ~: do
+      let menu = typed "settings" initialState
+      report (typed "louder" menu) @?= []
+      report (typed "sound" menu) @?= []
   ]

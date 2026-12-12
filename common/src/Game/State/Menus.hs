@@ -38,6 +38,7 @@ import Game.Menu
 import Game.Outpost (Item (..), Stock (..), canBuy, extraOf, price)
 import Game.Save (CometKind (..), Save (..), SoundPrefs (..), cometOn, effectsCeiling, ownedRank, powerOn)
 import Game.Settings (Settings (..))
+import Game.Sound (SoundEvent (..), SoundKind (..))
 import Game.State.Core
 import Game.State.Round (leaveToStart)
 import Game.State.Stage (advanceStage)
@@ -217,10 +218,19 @@ turnTo i st = st { heading = turnToward (fromMaybe 0 st.lastTime) (itemAngle i) 
 
 -- | What a finished word does.
 finish :: GameState -> MenuAction -> GameState
-finish st action
-  | not (actionAvailable st action) = shaken
-  | otherwise = act (blasting (shoot st)) action
+finish st action = done { soundOut = st.soundOut <> sounds }
   where
+    done
+      | not (actionAvailable st action) = shaken
+      | otherwise = act (blasting (shoot st)) action
+    -- spec "Sound" section 6: a word that cannot be bought sounds at once, a
+    -- purchase when its Shot arrives, any other word at once; the Settings menu's
+    -- own words have their sample instead
+    sounds
+      | not (actionAvailable st action) = [SoundEvent CannotBuy 0 0]
+      | buys action = [SoundEvent UpgradeBought 0 st.liveSettings.shotDuration]
+      | action `elem` [ToggleSound, ToggleTyping, Louder, Quieter] = []
+      | otherwise = [SoundEvent MenuConfirmed 0 0]
     -- an Enemy that cannot be bought shakes: no Shot, no cost, the word resets
     shaken = case [ i.itemWord | Just k <- [menuKind st], i <- allMenuItems k st, i.itemAction == action ] of
       w : _ -> st { menuTyping = Nothing, menuShakes = st.menuShakes <> [MenuShake w (fromMaybe 0 st.lastTime)] }
