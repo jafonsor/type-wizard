@@ -22,7 +22,7 @@ module Game.Scene.Challenge
 import Data.Text qualified as T
 import Renderer
 
-import Game.Bomb (Challenge (..), Typo (..), challengeSpeed, typoTime)
+import Game.Bomb (Challenge (..), Typo (..), challengeSpeed, fuseLeft, typoTime)
 import Game.Charge (Charge (..), stepCount)
 import Game.Layout (glyphAdvance, hudTextHeight, hudViewHeight)
 import Game.Scene.Paint
@@ -94,6 +94,10 @@ hintY = -11.4
 capsY = -9.6
 titleY = 10.4
 
+-- | The row of the fuse, between the title and the Words.
+fuseY :: Double
+fuseY = 8.7
+
 -- | The screen's overlay while a Challenge is on.
 challengeNodes :: Settings -> Frame -> GameState -> Challenge -> [Node]
 challengeNodes cfg frame st ch =
@@ -106,7 +110,19 @@ challengeNodes cfg frame st ch =
     plain = hexColour cfg.letterDefaultColour
     upper =
       [ line AnchorCentre 0 titleY 2 bombColour "Bomb Challenge" ]
+      <> fuseNodes
       <> concat (zipWith wordNodes [0 ..] ch.bcWords)
+    -- the fuse burns from the right end of the first row towards the first Word
+    -- (its left end): the part left is bright, with a spark at the burning end
+    fuseLeftX = fst (wordPlace n 0) - 4.6
+    fuseRightX = negate fuseLeftX
+    sparkX = fuseLeftX + (fuseRightX - fuseLeftX) * fuseLeft cfg st.currentStage ch
+    fuseNodes
+      | n <= 0 = []
+      | otherwise =
+          [ Square (at (V2 (f ((fuseLeftX + fuseRightX) / 2)) (f fuseY)) (f (fuseRightX - fuseLeftX)) 0.2) trackColour
+          , Square (at (V2 (f ((fuseLeftX + sparkX) / 2)) (f fuseY)) (f (sparkX - fuseLeftX)) 0.2) (hexColour "#a8aeb8")
+          , Square (at (V2 (f sparkX) (f fuseY)) 0.7 0.7) (Colour 1 0.7 0.2 1) ]
     wordNodes i w
       | i < ch.bcDone = [ line AnchorCentre x y wordHeight (hexColour "#4a5260") (T.unpack w) ]
       | i == ch.bcDone =
@@ -131,7 +147,7 @@ challengeNodes cfg frame st ch =
       [ line AnchorCentre 0 statsY 2 plain (show (round speed :: Int) <> " wpm") ]
       <> concatMap (cell ch) [0 .. stepCount - 1]
       <> [ line AnchorCentre 0 capsY hudTextHeight (Colour 1 0.2 0.2 1) msg | Just msg <- [capsLineAt st frame.time] ]
-      <> [ line AnchorCentre 0 hintY hudTextHeight (hexColour "#a8aeb8") "A Typo sets it off at the lowest range" ]
+      <> [ line AnchorCentre 0 hintY hudTextHeight (hexColour "#a8aeb8") "Type before the fuse arrives: a Typo sets it off at the lowest range" ]
 
 -- | The range bar under the speed: 20 Steps like the Charge's, the live range lit
 -- (the fill) and the lagged range paler (the Sticky Fill), the rest dark.

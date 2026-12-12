@@ -258,36 +258,36 @@ buyRows = TestLabel "the Trader Outpost sells it" $ TestList
 
 -- The Word -----------------------------------------------------------------------------
 
-drawn :: Settings -> [Text] -> Int -> Maybe Text
-drawn c carried seed = fst <$> drawCometWord c carried (mkSMGen (fromIntegral seed))
+drawn :: Int -> [Text] -> Int -> Maybe Text
+drawn level carried seed = fst <$> drawCometWord level carried (mkSMGen (fromIntegral seed))
 
 wordRows :: Test
 wordRows = TestLabel "the Word of symbols" $ TestList
-  [ "3 to 5 symbols of the thirteen, every length coming up" ~: do
-      let ws = [ w | seed <- [1 .. 300], Just w <- [drawn defaultSettings [] seed] ]
-      length ws @?= 300
-      assertBool "symbols only" (all (T.all (`elem` ("!%()+,-./:=?_" :: String))) ws)
-      sort (nub (map T.length ws)) @?= [3, 4, 5]
+  [ "one different symbol per level, of the thirteen" ~: do
       cometSymbols @?= "!%()+,-./:=?_"
+      mapM_ (\level -> do
+        let ws = [ w | seed <- [1 .. 100], Just w <- [drawn level [] seed] ]
+        length ws @?= 100
+        assertBool "symbols only" (all (T.all (`elem` cometSymbols)) ws)
+        nub (map T.length ws) @?= [level]
+        assertBool "all different" (all (\w -> length (nub (T.unpack w)) == level) ws)) [1 .. 13]
 
-  , "the length follows the settings (and the two swap when set the wrong way round)" ~: do
-      let lens c = nub [ T.length w | seed <- [1 .. 100], Just w <- [drawn c [] seed] ]
-      lens defaultSettings { cometSymbolsMin = 4, cometSymbolsMax = 4 } @?= [4]
-      sort (lens defaultSettings { cometSymbolsMin = 6, cometSymbolsMax = 2 }) @?= [2, 3, 4, 5, 6]
+  , "a level past the symbols there are gives them all" ~: do
+      nub [ T.length w | seed <- [1 .. 20], Just w <- [drawn 20 [] seed] ] @?= [13]
 
   , "the first symbol follows the start-letter rules: a symbol no carried Word starts, then the closest one that starts one, never a third" ~: do
       -- with "!" and "%" carried, a Comet starts with neither while others are free
-      let firsts carried = [ T.head w | seed <- [1 .. 200], Just w <- [drawn defaultSettings carried seed] ]
+      let firsts carried = [ T.head w | seed <- [1 .. 200], Just w <- [drawn 3 carried seed] ]
       assertBool "free ones" (all (`notElem` ("!%" :: String)) (firsts ["!ab", "%ab"]))
       -- every symbol carried once: the closest carried one is repeated
       let once = [ T.pack [s, 'a'] | s <- cometSymbols ]
       nub (firsts once) @?= ['!']
       -- every symbol carried twice: none can start a Word, the spawn is owed
       let twice = once <> [ T.pack [s, 'b'] | s <- cometSymbols ]
-      drawn defaultSettings twice 1 @?= Nothing
+      drawn 3 twice 1 @?= Nothing
 
   , "a Word carried already is not drawn again" ~: do
-      let c = defaultSettings { cometSymbolsMin = 1, cometSymbolsMax = 1 }
+      let c = 1
           carried = [ T.pack [s] | s <- drop 1 cometSymbols ]
       -- only "!" is free as a first symbol, and it is the whole Word
       [ drawn c carried seed | seed <- [1 .. 20] ] @?= replicate 20 (Just "!")
@@ -383,9 +383,9 @@ planRows = TestLabel "the Comets of a Stage" $ TestList
             assertBool "no marks" (all (\e -> not e.enemyBolt && e.enemyPower == Nothing) (filter isComet es))
         | seed <- [1 .. 6] ]
 
-  , "the Word of each is 3 to 5 symbols and it takes a place in the paced spawns" ~: do
+  , "the Word of each is one symbol at level 1 and it takes a place in the paced spawns" ~: do
       let es = stageOfPlay cfg 6 12
-      assertBool "symbols" (all (\e -> T.length e.enemyWord `elem` [3, 4, 5] && T.all (`elem` cometSymbols) e.enemyWord) (filter isComet es))
+      assertBool "symbols" (all (\e -> T.length e.enemyWord == 1 && T.all (`elem` cometSymbols) e.enemyWord) (filter isComet es))
       assertBool "no comet Word among the others" (not (any (\e -> T.any (`elem` cometSymbols) e.enemyWord) (filter (not . isComet) es)))
 
   , "planning leaves the Round's generator alone, so a seed gives the same Words and places with or without Comets" ~: do
@@ -703,7 +703,7 @@ settingRows :: Test
 settingRows = TestLabel "settings" $ TestList
   [ "the defaults are those of the plan" ~: do
       let c = defaultSettings
-      (c.cometsPerStage, c.cometSpeed, c.cometSymbolsMin, c.cometSymbolsMax) @?= (2, 2, 3, 5)
+      (c.cometsPerStage, c.cometSpeed) @?= (2, 2)
       (c.cometReachStep1, c.cometReachStep20) @?= (3, 7.5)
       map (cometReachAt c) [0, 1, 20, 21] @?= [3, 3, 7.5, 7.5]
       assertBool "even steps" (abs (cometReachAt c 2 - 3 - 4.5 / 19) < 1e-9)
@@ -711,12 +711,12 @@ settingRows = TestLabel "settings" $ TestList
       (c.cometKindPrice, c.cometRankPrice, c.cometRankStep, c.cometUnlockPrice) @?= (30, 20, 10, 40)
 
   , "each one has a field with a description, and the group Comets holds those not of Spawning or Prices" ~: do
-      let keys = [ "cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReachStep1", "cometReachStep20"
+      let keys = [ "cometsPerStage", "cometSpeed", "cometReachStep1", "cometReachStep20"
                  , "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice" ]
           found = [ f | k <- keys, f <- fields, f.fieldKey == k ]
       length found @?= length keys
       assertBool "described" (all (not . T.null . T.strip . (.fieldDescription)) found)
-      length [ () | f <- found, f.fieldGroup == Comets ] @?= 12
+      length [ () | f <- found, f.fieldGroup == Comets ] @?= 10
 
   , "the prices and ranks are read at the purchase" ~: do
       let c = defaultSettings { cometKindPrice = 5, cometRankPrice = 7, cometRankStep = 1, cometRanks = 1 }

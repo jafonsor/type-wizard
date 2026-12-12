@@ -5,8 +5,8 @@
 -- "Game.State.Spawn", "Game.State.Score") applies these; the scene
 -- ("Game.Scene.World", "Game.Scene.Hull") draws them.
 --
--- /Symbols./ A Comet's Word is 'cometSymbolsMin' to 'cometSymbolsMax' (3 to 5)
--- symbols, each drawn at random from ``! % ( ) + , - . / : = ? _``, the ones every
+-- /Symbols./ A Comet's Word has one symbol per level of its kind (the ranks
+-- bought, plus one), all different, drawn at random from ``! % ( ) + , - . / : = ? _``, the ones every
 -- sampled layout types without AltGr or Option. They are Keystrokes like
 -- letters ('isKeystroke'), count as letters for the Streak, words per minute,
 -- Accuracy and the Charge, and the first one follows the start-letter rules of
@@ -70,38 +70,37 @@ isKeystroke c = isAsciiLower c || isAsciiUpper c || isCometSymbol c
 otherKey :: Char
 otherKey = '\0'
 
--- | A Comet's Word, given the Words carried (the closest Enemy's first): its
--- length is drawn evenly from the settings' range, its first symbol follows the
--- start-letter rules (a symbol that starts no carried Word, else the closest
--- carried one that starts exactly one, never a third) and the others are free.
--- 'Nothing' when no symbol can start it, or only a Word that is carried already.
-drawCometWord :: Settings -> [Text] -> SMGen -> Maybe (Text, SMGen)
-drawCometWord cfg carried g0 = do
+-- | A Comet's Word of this many symbols (its kind's level; 1 to all the symbols
+-- there are), all different, given the Words carried (the closest Enemy's
+-- first): its first symbol follows the start-letter rules (a symbol that starts
+-- no carried Word, else the closest carried one that starts exactly one, never a
+-- third) and the others are drawn from the rest. 'Nothing' when no symbol can
+-- start it, or only a Word that is carried already.
+drawCometWord :: Int -> [Text] -> SMGen -> Maybe (Text, SMGen)
+drawCometWord level carried g0 = do
   first <- pick
-  let (rest, g3) = symbols (n - 1) g2
+  let (rest, g3) = symbols (n - 1) (filter (/= first) cometSymbols) g2
       w = T.pack (first : rest)
   if T.toLower w `elem` map T.toLower carried then Nothing else Just (w, g3)
   where
-    lo = max 1 (min cfg.cometSymbolsMin cfg.cometSymbolsMax)
-    hi = max 1 (max cfg.cometSymbolsMin cfg.cometSymbolsMax)
-    (a, g1) = nextInteger 0 (toInteger (hi - lo)) g0
-    n = lo + fromInteger a
+    n = max 1 (min (length cometSymbols) level)
     uses = Map.fromListWith (+) [ (c, 1 :: Int) | w <- carried, Just c <- [startLetter w] ]
     free = [ c | c <- cometSymbols, Map.notMember c uses ]
     repeatable = [ c | w <- carried, Just c <- [startLetter w], isCometSymbol c, Map.lookup c uses == Just 1 ]
-    (u, g2) = nextInteger 0 (toInteger (max 1 (length free)) - 1) g1
+    (u, g2) = nextInteger 0 (toInteger (max 1 (length free)) - 1) g0
     pick = case free of
       [] -> case repeatable of
         c : _ -> Just c
         [] -> Nothing
       _ -> Just (free !! fromInteger u)
-    symbols :: Int -> SMGen -> (String, SMGen)
-    symbols k g
-      | k <= 0 = ([], g)
+    symbols :: Int -> String -> SMGen -> (String, SMGen)
+    symbols k pool g
+      | k <= 0 || null pool = ([], g)
       | otherwise =
-          let (i, g') = nextInteger 0 (toInteger (length cometSymbols) - 1) g
-              (more, g'') = symbols (k - 1) g'
-          in (cometSymbols !! fromInteger i : more, g'')
+          let (i, g') = nextInteger 0 (toInteger (length pool) - 1) g
+              c = pool !! fromInteger i
+              (more, g'') = symbols (k - 1) (filter (/= c) pool) g'
+          in (c : more, g'')
 
 -- | The kinds of a Stage's next @n@ Comets: the bought kinds in shuffled sets,
 -- running on from what is left of the set in use (kinds no longer bought are

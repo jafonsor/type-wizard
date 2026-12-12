@@ -92,8 +92,7 @@ data Settings = Settings
   , bombLettersMax :: Int -- ^ the most letters of a Challenge Word
   , bombRadiusMin :: Double -- ^ the blast's radius at the lowest challenge speed, and after a Typo (units)
   , bombRadiusMax :: Double -- ^ the radius at the highest speed (units)
-  , bombSpeedMin :: Double -- ^ the challenge speed, in percent of the Stage's pace, at or below which the radius is the lowest
-  , bombSpeedMax :: Double -- ^ the speed, in percent, at or above which the radius is the highest
+  , bombSpeedMax :: Double -- ^ the speed, in percent of the Stage's pace, that types the Words just as the fuse arrives: it sets the fuse's length
     -- Charge
   , chargeHold :: Double -- ^ seconds the Sticky Fill holds once the fill is below it
   , chargeSlide :: Double -- ^ how many Steps a second faster than the drain the Sticky Fill then slides down
@@ -114,8 +113,6 @@ data Settings = Settings
   , pushDistance :: Double -- ^ units an Enemy within reach is pushed away from the Player
     -- Comets
   , cometSpeed :: Double -- ^ a Comet's speed, as a multiple of its Stage's Enemy speed
-  , cometSymbolsMin :: Int -- ^ the fewest symbols of a Comet's Word
-  , cometSymbolsMax :: Int -- ^ the most symbols of a Comet's Word
   , cometReachStep1 :: Double -- ^ units from where a Comet dies that its effect reaches, at Charge Step 1 (the Steps between are even)
   , cometReachStep20 :: Double -- ^ at Step 20
   , shockwavePush :: Double -- ^ units a Shockwave Comet pushes each Enemy in reach away from the Player, with no ranks

@@ -185,13 +185,13 @@ powerKeys = ["powerEnemies", "doubleSecondsStep1", "doubleSecondsStep20", "reach
 -- | The Bombs' settings, read at the purchase (the price, the number held), at the
 -- firing (the Words) and at the blast (the radius and the speeds) ("BombTests").
 bombKeys :: [Text]
-bombKeys = ["bombsHeld", "bombWords", "bombLettersMin", "bombLettersMax", "bombRadiusMin", "bombRadiusMax", "bombSpeedMin", "bombSpeedMax"]
+bombKeys = ["bombsHeld", "bombWords", "bombLettersMin", "bombLettersMax", "bombRadiusMin", "bombRadiusMax", "bombSpeedMax"]
 
 -- | The Comets' settings: the number a Stage plans at its start, the symbols and the
 -- speed at the spawn and the Tick, the reach and the push at the Kill, the prices and
 -- the ranks at the purchase and the unlock ("CometTests").
 cometKeys :: [Text]
-cometKeys = ["cometsPerStage", "cometSpeed", "cometSymbolsMin", "cometSymbolsMax", "cometReachStep1", "cometReachStep20", "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice"]
+cometKeys = ["cometsPerStage", "cometSpeed", "cometReachStep1", "cometReachStep20", "shockwavePush", "shockwaveStep", "freezeCometSeconds", "freezeCometStep", "jackpotSeconds", "jackpotStep", "cometRanks", "cometKindPrice", "cometRankPrice", "cometRankStep", "cometUnlockPrice"]
 
 -- | Those with a rule of their own: the Shot's colour group size, the Grace Period, and the
 -- two that wait for the next Round.

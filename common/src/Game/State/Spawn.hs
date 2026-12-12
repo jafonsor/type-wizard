@@ -40,6 +40,7 @@ module Game.State.Spawn
   ) where
 
 import Data.IntMap.Strict qualified as IntMap
+import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
 import System.Random.SplitMix (SMGen, nextDouble)
@@ -168,7 +169,7 @@ place ws st bolt power letters = do
 placeComet :: GameState -> CometKind -> Maybe GameState
 placeComet st kind = do
   let cfg = st.liveSettings
-  (word, g1) <- drawCometWord cfg (carriedWords st) (unRng st.rng)
+  (word, g1) <- drawCometWord (1 + Map.findWithDefault 0 kind st.cometsBought) (carriedWords st) (unRng st.rng)
   let (u, g2) = nextDouble g1
       angle = 2 * pi * u
       r = spawnDistance cfg st.viewAspect angle (T.length word)

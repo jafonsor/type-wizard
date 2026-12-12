@@ -27,8 +27,8 @@
 -- to the lowest range), and then the Bomb goes off at the lowest radius, its ring
 -- starting from the radius drawn by then.
 --
--- /The blast./ After the last Word, at the radius the speed earned
--- ('blastRadius'), or after a Typo at the lowest: every ordinary Enemy whose
+-- /The blast./ After the last Word, at the radius the range reached
+-- ('progressStep'), or when the fuse arrives, or after a Typo at the lowest: every ordinary Enemy whose
 -- centre is within the radius (the edge counts), on screen or not, is removed
 -- and paid ('payBombed'). Mini-bosses and Bosses stay. Play goes on at once.
 module Game.State.Bombs
@@ -42,7 +42,7 @@ import Data.List (partition)
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text qualified as T
 
-import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeWord, newChallenge, shownAdvance, typoAdvance, typoStart, shownRadius, shownSet)
+import Game.Bomb (Blast (..), Challenge (..), challengeWord, fuseTime, newChallenge, shownAdvance, typoAdvance, typoStart, shownRadius, shownSet)
 import Game.Enemy (isMini)
 import Game.Settings (Settings (..))
 import Game.State.Core
@@ -59,7 +59,7 @@ canFire st =
 fireBomb :: Words -> GameState -> GameState
 fireBomb ws st
   | not (canFire st) = st
-  | null c.bcWords = blastAt lowestR (blastRadius cfg st.currentStage 0) fired
+  | null c.bcWords = blastAt lowestR lowestR fired
   | otherwise = fired { challenge = Just c }
   where
     cfg = st.liveSettings
@@ -84,14 +84,14 @@ bombKey k st = case st.challenge of
       | ch'.bcDone + 1 >= length ch'.bcWords = blastAt ch.bcDrawn (shownRadius cfg done) (bombWord (correctBomb st)) { challenge = Nothing }
       | otherwise = (bombWord (correctBomb st)) { challenge = Just done }
       where
-        ch' = shownSet cfg st.currentStage ch { bcStarted = True, bcTyped = ch.bcTyped + 1, bcChars = ch.bcChars + 1 }
+        ch' = shownSet ch { bcStarted = True, bcTyped = ch.bcTyped + 1, bcChars = ch.bcChars + 1 }
         done = ch' { bcDone = ch'.bcDone + 1, bcTyped = 0 }
 
 -- | A Tick while a Challenge is on: the scene's clock moves on and the
 -- Challenge's own clock runs (by the clamped step) once its first key is typed.
 bombTick :: Double -> GameState -> GameState
 bombTick now st = case advanced of
-  Just (c, True) -> blastAt c.bcDrawn cfg.bombRadiusMin moved { challenge = Nothing }
+  Just (c, Just radius) -> blastAt c.bcDrawn radius moved { challenge = Nothing }
   _ -> moved
   where
     moved = st
@@ -100,10 +100,13 @@ bombTick now st = case advanced of
       , bombTime = st.bombTime + (if maybe False (\c -> c.bcStarted && isNothing c.bcTypo) st.challenge then dt else 0)
       }
     advanced = go <$> st.challenge
+    -- the radius to blast at, once the beat of a Typo or the fuse is over
     go c
-      | isJust c.bcTypo = typoAdvance cfg dt c
-      | c.bcStarted = (shownAdvance cfg dt (shownSet cfg st.currentStage c { bcElapsed = c.bcElapsed + dt }), False)
-      | otherwise = (c, False)
+      | isJust c.bcTypo = let (c', over) = typoAdvance cfg dt c in (c', if over then Just cfg.bombRadiusMin else Nothing)
+      | otherwise =
+          let burnt = c { bcFuse = c.bcFuse + dt, bcElapsed = if c.bcStarted then c.bcElapsed + dt else c.bcElapsed }
+              c' = shownAdvance cfg dt (shownSet burnt)
+          in (c', if c'.bcFuse >= fuseTime cfg st.currentStage c' then Just (shownRadius cfg c') else Nothing)
     cfg = st.liveSettings
     dt = case st.lastTime of
       Nothing -> 0

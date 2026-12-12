@@ -9,21 +9,20 @@
 -- from the list: no start-letter rule, and nothing taken from the Word bags
 -- ("Game.State.Core").
 --
--- /Speed./ The clock starts at the first key and runs only while the field is
--- being typed on (a window that lost focus holds it). The speed is the correct
--- characters after the first, over five, per minute of that clock: the words
--- per minute of the Challenge so far, 0 until a second character is typed.
+-- /The fuse./ A fuse starts burning when the Bomb is fired and runs at a fixed
+-- pace towards the first Word: it lasts the time the Words take to type at
+-- @bombSpeedMax@ percent of the Stage's pace ('fuseTime'). When it arrives the
+-- Bomb goes off at the range reached so far.
 --
--- /The circle./ The range snaps to the 20 Charge Steps ('speedStep': Step 1 is the
--- lowest radius, Step 20 the highest) and is a bar like the Charge's: the speed's
--- Step is the fill (with no drain), so a rise shows at once, and a fall holds for
--- the Sticky Fill's hold, then slides down with its easing and rate. The radius
--- drawn ('bcDrawn') eases to the lagged Step's radius and never jumps. The blast
--- uses the lagged Step's radius at the last key and starts from the radius drawn.
---
--- /Radius./ In percent of the Stage's pace ('Game.Settings.stagePaceAt'): at
--- @bombSpeedMin@ or below the radius is @bombRadiusMin@, at @bombSpeedMax@ or
--- above it is @bombRadiusMax@, and between the two it grows linearly.
+-- /Range./ The range is the share of the Challenge's characters typed right
+-- ('progressStep'), over the 20 Charge Steps: Step 1 is the lowest radius and
+-- Step 20 (every character typed before the fuse arrives) the highest. So the
+-- highest range asks for the top speed, a lower one a lower speed, and a Typo
+-- sets the Bomb off at the lowest range, whatever the speed. The range is a bar
+-- like the Charge's: the Step is the fill (with no drain), so a rise shows at once,
+-- and a fall holds for the Sticky Fill's hold, then slides down with its easing
+-- and rate. The radius drawn ('bcDrawn') eases to the lagged Step's radius and never
+-- jumps. The blast uses the lagged Step's radius and starts from the radius drawn.
 module Game.Bomb
   ( Challenge (..)
   , Typo (..)
@@ -34,12 +33,12 @@ module Game.Bomb
   , newChallenge
   , challengeWord
   , challengeSpeed
-  , speedPercent
-  , blastRadius
+  , fuseTime
+  , fuseLeft
   , blastTime
   , blastShown
   , shownRadius
-  , speedStep
+  , progressStep
   , stepRadius
   , stepFill
   , shownSet
@@ -62,6 +61,7 @@ data Challenge = Challenge
   , bcChars :: Int -- ^ the correct characters typed in all
   , bcStarted :: Bool -- ^ the first key was typed: the clock runs
   , bcElapsed :: Double -- ^ seconds of the clock
+  , bcFuse :: Double -- ^ seconds the fuse has burned
   , bcShown :: Charge -- ^ the range as a bar of the 20 Steps: the speed's Step is the fill, the lagged Step the Sticky Fill
   , bcDrawn :: Double -- ^ the radius drawn, in units: it eases towards the lagged Step's radius
   , bcTypo :: Maybe Typo -- ^ a wrong key was typed: the beat before the blast is running
@@ -100,7 +100,7 @@ blastShown t b = t < b.blStart + blastTime
 -- than @bombWords@ when the list does not hold that many distinct Words of the
 -- lengths.
 newChallenge :: Settings -> Words -> SMGen -> (Challenge, SMGen)
-newChallenge cfg ws g0 = (Challenge picked 0 0 0 False 0 (chargeSet (stepFill 1) emptyCharge) lowest Nothing, g')
+newChallenge cfg ws g0 = (Challenge picked 0 0 0 False 0 0 (chargeSet (stepFill 1) emptyCharge) lowest Nothing, g')
   where
     lowest = cfg.bombRadiusMin
     lo = max 1 (min cfg.bombLettersMin cfg.bombLettersMax)
@@ -131,35 +131,28 @@ challengeSpeed c
   | c.bcChars < 2 || c.bcElapsed <= 0 = 0
   | otherwise = fromIntegral (c.bcChars - 1) / 5 / (c.bcElapsed / 60)
 
--- | A speed in words per minute as a percent of the Stage's pace.
-speedPercent :: Settings -> Int -> Double -> Double
-speedPercent cfg stage speed
-  | pace <= 0 = if speed > 0 then 1 / 0 else 0
-  | otherwise = 100 * speed / pace
-  where pace = stagePaceAt cfg stage
-
--- | The blast radius, in units, for a speed in words per minute in a Stage.
-blastRadius :: Settings -> Int -> Double -> Double
-blastRadius cfg stage speed = cfg.bombRadiusMin + (cfg.bombRadiusMax - cfg.bombRadiusMin) * share
+-- | How long the fuse burns, in seconds: the time the Challenge's characters
+-- take at @bombSpeedMax@ percent of the Stage's pace, in words per minute.
+fuseTime :: Settings -> Int -> Challenge -> Double
+fuseTime cfg stage c
+  | wpm <= 0 = 1e9
+  | otherwise = fromIntegral total / 5 / (wpm / 60)
   where
-    pct = speedPercent cfg stage speed
-    lo = cfg.bombSpeedMin
-    hi = cfg.bombSpeedMax
-    share
-      | hi <= lo = if pct >= hi then 1 else 0
-      | otherwise = max 0 (min 1 ((pct - lo) / (hi - lo)))
+    wpm = stagePaceAt cfg stage * cfg.bombSpeedMax / 100
+    total = sum (map T.length c.bcWords)
 
--- | The Charge Step a speed reaches, 1 to 20: the radius the speed earns
--- ('blastRadius') spread over the 20 Steps, the Step it has reached (Step 20
--- only at the highest radius).
-speedStep :: Settings -> Int -> Double -> Int
-speedStep cfg stage speed = max 1 (min stepCount (1 + floor (share * fromIntegral (stepCount - 1) + 1e-9)))
+-- | The share of the fuse still to burn, 1 to 0.
+fuseLeft :: Settings -> Int -> Challenge -> Double
+fuseLeft cfg stage c = max 0 (min 1 (1 - c.bcFuse / fuseTime cfg stage c))
+
+-- | The Charge Step the characters typed right so far reach, 1 to 20: their share
+-- of all the Challenge's characters spread over the 20 Steps (Step 20 only when
+-- all are typed).
+progressStep :: Challenge -> Int
+progressStep c = max 1 (min stepCount (1 + floor (share * fromIntegral (stepCount - 1) + 1e-9)))
   where
-    lo = cfg.bombRadiusMin
-    hi = cfg.bombRadiusMax
-    share
-      | hi <= lo = 0
-      | otherwise = (blastRadius cfg stage speed - lo) / (hi - lo)
+    total = sum (map T.length c.bcWords)
+    share = if total <= 0 then 0 else fromIntegral c.bcChars / fromIntegral total :: Double
 
 -- | The radius of a Step, in units: Step 1 is the lowest, Step 20 the highest.
 stepRadius :: Settings -> Int -> Double
@@ -174,9 +167,9 @@ stepFill k = fromIntegral k - 0.5
 shownRadius :: Settings -> Challenge -> Double
 shownRadius cfg c = stepRadius cfg (chargeStep c.bcShown)
 
--- | The bar's fill follows the speed so far (a rise shows at once).
-shownSet :: Settings -> Int -> Challenge -> Challenge
-shownSet cfg stage c = c { bcShown = chargeSet (stepFill (speedStep cfg stage (challengeSpeed c))) c.bcShown }
+-- | The bar's fill follows the characters typed so far (a rise shows at once).
+shownSet :: Challenge -> Challenge
+shownSet c = c { bcShown = chargeSet (stepFill (progressStep c)) c.bcShown }
 
 -- | The bar after this many seconds of the Challenge's clock: the Charge's hold
 -- and slide, with no drain; the drawn radius eases towards the lagged Step's.

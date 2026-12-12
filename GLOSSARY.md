@@ -33,7 +33,7 @@ A burst of Enemies within a Stage, followed by a breather. A Stage is made of se
 _Avoid_: Horde, rush
 
 **Word**:
-A string the player types, case included: shown below an Enemy and typed to complete it, or part of a Bomb Challenge. It is lowercase a–z, except that a Mini-boss's or Boss's Words start with a capital and a Comet's Word is 3 to 5 symbols. A Bomb Challenge's Words are lowercase, of 3 to 8 letters. An ordinary Enemy's Word has its Stage's length (3 to 12), except an Extra Enemy's; a Mini-boss or Boss carries Words of that length or longer, up to 14.
+A string the player types, case included: shown below an Enemy and typed to complete it, or part of a Bomb Challenge. It is lowercase a–z, except that a Mini-boss's or Boss's Words start with a capital and a Comet's Word has one different symbol per level of its kind (the ranks bought plus one). A Bomb Challenge's Words are lowercase, of 3 to 8 letters. An ordinary Enemy's Word has its Stage's length (3 to 12), except an Extra Enemy's; a Mini-boss or Boss carries Words of that length or longer, up to 14.
 _Avoid_: Text, label
 
 **Visible Word**:
@@ -121,7 +121,7 @@ Bought at the Trader Outpost with the Round's Points, held until fired, and fire
 _Avoid_: EMP, nuke
 
 **Bomb Challenge**:
-The list of Words typed to fire a Bomb, while the field is paused. The words per minute of that typing so far sets the Bomb's range, shown live from the first letters as the Charge shows its Step: its 20 Steps run from half to one and a half times the Stage's pace; it starts at the lowest, grows as the Player types faster and eases down when typing slows. A Typo animates the mistyped Word, then sets the Bomb off at the lowest range.
+The list of Words typed to fire a Bomb, while the field is paused. A fuse starts burning when the Bomb is fired, at a fixed pace towards the first Word; it lasts as long as the Words take to type at the Fuse speed (150% of the Stage's pace by default). The share of the characters typed right sets the Bomb's range, shown live from the first letters as the Charge shows its Step: its 20 Steps run from the lowest to the highest radius, and the highest needs every character typed before the fuse arrives, so a lower range takes a lower speed. When the fuse arrives the Bomb goes off at the range reached. A Typo animates the mistyped Word, then sets the Bomb off at the lowest range.
 _Avoid_: Activation challenge, minigame
 
 **Speed-up**:

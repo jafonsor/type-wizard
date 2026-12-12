@@ -87,9 +87,9 @@ settingsTests = TestLabel "settings" $ TestList
   , "every number field's default is within its min and max" ~:
       sequence_ [ assertBool (T.unpack f.fieldKey) (lo <= n.numDefault && n.numDefault <= hi)
                 | f <- fields, Num n <- [f.fieldSpec], let (lo, hi) = fieldBounds n defaultSettings ]
-  , "there are 18 numbers of the Stage table in seven columns, 118 other numbers and 14 colours" ~: do
+  , "there are 18 numbers of the Stage table in seven columns, 115 other numbers and 14 colours" ~: do
       let nums = [ f | f <- fields, Num _ <- [f.fieldSpec] ]
-      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (126, 118)
+      (length (filter ((== Stages) . (.fieldGroup)) nums), length (filter ((/= Stages) . (.fieldGroup)) nums)) @?= (126, 115)
       length [ () | f <- fields, Colour _ <- [f.fieldSpec] ] @?= 14
   , "field keys are unique" ~: length (uniq (map (.fieldKey) fields)) @?= length fields
   , "every field has a description (ADR 0005)" ~:
@@ -119,14 +119,15 @@ settingsTests = TestLabel "settings" $ TestList
       defaultSettings.shotEndColour @?= "#ff3b3b"
   , "the defaults: a 35-unit view (spec section 17)" ~: defaultSettings.worldHeight @?= 35
 
-  , "the Crowd: every Stage's pace is x1.25 and Enemy speed x0.6 of the table of spec section 4 (amendment A1)" ~: do
-      let basePace = [20, 27, 34, 41, 48, 55, 62, 70, 78, 86, 95, 105, 116, 128, 142, 158, 178, 200]
-          baseSpeed = [1, 1.025, 1.05, 1.075, 1.1, 1.125, 1.15, 1.175, 1.2, 1.225, 1.25, 1.275, 1.3, 1.325, 1.35, 1.375, 1.4, 1.4]
-      mapM_ (\(n, p, s) -> (stagePaceAt defaultSettings n, stageSpeedAt defaultSettings n) @?= (p * 1.25, s * 0.6))
-        [ (n, basePace !! (n - 1), baseSpeed !! (n - 1)) | n <- [1, 9, 18] ]
-      (stagePaceAt defaultSettings 1, stageSpeedAt defaultSettings 1) @?= (25, 0.6)
-      (stagePaceAt defaultSettings 18, stageSpeedAt defaultSettings 18) @?= (250, 0.84)
-      length (filter id (zipWith3 (\p s (bp, bs) -> abs (p - bp * 1.25) < 1e-9 && abs (s - bs * 0.6) < 1e-9) defaultSettings.stagePaces defaultSettings.stageSpeeds (zip basePace baseSpeed))) @?= 18
+  , "the Crowd: a third more Enemies than before in Stage 1 and half the growth of their number per Stage, so the Word letters are the difficulty that grows" ~: do
+      let baseCount = [ p * l / (12 * w) | (p, l, w) <- zip3 (map (* 1.25) basePace) defaultSettings.stageLengths (map fromIntegral defaultSettings.stageWordLetters) ]
+          basePace = [20, 27, 34, 41, 48, 55, 62, 70, 78, 86, 95, 105, 116, 128, 142, 158, 178, 200]
+          count = [ p * l / (12 * w) | (p, l, w) <- zip3 defaultSettings.stagePaces defaultSettings.stageLengths (map fromIntegral defaultSettings.stageWordLetters) ]
+          first = minimum baseCount
+          expected = [ 4 / 3 * first * (1 + (c / first - 1) / 2) | c <- baseCount ]
+      mapM_ (\(n, c, e) -> assertBool ("Stage " <> show n <> ": " <> show c <> " near " <> show e) (abs (c - e) < 0.02 * e)) (zip3 [1 :: Int ..] count expected)
+      (stagePaceAt defaultSettings 1, stageSpeedAt defaultSettings 1) @?= (33.25, 0.6)
+      stageSpeedAt defaultSettings 18 @?= 0.84
   , "the Stage table has the values of spec section 4 (length, Word letters)" ~: do
       defaultSettings.stageLengths @?= [35, 40, 45, 50] <> replicate 14 55
       defaultSettings.stageWordLetters @?= [3 .. 12] <> replicate 8 12
@@ -341,3 +342,4 @@ lookupKey k t = case decode (LBS.fromStrict (T.encodeUtf8 t)) of
 
 numberOf :: Text -> Settings -> Double
 numberOf k = (num k).getNum
+

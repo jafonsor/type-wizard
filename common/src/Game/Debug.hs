@@ -15,7 +15,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf8)
 
-import Game.Bomb (Blast (..), Challenge (..), blastRadius, challengeSpeed)
+import Game.Bomb (Blast (..), Challenge (..), challengeSpeed, fuseLeft, shownRadius)
 import Game.Charge (Charge (..), chargeStep)
 import Game.Comet (Burst (..))
 import Game.Menu (MenuTyping (..))
@@ -79,7 +79,7 @@ stateSummary st = object
   , "challenge" .= fmap (\c -> object
       [ "words" .= c.bcWords, "done" .= c.bcDone, "typed" .= c.bcTyped, "chars" .= c.bcChars
       , "started" .= c.bcStarted, "elapsed" .= c.bcElapsed, "speed" .= challengeSpeed c
-      , "radius" .= blastRadius st.liveSettings st.currentStage (challengeSpeed c) ]) st.challenge
+      , "fuse" .= fuseLeft st.liveSettings st.currentStage c, "radius" .= shownRadius st.liveSettings c ]) st.challenge
   , "blast" .= fmap (\b -> object ["start" .= b.blStart, "radius" .= b.blRadius, "from" .= b.blFrom]) st.blast
   , "doubleLeft" .= st.doubleLeft
   , "reach" .= object [ "shown" .= st.reachCircles.rcShown, "radius" .= st.reachCircles.rcRadius, "hue" .= st.reachCircles.rcHue, "range" .= rangeShown st ]

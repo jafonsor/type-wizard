@@ -239,12 +239,6 @@ fieldTable defaults =
   , real "cometSpeed" "Comet speed (times the Stage's)"
       "How fast a Comet flies at the Player, as a multiple of the Stage's Enemy speed; slower-movement ranks apply to it as well."
       Comets (.cometSpeed) (\v s -> s {cometSpeed = v}) (const 0) (const 20)
-  , whole "cometSymbolsMin" "Comet Word symbols, fewest"
-      "The fewest symbols a Comet's Word can have; each Comet has a random number of symbols from this to the most."
-      Comets (.cometSymbolsMin) (\v s -> s {cometSymbolsMin = v}) (const 1) (const 20)
-  , whole "cometSymbolsMax" "Comet Word symbols, most"
-      "The most symbols a Comet's Word can have; set below the fewest, the two swap places."
-      Comets (.cometSymbolsMax) (\v s -> s {cometSymbolsMax = v}) (const 1) (const 20)
   , real "cometReachStep1" "Comet reach, Charge Step 1 (units)"
       "How far from where a Comet is killed at Charge Step 1 its effect reaches, centre to centre; the Steps between are even."
       Comets (.cometReachStep1) (\v s -> s {cometReachStep1 = v}) (const 0) (const 100)
@@ -288,13 +282,10 @@ fieldTable defaults =
       "How far from the Player a Bomb reaches when the challenge was typed at the lowest speed or with a Typo."
       Bombs (.bombRadiusMin) (\v s -> s {bombRadiusMin = v}) (const 0) (const 200)
   , real "bombRadiusMax" "Blast radius, highest (units)"
-      "How far from the Player a Bomb reaches when the challenge was typed at the highest speed; the radius grows evenly between."
+      "How far from the Player a Bomb reaches when every character was typed before the fuse arrived."
       Bombs (.bombRadiusMax) (\v s -> s {bombRadiusMax = v}) (const 0) (const 200)
-  , real "bombSpeedMin" "Challenge speed, lowest (% of pace)"
-      "The challenge speed, in percent of the Stage's pace, at or below which the Bomb has its lowest radius."
-      Bombs (.bombSpeedMin) (\v s -> s {bombSpeedMin = v}) (const 0) (const 10000)
-  , real "bombSpeedMax" "Challenge speed, highest (% of pace)"
-      "The challenge speed, in percent of the Stage's pace, at or above which the Bomb has its highest radius."
+  , real "bombSpeedMax" "Fuse speed (% of pace)"
+      "The typing speed, in percent of the Stage's pace, that finishes a Bomb Challenge just as its fuse arrives."
       Bombs (.bombSpeedMax) (\v s -> s {bombSpeedMax = v}) (const 0) (const 10000)
   , whole "upgradeRankPrice" "Upgrade rank price (Points)"
       "What the first rank of an Upgrade costs at the Trader Outpost, in the Round's Points."
