@@ -16,3 +16,5 @@ Spec: `../spec.md` (Spec sections 2 (Pipeline: the call, key click, unlock, sett
 
 The fourth criterion could not run: `Dev.hs` and `frontend.cabal` changed, so `tools/dev.sh` needs a restart (README), and the implementer was told not to stop it. `audio.js` was checked alone in headless Chrome (stats count 15 codes, key click honours the typing flag, unknown codes counted, no error). `node tools/smoke.mjs` has the new stats check; run it after the restart.
 
+
+Closing commit: daf13f5 Audio seam and key click: audio.js, Frontend.Audio, key click from keys.js
