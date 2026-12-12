@@ -245,17 +245,6 @@ soundTests = TestLabel "sound" $ TestList
       let done = typeChallenge fired
       map fst (report done) `shouldNotContainAny` [ShotFired, ImpactOrdinary, EnemyExplosion]
 
-  , "a Boss entering sounds Boss spawn, once, and an ordinary Enemy spawning does not" ~: do
-      let late = (roundOf []) { liveSettings = bossCfg, stageClock = 100, bossSpawned = False, spawnWait = 0, sinceSpawn = 1000, lastTime = Just 100 }
-          boss = step bossCfg testWords (Tick 100.1) late
-      assertBool "a Boss is on the field" (any isBoss boss.enemies)
-      [ k | (k, _) <- report boss ] @?= [BossSpawn]
-      let calm = (roundOf []) { liveSettings = bossCfg { stageLengths = replicate 18 86400 }, spawnWait = 0, sinceSpawn = 1000, lastTime = Just 100 }
-          ordinary = step bossCfg { stageLengths = replicate 18 86400 } testWords (Tick 100.1) calm
-      assertBool "an Enemy came" (not (null ordinary.enemies))
-      report ordinary @?= []
-      report (step bossCfg testWords (Tick 100.2) boss) @?= []
-
   , "the Break opening sounds Stage cleared and Break start, together, once" ~: do
       let cleared = (roundOf []) { liveSettings = bossCfg, bossSpawned = True, stageStatus = Cleared 0, lastTime = Just 100 }
           early = step bossCfg testWords (Tick 100.5) cleared

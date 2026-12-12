@@ -40,7 +40,6 @@ data SoundKind
   | BombFired
   | BombFuseTick -- ^ the fuse's tick while it burns
   | BombExplosion -- ^ param: the range Step the blast used, 1 to 20
-  | BossSpawn
   | StageCleared -- ^ the Break opens: the Stage's arpeggio
   | BreakStart -- ^ the Break opens: the soft cue under it
   | RoundWon

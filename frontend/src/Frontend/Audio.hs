@@ -53,7 +53,6 @@ data Code
   | BombFired
   | BombFuseTick
   | BombExplosion
-  | BossSpawn
   | StageCleared
   | BreakStart
   | RoundWon
@@ -99,7 +98,6 @@ soundCode = \case
   S.BombFired -> BombFired
   S.BombFuseTick -> BombFuseTick
   S.BombExplosion -> BombExplosion
-  S.BossSpawn -> BossSpawn
   S.StageCleared -> StageCleared
   S.BreakStart -> BreakStart
   S.RoundWon -> RoundWon

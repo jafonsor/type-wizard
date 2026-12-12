@@ -107,8 +107,6 @@
         noise("lowpass", 1800 + 1200 * t, 250, 0.7, 0.3 + 0.3 * t, 0.5 + 0.3 * t),
         noise("lowpass", 600, 100, 0.7, 0.2 + 0.25 * t, 0.4 + 0.2 * t, 0.05)];
     }],
-    // new: a low alarm drop, two falling blares
-    ["bossSpawn", "progress", 3, 0.02, function () { return [osc("sawtooth", 330, 110, 0.3, 0.3), osc("sawtooth", 330, 110, 0.4, 0.3, 0.28), osc("sine", 110, 55, 0.5, 0.4)]; }],
     // new: an upward arpeggio (C major)
     ["stageCleared", "progress", 3, 0.01, function () {
       return [osc("triangle", 523, 523, 0.1, 0.3), osc("triangle", 659, 659, 0.1, 0.3, 0.08),

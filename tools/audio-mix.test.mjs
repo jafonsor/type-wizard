@@ -17,7 +17,7 @@ test("every code has a tier, the key click none", () => {
   const want = { shotFired: 2, impactOrdinary: 2, impactArmour: 2, impactComet: 2, impactBolt: 2, impactPower: 2, enemyExplosion: 2,
     pointsCollected: 1, boltCollected: 1, chargeStepUp: 2, upgradeBought: 2, cannotBuy: 2, typo: 3, playerHit: 3, bonusLost: 2, lifeRestored: 2,
     cometShockwave: 2, cometFreeze: 2, cometJackpot: 2, powerPicked: 2, menuConfirmed: 2,
-    bombFired: 3, bombFuseTick: 1, bombExplosion: 3, bossSpawn: 3, stageCleared: 3, breakStart: 2, roundWon: 3, roundLost: 3, speedUpEngage: 2, masterOnChime: 2 };
+    bombFired: 3, bombFuseTick: 1, bombExplosion: 3, stageCleared: 3, breakStart: 2, roundWon: 3, roundLost: 3, speedUpEngage: 2, masterOnChime: 2 };
   assert.ok("masterOnChime" in C, "the Settings menu's master on chime has its own code");
   for (const n of A.codes) if (n !== "keyPress") assert.equal(M.tier(C[n]), want[n], n);
 });
@@ -285,13 +285,6 @@ test("the Bomb explosion is a big boom, bigger than an Enemy explosion, and grow
   assert.deepEqual(A.layers(C.bombExplosion, 0), A.layers(C.bombExplosion, 1));
 });
 
-test("the Boss spawn is a low alarm drop", () => {
-  const l = osc("bossSpawn");
-  assert.ok(l.length >= 1 && l.every((x) => Math.max(x.f0, x.f1) <= 600), "low");
-  assert.ok(l.some((x) => x.f1 < x.f0 * 0.8), "falling");
-  assert.ok(l.some((x) => x.dur >= 0.25), "long enough to read as an alarm");
-});
-
 test("the Stage cleared is a rising arpeggio, the Break start a softer single cue", () => {
   const a = osc("stageCleared");
   assert.ok(a.length >= 3);
@@ -322,7 +315,7 @@ test("the Speed-up engage is a short rising whoosh of noise", () => {
 
 test("the new sounds sit in the progress family at their tier", () => {
   const fam = A.recipes ? A.recipes : null;
-  for (const n of ["bombFired", "bombFuseTick", "bombExplosion", "bossSpawn", "stageCleared", "breakStart", "roundWon", "roundLost", "speedUpEngage"])
+  for (const n of ["bombFired", "bombFuseTick", "bombExplosion", "stageCleared", "breakStart", "roundWon", "roundLost", "speedUpEngage"])
     assert.ok(C[n] !== undefined, n);
   assert.equal(M.tier(C.bombFired), 3);
   assert.equal(M.tier(C.speedUpEngage), 2);

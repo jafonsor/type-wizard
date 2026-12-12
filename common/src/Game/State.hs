@@ -298,9 +298,8 @@ inputSounds input old new
     blastSound = case new.blast of
       Just b | new.blast /= old.blast -> [SoundEvent BombExplosion (fromIntegral (radiusStep new.liveSettings b.blRadius)) 0]
       _ -> []
-    -- the Round's flow: a Boss entering, the Break opening, the Round ending
-    flowSounds = [ SoundEvent BossSpawn 0 0 | any (\e -> isBoss e && e.enemyId `notElem` map (.enemyId) old.enemies) new.enemies ]
-      <> [ SoundEvent k 0 0 | old.stageStatus /= InBreak, new.stageStatus == InBreak, k <- [StageCleared, BreakStart] ]
+    -- the Round's flow: the Break opening, the Round ending
+    flowSounds = [ SoundEvent k 0 0 | old.stageStatus /= InBreak, new.stageStatus == InBreak, k <- [StageCleared, BreakStart] ]
       <> [ SoundEvent (if r.resWon then RoundWon else RoundLost) 0 0 | old.phase == Running, new.phase == Over, Just r <- [new.roundResult] ]
     -- Space engaging a Speed-up (the release is silent)
     speedSound = [ SoundEvent SpeedUpEngage 0 0 | input == Space True, not (speedUp old), speedUp new ]

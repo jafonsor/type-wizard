@@ -83,7 +83,6 @@ Layers are `osc(wave, f0 -> f1, dur, gain)` or `noise(filter, f0 -> f1, q, dur, 
 | Bomb fired | short rising chirp |
 | Bomb fuse tick | tick |
 | Bomb explosion | big boom (explosion variant B), scaled by range Step |
-| Boss spawn | low alarm drop |
 | Stage cleared / Break start | arpeggio |
 | Round won | arpeggio and chord |
 | Round lost | descending drop |
@@ -98,7 +97,7 @@ The new recipes are written in the same layer style into `audio.js`; the exact n
 
 ## 5. Mix
 
-- **Tiers.** 3 always plays: Player Hit, Typo, Boss spawn, Stage cleared, Round won and lost, Bomb fired, Bomb explosion. 2 normal: Shot fired, Impacts, Enemy explosion, Charge Step up, Comet and Power effects, Life restored, upgrade bought, cannot-buy error, menu confirmed, Break start, Speed-up engage, Bonus lost. 1 first to go: Points collected, Bolt collected, Bomb fuse ticks. The key click is outside the tiers and never dropped.
+- **Tiers.** 3 always plays: Player Hit, Typo, Stage cleared, Round won and lost, Bomb fired, Bomb explosion. 2 normal: Shot fired, Impacts, Enemy explosion, Charge Step up, Comet and Power effects, Life restored, upgrade bought, cannot-buy error, menu confirmed, Break start, Speed-up engage, Bonus lost. 1 first to go: Points collected, Bolt collected, Bomb fuse ticks. The key click is outside the tiers and never dropped.
 - **Voice cap.** 24 live sounds (one per event, not per layer), a constant in `audio.js`. When full, the oldest sound of the lowest tier is cut with a 10 ms fade; a tier 3 sound is never refused.
 - **Rate limits (in JS).** Minimum gap of 40 ms per code (key click exempt, keeps its jitter). In one 100 ms window the 2nd explosion or Impact plays at 70% gain, the 3rd at 50%, later ones are dropped. Points collected: at most one tick per 40 ms, rising a semitone per tick within a burst, reset after 300 ms of quiet.
 - **Loudness.** Family gains on the master bus (starting values, tuned by ear): key click 0.5, combat 1.0, pickups 0.6, hazards 1.0, progress and shop 0.9, menus 0.5. One `DynamicsCompressor` before the speakers as a safety limiter. The effects step (0 to 10) scales master gain linearly in tenths.
@@ -134,7 +133,6 @@ The new recipes are written in the same layer style into `audio.js`; the exact n
 | Bomb fired | progress | 3 | the Bomb is fired | 0 |
 | Bomb fuse tick | progress | 1 | every 0.25 s while burning, faster as it burns | 0 |
 | Bomb explosion | progress | 3 | the Bomb goes off | range Step |
-| Boss spawn | progress | 3 | a Boss enters | 0 |
 | Stage cleared / Break start | progress | 3 / 2 | the Break opens | 0 |
 | Round won | progress | 3 | the final Boss's last Word | 0 |
 | Round lost | progress | 3 | the last Life | 0 |

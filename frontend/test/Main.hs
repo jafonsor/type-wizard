@@ -40,7 +40,7 @@ main = do
         map codeNumber [minBound .. maxBound :: Code] @?= [0 .. fromEnum (maxBound :: Code)]
     , "each sound the step reports has its code; a Mini-boss's or Boss's kill rings like an armour hit" ~:
         map soundCode [minBound .. maxBound :: S.SoundKind]
-          @?= [ShotFired, ImpactOrdinary, ImpactArmour, ImpactArmour, ImpactComet, ImpactBolt, ImpactPower, EnemyExplosion, PointsCollected, BoltCollected, ChargeStepUp, Typo, BonusLost, PlayerHit, LifeRestored, CometShockwave, CometFreeze, CometJackpot, PowerPicked, UpgradeBought, CannotBuy, MenuConfirmed, BombFired, BombFuseTick, BombExplosion, BossSpawn, StageCleared, BreakStart, RoundWon, RoundLost, SpeedUpEngage]
+          @?= [ShotFired, ImpactOrdinary, ImpactArmour, ImpactArmour, ImpactComet, ImpactBolt, ImpactPower, EnemyExplosion, PointsCollected, BoltCollected, ChargeStepUp, Typo, BonusLost, PlayerHit, LifeRestored, CometShockwave, CometFreeze, CometJackpot, PowerPicked, UpgradeBought, CannotBuy, MenuConfirmed, BombFired, BombFuseTick, BombExplosion, StageCleared, BreakStart, RoundWon, RoundLost, SpeedUpEngage]
     , "the Settings menu's master-on chime has its own code, not a code the mix drops first" ~:
         assertBool "shares the Bolt collected code" (feedbackCode MasterChime `notElem` [BoltCollected, PointsCollected])
     , "the page is the build the flag chooses" ~: thisBuild @?= expected
