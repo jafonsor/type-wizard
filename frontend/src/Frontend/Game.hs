@@ -79,7 +79,7 @@ import Text.Read (readMaybe)
 import Language.Javascript.JSaddle (JSM, function, jsg, liftJSM, toJSVal, valToNumber, valToText, (!), (#), (<#))
 import Reflex.Dom.Core
 
-import Frontend.Audio (configure, feedbackCode, play, playEvent)
+import Frontend.Audio (configure, feedbackCode, play, playEvent, setClickMuted)
 import Frontend.Bench (runBench)
 import Frontend.DevHook (startState, watch)
 import Frontend.GameCore (CoreIn (..), CoreOut (..), gameCore)
@@ -156,6 +156,10 @@ gameCanvas ws settings save newer panelShown hasSettings = do
     -- (spec "Sound" section 2). Only 'step' fills soundOut, so replays and staged
     -- states are silent; a state that did not come from an input has it empty.
     performEvent_ $ ffor (updated gameState) \st -> liftJSM (mapM_ playEvent st.soundOut)
+
+    -- No key click while a Round is paused or sped up: audio.js is told when that changes.
+    clickMuted <- holdUniqDyn (S.keyClickMuted <$> gameState)
+    performEvent_ $ ffor (updated clickMuted) (liftJSM . setClickMuted)
 
     -- The only writer of the handoff cell.
     performEvent_ $ ffor (updated gameState) \st -> do

@@ -16,7 +16,12 @@
 //       on every keydown; creates it on the first)
 //   TypeWizardAudio.configure(master, step, typing) the Settings: master on or
 //       off, the effects step 0..10, the key-press sound on or off
-//   TypeWizardAudio.stats                          calls per code, unknown codes
+//   TypeWizardAudio.setClickMuted(bool)            no key click while true (a paused
+//       Round, a Speed-up; Haskell tells it on every change)
+//   TypeWizardAudio.stats                          calls per code, unknown codes, played,
+//       dropped by reason (blur, muted, gap, burst, cap)
+//   TypeWizardAudio.mix                            the pure mix (tiers, voice cap, gap,
+//       burst), tested by tools/audio-mix.test.mjs
 //
 // Every failure is swallowed: a sound must never throw into the game.
 (function () {
@@ -26,9 +31,16 @@
   // Family gains on the master bus (spec section 5), starting values.
   var FAM = { key: 0.5, combat: 1.0, pickups: 0.6, hazards: 1.0, progress: 0.9, shop: 0.9, menus: 0.5 };
 
+  var VOICE_CAP = 24;      // live sounds (one per event, not per layer), to measure later
+  var GAP = 0.04;          // minimum seconds between two plays of one code
+  var BURST_WINDOW = 0.1;  // seconds: the 2nd explosion or Impact in it plays at 70%, the 3rd at 50%
+  var BURST_GAIN = [1, 0.7, 0.5]; // later ones are dropped
+  var CUT_FADE = 0.01;     // seconds: the fade of a sound cut for a better one
+
   var settings = { master: true, step: 10, typing: true };
-  var stats = { calls: {}, unknown: 0 };
+  var stats = { calls: {}, unknown: 0, played: 0, dropped: {} };
   var ctx = null, master = null, noiseBuf = null;
+  var blurred = false, clickMuted = false;
 
   // Layer constructors: osc(wave, f0, f1, dur, gain, at), noise(filter, f0, f1, q, dur, gain, at).
   function osc(wave, f0, f1, dur, g, at) { return { k: "o", wave: wave, f0: f0, f1: f1, dur: dur, g: g, at: at || 0 }; }
@@ -36,30 +48,76 @@
 
   var PENT = [0, 2, 4, 7, 9];
 
-  // Each recipe: [name, family, jitter, layers(param)]. The index is the code.
+  // Each recipe: [name, family, tier, jitter, layers(param)]. The index is the code.
+  // The tier (spec section 5): 3 always plays, 2 normal, 1 first to go; 0 is the key click, outside the tiers.
   var CODES = [
-    ["keyPress", "key", 0.08, function () { return [noise("bandpass", 2500, 2500, 4, 0.02, 0.6), osc("triangle", 1200, 600, 0.015, 0.3)]; }],
-    ["shotFired", "combat", 0.02, function (p) { return [osc("square", 600 + 900 * p, 140, 0.09, 0.22), osc("sine", 300 + 400 * p, 100, 0.09, 0.3)]; }],
-    ["impactOrdinary", "combat", 0.05, function () { return [osc("square", 1000, 400, 0.035, 0.22), noise("bandpass", 1500, 600, 2, 0.04, 0.4)]; }],
-    ["impactArmour", "combat", 0.04, function () { return [osc("sine", 1400, 1350, 0.18, 0.4), noise("highpass", 3500, 3500, 0.7, 0.03, 0.5)]; }],
-    ["impactComet", "combat", 0.05, function () { return [noise("bandpass", 3000, 800, 1.5, 0.12, 0.5), osc("sine", 700, 350, 0.05, 0.3)]; }],
-    ["impactBolt", "combat", 0.03, function () { return [osc("triangle", 2100, 2000, 0.12, 0.4), noise("highpass", 5000, 5000, 0.7, 0.02, 0.3)]; }],
-    ["impactPower", "combat", 0.03, function () { return [osc("sine", 880, 880, 0.07, 0.3), osc("sine", 1175, 1175, 0.07, 0.3, 0.05), osc("sine", 1480, 1480, 0.12, 0.3, 0.1)]; }],
-    ["enemyExplosion", "combat", 0.05, function () { return [noise("lowpass", 2500, 200, 0.7, 0.35, 0.7)]; }],
-    ["pointsCollected", "pickups", 0.10, function () { return [osc("triangle", 900, 900, 0.025, 0.35)]; }],
-    ["boltCollected", "pickups", 0.02, function () { return [osc("triangle", 988, 988, 0.06, 0.4), osc("triangle", 1319, 1319, 0.12, 0.4, 0.06)]; }],
-    ["chargeStepUp", "progress", 0, function (i) {
+    ["keyPress", "key", 0, 0.08, function () { return [noise("bandpass", 2500, 2500, 4, 0.02, 0.6), osc("triangle", 1200, 600, 0.015, 0.3)]; }],
+    ["shotFired", "combat", 2, 0.02, function (p) { return [osc("square", 600 + 900 * p, 140, 0.09, 0.22), osc("sine", 300 + 400 * p, 100, 0.09, 0.3)]; }],
+    ["impactOrdinary", "combat", 2, 0.05, function () { return [osc("square", 1000, 400, 0.035, 0.22), noise("bandpass", 1500, 600, 2, 0.04, 0.4)]; }],
+    ["impactArmour", "combat", 2, 0.04, function () { return [osc("sine", 1400, 1350, 0.18, 0.4), noise("highpass", 3500, 3500, 0.7, 0.03, 0.5)]; }],
+    ["impactComet", "combat", 2, 0.05, function () { return [noise("bandpass", 3000, 800, 1.5, 0.12, 0.5), osc("sine", 700, 350, 0.05, 0.3)]; }],
+    ["impactBolt", "combat", 2, 0.03, function () { return [osc("triangle", 2100, 2000, 0.12, 0.4), noise("highpass", 5000, 5000, 0.7, 0.02, 0.3)]; }],
+    ["impactPower", "combat", 2, 0.03, function () { return [osc("sine", 880, 880, 0.07, 0.3), osc("sine", 1175, 1175, 0.07, 0.3, 0.05), osc("sine", 1480, 1480, 0.12, 0.3, 0.1)]; }],
+    ["enemyExplosion", "combat", 2, 0.05, function () { return [noise("lowpass", 2500, 200, 0.7, 0.35, 0.7)]; }],
+    ["pointsCollected", "pickups", 1, 0.10, function () { return [osc("triangle", 900, 900, 0.025, 0.35)]; }],
+    ["boltCollected", "pickups", 1, 0.02, function () { return [osc("triangle", 988, 988, 0.06, 0.4), osc("triangle", 1319, 1319, 0.12, 0.4, 0.06)]; }],
+    ["chargeStepUp", "progress", 2, 0, function (i) {
       i = Math.max(0, Math.min(19, Math.round(i)));
       var f = 147 * Math.pow(2, (PENT[i % 5] + 12 * Math.floor(i / 5)) / 12);
       var ls = [osc("sine", f, f, 0.1, 0.4)];
       if (2 * f <= 1500) ls.push(osc("triangle", 2 * f, 2 * f, 0.06, 0.12));
       return ls;
     }],
-    ["upgradeBought", "shop", 0, function () { return [osc("sine", 2093, 2093, 0.25, 0.35), osc("sine", 3136, 3136, 0.2, 0.2), noise("highpass", 6000, 6000, 0.7, 0.03, 0.3)]; }],
-    ["cannotBuy", "shop", 0.02, function () { return [osc("square", 110, 110, 0.07, 0.25), osc("square", 110, 110, 0.09, 0.25, 0.1)]; }],
-    ["typo", "hazards", 0.04, function () { return [osc("sawtooth", 140, 120, 0.08, 0.3)]; }],
-    ["playerHit", "hazards", 0.03, function () { return [osc("sawtooth", 400, 100, 0.3, 0.3), noise("bandpass", 1000, 300, 1, 0.15, 0.3)]; }]
+    ["upgradeBought", "shop", 2, 0, function () { return [osc("sine", 2093, 2093, 0.25, 0.35), osc("sine", 3136, 3136, 0.2, 0.2), noise("highpass", 6000, 6000, 0.7, 0.03, 0.3)]; }],
+    ["cannotBuy", "shop", 2, 0.02, function () { return [osc("square", 110, 110, 0.07, 0.25), osc("square", 110, 110, 0.09, 0.25, 0.1)]; }],
+    ["typo", "hazards", 3, 0.04, function () { return [osc("sawtooth", 140, 120, 0.08, 0.3)]; }],
+    ["playerHit", "hazards", 3, 0.03, function () { return [osc("sawtooth", 400, 100, 0.3, 0.3), noise("bandpass", 1000, 300, 1, 0.15, 0.3)]; }]
   ];
+
+
+  // The mix, pure (no AudioContext; times in seconds on one clock). `request` decides whether
+  // a sound plays, at what gain, and which live sounds it cuts; the caller makes the cut.
+  var BURST_GROUP = { 2: "impact", 3: "impact", 4: "impact", 5: "impact", 6: "impact", 7: "explosion" };
+
+  function tierOf(code) { var t = CODES[code][2]; return t === 0 ? null : t; }
+
+  function masterGain(on, step) { return on ? Math.max(0, Math.min(10, Math.round(+step))) / 10 : 0; }
+
+  function createMix(cap) {
+    var voices = [];   // {code, tier, start, end, handle}, oldest first
+    var last = {};     // code -> scheduled starts, recent
+    var bursts = {};   // group -> {start, n}: the window open since its first play, and the plays admitted in it
+    function live(now) { return voices.filter(function (v) { return v.end > now; }); }
+    function near(list, t, w) { return (list || []).filter(function (s) { return Math.abs(t - s) < w; }); }
+    function request(code, t, dur, now, handle) {
+      var tier = tierOf(code);
+      if (tier === null) return { play: true, gain: 1, cut: [] }; // the key click: never limited
+      if (near(last[code], t, GAP - 1e-9).length) return { play: false, reason: "gap" };
+      var g = BURST_GROUP[code], gain = 1;
+      if (g) {
+        var b = bursts[g];
+        var inWin = b && t >= b.start && t < b.start + BURST_WINDOW;
+        var n = inWin ? b.n : 0;
+        if (n >= BURST_GAIN.length) return { play: false, reason: "burst" };
+        gain = BURST_GAIN[n];
+      }
+      var vs = live(now), cut = [];
+      if (vs.length >= cap) {
+        var low = Math.min.apply(null, vs.map(function (v) { return v.tier; }));
+        if (low > tier) return { play: false, reason: "cap" };
+        var v = vs.filter(function (x) { return x.tier === low; })[0]; // oldest of the lowest tier
+        cut.push(v.handle);
+        vs = vs.filter(function (x) { return x !== v; });
+      }
+      vs.push({ code: code, tier: tier, start: t, end: t + dur, handle: handle });
+      voices = vs;
+      (last[code] = near(last[code], t, 1).concat([t]));
+      if (g) bursts[g] = inWin ? { start: b.start, n: n + 1 } : { start: t, n: 1 };
+      return { play: true, gain: gain, cut: cut };
+    }
+    return { request: request, live: function (now) { return live(now).length; } };
+  }
+  var theMix = createMix(VOICE_CAP);
 
   function ensure() {
     if (ctx) return true;
@@ -80,13 +138,13 @@
   // Volume changes are scheduled, never `param.value` mid-note.
   function applyMaster() {
     if (!master) return;
-    var v = settings.master ? settings.step / 10 : 0;
+    var v = masterGain(settings.master, settings.step);
     var t = ctx.currentTime;
     master.gain.cancelScheduledValues(t);
     master.gain.setTargetAtTime(v, t, 0.01);
   }
 
-  function layer(L, t0, jp, jg, famGain, gainScale) {
+  function layer(L, t0, jp, jg, famGain, gainScale, handle) {
     var t = t0 + L.at, a = 0.002, end = t + a + L.dur * 1.5;
     var g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
@@ -113,18 +171,44 @@
     g.connect(master);
     if (L.k === "n") src.start(t, Math.random() * 1.5); else src.start(t);
     src.stop(end);
+    handle.push({ g: g, src: src });
   }
+
+  // A sound that is cut fades out in CUT_FADE seconds, then its sources stop.
+  function cutHandle(handle) {
+    var t = ctx.currentTime;
+    handle.forEach(function (n) {
+      try {
+        n.g.gain.cancelScheduledValues(t);
+        n.g.gain.setValueAtTime(n.g.gain.value, t);
+        n.g.gain.linearRampToValueAtTime(0, t + CUT_FADE);
+        n.src.stop(t + CUT_FADE + 0.005);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+
+  function now() { return ctx ? ctx.currentTime : performance.now() / 1000; }
 
   function voice(code, param, delay, gainScale) {
     var r = CODES[code];
     if (!ensure()) return;
-    var jit = r[2];
+    var jit = r[3];
     var jp = 1 + (jit > 0 ? (Math.random() - 0.5) * 2 * jit : 0);
     var jg = 1 + (jit > 0 ? (Math.random() - 0.5) * 0.3 : 0);
-    var t0 = ctx.currentTime + Math.max(0, delay || 0);
-    var layers = r[3](param || 0);
-    for (var i = 0; i < layers.length; i++) layer(layers[i], t0, jp, jg, FAM[r[1]], gainScale);
+    var d = Math.max(0, delay || 0);
+    var t0 = ctx.currentTime + d;
+    var layers = r[4](param || 0);
+    var dur = 0;
+    for (var i = 0; i < layers.length; i++) dur = Math.max(dur, layers[i].at + 0.002 + layers[i].dur * 1.5);
+    var handle = [];
+    var res = theMix.request(code, t0, dur, ctx.currentTime, handle);
+    if (!res.play) { drop(res.reason); return; }
+    res.cut.forEach(cutHandle);
+    stats.played++;
+    for (var j = 0; j < layers.length; j++) layer(layers[j], t0, jp, jg, FAM[r[1]], gainScale * res.gain, handle);
   }
+
+  function drop(reason) { stats.dropped[reason] = (stats.dropped[reason] || 0) + 1; }
 
   function count(code) { stats.calls[code] = (stats.calls[code] || 0) + 1; }
 
@@ -132,6 +216,7 @@
     try {
       if (typeof code !== "number" || !CODES[code]) { stats.unknown++; return; }
       count(code);
+      if (blurred || (typeof document !== "undefined" && document.hidden)) { drop("blur"); return; }
       voice(code, param, delay, 1);
     } catch (e) { /* never into the game */ }
   }
@@ -139,10 +224,13 @@
   function keyClick() {
     try {
       if (!settings.typing) return;
+      if (clickMuted) { drop("muted"); return; }
       count(0);
       voice(0, 0, 0, 1);
     } catch (e) { /* never into the game */ }
   }
+
+  function setClickMuted(m) { clickMuted = !!m; }
 
   function resume() {
     try {
@@ -163,8 +251,14 @@
     } catch (e) { /* never into the game */ }
   }
 
+  // Blur or a hidden page: new play calls are ignored, sounds already started finish.
+  window.addEventListener("blur", function () { blurred = true; });
+  window.addEventListener("focus", function () { blurred = false; });
+
   window.TypeWizardAudio = {
     play: play,
+    setClickMuted: setClickMuted,
+    mix: { create: createMix, tier: tierOf, masterGain: masterGain, FAM: FAM },
     keyClick: keyClick,
     resume: resume,
     configure: configure,

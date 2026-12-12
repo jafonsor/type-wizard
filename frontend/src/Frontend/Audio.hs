@@ -11,7 +11,7 @@
 -- * the native dev build (@tools/dev.sh@, flag @hot-reload@): the same call
 --   through jsaddle, so the page there is audible.
 -- * any other native build (@tools/check.sh@, the tests): a no-op.
-module Frontend.Audio (Code (..), codeNumber, play, configure, feedbackCode, soundCode, playEvent) where
+module Frontend.Audio (Code (..), codeNumber, play, configure, setClickMuted, feedbackCode, soundCode, playEvent) where
 
 import Game.Save (SoundFeedback (..), SoundPrefs (..))
 import Game.Sound (SoundEvent (..), SoundKind)
@@ -75,6 +75,10 @@ playEvent e = play (soundCode e.soundKind) e.soundParam e.soundDelay
 -- every change of the Save.
 configure :: SoundPrefs -> JSM ()
 
+-- | @setClickMuted muted@: no key click while a Round is paused or sped up
+-- (@Game.State.keyClickMuted@); the page tells it on every change.
+setClickMuted :: Bool -> JSM ()
+
 -- | The sound the Settings menu plays for a change of the choices: a sample
 -- ordinary Impact for a volume step, one key click for typing on, the Bolt
 -- collected two-note for master on (the short chime).
@@ -91,7 +95,12 @@ foreign import javascript unsafe "if (window.TypeWizardAudio) window.TypeWizardA
 foreign import javascript unsafe "if (window.TypeWizardAudio) window.TypeWizardAudio.configure($1, $2, $3)"
   jsConfigure :: Bool -> Int -> Bool -> IO ()
 
+foreign import javascript unsafe "if (window.TypeWizardAudio) window.TypeWizardAudio.setClickMuted($1)"
+  jsSetClickMuted :: Bool -> IO ()
+
 play c p d = liftIO (jsPlay (codeNumber c) p d)
+
+setClickMuted m = liftIO (jsSetClickMuted m)
 
 configure s = liftIO (jsConfigure s.masterOn s.effectsStep s.typingOn)
 
@@ -100,9 +109,13 @@ play c p d = () <$ (jsg ("TypeWizardAudio" :: Text) # ("play" :: Text) $ (codeNu
 
 configure s = () <$ (jsg ("TypeWizardAudio" :: Text) # ("configure" :: Text) $ (s.masterOn, s.effectsStep, s.typingOn))
 
+setClickMuted m = () <$ (jsg ("TypeWizardAudio" :: Text) # ("setClickMuted" :: Text) $ [m])
+
 #else
 play _ _ _ = pure ()
 
 configure _ = pure ()
+
+setClickMuted _ = pure ()
 
 #endif

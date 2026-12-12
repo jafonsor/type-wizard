@@ -82,4 +82,20 @@ soundTests = TestLabel "sound" $ TestList
       (shotParam 0, shotParam 30, shotParam 100) @?= (0, 0.5, 100 / 130)
       assertBool "below 1" (shotParam 1000000 < 1)
       assertBool "negative Bonus reads as none" (shotParam (-5) == 0)
+  
+  , "a paused Round emits no sounds from any input, and the key that wakes it none" ~: do
+      let frozen = step cfg testWords Blur (roundOf [cat])
+      frozen.paused @?= True
+      mapM_ (\i -> report (step cfg testWords i frozen) @?= [])
+        [Tick 11, Key 'c', Tab, Click, Space True, Focus]
+      report (typed "cat" frozen) @?= []
+
+  , "the key click is muted while a Round is paused or sped up, not in play or on the start page" ~: do
+      let live = roundOf [cat]
+      keyClickMuted live @?= False
+      keyClickMuted (step cfg testWords Blur live) @?= True
+      keyClickMuted (step cfg testWords (Space True) live) @?= True
+      keyClickMuted (step cfg testWords (Space False) (step cfg testWords (Space True) live)) @?= False
+      keyClickMuted (step cfg testWords (SettingsPanel True) live) @?= True
+      keyClickMuted initialState @?= False
   ]

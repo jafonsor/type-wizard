@@ -25,6 +25,7 @@ module Game.State.Core
   , closestKey
   , carriedWords
   , speedUp
+  , keyClickMuted
   , drawListWord
   , capitalise
     -- * The Camera and the Kill animations now
@@ -539,3 +540,8 @@ drawListWord ws len carried st = case drawWord ws len carried bag (unRng st.rng)
       | otherwise = case drawWord ws len rejected bag (unRng st.rng) of
           Just (w, _, _) | T.toLower w `elem` map T.toLower carried -> relaxed (w : rejected) (tries - 1)
           found -> found
+
+-- | No key click: a Round that is paused
+-- makes no game sound and no click, and a Speed-up ignores typing.
+keyClickMuted :: GameState -> Bool
+keyClickMuted st = (st.phase == Running && st.paused) || speedUp st

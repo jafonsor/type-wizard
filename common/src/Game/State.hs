@@ -142,6 +142,7 @@ module Game.State
   , focusRange
   , wordVisible
   , speedUp
+  , keyClickMuted
     -- * Kill animations
   , KillAnim (..)
   , Dying (..)
@@ -250,8 +251,11 @@ data Input
 -- page takes them too (the Hangar reads its maxima and prices), and after every
 -- input the saved ranks above the maximum in force are cut ('cutSavedRanks').
 step :: Settings -> Words -> Input -> GameState -> GameState
-step settings ws input st = cutSavedRanks (followCursor (turnShip st (retarget st new)))
+step settings ws input st
+  | st.phase == Running && st.paused = result { soundOut = [] } -- a paused Round makes no game sound (spec "Sound" section 5)
+  | otherwise = result
   where
+    result = cutSavedRanks (followCursor (turnShip st (retarget st new)))
     current = st { liveSettings = settings, soundOut = [] }
     new = easeVeil input current (easeLens input current (stepRules settings ws input current))
 
