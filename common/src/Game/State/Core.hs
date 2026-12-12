@@ -257,8 +257,17 @@ data GameState = GameState
     -- ^ the saved progress as the page last told it ('Game.State.Saved'): what
     -- the start page shows. It carries over a @Start@ and leaving to the start page
   , saveNewer :: Bool -- ^ the saved progress is a newer build's and is not saved ('Game.State.SaveNewer')
-  , settingsWord :: Bool
-    -- ^ the start page offers the word @settings@ (the local build only)
+  , tuningWord :: Bool
+    -- ^ the start page offers the word @tuning@, the web Settings page (the local build only)
+  , settingsOpen :: Bool
+    -- ^ the Settings menu is on show (opened from the start page): @back@ and
+    -- Escape close it
+  , barHeld :: Bool
+    -- ^ a press on the Settings menu's effects bar is held: a drag moves it
+  , soundSeq :: Int
+    -- ^ counts the changes the Settings menu made to the saved sound choices,
+    -- so the page sees each one, stores it and plays its feedback; like
+    -- 'hangarSeq' it never goes back
   , menuTyping :: Maybe MenuTyping
     -- ^ the word being typed in the menu on show (the start page, the Break):
     -- never a Keystroke, so no counter reads it ("Game.Menu")
@@ -391,7 +400,10 @@ initialState = GameState
   , animRng = Rng (mkSMGen 0)
   , savedProgress = emptySave
   , saveNewer = False
-  , settingsWord = False
+  , tuningWord = False
+  , settingsOpen = False
+  , barHeld = False
+  , soundSeq = 0
   , menuTyping = Nothing
   , hangarFrom = Nothing
   , hangarSeq = 0

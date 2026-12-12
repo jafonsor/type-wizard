@@ -53,9 +53,10 @@ startRound settings seed carried st = initialState
   , spaceHeld = st.spaceHeld
   , savedProgress = carried
   , saveNewer = st.saveNewer
-  , settingsWord = st.settingsWord
+  , tuningWord = st.tuningWord
   , menuSeq = st.menuSeq
   , hangarSeq = st.hangarSeq
+  , soundSeq = st.soundSeq
   , camera = restingCamera settings.cameraTimeConstant (Vec2 0 0)
   }
   where
@@ -78,9 +79,10 @@ leaveToStart st = initialState
   , windowFocused = st.windowFocused
   , savedProgress = st.savedProgress
   , saveNewer = st.saveNewer
-  , settingsWord = st.settingsWord
+  , tuningWord = st.tuningWord
   , menuSeq = st.menuSeq
   , hangarSeq = st.hangarSeq
+  , soundSeq = st.soundSeq
   , camera = restingCamera st.liveSettings.cameraTimeConstant (Vec2 0 0)
   }
 

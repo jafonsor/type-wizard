@@ -11,7 +11,7 @@ import Test.HUnit hiding (Node)
 import Game.Layout (hudViewHeight, menuControlHeight, menuControlWidth)
 import Game.Menu
 import Game.Rhythm (emptyRhythm)
-import Game.Save (Save (..), emptySave, newerSaveNotice)
+import Game.Save (Save (..), SoundFeedback (..), SoundPrefs (..), defaultSound, emptySave, newerSaveNotice, soundFeedback)
 import Game.Summary (endedText)
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
@@ -47,7 +47,7 @@ startPage :: Bool -> Save -> GameState
 startPage withSettings sv =
   step tinyCfg testWords (Tick 10)
     (step tinyCfg testWords (Saved sv)
-      (step tinyCfg testWords (SettingsWord withSettings) initialState))
+      (step tinyCfg testWords (TuningWord withSettings) initialState))
 
 -- | A Round in Stage 3 in its Break, with a Streak, Points and counters that
 -- typing in the menu must leave alone.
@@ -120,7 +120,7 @@ squares = concatMap go
     go _ = []
 
 menuTests :: Test
-menuTests = TestLabel "menus" $ TestList [ rules, typing, clicks, escapes, scene, endScreens, pausedNotice ]
+menuTests = TestLabel "menus" $ TestList [ rules, typing, clicks, escapes, scene, endScreens, pausedNotice, settingsMenu ]
 
 -- The rules of Game.Menu -------------------------------------------------------
 
@@ -128,7 +128,7 @@ rules :: Test
 rules = TestLabel "rules" $ TestList
   [ "every word of a menu starts with a different character, case counted" ~: do
       let firsts = map (T.head . itemWord)
-      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, summaryItems]
+      mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, summaryItems, settingsItems]
       -- the Break's extra Power Enemies (heals, doubles) share a first letter with hull and drag and are told apart by the second
       length (nub (map (T.take 2 . itemWord) breakItems)) @?= length breakItems
       -- the Hangar's Powers (heal, double) share a first letter with an Upgrade (hull, drag) and are told apart by the second
@@ -142,6 +142,7 @@ rules = TestLabel "rules" $ TestList
       foldl' go (Nothing, Nothing) "pla" @?= (Just (MenuTyping "play" 3 False), Nothing)
       foldl' go (Nothing, Nothing) "play" @?= (Nothing, Just Play)
       foldl' go (Nothing, Nothing) "settings" @?= (Nothing, Just OpenSettings)
+      foldl' go (Nothing, Nothing) "tuning" @?= (Nothing, Just OpenTuning)
 
   , "a letter that starts no word does nothing, and case counts" ~: do
       typeKey (startItems True) 'x' Nothing @?= (Nothing, Nothing)
@@ -157,9 +158,12 @@ rules = TestLabel "rules" $ TestList
       -- a capital is a wrong letter
       fst (typeKey items 'L' (Just (MenuTyping "play" 1 False))) @?= Just (MenuTyping "play" 1 True)
 
-  , "the settings word is offered only when the build has a Settings page" ~: do
-      map itemWord (startItems False) @?= ["play", "hangar"]
-      map itemWord (startItems True) @?= ["play", "settings", "hangar"]
+  , "settings is on the start page of every build, and tuning (the web Settings page) only in the local one" ~: do
+      map itemWord (startItems False) @?= ["play", "settings", "hangar"]
+      map itemWord (startItems True) @?= ["play", "settings", "hangar", "tuning"]
+      hintLine StartMenu False 0 @?= "Type play, hangar or settings"
+      hintLine StartMenu True 0 @?= "Type play, hangar, settings or tuning"
+      foldl' (\(t, _) c -> typeKey (startItems True) c t) (Nothing, Nothing) ("tuning" :: String) @?= (Nothing, Just OpenTuning)
 
   , "the menu is drawn at full size unless the window is too narrow for its width, and then it shrinks to fit" ~: do
       menuScale StartMenu (16 / 9) @?= 1
@@ -193,13 +197,13 @@ typing = TestLabel "typing" $ TestList
   , "a finished start page word is a request for the page, counted once more each time" ~: do
       let st = typeWord "play" (startPage True emptySave)
       (st.menuRequest, st.menuSeq, st.menuTyping, st.phase) @?= (Just Play, 1, Nothing, Idle)
-      let st2 = typeWord "settings" st
-      (st2.menuRequest, st2.menuSeq) @?= (Just OpenSettings, 2)
+      let st2 = typeWord "tuning" st
+      (st2.menuRequest, st2.menuSeq) @?= (Just OpenTuning, 2)
       let st3 = typeWord "play" st2
       (st3.menuRequest, st3.menuSeq) @?= (Just Play, 3)
 
-  , "without a Settings page, settings is not a word" ~: do
-      let st = typeWord "settings" (startPage False emptySave)
+  , "without a Settings page, tuning is not a word" ~: do
+      let st = typeWord "tuning" (startPage False emptySave)
       (st.menuRequest, st.menuSeq, st.menuTyping) @?= (Nothing, 0, Nothing)
 
   , "in the Break, typing next starts the next Stage; the menu's typing is dropped" ~: do
@@ -257,6 +261,8 @@ clicks = TestLabel "clicks" $ TestList
             _ -> error "two words"
       pressAt StartMenu sp (itemX play, itemY play) @?= typeWord "play" sp
       pressAt StartMenu sp (itemX sett, itemY sett) @?= typeWord "settings" sp
+      let tun = firstOf [ i | i <- startItems True, i.itemAction == OpenTuning ]
+      pressAt StartMenu sp (itemX tun, itemY tun) @?= typeWord "tuning" sp
 
   , "a press on next in the Break does what typing next does" ~: do
       let n = firstOf [ i | i <- breakItems, i.itemAction == Next ]
@@ -350,7 +356,7 @@ escapes = TestLabel "escape" $ TestList
           run = step tinyCfg testWords (Start 3 sv) sp
           left = press Escape run
       left.savedProgress @?= sv
-      left.settingsWord @?= True
+      left.tuningWord @?= True
       run.menuSeq @?= sp.menuSeq
   ]
 
@@ -405,13 +411,15 @@ scene = TestLabel "scene" $ TestList
       let ov = (sceneAt (16 / 9) (startPage True emptySave)).sceneOverlay
           ss = strings ov
       assertBool "no Streak or Bonus line" (not (any (isInfix "Streak") ss || any (isInfix "Bonus") ss))
-      mapM_ (\w -> assertBool w (w `elem` ss)) ["TYPE", "WIZARD", "[play]", "[settings]", "Reset progress", "Type play, hangar or settings", "[hangar]", "Bolts 0"]
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["TYPE", "WIZARD", "[play]", "[settings]", "[tuning]", "Reset progress", "Type play, hangar, settings or tuning", "[hangar]", "Bolts 0"]
       assertBool "no Words: line" (not (any ("Words" `isPrefixOf'`) ss))
 
-  , "the deployed build's start page has no settings word" ~: do
+  , "the deployed build's start page has the settings word and no tuning word" ~: do
       let ss = strings (sceneAt (16 / 9) (startPage False emptySave)).sceneOverlay
       assertBool "play" ("[play]" `elem` ss)
-      assertBool "no settings" ("[settings]" `notElem` ss)
+      assertBool "settings" ("[settings]" `elem` ss)
+      assertBool "no tuning" ("[tuning]" `notElem` ss)
+      assertBool "hint" ("Type play, hangar or settings" `elem` ss)
 
   , "Reset progress reads Really reset? once armed" ~: do
       let sp = startPage True emptySave
@@ -644,3 +652,102 @@ pausedNotice = TestLabel "paused notice" $ TestList
              | Group (Transform _ _ (V2 sx _)) ns <- ov
              , Text (Transform (V2 x _) _ _) _ h cs <- ns
              , let w = fromIntegral (length cs) * 0.5 * h * sx, let x0 = x * sx - w / 2, let x1 = x * sx + w / 2 ]
+
+-- The Settings menu --------------------------------------------------------------
+
+-- | The Settings menu open on the start page.
+settingsPage :: GameState
+settingsPage = typeWord "settings" (startPage True emptySave)
+
+-- | The window's fractions of a place of the Settings menu.
+atBar :: GameState -> Double -> (Double, Double)
+atBar st x = at' SettingsMenu st.viewAspect (x, effectsBarRect.rectY)
+
+settingsMenu :: Test
+settingsMenu = TestLabel "settings menu" $ TestList
+  [ "settings opens the menu, in a build with or without the tuning word; back and Escape return" ~: do
+      mapM_ (\w -> do
+        let st = typeWord "settings" (startPage w emptySave)
+        (st.settingsOpen, menuKind st, st.menuRequest) @?= (True, Just SettingsMenu, Nothing)
+        (typeWord "back" st).settingsOpen @?= False
+        (press Escape st).settingsOpen @?= False
+        menuKind (press Escape st) @?= Just StartMenu) [True, False]
+
+  , "the words start with different letters (s, l, q, t, b) and so do the start page's (p, h, s, t)" ~: do
+      map (T.head . itemWord) settingsItems @?= "slqtb"
+      map (T.head . itemWord) (startItems True) @?= "psht"
+
+  , "sound flips master, typing flips the key clicks; each change is saved at once and counted" ~: do
+      let off = typeWord "sound" settingsPage
+      (off.savedProgress.sound, off.soundSeq) @?= (defaultSound { masterOn = False }, 1)
+      let on = typeWord "sound" off
+      (on.savedProgress.sound, on.soundSeq) @?= (defaultSound, 2)
+      let noType = typeWord "typing" on
+      (noType.savedProgress.sound.typingOn, noType.soundSeq) @?= (False, 3)
+      (soundSaveEdit noType emptySave).sound @?= defaultSound { typingOn = False }
+
+  , "quieter and louder move one step per word, within 0 and 10; at the ends nothing changes" ~: do
+      let q3 = iterate (typeWord "quieter") settingsPage !! 3
+      (q3.savedProgress.sound.effectsStep, q3.soundSeq) @?= (7, 3)
+      (typeWord "louder" settingsPage).soundSeq @?= 0
+      let q10 = iterate (typeWord "quieter") settingsPage !! 12
+      (q10.savedProgress.sound.effectsStep, q10.soundSeq, q10.savedProgress.sound.masterOn) @?= (0, 10, True)
+      (typeWord "louder" q10).savedProgress.sound.effectsStep @?= 1
+
+  , "a press on the bar sets the step, a drag moves it while held, and a release lets go" ~: do
+      let (px, py) = atBar settingsPage (effectsBarRect.rectX - effectsBarRect.rectW / 2 + 0.3 * effectsBarRect.rectW)
+          held = press (Press px py) settingsPage
+      (held.savedProgress.sound.effectsStep, held.barHeld, held.soundSeq) @?= (3, True, 1)
+      let (dx, dy) = atBar settingsPage (effectsBarRect.rectX - effectsBarRect.rectW / 2 + 0.7 * effectsBarRect.rectW)
+          dragged = press (BarDrag dx dy) held
+      (dragged.savedProgress.sound.effectsStep, dragged.soundSeq) @?= (7, 2)
+      let off = press (BarDrag 0 dy) dragged
+      off.savedProgress.sound.effectsStep @?= 0
+      let freed = press Release off
+      freed.barHeld @?= False
+      press (BarDrag dx dy) freed @?= freed
+      -- the same step again is no change
+      (press (BarDrag 0 dy) off).soundSeq @?= off.soundSeq
+
+  , "effectsBarStep is 0 at the left end, 10 at the right and the nearest tenth between, whatever the drag does beyond" ~: do
+      let l = effectsBarRect.rectX - effectsBarRect.rectW / 2
+      map effectsBarStep [l - 5, l, l + effectsBarRect.rectW / 2, l + effectsBarRect.rectW, l + 50] @?= [0, 0, 5, 10, 10]
+
+  , "a press on a switch's row flips it and a press on louder is one step" ~: do
+      let s = pressAt SettingsMenu settingsPage (settingsSwitchX, soundRowY)
+      s.savedProgress.sound.masterOn @?= False
+      let t = pressAt SettingsMenu settingsPage (settingsSwitchX, typingRowY)
+      t.savedProgress.sound.typingOn @?= False
+      let q = pressAt SettingsMenu settingsPage (settingsWordX, quieterRowY)
+      q.savedProgress.sound.effectsStep @?= 9
+
+  , "feedback: a step plays the sample, typing on the click, master on the chime, off is silent" ~: do
+      soundFeedback defaultSound defaultSound { effectsStep = 4 } @?= [StepSample]
+      soundFeedback defaultSound { typingOn = False } defaultSound @?= [TypingClick]
+      soundFeedback defaultSound { masterOn = False } defaultSound @?= [MasterChime]
+      soundFeedback defaultSound defaultSound { masterOn = False, typingOn = False } @?= []
+
+  , "the choices survive leaving the menu, starting a Round and leaving it" ~: do
+      let st = typeWord "sound" settingsPage
+          run = step tinyCfg testWords (Start 3 st.savedProgress) (press Escape st)
+          left = press Escape run
+      (left.savedProgress.sound, left.soundSeq) @?= (defaultSound { masterOn = False }, 1)
+
+  , "the menu reads at 600x400 and at narrow windows: every word and control is inside the window" ~: do
+      mapM_ (\asp -> do
+        let s = menuScale SettingsMenu asp
+            halfW = asp * hudViewHeight / 2
+            inside r = s * (abs r.rectX + r.rectW / 2) <= halfW + 1e-9 && s * (abs r.rectY + r.rectH / 2) <= hudViewHeight / 2 + 1e-9
+        assertBool ("scale " ++ show asp) (s > 0 && s <= 1)
+        mapM_ (\r -> assertBool (show (asp, r)) (inside r))
+          ([ itemRect i | i <- settingsItems, i.itemAction `notElem` [ToggleSound, ToggleTyping] ] <> [effectsBarRect, settingsSwitchRect soundRowY, settingsSwitchRect typingRowY])) [0.5, 0.75, 1, 1.5, 600 / 400, 16 / 9]
+
+  , "the scene draws the menu: its words in brackets, the switches, the bar and the title, at the menu's scale" ~: do
+      let sc = sceneAt (600 / 400) (typeWord "sound" settingsPage)
+          ss = strings sc.sceneOverlay
+      mapM_ (\w -> assertBool w (w `elem` ss)) ["[sound]", "[louder]", "[quieter]", "[typing]", "[back]", "Settings", "Effects 10/10"]
+      assertBool "scaled to fit" (menuGroupScale sc.sceneOverlay > 0)
+      -- the bar fills in tenths: no fill at 0
+      let quiet = iterate (typeWord "quieter") settingsPage !! 10
+      assertBool "step shown" ("Effects 0/10" `elem` strings (sceneAt 1.5 quiet).sceneOverlay)
+  ]

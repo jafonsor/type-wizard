@@ -79,6 +79,7 @@ import Text.Read (readMaybe)
 import Language.Javascript.JSaddle (JSM, function, jsg, liftJSM, toJSVal, valToNumber, valToText, (!), (#), (<#))
 import Reflex.Dom.Core
 
+import Frontend.Audio (configure, feedbackCode, play)
 import Frontend.Bench (runBench)
 import Frontend.DevHook (startState, watch)
 import Frontend.GameCore (CoreIn (..), CoreOut (..), gameCore)
@@ -86,7 +87,7 @@ import Game.Clock (Clock, advance, newClock, setSpeed, speedFor)
 import Game.Comet (otherKey)
 import Game.Debug (stateSummaryText)
 import Game.Menu (MenuAction (..))
-import Game.Save (Save)
+import Game.Save (Save (..), soundFeedback)
 import Game.Scene (buildScene)
 import Game.Settings (Settings)
 import Game.Staged (parseStaged, stagedState)
@@ -109,7 +110,7 @@ data GameOut t = GameOut
 -- in place of a blank canvas. The three last arguments say whether the saved
 -- progress is a newer build's (the start page then says it is not saved),
 -- whether the settings panel is open and whether the build has a Settings
--- page (the start page then offers the word @settings@).
+-- page (the start page then offers the word @tuning@).
 gameCanvas
   :: (DomBuilder t m, Prerender t m)
   => Words -> Dynamic t Settings -> Dynamic t Save -> Dynamic t Bool -> Dynamic t Bool -> Bool -> m (GameOut t)
@@ -142,6 +143,14 @@ gameCanvas ws settings save newer panelShown hasSettings = do
     watch (coInputs core)
     let gameState = coState core
         asked = coAsked core
+
+    -- The sound choices reach audio.js at load and on every change of the Save
+    -- (spec "Sound" section 2); a change made in the Settings menu then plays its
+    -- feedback, after the new choices are in force.
+    performEvent_ $ ffor (leftmost [tag (current save) pb, updated save]) \sv -> liftJSM (configure sv.sound)
+    performEvent_ $ ffor (coSoundChanged core) \(old, new) -> liftJSM do
+      configure new
+      mapM_ (\fb -> play (feedbackCode fb) 0 0) (soundFeedback old new)
 
     -- The only writer of the handoff cell.
     performEvent_ $ ffor (updated gameState) \st -> do
@@ -182,7 +191,7 @@ gameCanvas ws settings save newer panelShown hasSettings = do
       Just err -> elAttr "p" ("class" =: "game-error" <> "data-error" =: "renderer") (text err)
     pure GameOut
       { goSave = coSaveEdits core
-      , goSettings = () <$ ffilter (== OpenSettings) asked
+      , goSettings = () <$ ffilter (== OpenTuning) asked
       , goReset = () <$ ffilter (== ResetProgress) asked
       }
   pure GameOut
@@ -193,7 +202,7 @@ gameCanvas ws settings save newer panelShown hasSettings = do
 
 -- | What the key shim sends: @"Tab"@, one letter as typed (a-z or A-Z),
 -- @"CapsOn"@ or @"CapsOff"@ (when the Caps Lock state changes), @"Blur"@,
--- @"Focus"@, @"Click"@ (or @"Click:fx:fy"@, a press at those fractions of the
+-- @"Focus"@, @"Drag:fx:fy"@ (a held press moved there: 'S.BarDrag'), @"Release"@, @"Click"@ (or @"Click:fx:fy"@, a press at those fractions of the
 -- canvas, from its left and from its top: 'S.Press'), @"Enter"@ (which does nothing
 -- on a menu, as 'S.Enter'), @"Escape"@ or
 -- @"Symbol"@ (a printable key that is no letter or Comet symbol: a Typo in a Bomb
@@ -203,7 +212,12 @@ keyInput t
   | Just rest <- T.stripPrefix "Click:" t
   , [fx, fy] <- T.splitOn ":" rest
   , Just x <- readMaybe (T.unpack fx), Just y <- readMaybe (T.unpack fy) = S.Press x y
+keyInput t
+  | Just rest <- T.stripPrefix "Drag:" t
+  , [fx, fy] <- T.splitOn ":" rest
+  , Just x <- readMaybe (T.unpack fx), Just y <- readMaybe (T.unpack fy) = S.BarDrag x y
 keyInput t = case T.unpack t of
+  "Release" -> S.Release
   "Escape" -> S.Escape
   "Tab" -> S.Tab
   "Blur" -> S.Blur

@@ -14,6 +14,7 @@ module Game.Scene.Menu
   , breakNodes
   , summaryNodes
   , hangarNodes
+  , settingsNodes
   , pausedNodes
   , menuControlNodes
   , menuShotNodes
@@ -35,7 +36,7 @@ import Game.Hangar qualified as Hangar
 import Game.Outpost (upgradeItem)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
-import Game.Save (CometKind (..), Save (..), Upgrade (..), cometOn, powerOn, newerSaveNoticeLines, ownedRank, upgradeOn)
+import Game.Save (CometKind (..), Save (..), SoundPrefs (..), Upgrade (..), cometOn, powerOn, newerSaveNoticeLines, ownedRank, upgradeOn)
 import Game.Scene.Paint
 import Game.Settings (Settings (..))
 import Game.State (GameState (..), RoundResult (..), capsLineAt, stockOf)
@@ -72,11 +73,42 @@ startNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
              (if st.resetArmed then "Really reset?" else "Reset progress") ]
     notice = [ textLine AnchorCentre 0 (startNoticeY - fromIntegral n * startNoticeStep) hudTextHeight red (T.unpack line)
              | st.saveNewer, (n, line) <- zip [0 :: Int ..] newerSaveNoticeLines ]
-    nodes = cells <> furthest <> notice <> title <> concatMap (itemNodes cfg st) (startItems st.settingsWord) <> reset
+    nodes = cells <> furthest <> notice <> title <> concatMap (itemNodes cfg st) (startItems st.tuningWord) <> reset
       <> [ textLine AnchorCentre 0 startBoltsY hudTextHeight goldColour ("Bolts " <> show sv.bolts) ]
       <> [ textLine AnchorCentre 0 startCapsY hudTextHeight red msg | Just msg <- [capsLineAt st frame.time] ]
-      <> [ textLine AnchorCentre 0 startHintY hudTextHeight muted (T.unpack (hintLine StartMenu st.settingsWord 0)) ]
+      <> [ textLine AnchorCentre 0 startHintY hudTextHeight muted (T.unpack (hintLine StartMenu st.tuningWord 0)) ]
     plain = hexColour cfg.letterDefaultColour
+
+-- | The Settings menu: its title, the words with their switches and the effects
+-- bar (a frame, filled up to the step), the free row for Music left empty, and
+-- the hint line, in a group scaled by 'menuScale' as the start page is.
+settingsNodes :: Settings -> Frame -> GameState -> [Node]
+settingsNodes cfg frame st = [Group (Transform (V2 0 0) 0 (V2 s s)) nodes]
+  where
+    s = realToFrac (menuScale SettingsMenu (realToFrac frame.viewport.aspect))
+    prefs = st.savedProgress.sound
+    nodes = concatMap (itemNodes cfg st) settingsItems
+      <> [ textLine AnchorCentre 0 settingsTitleY 1.4 dimColour "Settings" ]
+      <> toggle soundRowY prefs.masterOn
+      <> toggle typingRowY prefs.typingOn
+      <> bar
+      <> [ textLine AnchorCentre 0 settingsHintY hudTextHeight muted (T.unpack (hintLine SettingsMenu False 0)) ]
+    -- a switch: a frame round a track with its knob right when on, left (dimmed) when off
+    toggle y on =
+      framed r colour
+      <> [ Square (at (V2 (f r.rectX) (f y)) 1.8 0.3) colour
+         , Square (at (V2 (f (r.rectX + (if on then 0.6 else -0.6))) (f y)) 0.45 0.45) (if on then lifeColour else dimColour) ]
+      where
+        r = settingsSwitchRect y
+        colour = if on then wordWhite else dimColour
+    bar =
+      framed effectsBarRect colour
+      <> [ Square (at (V2 (f (left + w / 2)) (f effectsBarRect.rectY)) (f w) (f (effectsBarRect.rectH - 0.4))) lifeColour | prefs.effectsStep > 0 ]
+      <> [ textLine AnchorCentre effectsBarRect.rectX effectsLabelY hudTextHeight dimColour ("Effects " <> show prefs.effectsStep <> "/" <> show effectsBarCells) ]
+      where
+        colour = if prefs.effectsStep > 0 then wordWhite else dimColour
+        left = effectsBarRect.rectX - effectsBarRect.rectW / 2 + 0.2
+        w = (effectsBarRect.rectW - 0.4) * fromIntegral prefs.effectsStep / fromIntegral effectsBarCells
 
 -- | The Break, the Trader Outpost (amendment A8): an Enemy for each item on a
 -- ring round the ship (its sprite, its word in brackets under it, then its name

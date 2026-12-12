@@ -92,13 +92,15 @@ toRaw = \case
   S.Press x y -> ('P', T.pack (show y), x)
   S.Saved sv -> ('V', encodeSave sv, 0)
   S.SaveNewer b -> ('N', T.pack (show b), 0)
-  S.SettingsWord b -> ('W', T.pack (show b), 0)
+  S.TuningWord b -> ('W', T.pack (show b), 0)
   S.Blur -> ('B', "", 0)
   S.Focus -> ('F', "", 0)
   S.Click -> ('C', "", 0)
   S.CapsLock b -> ('L', T.pack (show b), 0)
   S.Space b -> ('Z', T.pack (show b), 0)
   S.SettingsPanel b -> ('O', T.pack (show b), 0)
+  S.BarDrag x y -> ('D', T.pack (show y), x)
+  S.Release -> ('R', "", 0)
 
 fromRaw :: Raw -> S.Input
 fromRaw (c, t, d) = case c of
@@ -112,12 +114,14 @@ fromRaw (c, t, d) = case c of
   'P' -> S.Press d (read (T.unpack t))
   'V' -> S.Saved (save t)
   'N' -> S.SaveNewer (read (T.unpack t))
-  'W' -> S.SettingsWord (read (T.unpack t))
+  'W' -> S.TuningWord (read (T.unpack t))
   'B' -> S.Blur
   'F' -> S.Focus
   'C' -> S.Click
   'L' -> S.CapsLock (read (T.unpack t))
   'Z' -> S.Space (read (T.unpack t))
+  'D' -> S.BarDrag d (read (T.unpack t))
+  'R' -> S.Release
   _ -> S.SettingsPanel (read (T.unpack t))
   where
     save x = case decodeSave x of

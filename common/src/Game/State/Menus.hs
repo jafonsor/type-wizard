@@ -20,6 +20,9 @@ module Game.State.Menus
   , stockOf
   , menuItems
   , closeHangar
+  , closeSettings
+  , dragBar
+  , soundSaveEdit
   , hangarSaveEdit
   , cutSavedRanks
   ) where
@@ -33,7 +36,7 @@ import Game.Hangar qualified as Hangar
 import Game.Heading (turnToward)
 import Game.Menu
 import Game.Outpost (Item (..), Stock (..), canBuy, extraOf, price)
-import Game.Save (CometKind (..), Save (..), cometOn, ownedRank, powerOn)
+import Game.Save (CometKind (..), Save (..), SoundPrefs (..), cometOn, effectsCeiling, ownedRank, powerOn)
 import Game.Settings (Settings (..))
 import Game.State.Core
 import Game.State.Round (leaveToStart)
@@ -42,6 +45,7 @@ import Game.State.Stage (advanceStage)
 -- | The menu on show, if any.
 menuKind :: GameState -> Maybe MenuKind
 menuKind st | Just _ <- st.hangarFrom = Just HangarMenu
+menuKind st | st.settingsOpen = Just SettingsMenu
 menuKind st = case st.phase of
   Idle -> Just StartMenu
   Running | st.stageStatus == InBreak -> Just BreakMenu
@@ -96,7 +100,7 @@ menuItems :: MenuKind -> GameState -> [MenuItem]
 menuItems kind st = case kind of
   BreakMenu -> [ i | i <- allMenuItems kind st, cardShown i.itemAction ]
   HangarMenu -> [ i | i <- hangarItems, shown i.itemAction ]
-  _ -> itemsOf kind st.settingsWord
+  _ -> itemsOf kind st.tuningWord
   where
     sv = st.savedProgress
     -- an extra Power Enemy has its card while its Power is owned and on, and its locked
@@ -157,6 +161,30 @@ buyItem item st
 -- | Closes the Hangar: back to the screen it was opened from.
 closeHangar :: GameState -> GameState
 closeHangar st = st { hangarFrom = Nothing, menuTyping = Nothing }
+
+-- | Closes the Settings menu: back to the start page.
+closeSettings :: GameState -> GameState
+closeSettings st = st { settingsOpen = False, barHeld = False, menuTyping = Nothing }
+
+-- | The Settings menu changed the sound choices: the page stores them and plays
+-- the feedback (the count of the changes rises). A change to what they already
+-- are does nothing.
+soundChanged :: (SoundPrefs -> SoundPrefs) -> GameState -> GameState
+soundChanged edit st
+  | new == old = st { menuTyping = Nothing }
+  | otherwise = st { savedProgress = st.savedProgress { sound = new }, soundSeq = st.soundSeq + 1, menuTyping = Nothing }
+  where
+    old = st.savedProgress.sound
+    new = edit old
+
+-- | What the page does to its saved progress when the state says the Settings
+-- menu changed the sound choices.
+soundSaveEdit :: GameState -> Save -> Save
+soundSaveEdit st sv = sv { sound = st.savedProgress.sound }
+
+-- | A held press on the effects bar moved to this place of the window.
+dragBar :: (Double, Double) -> GameState -> GameState
+dragBar fr st = soundChanged (\p -> p { effectsStep = effectsBarStep (fst (toMenuUnits SettingsMenu st.viewAspect fr)) }) st
 
 -- | The Hangar changed the progress it holds: the page stores that (the count
 -- of the changes rises).
@@ -224,6 +252,12 @@ act st = \case
   Buy item -> buyItem item st { menuTyping = Nothing }
   ToStart -> leaveToStart st
   OpenHangar -> st { menuTyping = Nothing, hangarFrom = menuKind st }
+  OpenSettings -> st { menuTyping = Nothing, settingsOpen = True }
+  SettingsBack -> closeSettings st
+  ToggleSound -> soundChanged (\p -> p { masterOn = not p.masterOn }) st
+  ToggleTyping -> soundChanged (\p -> p { typingOn = not p.typingOn }) st
+  Louder -> soundChanged (\p -> p { effectsStep = min effectsCeiling (p.effectsStep + 1) }) st
+  Quieter -> soundChanged (\p -> p { effectsStep = max 0 (p.effectsStep - 1) }) st
   HangarBack -> closeHangar st
   HangarBuy u -> hangarChanged (Hangar.buyRank st.liveSettings u) st
   HangarSwitch u -> hangarChanged (Hangar.switchUpgrade u) st
@@ -246,6 +280,8 @@ menuPress fr st = case menuKind st of
     in case clickedItemAt kind st.viewAspect items fr of
       Just i -> finish (turnTo i st) i.itemAction
       Nothing
+        | kind == SettingsMenu, Just n <- effectsBarHit st.viewAspect fr ->
+            (soundChanged (\sp -> sp { effectsStep = n }) st) { barHeld = True }
         | kind == StartMenu, inRect resetRect p ->
             if st.resetArmed
               then (finish st ResetProgress) { resetArmed = False }

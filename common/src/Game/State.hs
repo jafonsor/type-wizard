@@ -118,6 +118,7 @@ module Game.State
   , menuItems
   , stockOf
   , hangarSaveEdit
+  , soundSaveEdit
   , totalRanks
   , leaveToStart
   , planComets
@@ -196,7 +197,7 @@ import Game.State.Bombs (bombKey, bombTick, canFire, fireBomb)
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
 import Game.Menu (blastEnd, menuShotEnd, shakeEnd)
-import Game.State.Menus (closeHangar, controlPress, cutSavedRanks, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
+import Game.State.Menus (closeHangar, closeSettings, controlPress, cutSavedRanks, dragBar, soundSaveEdit, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
 import Game.State.Round (leaveToStart, startRound)
 import Game.State.Score (accuracy, correctChars, progressChanged, progressSave, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
@@ -226,9 +227,13 @@ data Input
     -- ^ a pointer press at these fractions of the window, from its left and
     -- from its top: it resumes a paused Round like 'Click', else it is a click
     -- on the menu on show or on the Menu control
+  | BarDrag Double Double
+    -- ^ the pointer moved, button held, to these fractions of the window: it
+    -- moves the Settings menu's effects bar while a press on it is held
+  | Release -- ^ the pointer button went up: the bar is let go
   | Saved Save -- ^ the saved progress changed (the page sends it at the start and at each change): the start page shows it
   | SaveNewer Bool -- ^ the saved progress is a newer build's record and is not saved (the page sends it at the start and when it changes): the start page says so
-  | SettingsWord Bool -- ^ the start page offers the word @settings@ (the page sends it once)
+  | TuningWord Bool -- ^ the start page offers the word @tuning@ (the page sends it once)
   | Blur -- ^ the window lost focus: freeze the Round
   | Focus -- ^ the window has focus again (it does not resume by itself)
   | Click -- ^ a pointer press; resumes a paused Round that has its focus back
@@ -287,11 +292,14 @@ stepRules settings ws input st = case input of
   Enter | canFire st -> fireBomb ws st
   Saved sv -> st { savedProgress = sv }
   SaveNewer b -> st { saveNewer = b }
-  SettingsWord b -> st { settingsWord = b }
+  TuningWord b -> st { tuningWord = b }
   Space b -> st { spaceHeld = b }
   CapsLock on -> st { capsLock = on }
   Escape | st.panelOpen -> st { panelOpen = False }
   Escape | Just _ <- st.hangarFrom -> closeHangar st
+  Escape | st.settingsOpen -> closeSettings st
+  BarDrag fx fy | st.barHeld -> dragBar (fx, fy) st
+  Release -> st { barHeld = False }
   Escape | st.phase == Idle -> st
   Escape -> leaveToStart st
   Press fx fy | st.phase == Idle -> menuPress (fx, fy) st

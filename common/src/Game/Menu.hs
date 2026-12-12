@@ -93,6 +93,22 @@ module Game.Menu
   , summaryStatStep
   , summaryBoughtX
   , hintLine
+  , settingsItems
+  , settingsSwitchRect
+  , effectsBarRect
+  , effectsBarCells
+  , effectsBarStep
+  , effectsBarHit
+  , settingsTitleY
+  , settingsHintY
+  , settingsMusicRowY
+  , soundRowY
+  , louderRowY
+  , quieterRowY
+  , typingRowY
+  , effectsLabelY
+  , settingsSwitchX
+  , settingsWordX
     -- * Typing
   , typeKey
   , itemAngle
@@ -142,8 +158,9 @@ import Game.Save (CometKind, Save (ownedPowers, unlockedComets), Upgrade (..), c
 import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlWidth, menuGap, stageBlockWidth)
 
 -- | The menus on the canvas: the start page, the Break, the Round Summary (of a
--- lost or a won Round) and the Hangar (opened from the start page).
-data MenuKind = StartMenu | BreakMenu | SummaryMenu | HangarMenu
+-- lost or a won Round), the Hangar and the Settings menu (both opened from the
+-- start page).
+data MenuKind = StartMenu | BreakMenu | SummaryMenu | HangarMenu | SettingsMenu
   deriving stock (Eq, Show)
 
 -- | What a completed word (or a click on it, or on the "Reset progress"
@@ -155,11 +172,15 @@ data MenuKind = StartMenu | BreakMenu | SummaryMenu | HangarMenu
 -- Comet kind) and 'HangarCometSwitch' (an unlocked Comet kind off or on),
 -- 'HangarUnlockPower' (a Power) and 'HangarPowerSwitch' (an owned Power off or on); the rest are for
 -- the page (start a Round, open the Settings page, clear the saved
--- progress).
+-- progress). The Settings menu's are 'OpenSettings' (from the start page),
+-- 'SettingsBack', 'ToggleSound' (master), 'Louder' and 'Quieter' (one step of
+-- the effects volume) and 'ToggleTyping'; the page's Settings page (local build)
+-- is 'OpenTuning'.
 data MenuAction
-  = Play | OpenSettings | Next | Buy Item | ToStart | ResetProgress
+  = Play | OpenTuning | Next | Buy Item | ToStart | ResetProgress
   | OpenHangar | HangarBack | HangarBuy Upgrade | HangarSwitch Upgrade | HangarUnlock CometKind
   | HangarCometSwitch CometKind | HangarUnlockPower Power | HangarPowerSwitch Power
+  | OpenSettings | SettingsBack | ToggleSound | Louder | Quieter | ToggleTyping
   deriving stock (Eq, Show)
 
 -- | A word of a menu and where it stands, in the menu's own units.
@@ -278,13 +299,14 @@ menuShotFor kind items at action = case [ i | i <- items, i.itemAction == action
 itemTextHeight :: Double
 itemTextHeight = 2
 
--- | The start page's words: @play@, and @settings@ when the build has a
--- Settings page (the local build).
+-- | The start page's words: @play@, @settings@ and @hangar@, and @tuning@
+-- (the web Settings page) when the build has one (the local build; @hangar@
+-- then moves left to make room).
 startItems :: Bool -> [MenuItem]
-startItems withSettings
-  | withSettings = [MenuItem "play" Play (-6) (-4.5), MenuItem "settings" OpenSettings 6 (-4.5), hangarWord]
-  | otherwise = [MenuItem "play" Play 0 (-4.5), hangarWord]
-  where hangarWord = MenuItem "hangar" OpenHangar 0 startHangarY
+startItems withTuning
+  | withTuning = base <> [MenuItem "hangar" OpenHangar (-6) startHangarY, MenuItem "tuning" OpenTuning 6 startHangarY]
+  | otherwise = base <> [MenuItem "hangar" OpenHangar 0 startHangarY]
+  where base = [MenuItem "play" Play (-6) (-4.5), MenuItem "settings" OpenSettings 6 (-4.5)]
 
 -- | The Break's words (the Trader Outpost, spec section 9): a card for @hull@
 -- left of the ship and one for @repair@ right of it, the word at the top of
@@ -428,19 +450,21 @@ capitalised t = case T.uncons t of
   Nothing -> ""
 
 itemsOf :: MenuKind -> Bool -> [MenuItem]
-itemsOf StartMenu withSettings = startItems withSettings
+itemsOf StartMenu withTuning = startItems withTuning
+itemsOf SettingsMenu _ = settingsItems
 itemsOf BreakMenu _ = breakItems
 itemsOf SummaryMenu _ = summaryItems
 itemsOf HangarMenu _ = hangarItems
 
 -- | The line that says what to type.
 hintLine :: MenuKind -> Bool -> Int -> Text
-hintLine StartMenu withSettings _
-  | withSettings = "Type play, hangar or settings"
-  | otherwise = "Type play to start, or hangar"
+hintLine StartMenu withTuning _
+  | withTuning = "Type play, hangar, settings or tuning"
+  | otherwise = "Type play, hangar or settings"
 hintLine BreakMenu _ stage = "Type a word to buy, or next for Stage " <> T.pack (show (stage + 1))
 hintLine SummaryMenu _ _ = "Type continue to go back to the start page"
 hintLine HangarMenu _ _ = "Type a word, a Capital to switch"
+hintLine SettingsMenu _ _ = "Type a word, or click the bar"
 
 -- | A letter typed in a menu, given its words and the typing so far: the new
 -- typing and the action when the word is complete. With nothing typed, a
@@ -644,6 +668,8 @@ itemRect i | HangarCometSwitch k <- i.itemAction = hangarCometSwitchRect k
 itemRect i | HangarUnlock k <- i.itemAction = hangarCometRect k
 itemRect i | HangarPowerSwitch p <- i.itemAction = hangarPowerSwitchRect p
 itemRect i | HangarUnlockPower p <- i.itemAction = hangarPowerRect p
+itemRect i | ToggleSound <- i.itemAction = settingsRowRect soundRowY
+itemRect i | ToggleTyping <- i.itemAction = settingsRowRect typingRowY
 itemRect i = Rect i.itemX i.itemY (fromIntegral (T.length i.itemWord + 2) * glyphAdvance * itemTextHeight + itemMarginW) (itemTextHeight + itemMarginH)
 
 -- | The item under a point of the menu's units, if any.
@@ -672,6 +698,7 @@ menuWidth StartMenu = 22
 menuWidth BreakMenu = 2 * (ringRx + slotW / 2)
 menuWidth SummaryMenu = 22
 menuWidth HangarMenu = 2 * (ringRx + slotW / 2)
+menuWidth SettingsMenu = 22
 
 -- | The scale a menu is drawn at in a window of this aspect (width over
 -- height): 1, or less when the window is too narrow for the menu's width. A
@@ -750,3 +777,67 @@ summaryStatStep = 0.95
 summaryUpgradesY = -9.45
 summaryBoughtX = 5.5
 summaryHintY = -12.6
+
+-- The Settings menu ------------------------------------------------------------
+
+-- | The Settings menu (spec "Sound" section 1): a plain list 'menuWidth' wide,
+-- one row to a setting, the words in a column left of the middle and what they
+-- set (a switch, the bar of the effects volume) in a column right of it, so the
+-- ship at the middle stays clear. Rows, top down: Sound (master on or off),
+-- Effects (@louder@ and @quieter@, over the bar), Typing (key clicks on or off),
+-- a free row for Music ('settingsMusicRowY') and @back@.
+settingsItems :: [MenuItem]
+settingsItems =
+  [ MenuItem "sound" ToggleSound settingsWordX soundRowY
+  , MenuItem "louder" Louder settingsWordX louderRowY
+  , MenuItem "quieter" Quieter settingsWordX quieterRowY
+  , MenuItem "typing" ToggleTyping settingsWordX typingRowY
+  , MenuItem "back" SettingsBack 0 settingsBackY ]
+
+-- | The rows' places (menu units, centre y), the title and the hint line, and
+-- the free slot the Music row will take.
+settingsTitleY, soundRowY, louderRowY, quieterRowY, effectsLabelY, typingRowY, settingsMusicRowY, settingsBackY, settingsHintY :: Double
+settingsTitleY = 9.5
+soundRowY = 5.5
+louderRowY = 2.6
+quieterRowY = 0.2
+effectsLabelY = 3.5
+typingRowY = -2.6
+settingsMusicRowY = -5.4
+settingsBackY = -8.2
+settingsHintY = -11.2
+
+-- | Where the words stand (their middle) and the middle of the switches and the bar.
+settingsWordX, settingsSwitchX :: Double
+settingsWordX = -6
+settingsSwitchX = 7
+
+-- | A row of on/off: the word or a press anywhere on the row flips it.
+settingsRowRect :: Double -> Rect
+settingsRowRect y = Rect 0 y (menuWidth SettingsMenu) (itemTextHeight + itemMarginH)
+
+-- | The track of an on/off row's switch.
+settingsSwitchRect :: Double -> Rect
+settingsSwitchRect y = Rect settingsSwitchX y 3 1
+
+-- | The bar of the effects volume, between the two words' rows, and the width
+-- of each of its 'effectsCeiling' cells.
+effectsBarRect :: Rect
+effectsBarRect = Rect settingsSwitchX ((louderRowY + quieterRowY) / 2) 8 1.2
+
+effectsBarCells :: Int
+effectsBarCells = 10
+
+-- | The step a place along the bar is, at the nearest tenth, from 0 (its left end)
+-- to the top (its right): a drag keeps it in that range wherever it goes.
+effectsBarStep :: Double -> Int
+effectsBarStep x = max 0 (min effectsBarCells (round ((x - left) / (effectsBarRect.rectW / fromIntegral effectsBarCells))))
+  where left = effectsBarRect.rectX - effectsBarRect.rectW / 2
+
+-- | A press at these fractions of the window on the bar (it has a margin of a
+-- cell either side so its ends are easy to hit): the step it sets.
+effectsBarHit :: Double -> (Double, Double) -> Maybe Int
+effectsBarHit aspect fr
+  | inRect effectsBarRect { rectW = effectsBarRect.rectW + 1, rectH = effectsBarRect.rectH + 1 } p = Just (effectsBarStep (fst p))
+  | otherwise = Nothing
+  where p = toMenuUnits SettingsMenu aspect fr

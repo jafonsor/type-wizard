@@ -49,6 +49,9 @@
 //     swallowing it); the shim has no state of its own. Like the key listener,
 //     they live only while the canvas is attached.
 //
+// A held press that moves is reported as "Drag:fx:fy" (the same fractions) and
+// its release as "Release": the Settings menu's effects bar follows a drag.
+//
 // The settings panel (local build only): while an element with
 // `data-settings-panel` is in the document, no key (but Escape) and no press is reported and
 // no default is prevented, so Tab, typing and clicking work as on any page.
@@ -101,6 +104,8 @@
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("mousedown", onMouse, true);
+      window.removeEventListener("mousemove", onMove, true);
+      window.removeEventListener("mouseup", onUp, true);
       stats.detached++;
       stats.active--;
     }
@@ -182,8 +187,30 @@
 
     function onBlur() { if (alive()) { stats.events++; callback("Blur"); } }
     function onFocus() { if (alive()) { stats.events++; callback("Focus"); } }
+    // A press held and moved (the Settings menu's effects bar): "Drag:fx:fy" at
+    // each move while the button that was pressed on the canvas is down, and
+    // "Release" when it goes up. The game ignores both unless a bar is held.
+    var held = false;
+    function frac(e) {
+      var r = canvas.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) return null;
+      return ((e.clientX - r.left) / r.width).toFixed(5) + ":" + ((e.clientY - r.top) / r.height).toFixed(5);
+    }
+    function onMove(e) {
+      if (!held || !alive() || panelOpen()) return;
+      if (!(e.buttons & 1)) { held = false; stats.events++; callback("Release"); return; }
+      var p = frac(e);
+      if (p) { stats.events++; callback("Drag:" + p); }
+    }
+    function onUp() {
+      if (!held || !alive()) return;
+      held = false;
+      stats.events++;
+      callback("Release");
+    }
     function onMouse(e) {
       if (!alive() || panelOpen() || onPanelButton(e.target)) return;
+      held = true;
       stats.events++;
       // "Click:fx:fy": where the press was, as fractions of the canvas from its
       // left and from its top (the menus and the Menu control are drawn on the canvas)
@@ -201,6 +228,8 @@
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
     window.addEventListener("mousedown", onMouse, true);
+    window.addEventListener("mousemove", onMove, true);
+    window.addEventListener("mouseup", onUp, true);
     stats.attached++;
     stats.active++;
 

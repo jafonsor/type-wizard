@@ -21,7 +21,7 @@ import Game.Comet (Burst (..))
 import Game.Menu (MenuTyping (..))
 import Game.Reach (Reach (..))
 import Game.Rhythm (Rhythm (..))
-import Game.Save (Owned (..), Save (..), upgradeKey)
+import Game.Save (Owned (..), Save (..), SoundPrefs (..), upgradeKey)
 import Game.State
 
 stateSummary :: GameState -> Value
@@ -62,6 +62,11 @@ stateSummary st = object
   , "savedHangar" .= object [ Key.fromText (upgradeKey u) .= object ["rank" .= o.rank, "on" .= o.switchedOn] | (u, o) <- Map.toList st.savedProgress.hangar ]
   , "hangarOpen" .= (st.hangarFrom /= Nothing)
   , "hangarSeq" .= st.hangarSeq
+  , "settingsOpen" .= st.settingsOpen
+  , "soundSeq" .= st.soundSeq
+  , "soundMaster" .= st.savedProgress.sound.masterOn
+  , "soundEffects" .= st.savedProgress.sound.effectsStep
+  , "soundTyping" .= st.savedProgress.sound.typingOn
   , "slowRanks" .= st.slowRanks
   , "pointsRanks" .= st.pointsRanks
   , "pointsRemainder" .= (fromRational st.pointsRemainder :: Double)

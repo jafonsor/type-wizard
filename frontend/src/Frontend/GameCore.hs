@@ -25,7 +25,7 @@ import Data.Word (Word64)
 import Reflex.Dom.Core
 
 import Game.Menu (MenuAction (..))
-import Game.Save (Save)
+import Game.Save (Save (..), SoundPrefs)
 import Game.Settings (Settings)
 import Game.State (GameState (..), step)
 import Game.State qualified as S
@@ -53,6 +53,8 @@ data CoreOut t = CoreOut
   , coState :: Dynamic t GameState
   , coAsked :: Event t MenuAction
   , coSaveEdits :: Event t (Save -> Save)
+  , coSoundChanged :: Event t (SoundPrefs, SoundPrefs)
+    -- ^ the Settings menu changed the sound choices: the old and the new
   }
 
 -- | The event, unless the page is staged.
@@ -78,7 +80,7 @@ gameCore ci = mdo
   -- A staged page ignores the saved progress, newer or not.
   let inputs = mergeWith (<>)
         [ pure <$> attachWith (\sv sd -> S.Start sd sv) (current (ciSave ci)) seedE
-        , pure (S.SettingsWord (ciHasSettings ci)) <$ pb
+        , pure (S.TuningWord (ciHasSettings ci)) <$ pb
         , pure . S.SaveNewer <$> whenNotStaged (ciStaged ci) (leftmost [tag (current (ciNewer ci)) pb, newerLater])
         , pure . S.Saved <$> whenNotStaged (ciStaged ci) (leftmost [tag (current (ciSave ci)) pb, savedLater])
         , pure . S.Aspect <$> ciAspect ci
@@ -110,9 +112,19 @@ gameCore ci = mdo
         (\old new -> if new.hangarSeq /= old.hangarSeq then Just (S.hangarSaveEdit new) else Nothing)
         (current gameState) (updated gameState)
 
+  -- The Settings menu changed the sound choices: persist them at once, and say
+  -- what they were and are, so the page plays the feedback.
+  let soundEdits = attachWithMaybe
+        (\old new -> if new.soundSeq /= old.soundSeq then Just (S.soundSaveEdit new) else Nothing)
+        (current gameState) (updated gameState)
+      soundChanged = attachWithMaybe
+        (\old new -> if new.soundSeq /= old.soundSeq then Just (old.savedProgress.sound, new.savedProgress.sound) else Nothing)
+        (current gameState) (updated gameState)
+
   pure CoreOut
     { coInputs = inputs
     , coState = gameState
     , coAsked = asked
-    , coSaveEdits = if ciStaged ci then never else leftmost [progress, hangarEdits]
+    , coSaveEdits = if ciStaged ci then never else leftmost [progress, hangarEdits, soundEdits]
+    , coSoundChanged = soundChanged
     }

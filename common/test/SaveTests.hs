@@ -41,7 +41,8 @@ full = Save
   , unlockedComets = Set.fromList [Shockwave, Jackpot]
   , cometsOff = Set.fromList [Jackpot]
   , ownedPowers = Set.fromList [Restore, DoublePoints], powersOff = Set.fromList [DoublePoints]
-  , furthestStage = Just 12, won = True }
+  , furthestStage = Just 12, won = True
+  , sound = SoundPrefs { masterOn = False, effectsStep = 4, typingOn = False } }
 
 -- | A version 1 record: Total Points 100, Streak 7, Bonus 2.
 v1 :: Text
@@ -52,7 +53,8 @@ saveTests = TestLabel "save" $ TestList
   [ "the empty save has no Bolts, ranks, unlocks, Furthest Stage or win" ~:
       emptySave @?= Save { bolts = 0, hangar = Map.empty
                          , unlockedComets = Set.empty, cometsOff = Set.empty
-                         , ownedPowers = Set.empty, powersOff = Set.empty, furthestStage = Nothing, won = False }
+                         , ownedPowers = Set.empty, powersOff = Set.empty, furthestStage = Nothing, won = False
+                         , sound = SoundPrefs { masterOn = True, effectsStep = 10, typingOn = True } }
   , "a record with no switches (an older save) has every kind on" ~: do
       let s = load "{\"version\":2,\"comets\":[\"freeze\"]}"
       (cometOn Freeze s, cometOn Shockwave s) @?= (True, False)
@@ -147,8 +149,31 @@ saveTests = TestLabel "save" $ TestList
       fmap (decodeSave) (slotText sl) @?= Just (Loaded emptySave { bolts = 4 })
   , "Reset progress clears all of it" ~: do
       let sl = editSlot (const full) emptySlot
-      slotSave (resetSlot sl) @?= emptySave
-      slotText (resetSlot sl) @?= Just (encodeSave emptySave)
+      slotSave (resetSlot sl) @?= emptySave { sound = full.sound }
+      slotText (resetSlot sl) @?= Just (encodeSave emptySave { sound = full.sound })
+  , "an old save without the sound fields reads master on, effects 10 and typing on, and keeps the version 2" ~: do
+      let old = "{\"version\":2,\"bolts\":9,\"won\":true}"
+      decodeSave old @?= Loaded emptySave { bolts = 9, won = True }
+      (load old).sound @?= SoundPrefs True 10 True
+      lookupKey "version" (encodeSave (load old)) @?= Just (Number 2)
+  , "the sound choices round-trip, whatever they are" ~:
+      mapM_ (\p -> (load (encodeSave emptySave { sound = p })).sound @?= p)
+        [ SoundPrefs m e t | m <- [True, False], e <- [0 .. 10], t <- [True, False] ]
+  , "a wrong sound field reads its default, and a step outside 0 to 10 is held to it" ~: do
+      (load "{\"version\":2,\"soundMaster\":1,\"soundEffects\":\"3\",\"soundTyping\":null}").sound @?= SoundPrefs True 10 True
+      (load "{\"version\":2,\"soundEffects\":99}").sound.effectsStep @?= 10
+      (load "{\"version\":2,\"soundEffects\":-4}").sound.effectsStep @?= 10
+      (load "{\"version\":2,\"soundEffects\":2.5}").sound.effectsStep @?= 10
+      (clampSave emptySave { sound = SoundPrefs True 40 True }).sound.effectsStep @?= 10
+      (clampSave emptySave { sound = SoundPrefs True (-2) True }).sound.effectsStep @?= 0
+  , "Reset progress keeps the sound choices and clears the rest" ~: do
+      let sl = SaveSlot full { sound = SoundPrefs False 3 True } True
+      slotSave (resetSlot sl) @?= emptySave { sound = SoundPrefs False 3 True }
+      slotWritable (resetSlot (SaveSlot emptySave False)) @?= True
+  , "a newer build's slot plays with the default choices, and a change of them stores nothing" ~: do
+      let sl = slotFromLoad FromNewerBuild
+      sl.slotSave.sound @?= defaultSound
+      slotText (editSlot (\s -> s { sound = SoundPrefs False 0 False }) sl) @?= Nothing
   , "Reset progress is the one thing that overwrites a newer build's record: the slot is writable again" ~: do
       let sl = resetSlot (slotFromLoad FromNewerBuild)
       sl @?= emptySlot

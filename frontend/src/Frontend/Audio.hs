@@ -11,7 +11,9 @@
 -- * the native dev build (@tools/dev.sh@, flag @hot-reload@): the same call
 --   through jsaddle, so the page there is audible.
 -- * any other native build (@tools/check.sh@, the tests): a no-op.
-module Frontend.Audio (Code (..), codeNumber, play) where
+module Frontend.Audio (Code (..), codeNumber, play, configure, feedbackCode) where
+
+import Game.Save (SoundFeedback (..), SoundPrefs (..))
 
 import Language.Javascript.JSaddle (JSM)
 
@@ -49,16 +51,39 @@ codeNumber = fromEnum
 -- none) and its delay in seconds from now.
 play :: Code -> Double -> Double -> JSM ()
 
+-- | @configure prefs@: the Settings menu's choices, for @audio.js@ to hold
+-- (master on, the effects step 0 to 10, key clicks on). Called at load and on
+-- every change of the Save.
+configure :: SoundPrefs -> JSM ()
+
+-- | The sound the Settings menu plays for a change of the choices: a sample
+-- ordinary Impact for a volume step, one key click for typing on, the Bolt
+-- collected two-note for master on (the short chime).
+feedbackCode :: SoundFeedback -> Code
+feedbackCode = \case
+  StepSample -> ImpactOrdinary
+  TypingClick -> KeyPress
+  MasterChime -> BoltCollected
+
 #if defined(wasm32_HOST_ARCH)
 foreign import javascript unsafe "if (window.TypeWizardAudio) window.TypeWizardAudio.play($1, $2, $3)"
   jsPlay :: Int -> Double -> Double -> IO ()
 
+foreign import javascript unsafe "if (window.TypeWizardAudio) window.TypeWizardAudio.configure($1, $2, $3)"
+  jsConfigure :: Bool -> Int -> Bool -> IO ()
+
 play c p d = liftIO (jsPlay (codeNumber c) p d)
+
+configure s = liftIO (jsConfigure s.masterOn s.effectsStep s.typingOn)
 
 #elif defined(HOT_RELOAD)
 play c p d = () <$ (jsg ("TypeWizardAudio" :: Text) # ("play" :: Text) $ (codeNumber c, p, d))
 
+configure s = () <$ (jsg ("TypeWizardAudio" :: Text) # ("configure" :: Text) $ (s.masterOn, s.effectsStep, s.typingOn))
+
 #else
 play _ _ _ = pure ()
+
+configure _ = pure ()
 
 #endif

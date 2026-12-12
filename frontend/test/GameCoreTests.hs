@@ -13,14 +13,14 @@ import Control.Concurrent (forkIO, threadDelay)
 import Control.Exception (SomeException, toException, try)
 import Control.Monad (forM_, void)
 import Control.Monad.IO.Class (liftIO)
-import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Reflex.Dom.Core
 import Reflex.Host.Headless (runHeadlessApp)
 import System.Timeout (timeout)
 import Test.HUnit
 
 import Frontend.GameCore (CoreIn (..), CoreOut (..), gameCore)
-import Game.Save (LoadedSave (..), SaveSlot (..), editSlot, emptySave, emptySlot, slotFromLoad)
+import Game.Save (LoadedSave (..), Save (..), SaveSlot (..), SoundPrefs (..), defaultSound, editSlot, emptySave, emptySlot, slotFromLoad)
 import Game.Settings (defaultSettings)
 import Game.State qualified as S
 import Game.Words (mkWords)
@@ -36,8 +36,15 @@ runWith :: Bool -> LoadedSave -> String -> IO (Either SomeException [S.Input])
 runWith staged loadedSave typed = fmap fst <$> runCounting staged loadedSave typed
 
 runCounting :: Bool -> LoadedSave -> String -> IO (Either SomeException ([S.Input], Int))
-runCounting staged loadedSave typed = do
+runCounting staged loadedSave typed = fmap (\(is, n, _, _) -> (is, n)) <$> runFull staged loadedSave typed
+
+-- | 'runCounting' that also returns the sound changes the network reported and
+-- the sound choices of the slot's save at the end.
+runFull :: Bool -> LoadedSave -> String -> IO (Either SomeException ([S.Input], Int, [(SoundPrefs, SoundPrefs)], SoundPrefs))
+runFull staged loadedSave typed = do
   seen <- newIORef []
+  sounds <- newIORef []
+  final <- newIORef defaultSound
   edits <- newIORef (0 :: Int)
   r <- try $ timeout 20000000 $ runHeadlessApp $ do
     pb <- getPostBuild
@@ -54,7 +61,7 @@ runCounting staged loadedSave typed = do
         , ciSave = slotSave <$> slot
         , ciNewer = not . slotWritable <$> slot
         , ciPanelShown = constDyn False
-        , ciHasSettings = False
+        , ciHasSettings = True
         , ciStaged = staged
         , ciStart = S.initialState
         , ciPostBuild = pb
@@ -65,6 +72,8 @@ runCounting staged loadedSave typed = do
         }
     performEvent_ (liftIO . record seen <$> coInputs core)
     performEvent_ (liftIO (modifyIORef' edits (+ 1)) <$ coSaveEdits core)
+    performEvent_ (liftIO . modifyIORef' sounds . (:) <$> coSoundChanged core)
+    performEvent_ (liftIO . writeIORef final . (.sound) . slotSave <$> updated slot)
     performEvent_ $ liftIO (void (forkIO (script fireLoad fireKey fireTick fireDone))) <$ pb
     pure doneE
   case r of
@@ -73,7 +82,9 @@ runCounting staged loadedSave typed = do
     Right (Just ()) -> do
       is <- concat . reverse <$> readIORef seen
       n <- readIORef edits
-      pure (Right (is, n))
+      ch <- reverse <$> readIORef sounds
+      sv <- readIORef final
+      pure (Right (is, n, ch, sv))
   where
     script fireLoad fireKey fireTick fireDone = do
       let pause = threadDelay 20000
@@ -128,4 +139,16 @@ tests = TestList
       case r of
         Left e -> assertFailure ("the network threw: " <> show e)
         Right is -> assertBool "no Round was started" (any started is)
+    , "a change in the Settings menu reaches the Save at once and is reported with the old and new choices, with no causality loop" ~: do
+      r <- runFull False (Loaded emptySave) "settingssoundtypingquieter"
+      case r of
+        Left e -> assertFailure ("the network threw: " <> show e)
+        Right (_, edits, changes, final) -> do
+          assertEqual "save edits (one for each change)" 3 edits
+          assertEqual "changes reported"
+            [ (defaultSound, defaultSound { masterOn = False })
+            , (defaultSound { masterOn = False }, defaultSound { masterOn = False, typingOn = False })
+            , (defaultSound { masterOn = False, typingOn = False }, defaultSound { masterOn = False, typingOn = False, effectsStep = 9 }) ]
+            changes
+          assertEqual "the slot's save" (SoundPrefs False 9 False) final
   ]

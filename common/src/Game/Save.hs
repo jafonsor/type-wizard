@@ -23,6 +23,11 @@ module Game.Save
   , CometKind (..)
   , Owned (..)
   , emptySave
+  , SoundPrefs (..)
+  , defaultSound
+  , effectsCeiling
+  , SoundFeedback (..)
+  , soundFeedback
   , currentVersion
   , upgradeKey
   , cometKey
@@ -102,14 +107,49 @@ data Save = Save
   , powersOff :: Set Power -- ^ the owned Powers whose switch is off (a Power not in it is on)
   , furthestStage :: Maybe Int
   , won :: Bool -- ^ a Round was ever won
+  , sound :: SoundPrefs -- ^ the Settings menu's choices (they survive "Reset progress")
   }
   deriving stock (Eq, Show)
+
+-- | What the Settings menu keeps (spec "Sound" section 1): master sound on or
+-- off, the effects volume in steps of a tenth ('effectsCeiling' is full) and
+-- whether key presses click. A save that holds none of them (an older one)
+-- reads as 'defaultSound', which is why the version stays 2.
+data SoundPrefs = SoundPrefs
+  { masterOn :: Bool
+  , effectsStep :: Int
+  , typingOn :: Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | All on, full volume.
+defaultSound :: SoundPrefs
+defaultSound = SoundPrefs { masterOn = True, effectsStep = effectsCeiling, typingOn = True }
+
+-- | The top step of the effects volume.
+effectsCeiling :: Int
+effectsCeiling = 10
+
+-- | The sound the Settings menu plays for a change (the page maps each to a
+-- sound): a sample Impact when the effects step moved, one key click when
+-- typing came on, a short chime when master came on; nothing when something
+-- went off.
+data SoundFeedback = StepSample | TypingClick | MasterChime
+  deriving stock (Eq, Show)
+
+-- | The feedback of a change of the choices, from the old to the new.
+soundFeedback :: SoundPrefs -> SoundPrefs -> [SoundFeedback]
+soundFeedback old new =
+  [ MasterChime | new.masterOn, not old.masterOn ]
+  <> [ TypingClick | new.typingOn, not old.typingOn ]
+  <> [ StepSample | new.effectsStep /= old.effectsStep ]
 
 emptySave :: Save
 emptySave = Save
   { bolts = 0, hangar = Map.empty
   , unlockedComets = Set.empty, cometsOff = Set.empty
-  , ownedPowers = Set.empty, powersOff = Set.empty, furthestStage = Nothing, won = False }
+  , ownedPowers = Set.empty, powersOff = Set.empty, furthestStage = Nothing, won = False
+  , sound = defaultSound }
 
 currentVersion :: Int
 currentVersion = 2
@@ -182,6 +222,7 @@ clampSave s = Save
   , powersOff = s.powersOff `Set.intersection` s.ownedPowers
   , furthestStage = min stageCeiling <$> (s.furthestStage >>= \n -> if n >= 1 then Just n else Nothing)
   , won = s.won
+  , sound = s.sound { effectsStep = min effectsCeiling (max 0 s.sound.effectsStep) }
   }
   where
     count = min countCeiling . max 0
@@ -201,6 +242,9 @@ saveToValue s = object
   , "powersOff" .= map powerKey (Set.toList s.powersOff)
   , "furthestStage" .= s.furthestStage
   , "won" .= s.won
+  , "soundMaster" .= s.sound.masterOn
+  , "soundEffects" .= s.sound.effectsStep
+  , "soundTyping" .= s.sound.typingOn
   ]
 
 encodeSave :: Save -> Text
@@ -247,6 +291,13 @@ saveFromValue = \case
           Just (Number n) -> wholeCount (toRealFloat n)
           _ -> Nothing
       , won = KeyMap.lookup "won" o == Just (Bool True)
+      , sound = SoundPrefs
+          { masterOn = KeyMap.lookup "soundMaster" o /= Just (Bool False)
+          , effectsStep = case KeyMap.lookup "soundEffects" o of
+              Just (Number n) -> maybe effectsCeiling (min effectsCeiling) (wholeCount (toRealFloat n))
+              _ -> effectsCeiling
+          , typingOn = KeyMap.lookup "soundTyping" o /= Just (Bool False)
+          }
       }
     kinds name o = case KeyMap.lookup name o of
       Just (Array xs) -> Set.fromList [ k | String n <- toList xs, k <- [minBound .. maxBound], cometKey k == n ]
@@ -296,9 +347,9 @@ withBolts n sv = sv { bolts = min countCeiling (max 0 n) }
 
 -- | "Reset progress": everything cleared, and the slot writable again, so a
 -- newer build's record is overwritten by the empty one (the player asked for
--- it, with two clicks).
+-- it, with two clicks). The Settings menu's choices are not progress and stay.
 resetSlot :: SaveSlot -> SaveSlot
-resetSlot _ = emptySlot
+resetSlot sl = emptySlot { slotSave = emptySave { sound = sl.slotSave.sound } }
 
 -- | The text to store for the slot's progress, or 'Nothing' when it must not
 -- be stored.
