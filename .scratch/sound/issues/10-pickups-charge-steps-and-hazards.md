@@ -13,3 +13,5 @@ Spec: `../spec.md` (Spec sections 3, 4 and 6 (Points collected, Bolt collected, 
 - [x] Pure `soundOut` tests for each event; smoke still passes.
 
 ## Comments
+
+Closing commit: 28161f8
