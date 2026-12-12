@@ -84,6 +84,17 @@ _Avoid_: Health, heart, HP
 An Enemy touching the Player, which costs one Life and starts the Grace Period. A Mini-boss or Boss that makes a Hit is pushed back, and a Comet is removed. A frozen Enemy cannot make a Hit. A Hit never affects the Streak.
 _Avoid_: Damage, collision
 
+**Impact**:
+A Shot landing on its Enemy. Each Enemy kind has its own sound for it; an Impact that does not kill a Mini-boss or Boss is the armour hit. Not a Hit, which is an Enemy reaching the Player.
+_Avoid_: Hit (for a Shot landing)
+
+**Settings menu**:
+The typed menu on the start page, in every build, where the Player sets sound (master, effects volume, typing sounds). Kept with the Player's saved progress, so the deployed build has it. Not the Settings page.
+_Avoid_: Options
+
+**Settings page**:
+The web page of playtesting tuning values that only the local build has, opened with the word `tuning`. Not the Settings menu.
+
 **Grace Period**:
 The period (2 seconds by default, a setting) after a Hit in which the Player cannot be Hit again. Except for a Comet, Enemies are not removed by touching the Player, and an Enemy still touching when it ends causes a new Hit.
 _Avoid_: Cooldown, invulnerability, i-frames

@@ -2,7 +2,7 @@
 
 ## Destination
 
-A spec (`.scratch/sound/spec.md`) for **Sound** in Type Wizard, ready to hand to `/implement-spec`: a typing sound per key press, a sound for every game event, and a player-facing audio menu. Music is a separate, later effort.
+A spec ([`spec.md`](spec.md), written) for **Sound** in Type Wizard, ready to hand to `/implement-spec`: a typing sound per key press, a sound for every game event, and a player-facing audio menu. Music is a separate, later effort.
 
 ## Notes
 
@@ -23,12 +23,14 @@ A spec (`.scratch/sound/spec.md`) for **Sound** in Type Wizard, ready to hand to
 
 - [Web Audio facts](issues/02-web-audio-facts.md): unlock on `keydown` via `resume()`; one context, one node per voice; trigger key sounds from `keys.js`; Int event codes over the FFI; polyphony cap and Safari unlock to be settled by experiment ([findings](research/02-web-audio-facts.md)).
 
+- [Audio menu](issues/01-audio-menu.md): the typed `settings` word opens a canvas Settings menu in both builds (Sound, Effects 10 steps with `louder`/`quieter`, Typing, room for Music), saved in the Save (version stays 2); the web Settings page becomes `tuning`; no in-Round entry.
+- [Sound events pipeline](issues/03-sound-events-pipeline.md): `soundOut` on the state, cleared per step and drained in the existing `performEvent_`; relative delays (Impact and explosion at the Shot's arrival); one `play(code, param, delay)` (FFI on wasm, jsaddle on the dev build); key click from `keys.js`; JS holds the settings; tested by pure `soundOut` tests and a smoke `stats` check.
+- [Sound palette](issues/04-sound-palette.md): one recipe picked per sound by ear (typewriter key, pew Shot, zip-hit/ping/whoosh/clink/trill Impacts, noise-sweep explosion, soft-tick Points, two-note Bolt, pentatonic Charge Steps, cash-ding upgrade, double-buzz error, short-buzz Typo, alarm-drop Hit), recorded as layer parameters; the remaining events still need recipes.
+- [Modulation and mix](issues/05-modulation-and-mix.md): Bonus to Shot pitch by `Bonus / (Bonus + 30)`; Charge Steps as a pentatonic scale from 147 Hz; three tiers, 24 voices, per-code gaps and explosion ducking in JS; family gains plus one compressor; silent on blur and pause; the full event table.
+
 ## Not yet specified
 
-- The full event table (every event, its family, priority, trigger moment) once the palette and modulation are known; it graduates from the mix ticket.
-- How the sound is verified without ears (pure tests on the event list; a smoke check that audio starts without console errors), and what the gates/smoke script cover.
-- Whether the local build's Settings page gets sound tuning values (pitch ranges, gains) for playtesting.
-- What happens to audio on window blur, on the Round's pause and on a Speed-up (muted, ducked, kept).
+- (None blocking: the local Settings page's sound tuning values are an optional item in the spec.)
 - Rollout slicing of the spec into tickets (that is `/to-tickets` work after the destination, not map work).
 
 ## Out of scope
