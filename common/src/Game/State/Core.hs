@@ -63,6 +63,7 @@ import Game.Reach (Reach, emptyReach)
 import Game.Rhythm (Payout, Rhythm, emptyRhythm)
 import Game.Save (CometKind, Save (..), Upgrade (..), emptySave)
 import Game.Settings (Settings (..), defaultSettings)
+import Game.Sound (SoundEvent)
 import Game.Words (Bag, Words, drawWord, fullBag)
 
 type Seed = Word64
@@ -227,6 +228,7 @@ data GameState = GameState
   , panelOpen :: Bool -- ^ the settings panel is open: nothing resumes the Round
   , windowFocused :: Bool -- ^ the window has focus (after a @Blur@, until @Focus@)
   , roundResult :: Maybe RoundResult -- ^ set when the Round ends ('Over')
+  , soundOut :: [SoundEvent] -- ^ what the last input made sound, with delays: emptied at the start of every input, filled by the rules (spec "Sound" section 2)
   , killAnims :: [KillAnim] -- ^ the Shots and Plus Signs in flight, oldest first
   , menuBlasts :: [MenuBlast] -- ^ the items of the Trader Outpost or the Hangar bought lately, whose Enemies explode and return (spec A8)
   , menuShakes :: [MenuShake] -- ^ the words typed lately that cannot be bought: their Enemies shake (spec A9)
@@ -386,6 +388,7 @@ initialState = GameState
   , panelOpen = False
   , windowFocused = True
   , roundResult = Nothing
+  , soundOut = []
   , killAnims = []
   , menuBlasts = []
   , menuShakes = []

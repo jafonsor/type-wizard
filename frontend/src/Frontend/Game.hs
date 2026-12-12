@@ -79,7 +79,7 @@ import Text.Read (readMaybe)
 import Language.Javascript.JSaddle (JSM, function, jsg, liftJSM, toJSVal, valToNumber, valToText, (!), (#), (<#))
 import Reflex.Dom.Core
 
-import Frontend.Audio (configure, feedbackCode, play)
+import Frontend.Audio (configure, feedbackCode, play, playEvent)
 import Frontend.Bench (runBench)
 import Frontend.DevHook (startState, watch)
 import Frontend.GameCore (CoreIn (..), CoreOut (..), gameCore)
@@ -151,6 +151,11 @@ gameCanvas ws settings save newer panelShown hasSettings = do
     performEvent_ $ ffor (coSoundChanged core) \(old, new) -> liftJSM do
       configure new
       mapM_ (\fb -> play (feedbackCode fb) 0 0) (soundFeedback old new)
+
+    -- The sounds of each input, right after its step and in the same propagation
+    -- (spec "Sound" section 2). Only 'step' fills soundOut, so replays and staged
+    -- states are silent; a state that did not come from an input has it empty.
+    performEvent_ $ ffor (updated gameState) \st -> liftJSM (mapM_ playEvent st.soundOut)
 
     -- The only writer of the handoff cell.
     performEvent_ $ ffor (updated gameState) \st -> do

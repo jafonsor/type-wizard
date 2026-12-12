@@ -81,13 +81,18 @@ for (const c of target.word) await press(c);
 await until(`the Kill of "${target.word}"`, `window.TypeWizardGame.state().kills > ${kills0}`, 10000);
 await sleep(300);
 if (shotAt) writeFileSync(shotAt, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
-// The sound (spec "Sound", ticket 06): every letter typed clicked, no unknown code.
+// The sound (spec "Sound", ticket 06): every letter typed clicked, a Kill sounded, no unknown code.
 const audio = JSON.parse(await ev("JSON.stringify(window.TypeWizardAudio && window.TypeWizardAudio.stats)") ?? "null");
 if (!audio) errors.push("window.TypeWizardAudio is missing");
 else {
   const keyClicks = audio.calls?.[0] ?? 0;
   const typed = "play".length + target.word.length;
   if (keyClicks < typed) errors.push(`key clicks ${keyClicks}, expected at least ${typed}`);
+  // The combat sounds (ticket 08): the Kill's Shot fired, an Impact (any of the five) and the explosion.
+  const calls = (...codes) => codes.reduce((n, c) => n + (audio.calls?.[c] ?? 0), 0);
+  if (calls(1) < 1) errors.push("no Shot fired sound after the Kill");
+  if (calls(2, 3, 4, 5, 6) < 1) errors.push("no Impact sound after the Kill");
+  if (calls(7) < 1) errors.push("no Enemy explosion sound after the Kill");
   if (audio.unknown !== 0) errors.push(`unknown sound codes: ${audio.unknown}`);
 }
 const d0 = await ev("window.TypeWizardRenderer.stats.draws"); await sleep(1000);

@@ -111,6 +111,7 @@ module Game.State
   , Seed
   , initialState
   , step
+  , stepBatch
     -- * Pieces the tests and the scene use
   , capsLineAt
   , hudShown
@@ -251,7 +252,7 @@ data Input
 step :: Settings -> Words -> Input -> GameState -> GameState
 step settings ws input st = cutSavedRanks (followCursor (turnShip st (retarget st new)))
   where
-    current = st { liveSettings = settings }
+    current = st { liveSettings = settings, soundOut = [] }
     new = easeVeil input current (easeLens input current (stepRules settings ws input current))
 
 -- | A Tick of a Round in play moves the HUD's lens on toward the Sticky Fill's
@@ -269,6 +270,15 @@ easeVeil (Tick now) old new
   | old.phase == Running, not old.paused, Just prev <- old.lastTime =
       new { chargeVeil = veilEase old.liveSettings (max 0 (min old.liveSettings.maxTickDt (now - prev))) (chargeBehind new) old.chargeVeil }
 easeVeil _ _ new = new
+
+-- | Several inputs that reach the page in one propagation, one after the other.
+-- Each 'step' empties @soundOut@, so the batch's sounds are gathered here: the
+-- result holds those of all its inputs, in order, and the next batch's first
+-- input empties them.
+stepBatch :: Settings -> Words -> [Input] -> GameState -> GameState
+stepBatch settings ws inputs st = foldl' one st { soundOut = [] } inputs
+  where
+    one acc i = let new = step settings ws i acc in new { soundOut = acc.soundOut <> new.soundOut }
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of

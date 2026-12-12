@@ -35,13 +35,13 @@ module Game.State.Score
   ) where
 
 import Control.Applicative ((<|>))
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 
 import Game.Charge (chargeAdd, chargeRules, chargeSet, chargeStep)
 import Game.Comet (Burst (..), cometReachAt, freezeCometAt, jackpotAt, shockwavePushAt)
 import Game.Enemy (Comet (..), Enemy (..), Mini (..), Slide (..), Vec2 (..))
 import Data.Map.Strict qualified as Map
-import Game.KillAnim (newKillAnim)
+import Game.KillAnim (KillAnim (..), newKillAnim)
 import Game.Outpost (pointsFactor)
 import Game.Power (Power (..), doubleSeconds, reachAt)
 import Game.Reach (Reach (..))
@@ -49,6 +49,7 @@ import Game.Rhythm (Payout (..), emptyRhythm, rhythmLetter)
 import Game.Save (Save (..), Upgrade (..))
 import Game.Save qualified as Save
 import Game.Settings (Settings (..))
+import Game.Sound (SoundEvent (..), SoundKind (..), shotParam)
 import Game.State.Core
 
 -- | The Kill: the Enemy goes, the Kill count goes up and its Word is paid for
@@ -155,6 +156,7 @@ payWord removed e st = st
   , runKills = run
   , longestStreak = max st.longestStreak run
   , killAnims = st.killAnims <> [anim]
+  , soundOut = st.soundOut <> killSounds st.bonus removed e anim.kaShotDur
   , animRng = Rng g'
   }
   where
@@ -168,6 +170,22 @@ payWord removed e st = st
     remainder = owed - fromIntegral paid
     run = st.runKills + 1
     (anim, g') = newKillAnim st.liveSettings t0 st.playerPos e removed streak' paid (unRng st.animRng)
+
+-- | What a completed Word sounds like (spec "Sound" section 2): the Shot fired
+-- at once, then, when the Shot lands (its flight time), the Impact of the Enemy's
+-- kind and, if the Enemy goes, its explosion. A Word of a Mini-boss's or Boss's
+-- list that is not its last is an armour hit and has no explosion.
+killSounds :: Int -> Bool -> Enemy -> Double -> [SoundEvent]
+killSounds bonusNow removed e flight =
+  [ SoundEvent ShotFired (shotParam bonusNow) 0, SoundEvent impact 0 flight ]
+    <> [ SoundEvent EnemyExplosion 0 flight | removed ]
+  where
+    impact
+      | isJust e.enemyMini = if removed then ImpactMiniKill else ImpactArmour
+      | isJust e.enemyComet = ImpactComet
+      | e.enemyBolt = ImpactBolt
+      | isJust e.enemyPower = ImpactPower
+      | otherwise = ImpactOrdinary
 
 -- | A Typo at letter k of Enemy i: the Word locks, expecting the same letter,
 -- and the Streak (so the Bonus and the meter) clears at once, and the Enemy

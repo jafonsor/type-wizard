@@ -14,7 +14,8 @@ import System.Exit (exitFailure)
 import Test.HUnit
 
 import GameCoreTests qualified
-import Frontend.Audio (Code, codeNumber)
+import Frontend.Audio (Code (..), codeNumber, soundCode)
+import Game.Sound qualified as S
 import Frontend.Page (Page (Game), hasSettingsPage, pages)
 import Frontend.Storage (thisBuild)
 import Game.Build
@@ -36,6 +37,9 @@ main = do
     [ GameCoreTests.tests
     , "the sound codes are distinct and contiguous from 0" ~:
         map codeNumber [minBound .. maxBound :: Code] @?= [0 .. fromEnum (maxBound :: Code)]
+    , "each sound the step reports has its code; a Mini-boss's or Boss's kill rings like an armour hit" ~:
+        map soundCode [minBound .. maxBound :: S.SoundKind]
+          @?= [ShotFired, ImpactOrdinary, ImpactArmour, ImpactArmour, ImpactComet, ImpactBolt, ImpactPower, EnemyExplosion]
     , "the page is the build the flag chooses" ~: thisBuild @?= expected
     , "only the local build offers the word settings" ~: hasSettingsPage @?= (expected == Local)
     , "only the local build has a second page (Settings)" ~:

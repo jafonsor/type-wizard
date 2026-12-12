@@ -11,9 +11,11 @@
 -- * the native dev build (@tools/dev.sh@, flag @hot-reload@): the same call
 --   through jsaddle, so the page there is audible.
 -- * any other native build (@tools/check.sh@, the tests): a no-op.
-module Frontend.Audio (Code (..), codeNumber, play, configure, feedbackCode) where
+module Frontend.Audio (Code (..), codeNumber, play, configure, feedbackCode, soundCode, playEvent) where
 
 import Game.Save (SoundFeedback (..), SoundPrefs (..))
+import Game.Sound (SoundEvent (..), SoundKind)
+import Game.Sound qualified as S
 
 import Language.Javascript.JSaddle (JSM)
 
@@ -50,6 +52,23 @@ codeNumber = fromEnum
 -- | @play code param delay@: the sound, its modulation value (0 when it has
 -- none) and its delay in seconds from now.
 play :: Code -> Double -> Double -> JSM ()
+
+-- | The code a sound of the pure game plays as. A Mini-boss's or Boss's kill
+-- rings like an armour hit (the explosion follows it).
+soundCode :: SoundKind -> Code
+soundCode = \case
+  S.ShotFired -> ShotFired
+  S.ImpactOrdinary -> ImpactOrdinary
+  S.ImpactArmour -> ImpactArmour
+  S.ImpactMiniKill -> ImpactArmour
+  S.ImpactComet -> ImpactComet
+  S.ImpactBolt -> ImpactBolt
+  S.ImpactPower -> ImpactPower
+  S.EnemyExplosion -> EnemyExplosion
+
+-- | One event of the step's @soundOut@ as a call of @audio.js@.
+playEvent :: SoundEvent -> JSM ()
+playEvent e = play (soundCode e.soundKind) e.soundParam e.soundDelay
 
 -- | @configure prefs@: the Settings menu's choices, for @audio.js@ to hold
 -- (master on, the effects step 0 to 10, key clicks on). Called at load and on

@@ -262,7 +262,7 @@ cameraRows = TestLabel "camera" $ TestList
       short.kills @?= 1
       assertBool (show (centre short)) (fst (centre short) < 1.2)
       assertBool (show (centre far)) (fst (centre far) > 2.5)
-      typeKeys "d" short @?= short
+      typeKeys "d" short @?= short { soundOut = [] } -- the key empties the last input's sounds
       (typeKeys "d" far).focus @?= Focused 1 1
 
   , "a Word in the view around the Player is hidden while the Camera is panned away from it" ~: do

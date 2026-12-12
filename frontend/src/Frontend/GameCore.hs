@@ -27,7 +27,7 @@ import Reflex.Dom.Core
 import Game.Menu (MenuAction (..))
 import Game.Save (Save (..), SoundPrefs)
 import Game.Settings (Settings)
-import Game.State (GameState (..), step)
+import Game.State (GameState (..))
 import Game.State qualified as S
 import Game.Words (Words)
 
@@ -88,7 +88,7 @@ gameCore ci = mdo
         , pure <$> ciKey ci
         , pure . S.SettingsPanel <$> updated (ciPanelShown ci)
         ]
-  gameState <- foldDyn (\(s, is) st -> foldl' (flip (step s ws)) st is) (ciStart ci)
+  gameState <- foldDyn (\(s, is) st -> S.stepBatch s ws is st) (ciStart ci)
     (attachWith (,) (current (ciSettings ci)) inputs)
 
   -- What the menus ask for: each request of the state, once (its count rises).
