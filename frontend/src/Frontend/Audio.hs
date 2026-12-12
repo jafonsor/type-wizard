@@ -59,6 +59,7 @@ data Code
   | RoundWon
   | RoundLost
   | SpeedUpEngage
+  | MasterOnChime -- ^ the Settings menu's feedback for master on (no 'SoundKind': the menu plays it)
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | The number @audio.js@ knows the sound by.
@@ -120,12 +121,12 @@ setClickMuted :: Bool -> JSM ()
 
 -- | The sound the Settings menu plays for a change of the choices: a sample
 -- ordinary Impact for a volume step, one key click for typing on, the Bolt
--- collected two-note for master on (the short chime).
+-- collected two-note for master on (the short chime, its own code at tier 2 so the mix's per-code gap and tier 1 cuts do not drop it).
 feedbackCode :: SoundFeedback -> Code
 feedbackCode = \case
   StepSample -> ImpactOrdinary
   TypingClick -> KeyPress
-  MasterChime -> BoltCollected
+  MasterChime -> MasterOnChime
 
 #if defined(wasm32_HOST_ARCH)
 foreign import javascript unsafe "if (window.TypeWizardAudio) window.TypeWizardAudio.play($1, $2, $3)"

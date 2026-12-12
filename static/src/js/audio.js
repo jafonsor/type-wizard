@@ -126,7 +126,9 @@
     // new: a long descending drop
     ["roundLost", "progress", 3, 0.02, function () { return [osc("sawtooth", 440, 70, 0.9, 0.3), osc("sine", 330, 55, 0.9, 0.4)]; }],
     // new: a short rising whoosh
-    ["speedUpEngage", "progress", 2, 0.04, function () { return [noise("bandpass", 400, 3500, 1.2, 0.25, 0.5), osc("sine", 250, 800, 0.2, 0.15)]; }]
+    ["speedUpEngage", "progress", 2, 0.04, function () { return [noise("bandpass", 400, 3500, 1.2, 0.25, 0.5), osc("sine", 250, 800, 0.2, 0.15)]; }],
+    // the Settings menu's master on chime (feedback, not a game event): the Bolt collected recipe at tier 2, so the mix does not drop it first
+    ["masterOnChime", "menus", 2, 0.02, function () { return [osc("triangle", 988, 988, 0.06, 0.4), osc("triangle", 1319, 1319, 0.12, 0.4, 0.06)]; }]
   ];
 
 

@@ -258,8 +258,8 @@ step settings ws input st
   | st.phase == Running && st.paused = result { soundOut = [] } -- a paused Round makes no game sound (spec "Sound" section 5)
   | otherwise = result
   where
-    result = cutSavedRanks (followCursor (turnShip st (retarget st new))) `withSounds` input
-    withSounds r i = r { soundOut = r.soundOut <> inputSounds i st r }
+    result = cutSavedRanks (followCursor (turnShip st (retarget st new))) `withInputSounds` input
+    withInputSounds r i = emitSounds (inputSounds i st r) r
     current = st { liveSettings = settings, soundOut = [] }
     new = easeVeil input current (easeLens input current (stepRules settings ws input current))
 
@@ -330,9 +330,9 @@ easeVeil _ _ new = new
 -- result holds those of all its inputs, in order, and the next batch's first
 -- input empties them.
 stepBatch :: Settings -> Words -> [Input] -> GameState -> GameState
-stepBatch settings ws inputs st = foldl' one st { soundOut = [] } inputs
+stepBatch settings ws inputs st = foldl' stepKeeping st { soundOut = [] } inputs
   where
-    one acc i = let new = step settings ws i acc in new { soundOut = acc.soundOut <> new.soundOut }
+    stepKeeping acc i = let new = step settings ws i acc in emitSounds new.soundOut new { soundOut = acc.soundOut }
 
 stepRules :: Settings -> Words -> Input -> GameState -> GameState
 stepRules settings ws input st = case input of

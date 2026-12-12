@@ -103,6 +103,7 @@ The new recipes are written in the same layer style into `audio.js`; the exact n
 - **Rate limits (in JS).** Minimum gap of 40 ms per code (key click exempt, keeps its jitter). In one 100 ms window the 2nd explosion or Impact plays at 70% gain, the 3rd at 50%, later ones are dropped. Points collected: at most one tick per 40 ms, rising a semitone per tick within a burst, reset after 300 ms of quiet.
 - **Loudness.** Family gains on the master bus (starting values, tuned by ear): key click 0.5, combat 1.0, pickups 0.6, hazards 1.0, progress and shop 0.9, menus 0.5. One `DynamicsCompressor` before the speakers as a safety limiter. The effects step (0 to 10) scales master gain linearly in tenths.
 - **Blur, pause, Break, Speed-up.** While blurred or hidden JS ignores new `play` calls; sounds already started finish. A paused Round (blur, or the web Settings page's panel open) makes no game sounds (`step` emits none) and no key click. The Break and menus sound as normal. During a Speed-up effects play as normal, typing is ignored so no key click, and the rising whoosh plays once when Space engages, nothing on release.
+- The key that wakes a paused Round is silent (no key click, since the Round is still paused when it arrives): this section wins over the "swallowed wake-up key still click" of section 2.
 - Typo while Locked: further wrong letters repeat the Typo buzz at half gain.
 
 ## 6. Event table

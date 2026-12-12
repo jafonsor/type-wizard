@@ -14,7 +14,8 @@ import System.Exit (exitFailure)
 import Test.HUnit
 
 import GameCoreTests qualified
-import Frontend.Audio (Code (..), codeNumber, soundCode)
+import Game.Save (SoundFeedback (..))
+import Frontend.Audio (Code (..), codeNumber, feedbackCode, soundCode)
 import Game.Sound qualified as S
 import Frontend.Page (Page (Game), hasSettingsPage, pages)
 import Frontend.Storage (thisBuild)
@@ -40,6 +41,8 @@ main = do
     , "each sound the step reports has its code; a Mini-boss's or Boss's kill rings like an armour hit" ~:
         map soundCode [minBound .. maxBound :: S.SoundKind]
           @?= [ShotFired, ImpactOrdinary, ImpactArmour, ImpactArmour, ImpactComet, ImpactBolt, ImpactPower, EnemyExplosion, PointsCollected, BoltCollected, ChargeStepUp, Typo, BonusLost, PlayerHit, LifeRestored, CometShockwave, CometFreeze, CometJackpot, PowerPicked, UpgradeBought, CannotBuy, MenuConfirmed, BombFired, BombFuseTick, BombExplosion, BossSpawn, StageCleared, BreakStart, RoundWon, RoundLost, SpeedUpEngage]
+    , "the Settings menu's master-on chime has its own code, not a code the mix drops first" ~:
+        assertBool "shares the Bolt collected code" (feedbackCode MasterChime `notElem` [BoltCollected, PointsCollected])
     , "the page is the build the flag chooses" ~: thisBuild @?= expected
     , "only the local build offers the word settings" ~: hasSettingsPage @?= (expected == Local)
     , "only the local build has a second page (Settings)" ~:

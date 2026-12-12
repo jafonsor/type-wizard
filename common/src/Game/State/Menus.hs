@@ -218,7 +218,7 @@ turnTo i st = st { heading = turnToward (fromMaybe 0 st.lastTime) (itemAngle i) 
 
 -- | What a finished word does.
 finish :: GameState -> MenuAction -> GameState
-finish st action = done { soundOut = st.soundOut <> sounds }
+finish st action = emitSounds sounds done
   where
     done
       | not (actionAvailable st action) = shaken

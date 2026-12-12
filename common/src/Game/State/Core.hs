@@ -15,6 +15,7 @@ module Game.State.Core
   , initialState
   , totalRanks
   , typingTime
+  , emitSounds
     -- * Enemies
   , findEnemy
   , focusedEnemy
@@ -314,6 +315,11 @@ data RoundResult = RoundResult
   , resPointsRanks :: Int -- ^ the ranks of More Points bought there
   }
   deriving stock (Eq, Show)
+
+-- | The state with these sounds added, after those the input has already made, to
+-- be played in order (spec "Sound" section 2).
+emitSounds :: [SoundEvent] -> GameState -> GameState
+emitSounds es st = st { soundOut = st.soundOut <> es }
 
 -- | Before the first @Start@.
 initialState :: GameState

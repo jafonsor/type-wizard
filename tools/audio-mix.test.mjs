@@ -17,7 +17,8 @@ test("every code has a tier, the key click none", () => {
   const want = { shotFired: 2, impactOrdinary: 2, impactArmour: 2, impactComet: 2, impactBolt: 2, impactPower: 2, enemyExplosion: 2,
     pointsCollected: 1, boltCollected: 1, chargeStepUp: 2, upgradeBought: 2, cannotBuy: 2, typo: 3, playerHit: 3, bonusLost: 2, lifeRestored: 2,
     cometShockwave: 2, cometFreeze: 2, cometJackpot: 2, powerPicked: 2, menuConfirmed: 2,
-    bombFired: 3, bombFuseTick: 1, bombExplosion: 3, bossSpawn: 3, stageCleared: 3, breakStart: 2, roundWon: 3, roundLost: 3, speedUpEngage: 2 };
+    bombFired: 3, bombFuseTick: 1, bombExplosion: 3, bossSpawn: 3, stageCleared: 3, breakStart: 2, roundWon: 3, roundLost: 3, speedUpEngage: 2, masterOnChime: 2 };
+  assert.ok("masterOnChime" in C, "the Settings menu's master on chime has its own code");
   for (const n of A.codes) if (n !== "keyPress") assert.equal(M.tier(C[n]), want[n], n);
 });
 

@@ -218,6 +218,9 @@ soundTests = TestLabel "sound" $ TestList
       let beat = step bombCfg testWords (Key (wrongOf fired)) fired
       [ k | (k, _) <- report (step bombCfg testWords (Tick (fireTime + 0.3)) beat) ] @?= []
 
+  , "a wrong letter in the Bomb Challenge sounds the Typo at once" ~: do
+      report (step bombCfg testWords (Key (wrongOf fired)) fired) @?= [(Typo, 0)]
+
   , "fuseTickCount: 0 at the start, one at 0.25 s, never goes down, tick rate speeds up" ~: do
       fuseTickCount 20 0 @?= 0
       fuseTickCount 20 0.24 @?= 0
