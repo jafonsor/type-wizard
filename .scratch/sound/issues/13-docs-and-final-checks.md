@@ -22,6 +22,4 @@ Spec: `../spec.md` (Spec section 8 and 7.). Brief: `../common-brief.md`.
 - [ ] First-draft recipes to retune (spec section 3, "New"): Bonus lost, Life restored, Shockwave, Freeze, Jackpot, Power picked up (second notes), Menu word confirmed, Bomb fired, Bomb fuse tick, Bomb explosion, Boss spawn, Stage cleared / Break start, Round won, Round lost, Speed-up engage.
 - [ ] Safari: audio unlocks from the first `keydown` (typing `play`) with no "enable sound" screen; the first key click and the Settings menu's feedback sounds are heard.
 
-## Comments
-
 Checks run: `node tools/smoke.mjs http://localhost:8000` against `ob-run` (wasm, log had no errors, "Listening on http://0.0.0.0:8000"): PASS (played, killed one Enemy, no console errors; the `stats` assertions for key clicks, Shot fired, Impact, explosion and unknown codes 0 included). `node tools/audio-mix.test.mjs`: all passed. `tools/gates.sh sound13`: exit 0. The wasm-only `foreign import javascript` of `Frontend.Audio` compiled and ran without changes. README: new "Sound" section (soundOut pipeline, `Frontend.Audio`, mix, tests, pointer to the spec's tier and code list), a Dev loop line for `audio-mix.test.mjs` and the wasm smoke, and the sound Save fields and `tuning` word in "Settings and saved progress". "Typed menus" already described the Settings menu and start-page words (ticket 07).
