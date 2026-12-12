@@ -216,7 +216,7 @@ holdRows = TestLabel "the paused field" $ TestList
       assertBool "the Grace Period is still running" (graceActive later)
 
   , "Tab and Enter do nothing, and nor does a press on the Menu control" ~: do
-      let fired = step' Enter (armed 2 [foe 0 6])
+      let fired = (step' Enter (armed 2 [foe 0 6])) { soundOut = [] }
           control = (0.5 + menuControlRect.rectX / (hudViewHeight * fired.viewAspect), 0.5 - menuControlRect.rectY / hudViewHeight)
       step' Tab fired @?= fired
       step' Enter fired @?= fired
@@ -247,7 +247,7 @@ holdRows = TestLabel "the paused field" $ TestList
 
 -- | Enemies at 4.9, 5 and 5.1 units, with the Round's Streak at 7.
 typoRound :: GameState
-typoRound = step' Enter (armed 1 [foe 0 4.9, foe 1 5, foe 2 5.1]) { streak = 7 }
+typoRound = (step' Enter (armed 1 [foe 0 4.9, foe 1 5, foe 2 5.1]) { streak = 7 }) { soundOut = [] }
 
 -- | The Typo's beat gone by: a Tick 0.7 s later (the beat is 0.6 s).
 beat :: GameState -> GameState

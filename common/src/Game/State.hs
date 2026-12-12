@@ -179,11 +179,11 @@ module Game.State
 
 import Data.Char (isAsciiLower, isAsciiUpper)
 import Data.List (maximumBy)
-import Data.Maybe (catMaybes, fromMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isNothing)
 import Data.Ord (comparing)
 
-import Game.Bomb (Challenge (..), blastShown)
-import Game.Sound (SoundEvent (..), SoundKind (..), stepUp)
+import Game.Bomb (Blast (..), Challenge (..), blastShown, fuseTime, radiusStep)
+import Game.Sound (SoundEvent (..), SoundKind (..), fuseTickCount, stepUp)
 import Game.Comet (burstShown, isKeystroke, otherKey)
 import Game.ChargeVeil (chargeBehind, veilEase)
 import Game.Charge (Charge (..), chargeAdvance, chargeRules, chargeStep, lensEase)
@@ -271,7 +271,7 @@ step settings ws input st
 inputSounds :: Input -> GameState -> GameState -> [SoundEvent]
 inputSounds input old new
   | old.phase /= Running = []
-  | otherwise = typo <> stepSound <> lifeSounds
+  | otherwise = typo <> stepSound <> lifeSounds <> bombSounds <> flowSounds <> speedSound
   where
     typo
       | new.typos > old.typos = SoundEvent Typo 0 0 : [ SoundEvent BonusLost 0 0 | old.bonus > 0 ]
@@ -286,6 +286,24 @@ inputSounds input old new
       (Just a, Just b) -> stepUp (chargeStep a.bcShown) (chargeStep b.bcShown)
       _ -> Nothing
     isTick = case input of Tick _ -> True; _ -> False
+    -- the Bomb: fired (its Bomb spent), the fuse's ticks while it burns, the blast
+    -- with the range Step it used
+    bombSounds = [ SoundEvent BombFired 0 0 | input == Enter, new.bombs < old.bombs ] <> fuseTicks <> blastSound
+    fuseTicks = case (old.challenge, new.challenge) of
+      (Just a, Just b) | isNothing a.bcTypo, isNothing b.bcTypo ->
+        let total = fuseTime new.liveSettings new.currentStage b
+            count = fuseTickCount total
+        in [ SoundEvent BombFuseTick 0 0 | count b.bcFuse > count a.bcFuse ]
+      _ -> []
+    blastSound = case new.blast of
+      Just b | new.blast /= old.blast -> [SoundEvent BombExplosion (fromIntegral (radiusStep new.liveSettings b.blRadius)) 0]
+      _ -> []
+    -- the Round's flow: a Boss entering, the Break opening, the Round ending
+    flowSounds = [ SoundEvent BossSpawn 0 0 | any (\e -> isBoss e && e.enemyId `notElem` map (.enemyId) old.enemies) new.enemies ]
+      <> [ SoundEvent k 0 0 | old.stageStatus /= InBreak, new.stageStatus == InBreak, k <- [StageCleared, BreakStart] ]
+      <> [ SoundEvent (if r.resWon then RoundWon else RoundLost) 0 0 | old.phase == Running, new.phase == Over, Just r <- [new.roundResult] ]
+    -- Space engaging a Speed-up (the release is silent)
+    speedSound = [ SoundEvent SpeedUpEngage 0 0 | input == Space True, not (speedUp old), speedUp new ]
     lifeSounds
       | not (new.phase == Running || isTick) = [] -- leaving the Round resets the Lives
       | new.lives < old.lives = [SoundEvent PlayerHit 0 0]

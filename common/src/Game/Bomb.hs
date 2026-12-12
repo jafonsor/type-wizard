@@ -39,6 +39,7 @@ module Game.Bomb
   , blastShown
   , shownRadius
   , progressStep
+  , radiusStep
   , stepRadius
   , stepFill
   , shownSet
@@ -157,6 +158,13 @@ progressStep c = max 1 (min stepCount (1 + floor (share * fromIntegral (stepCoun
 -- | The radius of a Step, in units: Step 1 is the lowest, Step 20 the highest.
 stepRadius :: Settings -> Int -> Double
 stepRadius cfg = stepLerp cfg.bombRadiusMin cfg.bombRadiusMax
+
+-- | The Step whose radius is nearest this one (1 when the range has no spread):
+-- the inverse of 'stepRadius', for the sound of a blast.
+radiusStep :: Settings -> Double -> Int
+radiusStep cfg r
+  | cfg.bombRadiusMax <= cfg.bombRadiusMin = 1
+  | otherwise = max 1 (min stepCount (1 + round ((r - cfg.bombRadiusMin) / (cfg.bombRadiusMax - cfg.bombRadiusMin) * fromIntegral (stepCount - 1))))
 
 -- | The bar's fill for a Step: the middle of its cell.
 stepFill :: Int -> Double

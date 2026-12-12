@@ -39,7 +39,7 @@ main = do
         map codeNumber [minBound .. maxBound :: Code] @?= [0 .. fromEnum (maxBound :: Code)]
     , "each sound the step reports has its code; a Mini-boss's or Boss's kill rings like an armour hit" ~:
         map soundCode [minBound .. maxBound :: S.SoundKind]
-          @?= [ShotFired, ImpactOrdinary, ImpactArmour, ImpactArmour, ImpactComet, ImpactBolt, ImpactPower, EnemyExplosion, PointsCollected, BoltCollected, ChargeStepUp, Typo, BonusLost, PlayerHit, LifeRestored, CometShockwave, CometFreeze, CometJackpot, PowerPicked, UpgradeBought, CannotBuy, MenuConfirmed]
+          @?= [ShotFired, ImpactOrdinary, ImpactArmour, ImpactArmour, ImpactComet, ImpactBolt, ImpactPower, EnemyExplosion, PointsCollected, BoltCollected, ChargeStepUp, Typo, BonusLost, PlayerHit, LifeRestored, CometShockwave, CometFreeze, CometJackpot, PowerPicked, UpgradeBought, CannotBuy, MenuConfirmed, BombFired, BombFuseTick, BombExplosion, BossSpawn, StageCleared, BreakStart, RoundWon, RoundLost, SpeedUpEngage]
     , "the page is the build the flag chooses" ~: thisBuild @?= expected
     , "only the local build offers the word settings" ~: hasSettingsPage @?= (expected == Local)
     , "only the local build has a second page (Settings)" ~:

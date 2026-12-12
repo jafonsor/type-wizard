@@ -8,7 +8,10 @@ module Game.Sound
   , shotParam
   , stepUp
   , powerNoteDelay
+  , fuseTickCount
   ) where
+
+import Numeric (log1p)
 
 -- | What sounded. An Impact is a Shot landing on its Enemy.
 data SoundKind
@@ -34,6 +37,15 @@ data SoundKind
   | UpgradeBought -- ^ the purchase's Shot arrives
   | CannotBuy -- ^ a word typed that cannot be bought
   | MenuConfirmed -- ^ a menu word completed
+  | BombFired
+  | BombFuseTick -- ^ the fuse's tick while it burns
+  | BombExplosion -- ^ param: the range Step the blast used, 1 to 20
+  | BossSpawn
+  | StageCleared -- ^ the Break opens: the Stage's arpeggio
+  | BreakStart -- ^ the Break opens: the soft cue under it
+  | RoundWon
+  | RoundLost
+  | SpeedUpEngage -- ^ Space engaged a Speed-up
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | One sound: its kind, its modulation value (0 when it has none) and its
@@ -66,3 +78,20 @@ stepUp old new
 -- restored of a Restore) sounds: the Impact's trill lasts about 0.2 s.
 powerNoteDelay :: Double
 powerNoteDelay = 0.22
+
+-- | How many fuse ticks have sounded after the fuse has burned this long, of a
+-- fuse of this length in seconds (spec "Sound" section 6): the first at 0.25 s,
+-- then faster as it burns, the interval going from 0.25 s to 0.1 s at the end.
+fuseTickCount :: Double -> Double -> Int
+fuseTickCount total burnt
+  | burnt <= 0 || total <= 0 = 0
+  | otherwise = floor (negate (total / (fuseTickGap * fuseSpeedUp)) * log1p (negate (fuseSpeedUp * min 1 (burnt / total))) + 1e-9)
+
+-- | The seconds between fuse ticks at the start of the fuse.
+fuseTickGap :: Double
+fuseTickGap = 0.25
+
+-- | How much the gap shrinks over the fuse: it ends at @1 - fuseSpeedUp@ of
+-- the first gap (0.1 s).
+fuseSpeedUp :: Double
+fuseSpeedUp = 0.6

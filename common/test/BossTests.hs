@@ -258,7 +258,7 @@ breakRows = TestLabel "breaks" $ TestList
       (last (ticksFrom cfg 0.5 20 st)).stageStatus @?= Fighting
 
   , "in the Break keys that start no word do nothing, typing next starts the next Stage with its first Enemy at once, and the Stage's clocks start again" ~: do
-      let opened = tickTo cfg 102 (tickTo cfg 101 (bossGone cfg))
+      let opened = (tickTo cfg 102 (tickTo cfg 101 (bossGone cfg))) { soundOut = [] }
           idle = tickTo cfg 130 opened
       opened.stageStatus @?= InBreak
       mapM_ (\i -> step cfg words' i opened @?= opened) [Key 'a', Key 'Q', Tab]

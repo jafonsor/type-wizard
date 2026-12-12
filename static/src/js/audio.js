@@ -95,7 +95,38 @@
       return [osc("sine", f, f, 0.16, 0.3), osc("triangle", 2 * f, 2 * f, 0.08, 0.1)];
     }],
     // new: the Points tick one octave up
-    ["menuConfirmed", "menus", 2, 0.10, function () { return [osc("triangle", 1800, 1800, 0.025, 0.35)]; }]
+    ["menuConfirmed", "menus", 2, 0.10, function () { return [osc("triangle", 1800, 1800, 0.025, 0.35)]; }],
+    // new: a short rising chirp
+    ["bombFired", "progress", 3, 0.03, function () { return [osc("square", 300, 1100, 0.12, 0.22), osc("sine", 450, 1500, 0.12, 0.25)]; }],
+    // new: a tick, the fuse's, a little lower and softer than the Points tick
+    ["bombFuseTick", "progress", 1, 0.06, function () { return [osc("square", 1400, 1400, 0.02, 0.18), noise("bandpass", 3000, 3000, 3, 0.015, 0.25)]; }],
+    // new: the big boom (explosion variant B), scaled by the range Step, 1 to 20 (param)
+    ["bombExplosion", "progress", 3, 0.04, function (step) {
+      var t = (Math.max(1, Math.min(20, Math.round(step) || 1)) - 1) / 19;
+      return [osc("sine", 150 - 40 * t, 35, 0.45 + 0.45 * t, 0.7 + 0.3 * t),
+        noise("lowpass", 1800 + 1200 * t, 250, 0.7, 0.3 + 0.3 * t, 0.5 + 0.3 * t),
+        noise("lowpass", 600, 100, 0.7, 0.2 + 0.25 * t, 0.4 + 0.2 * t, 0.05)];
+    }],
+    // new: a low alarm drop, two falling blares
+    ["bossSpawn", "progress", 3, 0.02, function () { return [osc("sawtooth", 330, 110, 0.3, 0.3), osc("sawtooth", 330, 110, 0.4, 0.3, 0.28), osc("sine", 110, 55, 0.5, 0.4)]; }],
+    // new: an upward arpeggio (C major)
+    ["stageCleared", "progress", 3, 0.01, function () {
+      return [osc("triangle", 523, 523, 0.1, 0.3), osc("triangle", 659, 659, 0.1, 0.3, 0.08),
+        osc("triangle", 784, 784, 0.1, 0.3, 0.16), osc("triangle", 1047, 1047, 0.3, 0.3, 0.24)];
+    }],
+    // new: one soft note under the arpeggio
+    ["breakStart", "progress", 2, 0.01, function () { return [osc("sine", 262, 262, 0.35, 0.18)]; }],
+    // new: an arpeggio into a held chord
+    ["roundWon", "progress", 3, 0.01, function () {
+      return [osc("triangle", 523, 523, 0.12, 0.3), osc("triangle", 659, 659, 0.12, 0.3, 0.1),
+        osc("triangle", 784, 784, 0.12, 0.3, 0.2), osc("triangle", 1047, 1047, 0.12, 0.3, 0.3),
+        osc("triangle", 523, 523, 0.7, 0.25, 0.4), osc("triangle", 659, 659, 0.7, 0.25, 0.4),
+        osc("triangle", 784, 784, 0.7, 0.25, 0.4), osc("sine", 1047, 1047, 0.7, 0.2, 0.4)];
+    }],
+    // new: a long descending drop
+    ["roundLost", "progress", 3, 0.02, function () { return [osc("sawtooth", 440, 70, 0.9, 0.3), osc("sine", 330, 55, 0.9, 0.4)]; }],
+    // new: a short rising whoosh
+    ["speedUpEngage", "progress", 2, 0.04, function () { return [noise("bandpass", 400, 3500, 1.2, 0.25, 0.5), osc("sine", 250, 800, 0.2, 0.15)]; }]
   ];
 
 

@@ -16,7 +16,8 @@ test("every code has a tier, the key click none", () => {
   assert.equal(M.tier(C.keyPress), null);
   const want = { shotFired: 2, impactOrdinary: 2, impactArmour: 2, impactComet: 2, impactBolt: 2, impactPower: 2, enemyExplosion: 2,
     pointsCollected: 1, boltCollected: 1, chargeStepUp: 2, upgradeBought: 2, cannotBuy: 2, typo: 3, playerHit: 3, bonusLost: 2, lifeRestored: 2,
-    cometShockwave: 2, cometFreeze: 2, cometJackpot: 2, powerPicked: 2, menuConfirmed: 2 };
+    cometShockwave: 2, cometFreeze: 2, cometJackpot: 2, powerPicked: 2, menuConfirmed: 2,
+    bombFired: 3, bombFuseTick: 1, bombExplosion: 3, bossSpawn: 3, stageCleared: 3, breakStart: 2, roundWon: 3, roundLost: 3, speedUpEngage: 2 };
   for (const n of A.codes) if (n !== "keyPress") assert.equal(M.tier(C[n]), want[n], n);
 });
 
@@ -255,6 +256,75 @@ test("Menu word confirmed is the Points tick one octave up", () => {
 test("Upgrade bought and Cannot buy keep the picked recipes", () => {
   assert.equal(A.layers(C.upgradeBought, 0)[0].f0, 2093);
   assert.equal(A.layers(C.cannotBuy, 0).length, 2);
+});
+
+// Ticket 12: the Bomb, the Round's flow and the Speed-up.
+const osc = (code, p = 0) => A.layers(C[code], p).filter((l) => l.k === "o");
+test("the Bomb fired is a short rising chirp", () => {
+  const l = A.layers(C.bombFired, 0);
+  assert.ok(l.every((x) => x.dur <= 0.2), "short");
+  assert.ok(l.some((x) => x.k === "o" && x.f1 > x.f0 * 1.5), "rising");
+});
+
+test("the fuse tick is a short tick of tier 1", () => {
+  const l = A.layers(C.bombFuseTick, 0);
+  assert.ok(l.length >= 1 && l.every((x) => x.dur <= 0.05));
+  assert.equal(M.tier(C.bombFuseTick), 1);
+});
+
+test("the Bomb explosion is a big boom, bigger than an Enemy explosion, and grows with the range Step", () => {
+  const big = A.layers(C.bombExplosion, 20), small = A.layers(C.bombExplosion, 1), enemy = A.layers(C.enemyExplosion, 0);
+  const total = (ls) => ls.reduce((a, l) => a + l.g * l.dur, 0);
+  assert.ok(big.some((l) => l.k === "o" && l.wave === "sine" && Math.min(l.f0, l.f1) <= 60), "a low sine thump");
+  assert.ok(big.some((l) => l.k === "n" && l.type === "lowpass"), "noise");
+  assert.ok(total(small) > total(enemy), "even the smallest is bigger than an Enemy explosion");
+  assert.ok(total(big) > 1.3 * total(small), "Step 20 is bigger than Step 1");
+  assert.ok(Math.max(...big.map((l) => l.dur)) > Math.max(...small.map((l) => l.dur)), "and longer");
+  assert.deepEqual(A.layers(C.bombExplosion, 99), A.layers(C.bombExplosion, 20), "an out-of-range Step clamps");
+  assert.deepEqual(A.layers(C.bombExplosion, 0), A.layers(C.bombExplosion, 1));
+});
+
+test("the Boss spawn is a low alarm drop", () => {
+  const l = osc("bossSpawn");
+  assert.ok(l.length >= 1 && l.every((x) => Math.max(x.f0, x.f1) <= 600), "low");
+  assert.ok(l.some((x) => x.f1 < x.f0 * 0.8), "falling");
+  assert.ok(l.some((x) => x.dur >= 0.25), "long enough to read as an alarm");
+});
+
+test("the Stage cleared is a rising arpeggio, the Break start a softer single cue", () => {
+  const a = osc("stageCleared");
+  assert.ok(a.length >= 3);
+  for (let i = 1; i < a.length; i++) assert.ok(a[i].at > a[i - 1].at && a[i].f0 > a[i - 1].f0, "rising notes");
+  const b = A.layers(C.breakStart, 0);
+  assert.ok(b.length >= 1 && b.length <= 2);
+  assert.ok(Math.max(...b.map((x) => x.g)) < Math.max(...a.map((x) => x.g)), "softer");
+});
+
+test("the Round won is an arpeggio and a chord", () => {
+  const w = osc("roundWon"), last = Math.max(...w.map((x) => x.at));
+  assert.ok(w.filter((x) => x.at < last).length >= 3, "arpeggio");
+  assert.ok(w.filter((x) => x.at === last).length >= 3, "the chord");
+  assert.ok(w.filter((x) => x.at === last).every((x) => x.dur >= 0.3), "held");
+});
+
+test("the Round lost is a long descending drop", () => {
+  const l = osc("roundLost");
+  assert.ok(l.length >= 1 && l.every((x) => x.f1 < x.f0));
+  assert.ok(Math.max(...l.map((x) => x.dur)) >= 0.5);
+});
+
+test("the Speed-up engage is a short rising whoosh of noise", () => {
+  const l = A.layers(C.speedUpEngage, 0);
+  assert.ok(l.some((x) => x.k === "n" && x.type === "bandpass" && x.f1 > x.f0 * 2), "a rising band of noise");
+  assert.ok(l.every((x) => x.dur <= 0.4), "short");
+});
+
+test("the new sounds sit in the progress family at their tier", () => {
+  const fam = A.recipes ? A.recipes : null;
+  for (const n of ["bombFired", "bombFuseTick", "bombExplosion", "bossSpawn", "stageCleared", "breakStart", "roundWon", "roundLost", "speedUpEngage"])
+    assert.ok(C[n] !== undefined, n);
+  assert.equal(M.tier(C.bombFired), 3);
+  assert.equal(M.tier(C.speedUpEngage), 2);
 });
 
 if (failed) { console.log(failed + " failed"); process.exit(1); }

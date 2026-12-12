@@ -50,6 +50,15 @@ data Code
   | CometJackpot
   | PowerPicked
   | MenuConfirmed
+  | BombFired
+  | BombFuseTick
+  | BombExplosion
+  | BossSpawn
+  | StageCleared
+  | BreakStart
+  | RoundWon
+  | RoundLost
+  | SpeedUpEngage
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | The number @audio.js@ knows the sound by.
@@ -86,6 +95,15 @@ soundCode = \case
   S.UpgradeBought -> UpgradeBought
   S.CannotBuy -> CannotBuy
   S.MenuConfirmed -> MenuConfirmed
+  S.BombFired -> BombFired
+  S.BombFuseTick -> BombFuseTick
+  S.BombExplosion -> BombExplosion
+  S.BossSpawn -> BossSpawn
+  S.StageCleared -> StageCleared
+  S.BreakStart -> BreakStart
+  S.RoundWon -> RoundWon
+  S.RoundLost -> RoundLost
+  S.SpeedUpEngage -> SpeedUpEngage
 
 -- | One event of the step's @soundOut@ as a call of @audio.js@.
 playEvent :: SoundEvent -> JSM ()
