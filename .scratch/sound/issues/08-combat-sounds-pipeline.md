@@ -14,3 +14,5 @@ Spec: `../spec.md` (Spec sections 2 (Reporting, Timing), 3 (picked combat recipe
 - [x] The smoke test asserts Shot fired, Impact and explosion counts above 0, unknown codes 0, no console errors.
 
 ## Comments
+
+Closed by 0aef179.
