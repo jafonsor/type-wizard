@@ -16,3 +16,5 @@ Spec: `../spec.md` (Spec section 1.). Brief: `../common-brief.md`.
 ## Comments
 
 Deviation: the web Settings page's action is now `OpenTuning` (the input `SettingsWord` became `TuningWord`, the state field `tuningWord`), and `OpenSettings` opens the menu. In the local build `hangar` moves to the left of the middle and `tuning` stands right of it. Drag and release come from `keys.js` as `Drag:fx:fy` and `Release` (inputs `BarDrag`, `Release`; `Drag` clashed with the Outpost item). The menu's feedback and `configure` are wired in `Frontend.Game` (wasm FFI for `configure` is not compiled by `tools/check.sh`: check with `ob-run`). Browser check: `07-shots/check-settings.mjs` against `tools/dev.sh` (rows, bar press and drag, switch clicks, stats, Escape, saved record); screenshot `07-shots/settings-600x400.png`.
+
+Closing commit: da72420
