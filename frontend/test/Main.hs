@@ -14,6 +14,7 @@ import System.Exit (exitFailure)
 import Test.HUnit
 
 import GameCoreTests qualified
+import Frontend.Audio (Code, codeNumber)
 import Frontend.Page (Page (Game), hasSettingsPage, pages)
 import Frontend.Storage (thisBuild)
 import Game.Build
@@ -33,6 +34,8 @@ main :: IO ()
 main = do
   c <- runTestTT $ TestList
     [ GameCoreTests.tests
+    , "the sound codes are distinct and contiguous from 0" ~:
+        map codeNumber [minBound .. maxBound :: Code] @?= [0 .. fromEnum (maxBound :: Code)]
     , "the page is the build the flag chooses" ~: thisBuild @?= expected
     , "only the local build offers the word settings" ~: hasSettingsPage @?= (expected == Local)
     , "only the local build has a second page (Settings)" ~:

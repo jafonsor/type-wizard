@@ -197,6 +197,7 @@ library
 
     -- Modules exported by the library.
     exposed-modules:  Frontend
+                      Frontend.Audio
                       Frontend.Bench
                       Frontend.DevHook
                       Frontend.Game

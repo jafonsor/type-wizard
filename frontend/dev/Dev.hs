@@ -128,6 +128,7 @@ indexHtml = LBS.intercalate "\n"
   , "<script src=\"/static/js/storage.js\"></script>"
   , "<script src=\"/static/js/spleen.js\"></script>"
   , "<script src=\"/static/js/renderer.js\"></script>"
+  , "<script src=\"/static/js/audio.js\"></script>"
   , "<script src=\"/static/js/keys.js\"></script>"
   , "</head><body></body><script src=\"/jsaddle.js\"></script></html>"
   ]

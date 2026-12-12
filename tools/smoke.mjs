@@ -1,7 +1,8 @@
 // Browser smoke check: node tools/smoke.mjs [base-url] [--shot <file.png>] [--size WxH]
 // Opens <base-url>/?hook in headless Chrome, checks the renderer draws, types
 // `play`, waits for an Enemy in view, types its Word and checks the Kill, and
-// fails on any console error or page exception. Exit 0 = pass, 1 = fail.
+// checks the key click count and unknown sound codes in TypeWizardAudio.stats,
+// and fails on any console error or page exception. Exit 0 = pass, 1 = fail.
 // A staged URL (README "Staged URL", local build only) as the base-url, such as
 // 'http://localhost:3003/?stage=3&spawn=boss', opens at that state instead:
 // nothing is typed, it waits for the state hook, lets a second pass, prints the
@@ -80,6 +81,15 @@ for (const c of target.word) await press(c);
 await until(`the Kill of "${target.word}"`, `window.TypeWizardGame.state().kills > ${kills0}`, 10000);
 await sleep(300);
 if (shotAt) writeFileSync(shotAt, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+// The sound (spec "Sound", ticket 06): every letter typed clicked, no unknown code.
+const audio = JSON.parse(await ev("JSON.stringify(window.TypeWizardAudio && window.TypeWizardAudio.stats)") ?? "null");
+if (!audio) errors.push("window.TypeWizardAudio is missing");
+else {
+  const keyClicks = audio.calls?.[0] ?? 0;
+  const typed = "play".length + target.word.length;
+  if (keyClicks < typed) errors.push(`key clicks ${keyClicks}, expected at least ${typed}`);
+  if (audio.unknown !== 0) errors.push(`unknown sound codes: ${audio.unknown}`);
+}
 const d0 = await ev("window.TypeWizardRenderer.stats.draws"); await sleep(1000);
 const fps = (await ev("window.TypeWizardRenderer.stats.draws")) - d0;
 if (fps < 1) errors.push("renderer stopped drawing after the Kill");

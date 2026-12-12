@@ -28,6 +28,8 @@ frontendHead = do
   elAttr "script" ("src" =: static @"js/spleen.js") blank
   -- The renderer's JS executor (the renderer package), also loaded first.
   elAttr "script" ("src" =: static @"js/renderer.js") blank
+  -- The sound (Frontend.Audio), before the key shim that clicks through it.
+  elAttr "script" ("src" =: static @"js/audio.js") blank
   -- The Game page's key shim (Frontend.Game), loaded first as well.
   elAttr "script" ("src" =: static @"js/keys.js") blank
 

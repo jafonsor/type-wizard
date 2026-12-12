@@ -60,6 +60,11 @@
 // one exception: with the panel open it is reported (the game closes its flag)
 // and the panel's close button (`data-settings-close`) is pressed.
 //
+// Audio (static/src/js/audio.js): on every keydown that reaches the modifier
+// check below, but Escape, the audio context is resumed if it is not running,
+// and a letter key or Tab plays the key click first, before the callback into
+// Haskell (not Escape, Enter or Space; not while the settings panel is open).
+//
 // Test hook: `TypeWizardKeys.stats` counts attaches, detaches, letters and
 // Tabs sent (`sent`) and the other events sent (`events`).
 (function () {
@@ -71,6 +76,11 @@
 
   function panelOpen() {
     return document.querySelector("[data-settings-panel]") !== null;
+  }
+
+  // The key click (audio.js): letters and Tab, before the callback into Haskell.
+  function click() {
+    if (window.TypeWizardAudio) window.TypeWizardAudio.keyClick();
   }
 
   function onPanelButton(target) {
@@ -123,9 +133,12 @@
         if (on !== caps) { caps = on; stats.events++; callback(on ? "CapsOn" : "CapsOff"); }
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Unlock the audio context on any key but Escape (spec section 2)
+      if (e.key !== "Escape" && window.TypeWizardAudio) window.TypeWizardAudio.resume();
       if (e.key === "Tab") {
         e.preventDefault();
         if (e.repeat) return;
+        click();
         stats.sent++;
         callback("Tab");
         return;
@@ -144,6 +157,7 @@
       }
       if (e.repeat) return;
       if (typeof e.key === "string" && e.key.length === 1 && /^[a-zA-Z!%()+,\-.\/:=?_]$/.test(e.key)) {
+        if (/^[a-zA-Z]$/.test(e.key)) click();
         stats.sent++;
         callback(e.key);
         return;
