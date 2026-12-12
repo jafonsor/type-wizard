@@ -13,3 +13,5 @@ Spec: `../spec.md` (Spec sections 3 (new recipes) and 6.). Brief: `../common-bri
 - [x] Pure `soundOut` tests for each; new recipes in the spec's layer style; smoke still passes.
 
 ## Comments
+
+Closing commit: bfd2b72
