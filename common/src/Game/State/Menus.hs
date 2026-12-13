@@ -14,6 +14,8 @@ module Game.State.Menus
   ( menuKind
   , menuKey
   , menuDrop
+  , openPause
+  , resumePause
   , menuPress
   , controlPress
   , hudShown
@@ -47,6 +49,7 @@ import Game.State.Stage (advanceStage)
 menuKind :: GameState -> Maybe MenuKind
 menuKind st | Just _ <- st.hangarFrom = Just HangarMenu
 menuKind st | st.settingsOpen = Just SettingsMenu
+menuKind st | st.pauseMenu, st.phase == Running = Just PauseMenu
 menuKind st = case st.phase of
   Idle -> Just StartMenu
   Running | st.stageStatus == InBreak -> Just BreakMenu
@@ -208,6 +211,15 @@ cutSavedRanks st
   | otherwise = st { savedProgress = cut, hangarSeq = st.hangarSeq + 1 }
   where cut = Hangar.cutRanks st.liveSettings st.savedProgress
 
+-- | Closes the pause menu and goes on with the Round, unless the window has
+-- lost its focus or the settings panel is open (then the plain pause stays).
+resumePause :: GameState -> GameState
+resumePause st = st { pauseMenu = False, menuTyping = Nothing, paused = not st.windowFocused || st.panelOpen }
+
+-- | Opens the pause menu over a Round in play (Escape).
+openPause :: GameState -> GameState
+openPause st = st { pauseMenu = True, paused = True, spaceHeld = False, menuTyping = Nothing }
+
 -- | Tab drops a half-typed word.
 menuDrop :: GameState -> GameState
 menuDrop st = st { menuTyping = Nothing }
@@ -261,6 +273,8 @@ act st = \case
   Next -> advanceStage st { menuTyping = Nothing }
   Buy item -> buyItem item st { menuTyping = Nothing }
   ToStart -> leaveToStart st
+  QuitToMenu -> leaveToStart st
+  Resume -> resumePause st
   OpenHangar -> st { menuTyping = Nothing, hangarFrom = menuKind st }
   OpenSettings -> st { menuTyping = Nothing, settingsOpen = True }
   SettingsBack -> closeSettings st

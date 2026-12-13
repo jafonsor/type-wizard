@@ -140,7 +140,7 @@ buyRows = TestLabel "buying" $ TestList
   , "the unused Bombs end with the Round" ~: do
       let st = (armed 2 [foe 0 6]) { bombsBought = 2 }
       (step' (Start 3 emptySave) st).bombs @?= 0
-      (step' Escape st).bombs @?= 0
+      (foldl' (flip step') st [Escape, Key 'q', Key 'u', Key 'i', Key 't']).bombs @?= 0
       (step' (Start 3 emptySave) st).bombsBought @?= 0
 
   , "the card shows the Bombs held and the price" ~: do
@@ -223,9 +223,9 @@ holdRows = TestLabel "the paused field" $ TestList
       step' (uncurry Press control) fired @?= fired
       step' Click fired @?= fired
 
-  , "Escape leaves the Round" ~: do
+  , "Escape opens the pause menu, whose quit leaves the Round" ~: do
       let fired = step' Enter (armed 2 [foe 0 6])
-          out = step' Escape fired
+          out = foldl' (flip step') fired [Escape, Key 'q', Key 'u', Key 'i', Key 't']
       (out.phase, out.challenge) @?= (Idle, Nothing)
 
   , "losing window focus holds the Challenge and its clock; the next key only resumes" ~: do

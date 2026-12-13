@@ -26,7 +26,7 @@ import Renderer
 import Game.Layout (hudViewHeight)
 import Game.Scene.Challenge (challengeNodes)
 import Game.Scene.Hud (hudNodes)
-import Game.Scene.Menu (goldColour, hangarNodes, menuShotNodes, pausedNodes, settingsNodes, startNodes, summaryNodes)
+import Game.Scene.Menu (goldColour, pauseMenuNodes, hangarNodes, menuShotNodes, pausedNodes, settingsNodes, startNodes, summaryNodes)
 import Game.Scene.Paint
 import Game.Scene.World (worldNodes)
 import Game.Settings (Settings (..))
@@ -46,8 +46,12 @@ buildScene cfg frame st = Scene
       _ | st.settingsOpen -> settingsNodes cfg frame st
       (Idle, _) -> startNodes cfg frame st
       (Over, SummaryScreen) -> summaryNodes cfg frame st
-      _ | Just ch <- st.challenge -> challengeNodes cfg frame st ch <> [ n | st.paused, not st.panelOpen, n <- pausedNodes frame ]
-      _ -> hudNodes cfg frame st <> [ n | st.paused, not st.panelOpen, n <- pausedNodes frame ]
+      _ | Just ch <- st.challenge -> challengeNodes cfg frame st ch <> pauseOverlay
+      _ -> hudNodes cfg frame st <> pauseOverlay
+    pauseOverlay
+      | st.pauseMenu = pauseMenuNodes cfg frame st
+      | st.paused, not st.panelOpen = pausedNodes frame
+      | otherwise = []
 
 -- | The red full-screen Hit overlay: a screen-fixed square, red at the
 -- evaluated alpha, larger than the overlay (its height and the aspect, plus a

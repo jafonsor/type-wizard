@@ -224,7 +224,7 @@ savedRows = TestLabel "saved the moment they are earned" $ TestList
 
   , "a lost Round's Bolts are kept; leaving by Escape keeps them too" ~: do
       let st = type' quiet "cat" (withBolt quiet emptySave { Sv.bolts = 5 } [boltCat 0 (6, 0)])
-          out = step quiet testWords Escape st
+          out = foldl' (flip (step quiet testWords)) st [Escape, Key 'q', Key 'u', Key 'i', Key 't']
           page sv (a, b) = if progressChanged a b then progressSave b sv else sv
       (out.phase, progressChanged st out) @?= (Idle, False)
       (page emptySave { Sv.bolts = 5 } (withBolt quiet emptySave { Sv.bolts = 5 } [boltCat 0 (6, 0)], st)).bolts @?= 6

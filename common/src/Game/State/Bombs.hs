@@ -9,7 +9,7 @@
 -- /The pause./ While there is a 'challenge' a Tick moves only the clock the
 -- scene reads ('lastTime') and the Challenge's own: nothing moves or spawns,
 -- and the Stage's clock, the Round's, the Grace Period, the Charge and every
--- Power timer hold. Tab, Enter and a press do nothing; Escape leaves the Round;
+-- Power timer hold. Tab, Enter and a press do nothing; Escape opens the pause menu;
 -- a window that lost focus holds the Challenge and its clock like any pause (the
 -- next key only wakes it). The clock runs from the first key and its time joins
 -- the Round's for words per minute ('typingTime').

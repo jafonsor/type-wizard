@@ -1,4 +1,4 @@
--- | Extra Power Enemies at the Trader Outpost (amendment A7): four cards (heals,
+-- | Extra Power Enemies at the Trader Outpost (amendment A7): four cards (medics,
 -- chills, pushes, doubles) for the Powers owned and switched on, three to a Break
 -- at 15, 25 and 40 Points, spawning in the next Stage on top of its 2 regular
 -- ones and not carrying on.
@@ -60,7 +60,7 @@ texts st = go ((.sceneOverlay) (buildScene defaultSettings (Frame (Viewport 1600
       _ -> []
 
 extras :: [String]
-extras = ["heals", "chills", "pushes", "doubles"]
+extras = ["medics", "chills", "pushes", "doubles"]
 
 -- Cards ---------------------------------------------------------------------------
 
@@ -68,22 +68,22 @@ cards :: Test
 cards = TestLabel "cards" $ TestList
   [ "a Power that is not owned has only the locked card: nothing is bought from it" ~: do
       let st = breakWith emptySave 100
-      (typeWord "heals" st).extraPowers @?= []
-      spent (typeWord "heals" st) @?= 0
+      (typeWord "medics" st).extraPowers @?= []
+      spent (typeWord "medics" st) @?= 0
 
   , "no card for an owned Power that is switched off" ~: do
       let st = breakWith allOwned { powersOff = Set.fromList [Freeze, DoublePoints] } 100
-      assertBool "heals and pushes stand" (all (`elem` words' st) ["heals", "pushes"])
+      assertBool "medics and pushes stand" (all (`elem` words' st) ["medics", "pushes"])
       assertBool "chills and doubles do not" (not (any (`elem` words' st) ["chills", "doubles"]))
-      assertBool "drawn" ("[heals]" `elem` texts st && "[pushes]" `elem` texts st)
+      assertBool "drawn" ("[medics]" `elem` texts st && "[pushes]" `elem` texts st)
       assertBool "not drawn" (not ("[chills]" `elem` texts st || "[doubles]" `elem` texts st))
       spent (typeWord "chills" st) @?= 0
 
   , "an owned Power on has a card that buys one Enemy of its kind" ~: do
-      let st = typeWord "heals" (breakWith allOwned 100)
+      let st = typeWord "medics" (breakWith allOwned 100)
       st.extraPowers @?= [Restore]
       mapM_ (\(w, p) -> (typeWord w (breakWith allOwned 100)).extraPowers @?= [p])
-        [("heals", Restore), ("chills", Freeze), ("pushes", PushBack), ("doubles", DoublePoints)]
+        [("medics", Restore), ("chills", Freeze), ("pushes", PushBack), ("doubles", DoublePoints)]
   ]
 
 -- Locked items (polish round A1) ------------------------------------------------
@@ -124,11 +124,11 @@ locked = TestLabel "locked items" $ TestList
       map (.mkWord) st'.menuShakes @?= ["chills"]
       spent st' @?= 0
 
-  , "the words on the screen start differently, and the locked heals and doubles are still reached" ~: do
+  , "the words on the screen start differently, and the locked medics and doubles are still reached" ~: do
       let st = breakWith emptySave 1000
           ws = words' st
       length (nubOn (T.take 2) ws) @?= length ws
-      map (.mkWord) (typeWord "heals" st).menuShakes @?= ["heals"]
+      map (.mkWord) (typeWord "medics" st).menuShakes @?= ["medics"]
       map (.mkWord) (typeWord "doubles" st).menuShakes @?= ["doubles"]
       spent (typeWord "hull" st) @?= 20
 
@@ -141,8 +141,8 @@ locked = TestLabel "locked items" $ TestList
   , "an owned Power that is switched off is not locked: no card" ~: do
       let sv = partial { powersOff = Set.fromList [Restore] }
           st = breakWith sv 100
-      assertBool "not typable" ("heals" `notElem` words' st)
-      assertBool "not drawn" ("[heals]" `notElem` texts st)
+      assertBool "not typable" ("medics" `notElem` words' st)
+      assertBool "not drawn" ("[medics]" `notElem` texts st)
       unlockCount st @?= 5
   ]
 
@@ -155,19 +155,19 @@ prices :: Test
 prices = TestLabel "prices" $ TestList
   [ "the price steps 15, 25, 40 across kinds" ~: do
       let s0 = breakWith allOwned 1000
-          s1 = typeWord "heals" s0
+          s1 = typeWord "medics" s0
           s2 = typeWord "chills" s1
-          s3 = typeWord "heals" s2
+          s3 = typeWord "medics" s2
       map spent [s0, s1, s2, s3] @?= [0, 15, 40, 80]
       s3.extraPowers @?= [Restore, Freeze, Restore]
 
   , "the card shows the next price" ~: do
       assertBool "15" ("15 Points" `elem` texts (breakWith allOwned 1000))
-      assertBool "25" ("25 Points" `elem` texts (typeWord "heals" (breakWith allOwned 1000)))
-      assertBool "40" ("40 Points" `elem` texts (typeWord "chills" (typeWord "heals" (breakWith allOwned 1000))))
+      assertBool "25" ("25 Points" `elem` texts (typeWord "medics" (breakWith allOwned 1000)))
+      assertBool "40" ("40 Points" `elem` texts (typeWord "chills" (typeWord "medics" (breakWith allOwned 1000))))
 
   , "a Player short of the price buys nothing and the Points stay" ~: do
-      let st = typeWord "heals" (breakWith allOwned 14)
+      let st = typeWord "medics" (breakWith allOwned 14)
       (spent st, st.extraPowers) @?= (0, [])
   ]
 
@@ -176,7 +176,7 @@ prices = TestLabel "prices" $ TestList
 cap :: Test
 cap = TestLabel "cap" $ TestList
   [ "the fourth purchase is refused whatever the kind, and every card says held 3/3" ~: do
-      let three = typeWord "doubles" (typeWord "chills" (typeWord "heals" (breakWith allOwned 1000)))
+      let three = typeWord "doubles" (typeWord "chills" (typeWord "medics" (breakWith allOwned 1000)))
       spent three @?= 80
       mapM_ (\w -> do
                let st = typeWord w three
@@ -186,7 +186,7 @@ cap = TestLabel "cap" $ TestList
       length (filter (== "held 3/3") (texts three)) @?= 4
 
   , "a new Break starts again at 15" ~: do
-      let three = typeWord "heals" (typeWord "heals" (typeWord "heals" (breakWith allOwned 1000)))
+      let three = typeWord "medics" (typeWord "medics" (typeWord "medics" (breakWith allOwned 1000)))
           next = typeWord "next" three
       next.extraPowers @?= []
   ]
@@ -196,7 +196,7 @@ cap = TestLabel "cap" $ TestList
 spawning :: Test
 spawning = TestLabel "spawning" $ TestList
   [ "bought Enemies spawn in the next Stage on top of the 2 regular ones" ~: do
-      let st = typeWord "next" (typeWord "chills" (typeWord "heals" (breakWith allOwned 1000)))
+      let st = typeWord "next" (typeWord "chills" (typeWord "medics" (breakWith allOwned 1000)))
           kinds = map snd st.powerPlan
       length kinds @?= 4
       assertBool "the bought ones are in it" (all (`elem` kinds) [Restore, Freeze])
@@ -206,7 +206,7 @@ spawning = TestLabel "spawning" $ TestList
       assertBool "regular two kept" (all (`elem` map snd st.powerPlan) (map snd plain.powerPlan))
 
   , "they do not carry into the Stage after" ~: do
-      let st = typeWord "next" (typeWord "chills" (typeWord "heals" (breakWith allOwned 1000)))
+      let st = typeWord "next" (typeWord "chills" (typeWord "medics" (breakWith allOwned 1000)))
           later = typeWord "next" st { stageStatus = InBreak, powerPlan = [] }
       length later.powerPlan @?= 2
       st.extraPowers @?= []

@@ -16,6 +16,7 @@ module Game.Scene.Menu
   , hangarNodes
   , settingsNodes
   , pausedNodes
+  , pauseMenuNodes
   , menuControlNodes
   , menuShotNodes
   , goldColour
@@ -289,7 +290,7 @@ cardTexts cfgNow ranksNow = \case
   Loot -> ("More Points", "+" ++ shown cfgNow.pointsPerRank ++ "% Points")
   Repair -> ("Repair", "Fills one Life")
   Bomb -> ("Bomb", "Blasts a circle")
-  HealItem -> ("Heal Enemy", "+1 next Stage")
+  HealItem -> ("Medic Enemy", "+1 next Stage")
   ChillItem -> ("Freeze Enemy", "+1 next Stage")
   PushItem -> ("Push Enemy", "+1 next Stage")
   DoubleItem -> ("Double Enemy", "+1 next Stage")
@@ -521,6 +522,19 @@ wordNodeH cfg st h0 w x y base = [ Text (Transform (V2 (f x) (f y)) 0 (V2 1 1)) 
 -- | The height of a word in an Enemy's slot.
 slotWordHeight :: Double
 slotWordHeight = 0.9
+
+-- | The pause menu (Escape in a Round): the field dimmed, its title, the words
+-- @resume@ and @quit@ and the line saying what to type.
+pauseMenuNodes :: Settings -> Frame -> GameState -> [Node]
+pauseMenuNodes cfg frame st =
+  [ Square (at (V2 0 0) (h * frame.viewport.aspect + 2) (h + 2)) (Colour 0.055 0.067 0.09 0.75)
+  , Group (Transform (V2 0 0) 0 (V2 s s)) nodes ]
+  where
+    h = f hudViewHeight
+    s = realToFrac (menuScale PauseMenu (realToFrac frame.viewport.aspect))
+    nodes = [ textLine AnchorCentre 0 4.5 itemTextHeight (Colour 0.9 0.9 0.9 1) "Paused" ]
+      <> concatMap (itemNodes cfg st) pauseItems
+      <> [ textLine AnchorCentre 0 (-4.5) hudTextHeight muted (T.unpack (hintLine PauseMenu False 0)) ]
 
 -- | The paused notice: the field dimmed and the line saying how to go on.
 pausedNodes :: Frame -> [Node]

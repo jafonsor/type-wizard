@@ -68,8 +68,8 @@
 -- /Menus./ The start page ('Idle') and the Break are menus ("Game.Menu"): a
 -- 'Key' there types a word of the menu, never a Keystroke, 'Tab' drops a
 -- half-typed word, 'Enter' does nothing and a 'Press' on a word does what
--- typing it does. 'Escape' does nothing on the start page and leaves for it
--- from a Round (the Break included), the Summary; a
+-- typing it does. 'Escape' does nothing on the start page, opens the pause menu
+-- in a Round (the Break included) and leaves for the start page from the Summary; a
 -- 'Press' on the Menu control of the HUD leaves too. A finished word of the
 -- start page is a request for the page (@menuRequest@, counted by @menuSeq@):
 -- start a Round, open the Settings page, reset the progress.
@@ -202,7 +202,7 @@ import Game.State.Bombs (bombKey, bombTick, canFire, fireBomb)
 import Game.State.Core
 import Game.State.Hits (graceActive, graceRemaining, hitFlashAt, liveHit, playerAlphaAt, resolveHit)
 import Game.Menu (blastEnd, menuShotEnd, shakeEnd)
-import Game.State.Menus (closeHangar, closeSettings, controlPress, cutSavedRanks, dragBar, soundSaveEdit, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, stockOf)
+import Game.State.Menus (closeHangar, closeSettings, controlPress, cutSavedRanks, dragBar, soundSaveEdit, hangarSaveEdit, hudShown, menuDrop, menuItems, menuKind, menuKey, menuPress, openPause, resumePause, stockOf)
 import Game.State.Round (leaveToStart, startRound)
 import Game.State.Score (accuracy, correctChars, progressChanged, progressSave, wpm)
 import Game.State.Spawn (spawnClearance, spawnDistance, spawnDue, spawnedIn, totalSpawned)
@@ -225,9 +225,11 @@ data Input
     -- before its first 'Tick', which can already spawn.
   | Enter -- ^ the Enter key: does nothing on a menu; paused, it resumes like any key
   | Escape
-    -- ^ the Escape key: nothing on the start page; elsewhere it leaves for the
-    -- start page (abandoning the Round, in a Break too); with the settings
-    -- panel open it only closes the panel, as its button does
+    -- ^ the Escape key: nothing on the start page; in a Round (a Break too) it
+    -- opens the pause menu ('pauseMenu': @resume@ or @quit@, which leaves for the
+    -- start page and abandons the Round), and again it resumes; on the Round
+    -- Summary it leaves for the start page; with the settings panel open it only
+    -- closes the panel, as its button does
   | Press Double Double
     -- ^ a pointer press at these fractions of the window, from its left and
     -- from its top: it resumes a paused Round like 'Click', else it is a click
@@ -342,6 +344,14 @@ stepRules settings ws input st = case input of
   Tick now | st.phase == Running -> expire now (tick ws now st)
   Tick now | st.phase == Idle -> expire now st { lastTime = Just now } -- the start page: time for the ship's turns
   Tick now | st.phase == Over -> expire now (overTick now st) -- finish the animations behind the screens, time the Summary of a won Round
+  Escape | st.phase == Running, st.pauseMenu -> resumePause st
+  Escape | st.phase == Running, not st.panelOpen -> openPause st
+  Key c | st.pauseMenu, st.phase == Running -> menuKey c st
+  Tab | st.pauseMenu, st.phase == Running -> menuDrop st
+  Press fx fy | st.pauseMenu, st.phase == Running -> menuPress (fx, fy) st
+  Enter | st.pauseMenu, st.phase == Running -> st
+  Click | st.pauseMenu, st.phase == Running -> st
+  Space True | st.pauseMenu, st.phase == Running -> st
   Space True | st.phase == Running, st.paused -> (wake st) { spaceHeld = True } -- the first press wakes the Round and starts the Speed-up at once
   Key _ | st.phase == Running, st.paused -> wake st
   Enter | st.phase == Running, st.paused -> wake st

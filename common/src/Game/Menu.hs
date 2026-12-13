@@ -12,7 +12,7 @@
 --
 -- /Words./ Every word of a menu starts with a different character (case
 -- counts), so the first letter typed names the word ('typeKey'), but the Break's
--- @heals@ and @doubles@ and the Hangar's Powers, which share a first letter with
+-- @medics@ and @doubles@ and the Hangar's Powers, which share a first letter with
 -- another word and go on with a different second. A wrong
 -- letter locks it, as in the field: the expected letter shows red and nothing
 -- moves until it is typed. Typing in a menu counts towards nothing: no Streak,
@@ -37,6 +37,7 @@ module Game.Menu
   , ShotAt (..)
   , menuShotFor
   , startItems
+  , pauseItems
   , breakItems
   , breakItemsFor
   , outpostCards
@@ -160,7 +161,7 @@ import Game.Layout (glyphAdvance, hudViewHeight, menuControlHeight, menuControlW
 -- | The menus on the canvas: the start page, the Break, the Round Summary (of a
 -- lost or a won Round), the Hangar and the Settings menu (both opened from the
 -- start page).
-data MenuKind = StartMenu | BreakMenu | SummaryMenu | HangarMenu | SettingsMenu
+data MenuKind = StartMenu | BreakMenu | SummaryMenu | HangarMenu | SettingsMenu | PauseMenu
   deriving stock (Eq, Show)
 
 -- | What a completed word (or a click on it, or on the "Reset progress"
@@ -181,6 +182,7 @@ data MenuAction
   | OpenHangar | HangarBack | HangarBuy Upgrade | HangarSwitch Upgrade | HangarUnlock CometKind
   | HangarCometSwitch CometKind | HangarUnlockPower Power | HangarPowerSwitch Power
   | OpenSettings | SettingsBack | ToggleSound | Louder | Quieter | ToggleTyping
+  | Resume | QuitToMenu
   deriving stock (Eq, Show)
 
 -- | A word of a menu and where it stands, in the menu's own units.
@@ -365,7 +367,7 @@ cardWord = \case
   ShockwaveItem -> "shockwave"
   FreezeItem -> "freeze"
   JackpotItem -> "jackpot"
-  HealItem -> "heals"
+  HealItem -> "medics"
   ChillItem -> "chills"
   PushItem -> "pushes"
   DoubleItem -> "doubles"
@@ -455,6 +457,12 @@ itemsOf SettingsMenu _ = settingsItems
 itemsOf BreakMenu _ = breakItems
 itemsOf SummaryMenu _ = summaryItems
 itemsOf HangarMenu _ = hangarItems
+itemsOf PauseMenu _ = pauseItems
+
+-- | The pause menu's words (Escape in a Round): @resume@ goes on with the Round,
+-- @quit@ leaves it for the start page.
+pauseItems :: [MenuItem]
+pauseItems = [MenuItem "resume" Resume 0 1.5, MenuItem "quit" QuitToMenu 0 (-1.5)]
 
 -- | The line that says what to type.
 hintLine :: MenuKind -> Bool -> Int -> Text
@@ -465,6 +473,7 @@ hintLine BreakMenu _ stage = "Type a word to buy, or next for Stage " <> T.pack 
 hintLine SummaryMenu _ _ = "Type continue to go back to the start page"
 hintLine HangarMenu _ _ = "Type a word, a Capital to switch"
 hintLine SettingsMenu _ _ = "Type a word, or click the bar"
+hintLine PauseMenu _ _ = "Type resume or quit, or press Escape to resume"
 
 -- | A letter typed in a menu, given its words and the typing so far: the new
 -- typing and the action when the word is complete. With nothing typed, a
@@ -549,18 +558,18 @@ slotDirection :: Rect -> (Double, Double)
 slotDirection r = (negate r.rectX / d, negate r.rectY / d)
   where d = max 1e-9 (sqrt (r.rectX * r.rectX + r.rectY * r.rectY))
 
--- | The Hangar's Enemies on the ring: the Comet kinds, the four Upgrades, then
--- the Powers (so that an Upgrade stands at the top, away from a Comet's trail).
+-- | The Hangar's Enemies on the ring, in the Trader Outpost's order: the four
+-- Upgrades, the Comet kinds, then the Powers.
 hangarSlots :: Int
 hangarSlots = length [minBound .. maxBound :: Upgrade] + length builtComets + length builtPowers
 
 -- | The place of an Upgrade's Enemy in the Hangar.
 hangarCardRect :: Upgrade -> Rect
-hangarCardRect u = slotRect hangarSlots (length builtComets + fromEnum u)
+hangarCardRect u = slotRect hangarSlots (fromEnum u)
 
 -- | The place of a Comet kind's Enemy in the Hangar.
 hangarCometRect :: CometKind -> Rect
-hangarCometRect k = slotRect hangarSlots (fromMaybe 0 (elemIndex k builtComets))
+hangarCometRect k = slotRect hangarSlots (length [minBound .. maxBound :: Upgrade] + fromMaybe 0 (elemIndex k builtComets))
 
 -- | The place of a Power's Enemy in the Hangar.
 hangarPowerRect :: Power -> Rect
@@ -699,6 +708,7 @@ menuWidth BreakMenu = 2 * (ringRx + slotW / 2)
 menuWidth SummaryMenu = 22
 menuWidth HangarMenu = 2 * (ringRx + slotW / 2)
 menuWidth SettingsMenu = 22
+menuWidth PauseMenu = 22
 
 -- | The scale a menu is drawn at in a window of this aspect (width over
 -- height): 1, or less when the window is too narrow for the menu's width. A

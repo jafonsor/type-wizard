@@ -60,7 +60,11 @@ press :: Input -> GameState -> GameState
 press = step tinyCfg testWords
 
 leaveToStartViaEscape :: GameState -> GameState
-leaveToStartViaEscape = step tinyCfg testWords Escape . step tinyCfg testWords (Tick 11)
+leaveToStartViaEscape = quitFrom . step tinyCfg testWords (Tick 11)
+
+-- | Escape opens the pause menu, then the word @quit@ leaves for the start page.
+quitFrom :: GameState -> GameState
+quitFrom st = foldl' (flip press) st [Escape, Key 'q', Key 'u', Key 'i', Key 't']
 
 firstOf :: [a] -> a
 firstOf (x : _) = x
@@ -129,7 +133,7 @@ rules = TestLabel "rules" $ TestList
   [ "every word of a menu starts with a different character, case counted" ~: do
       let firsts = map (T.head . itemWord)
       mapM_ (\ws -> length (nub (firsts ws)) @?= length ws) [startItems True, startItems False, summaryItems, settingsItems]
-      -- the Break's extra Power Enemies (heals, doubles) share a first letter with hull and drag and are told apart by the second
+      -- the Break's extra Power Enemies (medics, doubles) share a first letter with hull and drag and are told apart by the second
       length (nub (map (T.take 2 . itemWord) breakItems)) @?= length breakItems
       -- the Hangar's Powers (heal, double) share a first letter with an Upgrade (hull, drag) and are told apart by the second
       length (nub (map (T.take 2 . itemWord) hangarItems)) @?= length hangarItems
@@ -318,16 +322,33 @@ escapes = TestLabel "escape" $ TestList
       let sp = typeWord "pl" (startPage True emptySave)
       press Escape sp @?= sp
 
-  , "Escape in a Break abandons the Round: the start page again, with no Streak, Bonus or Rhythm and the page's progress kept" ~: do
-      let st = press Escape (typeWord "ne" breakPage)
+  , "Escape in a Break opens the pause menu; quit abandons the Round: the start page again, with no Streak, Bonus or Rhythm and the page's progress kept" ~: do
+      let st = quitFrom (typeWord "ne" breakPage)
       (st.phase, st.menuTyping, st.enemies) @?= (Idle, Nothing, [])
       (st.streak, st.bonus, st.rhythm) @?= (0, 0, emptyRhythm)
-      (press Escape breakPage).phase @?= Idle
+      (press Escape breakPage).pauseMenu @?= True
 
-  , "Escape leaves a Round in play and its Summary" ~: do
+  , "Escape in a Round in play pauses it with the pause menu; the Summary's Escape still leaves" ~: do
       let run = step tinyCfg testWords (Start 3 emptySave) initialState
-      (press Escape run).phase @?= Idle
+          pm = press Escape run
+      (pm.phase, pm.paused, pm.pauseMenu, menuKind pm) @?= (Running, True, True, Just PauseMenu)
       (press Escape run { phase = Over }).phase @?= Idle
+
+  , "the pause menu: resume (typed, clicked or Escape) goes on, quit leaves, other keys do not wake the Round" ~: do
+      let run = step tinyCfg testWords (Start 3 emptySave) initialState
+          pm = press Escape run
+      (press Escape pm).paused @?= False
+      (press Escape pm).pauseMenu @?= False
+      (typeWord "resume" pm).paused @?= False
+      (typeWord "resume" pm).pauseMenu @?= False
+      (press (Key 'x') pm).paused @?= True
+      (press Click pm).paused @?= True
+      (press Enter pm).paused @?= True
+      let item w = firstOf [ i | i <- pauseItems, i.itemWord == w ]
+          clickOn w = let i = item w in press (Press (fst (at' PauseMenu run.viewAspect (i.itemX, i.itemY))) (snd (at' PauseMenu run.viewAspect (i.itemX, i.itemY)))) pm
+      (clickOn "resume").paused @?= False
+      (clickOn "quit").phase @?= Idle
+      (quitFrom run).phase @?= Idle
 
   , "with the settings panel open, Escape closes it as the Settings button does and abandons nothing" ~: do
       let st = press (SettingsPanel True) breakPage
@@ -341,20 +362,20 @@ escapes = TestLabel "escape" $ TestList
       -- the next key resumes it (swallowed), as after the button
       (press (Key 'a') closed).paused @?= False
       -- a second Escape, the panel now closed, leaves as ever
-      (press Escape closed).phase @?= Idle
+      (press Escape closed).pauseMenu @?= True
       let sp = press (SettingsPanel True) (startPage True emptySave)
       (press Escape sp).panelOpen @?= False
 
   , "leaving the Round does not make the page save: the Furthest Stage and the Streak are as they were" ~: do
       let run = step tinyCfg testWords (Start 3 emptySave) initialState
-          left = press Escape run
+          left = quitFrom run
       progressChanged run left @?= False
 
   , "what the page told the start page survives starting a Round and leaving it" ~: do
       let sv = emptySave { furthestStage = Just 5, bolts = 4 }
           sp = startPage True sv
           run = step tinyCfg testWords (Start 3 sv) sp
-          left = press Escape run
+          left = quitFrom run
       left.savedProgress @?= sv
       left.tuningWord @?= True
       run.menuSeq @?= sp.menuSeq

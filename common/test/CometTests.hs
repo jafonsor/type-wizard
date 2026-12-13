@@ -252,7 +252,7 @@ buyRows = TestLabel "the Trader Outpost sells it" $ TestList
   , "its word starts with a character no other word of the Break or the Hangar starts with" ~: do
       let firsts items = map (T.head . itemWord) items
       length (nub (map (T.take 2 . itemWord) breakItems)) @?= length breakItems
-      length (nub (firsts (filter ((`notElem` ["heals", "doubles"]) . itemWord) breakItems))) @?= length breakItems - 2
+      length (nub (firsts (filter ((`notElem` ["doubles"]) . itemWord) breakItems))) @?= length breakItems - 1
       length (nub (map (T.take 2 . itemWord) hangarItems)) @?= length hangarItems
   ]
 

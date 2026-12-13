@@ -263,6 +263,9 @@ data GameState = GameState
   , saveNewer :: Bool -- ^ the saved progress is a newer build's and is not saved ('Game.State.SaveNewer')
   , tuningWord :: Bool
     -- ^ the start page offers the word @tuning@, the web Settings page (the local build only)
+  , pauseMenu :: Bool
+    -- ^ the pause menu is on show (Escape in a Round): the Round is 'paused' and its
+    -- words @resume@ and @quit@ can be typed or clicked; Escape again resumes
   , settingsOpen :: Bool
     -- ^ the Settings menu is on show (opened from the start page): @back@ and
     -- Escape close it
@@ -411,6 +414,7 @@ initialState = GameState
   , savedProgress = emptySave
   , saveNewer = False
   , tuningWord = False
+  , pauseMenu = False
   , settingsOpen = False
   , barHeld = False
   , soundSeq = 0

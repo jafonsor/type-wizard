@@ -127,7 +127,7 @@ notSavedRows = TestLabel "not saved" $ TestList
       (st.streak, st.bonus, st.rhythm, st.longestStreak) @?= (0, 0, emptyRhythm, 0)
 
   , "leaving for the start page drops the Streak, Bonus and Rhythm" ~: do
-      let st = press Escape ((atStep 2) { streak = 12, bonus = 3, rhythm = Rhythm 2 (Just 1) })
+      let st = foldl' (flip press) ((atStep 2) { streak = 12, bonus = 3, rhythm = Rhythm 2 (Just 1) }) [Escape, Key 'q', Key 'u', Key 'i', Key 't']
       (st.phase, st.streak, st.bonus, st.rhythm) @?= (Idle, 0, 0, emptyRhythm)
 
   , "the progress to save holds neither Streak nor Bonus: a Kill writes only what the save keeps" ~: do

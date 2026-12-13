@@ -213,7 +213,7 @@ stateRows = TestLabel "in a Round" $ TestList
   , "every Round starts empty: Start, and leaving to the start page" ~: do
       let full = round1 { charge = Charge 15 15 0 }
       (step cfg testWords (Start 2 emptySave) full).charge @?= emptyCharge
-      (step cfg testWords Escape full).charge @?= emptyCharge
+      (foldl' (flip (step cfg testWords)) full [Escape, Key 'q', Key 'u', Key 'i', Key 't']).charge @?= emptyCharge
   ]
 
 settingRows :: Test
