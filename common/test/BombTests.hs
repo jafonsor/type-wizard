@@ -691,12 +691,18 @@ blastRows = TestLabel "the blast" $ TestList
       let frozen = typeAll 0.1 (step' Enter ((armed 1 [power Freeze, foe 1 3]) { streak = 5 }))
       frozen.enemies @?= []
 
-  , "Mini-bosses and Bosses survive, however near" ~: do
+  , "Mini-bosses and Bosses lose a Word, paid like a removed Enemy, and a last Word removes them" ~: do
       let mini i d = (foe i d) { enemyMini = Just Mini { mbLater = ["uvw"], mbToShow = [], mbDone = 0, mbTotal = 2, mbSpeed = 1, mbSlide = Nothing, mbBoss = False } }
           boss i d = (mini i d) { enemyMini = fmap (\m -> m { mbBoss = True }) (mini i d).enemyMini }
           st = blasted 0.1 [mini 0 3, boss 1 4, foe 2 5]
       map (.enemyId) st.enemies @?= [0, 1]
-      st.roundPoints @?= 2
+      map (.enemyWord) st.enemies @?= ["uvw", "uvw"]
+      map (fmap (.mbDone) . (.enemyMini)) st.enemies @?= [Just 1, Just 1]
+      assertBool "both slide back" (all (maybe False (\m -> m.mbSlide /= Nothing) . (.enemyMini)) st.enemies)
+      st.roundPoints @?= 6
+      let last' = (mini 0 3) { enemyMini = Just Mini { mbLater = [], mbToShow = [], mbDone = 1, mbTotal = 2, mbSpeed = 1, mbSlide = Nothing, mbBoss = False } }
+          st2 = blasted 0.1 [last']
+      (map (.enemyId) st2.enemies, st2.roundPoints) @?= ([], 2)
 
   , "play resumes at once: the next Tick moves what is left" ~: do
       let st = blasted 0.1 [foe 0 6, foe 1 30, enemyAt 2 (0, 40) "dig"]

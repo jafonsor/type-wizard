@@ -338,7 +338,7 @@ stepRules settings ws input st = case input of
   Start seed carried -> planPowers (planBolts (planExtras (startRound settings seed carried st)))
   SettingsPanel open -> st { panelOpen = open, paused = st.paused || (open && st.phase == Running), spaceHeld = st.spaceHeld && not open }
   Tick now | st.phase == Running, st.paused -> expire now st { lastTime = Just now }
-  Tick now | st.phase == Running, st.challenge /= Nothing -> expire now (bombTick now st)
+  Tick now | st.phase == Running, st.challenge /= Nothing -> expire now (bombTick ws now st)
   Tick now | st.phase == Running -> expire now (tick ws now st)
   Tick now | st.phase == Idle -> expire now st { lastTime = Just now } -- the start page: time for the ship's turns
   Tick now | st.phase == Over -> expire now (overTick now st) -- finish the animations behind the screens, time the Summary of a won Round
@@ -348,7 +348,7 @@ stepRules settings ws input st = case input of
   Tab | st.phase == Running, st.paused -> wake st
   Click | st.phase == Running, st.paused -> wake st
   Press _ _ | st.phase == Running, st.paused -> wake st
-  Key c | st.phase == Running, st.challenge /= Nothing -> if isAsciiLower c || isAsciiUpper c || isKeystroke c || c == otherKey then bombKey c st else st
+  Key c | st.phase == Running, st.challenge /= Nothing -> if isAsciiLower c || isAsciiUpper c || isKeystroke c || c == otherKey then bombKey ws c st else st
   Tab | st.phase == Running, st.challenge /= Nothing -> st
   Enter | st.phase == Running, st.challenge /= Nothing -> st
   Press _ _ | st.phase == Running, st.challenge /= Nothing -> st

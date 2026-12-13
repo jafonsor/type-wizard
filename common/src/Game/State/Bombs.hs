@@ -30,7 +30,7 @@
 -- /The blast./ After the last Word, at the radius the range reached
 -- ('progressStep'), or when the fuse arrives, or after a Typo at the lowest: every ordinary Enemy whose
 -- centre is within the radius (the edge counts), on screen or not, is removed
--- and paid ('payBombed'). Mini-bosses and Bosses stay. Play goes on at once.
+-- and paid ('payBombed'). A Mini-boss or Boss loses its top Word and slides back, and is removed and paid with its last. Play goes on at once.
 module Game.State.Bombs
   ( fireBomb
   , canFire
@@ -38,15 +38,17 @@ module Game.State.Bombs
   , bombTick
   ) where
 
-import Data.List (partition)
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text qualified as T
 
 import Game.Bomb (Blast (..), Challenge (..), challengeWord, fuseTime, newChallenge, shownAdvance, typoAdvance, typoStart, shownRadius, shownSet)
-import Game.Enemy (isMini)
-import Game.Settings (Settings (..))
+import Game.Enemy (Enemy (..), Mini (..), isBoss)
+import Game.Settings (Settings (..), stageCount)
 import Game.State.Core
-import Game.State.Score (bombTypo, bombWord, correctBomb, payBombed)
+import Game.State.Hits (pushMini)
+import Game.State.Typing (nextWord)
+import Game.State.Round (winRound)
+import Game.State.Score (bombTypo, bombWord, correctBomb, payBombed, payBombedWord)
 import Game.Words (Words)
 
 -- | May Enter fire a Bomb now?
@@ -59,7 +61,7 @@ canFire st =
 fireBomb :: Words -> GameState -> GameState
 fireBomb ws st
   | not (canFire st) = st
-  | null c.bcWords = blastAt lowestR lowestR fired
+  | null c.bcWords = blastAt ws lowestR lowestR fired
   | otherwise = fired { challenge = Just c }
   where
     cfg = st.liveSettings
@@ -68,8 +70,8 @@ fireBomb ws st
     fired = st { bombs = st.bombs - 1, focus = NoFocus, animRng = Rng g, capsHintAt = Nothing }
 
 -- | A letter typed in the Challenge.
-bombKey :: Char -> GameState -> GameState
-bombKey k st = case st.challenge of
+bombKey :: Words -> Char -> GameState -> GameState
+bombKey ws k st = case st.challenge of
   Nothing -> st
   Just ch | isJust ch.bcTypo -> st
   Just ch -> case challengeWord ch of
@@ -81,7 +83,7 @@ bombKey k st = case st.challenge of
     cfg = st.liveSettings
     right ch w
       | ch'.bcTyped < T.length w = (correctBomb st) { challenge = Just ch' }
-      | ch'.bcDone + 1 >= length ch'.bcWords = blastAt ch.bcDrawn (shownRadius cfg done) (bombWord (correctBomb st)) { challenge = Nothing }
+      | ch'.bcDone + 1 >= length ch'.bcWords = blastAt ws ch.bcDrawn (shownRadius cfg done) (bombWord (correctBomb st)) { challenge = Nothing }
       | otherwise = (bombWord (correctBomb st)) { challenge = Just done }
       where
         ch' = shownSet ch { bcStarted = True, bcTyped = ch.bcTyped + 1, bcChars = ch.bcChars + 1 }
@@ -89,9 +91,9 @@ bombKey k st = case st.challenge of
 
 -- | A Tick while a Challenge is on: the scene's clock moves on and the
 -- Challenge's own clock runs (by the clamped step) once its first key is typed.
-bombTick :: Double -> GameState -> GameState
-bombTick now st = case advanced of
-  Just (c, Just radius) -> blastAt c.bcDrawn radius moved { challenge = Nothing }
+bombTick :: Words -> Double -> GameState -> GameState
+bombTick ws now st = case advanced of
+  Just (c, Just radius) -> blastAt ws c.bcDrawn radius moved { challenge = Nothing }
   _ -> moved
   where
     moved = st
@@ -112,12 +114,25 @@ bombTick now st = case advanced of
       Nothing -> 0
       Just prev -> max 0 (min st.liveSettings.maxTickDt (now - prev))
 
--- | The Bomb goes off with this radius: every ordinary Enemy whose centre is
--- within it is removed and paid; a Mini-boss or Boss stays.
-blastAt :: Double -> Double -> GameState -> GameState
-blastAt from radius st = (foldl' (flip payBombed) st hit)
+-- | The Bomb goes off with this radius: every Enemy whose centre is within it
+-- is paid the same. An ordinary Enemy is removed; a Mini-boss or Boss loses its
+-- top Word and is pushed back as by a Hit, and is removed when that was its
+-- last Word (the Stage 18 Boss then wins the Round, as its Kill does).
+blastAt :: Words -> Double -> Double -> GameState -> GameState
+blastAt ws from radius st = (foldl' (flip hitEnemy) st ids)
   { challenge = Nothing
   , blast = Just (Blast (fromMaybe 0 st.lastTime) radius from)
   }
   where
-    (hit, _) = partition (\e -> not (isMini e) && distanceToPlayer st e <= radius) st.enemies
+    ids = [ e.enemyId | e <- st.enemies, distanceToPlayer st e <= radius ]
+    hitEnemy i s = case filter ((== i) . (.enemyId)) s.enemies of
+      e : _ -> case e.enemyMini of
+        Just m
+          | not (null m.mbLater) ->
+              let (next, s') = nextWord ws e m s
+                  s'' = payBombedWord False e s'
+              in dropFocus i s'' { enemies = map (\x -> if x.enemyId == i then pushMini st next else x) s''.enemies }
+          | isBoss e && s.currentStage >= stageCount -> winRound (payBombed e s)
+        _ -> payBombed e s
+      [] -> s
+    dropFocus i s = case s.focus of { Focused j _ | j == i -> s { focus = NoFocus }; _ -> s }

@@ -27,6 +27,7 @@
 -- are over.
 module Game.State.Hits
   ( resolveHit
+  , pushMini
   , graceActive
   , graceRemaining
     -- * The feedback
@@ -101,8 +102,15 @@ hitIfTouching startAt st
 -- of the default view, along the line from the Player. Its Words stay as they
 -- are and it approaches again afterwards ("Game.Enemy.advance").
 pushBack :: GameState -> Enemy -> Enemy
-pushBack st e = case e.enemyMini of
-  Just m | touching st e -> e { enemyMini = Just m { mbSlide = Just (Slide st.roundTime d (d + share * max 0 (edge - d))) } }
+pushBack st e
+  | touching st e = pushMini st e
+  | otherwise = e
+
+-- | Slides a Mini-boss or Boss back as a Hit does, whether it touches or not
+-- (a Bomb does this too); any other Enemy is left as it is.
+pushMini :: GameState -> Enemy -> Enemy
+pushMini st e = case e.enemyMini of
+  Just m -> e { enemyMini = Just m { mbSlide = Just (Slide st.roundTime d (d + share * max 0 (edge - d))) } }
   _ -> e
   where
     cfg = st.liveSettings

@@ -128,7 +128,7 @@ A lasting effect that makes a Round more forgiving or more rewarding. It is kept
 _Avoid_: Perk, buff, power-up
 
 **Bomb**:
-Bought at the Trader Outpost with the Round's Points, held until fired, and fired through a Bomb Challenge. It removes the Enemies within its range. An Enemy removed this way gives Points but is not a Kill; a Bolt Enemy removed this way gives nothing. A Mini-boss or Boss is not removed.
+Bought at the Trader Outpost with the Round's Points, held until fired, and fired through a Bomb Challenge. It removes the Enemies within its range. An Enemy removed this way gives Points but is not a Kill; a Bolt Enemy removed this way gives nothing. A Mini-boss or Boss within its range loses its top Word, paid like a removed Enemy, and is pushed back as by a Hit; it is removed (and paid, not a Kill) with its last Word.
 _Avoid_: EMP, nuke
 
 **Bomb Challenge**:

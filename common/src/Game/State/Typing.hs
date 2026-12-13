@@ -24,6 +24,7 @@
 module Game.State.Typing
   ( keystroke
   , wordVisible
+  , nextWord
   ) where
 
 import Data.Char (isAsciiLower, toUpper)

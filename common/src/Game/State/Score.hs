@@ -22,6 +22,7 @@ module Game.State.Score
   , bombWord
   , bombTypo
   , payBombed
+  , payBombedWord
   , correct
   , correctBomb
   , wrong
@@ -264,8 +265,13 @@ bombWord st = st
 -- Challenge's Words have already raised. The Shot and the Plus Signs fly as
 -- for a Kill.
 payBombed :: Enemy -> GameState -> GameState
-payBombed e st = emitSounds (signSounds anim) st
-  { enemies = filter ((/= e.enemyId) . (.enemyId)) st.enemies
+payBombed = payBombedWord True
+
+-- | What a Bomb pays for an Enemy it reaches: the same for an Enemy that goes
+-- (@removed@) and for the Word of a Mini-boss or Boss that it clears, which stays.
+payBombedWord :: Bool -> Enemy -> GameState -> GameState
+payBombedWord removed e st = emitSounds (signSounds anim) st
+  { enemies = if removed then filter ((/= e.enemyId) . (.enemyId)) st.enemies else st.enemies
   , roundPoints = st.roundPoints + paid
   , pointsRemainder = remainder
   , killAnims = st.killAnims <> [anim]
