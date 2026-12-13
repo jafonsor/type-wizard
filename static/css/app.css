@@ -1,0 +1,35 @@
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; margin: 0; }
+.app { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+button { font: inherit; margin-right: 0.5rem; }
+/* A setting and, under its control, the sentence saying what it does. The muted
+   colour is mixed from the system colours, so it follows light and dark. */
+.setting { margin-bottom: 0.75rem; }
+.setting-description { margin: 0.15rem 0 0; font-size: 0.85rem; line-height: 1.35; color: color-mix(in srgb, CanvasText 70%, Canvas); }
+/* The top of the Settings page: what differs from the defaults, and the copy of the defaults file. */
+.changes li { margin-bottom: 0.25rem; }
+.changes li button { margin-left: 0.5rem; }
+.copy-defaults { margin-bottom: 1rem; }
+.copy-defaults textarea { width: 100%; font: 0.8rem ui-monospace, monospace; }
+
+/* The game page: the canvas fills the window; the page's controls sit over it. The start page,
+   the Break and the Menu control are drawn on the canvas, not here. */
+.game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; background: #0e1117; }
+/* The Settings button of the local build sits just under the Menu control the canvas draws
+   top-centre, right of the Stage line (Game.Layout: the line is `stageBlockWidth` wide, centred,
+   the control starts `menuGap` after it, 2 + 0.6 HUD units, and is `menuControlHeight` tall:
+   1.4). A HUD unit is 1/26 of the window's height (`hudViewHeight`), so the button is sized in
+   them too and the HUD never runs under it; in a narrow window the text shrinks (at most 5% of
+   the width) so that it fits the screen. */
+section[data-page="game"] { --hud-unit: calc(100vh / 26); position: fixed; top: calc(2.3 * var(--hud-unit)); left: calc(50% + 2.6 * var(--hud-unit)); z-index: 1; color: #e6e6e6; display: flex; flex-direction: column; align-items: flex-start; gap: calc(0.3 * var(--hud-unit)); pointer-events: none; }
+@supports (height: 100dvh) { section[data-page="game"] { --hud-unit: calc(100dvh / 26); } }
+section[data-page="game"] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+/* The canvas is positioned, so the controls must be too to paint above it. */
+section[data-page="game"] button { position: relative; z-index: 2; margin: 0; pointer-events: auto; font-size: min(var(--hud-unit), 5vw); line-height: 1.2; padding: 0.1em 0.5em; }
+/* The settings panel (local build): the Settings page down the right side, over the
+   game, which stays in view on the left. */
+.settings-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 4; box-sizing: border-box; width: min(24rem, 75vw); overflow-y: auto; padding: 0.75rem 1rem 2rem; background: Canvas; color: CanvasText; border-left: 1px solid #2a3140; pointer-events: auto; }
+.settings-panel h2 { margin: 0.75rem 0; font-size: 1.1rem; }
+.settings-panel fieldset { min-width: 0; margin: 0 0 0.75rem; }
+.settings-panel .changes li button { margin-left: 0.5rem; }
+.game-error { position: fixed; inset: 3rem 0 0 0; z-index: 1; display: flex; align-items: center; justify-content: center; margin: 0; padding: 1rem; text-align: center; color: #ff8a8a; background: #0e1117; }
