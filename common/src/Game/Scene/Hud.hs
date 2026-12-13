@@ -67,10 +67,14 @@ hudNodes cfg frame st =
     halfW = halfH * frame.viewport.aspect
     m = realToFrac hudMargin
     -- the controls hint, in gray under the Charge's strip, on the live field only
+    -- (the pause menu draws its own, over the veil)
     controlsHint
-      | st.phase == Running, st.stageStatus == Fighting, st.challenge == Nothing =
-          [ Text (Transform (V2 0 (negate halfH + 0.42)) 0 (V2 1 1)) AnchorCentre 0.75[ (ch, Colour 0.55 0.55 0.55 0.8) | ch <- controlsHintText ] ]
+      | st.phase == Running, st.challenge == Nothing, not st.pauseMenu, Just str <- hintFor st.stageStatus =
+          [ Text (Transform (V2 0 (negate halfH + 0.42)) 0 (V2 1 1)) AnchorCentre 0.75 [ (ch, Colour 0.55 0.55 0.55 0.8) | ch <- str ] ]
       | otherwise = []
+    hintFor Fighting = Just controlsHintText
+    hintFor InBreak = Just menuHintText
+    hintFor _ = Nothing
     h = realToFrac hudTextHeight
     veilAlpha = V.chargeAlpha cfg st.chargeVeil
     -- a Speed-up: the Charge is disabled, every colour of it a shade of gray, in a rectangle

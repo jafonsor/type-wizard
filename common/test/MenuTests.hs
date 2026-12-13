@@ -601,7 +601,7 @@ endScreens = TestLabel "Round Summary" $ TestList
       let ov = (sceneAt (16 / 9) lostPage { savedProgress = emptySave { furthestStage = Just 4 } }).sceneOverlay
       strings ov @?=
         [ "Lost in Stage 4", "Furthest Stage: 4", "Points: 12", "Bolts: 0", "Words per minute: 0.0", "Accuracy: 100.0%"
-        , "Kills: 9", "Longest Streak: 0", "[continue]", "Type continue to go back to the start page" ]
+        , "Kills: 9", "Longest Streak: 0", "[continue]", "Type continue to go back to the start page", "Tab: drop target" ]
       fmap endedText lostPage.roundResult @?= Just "Lost in Stage 4"
 
   , "the Summary's 18 Stages are lit up to the last one passed, in their colours" ~: do

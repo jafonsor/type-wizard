@@ -23,7 +23,7 @@ module Game.Scene
 
 import Renderer
 
-import Game.Layout (hudViewHeight)
+import Game.Layout (hudViewHeight, menuHintText)
 import Game.Scene.Challenge (challengeNodes)
 import Game.Scene.Hud (hudNodes)
 import Game.Scene.Menu (goldColour, pauseMenuNodes, hangarNodes, menuShotNodes, pausedNodes, settingsNodes, startNodes, summaryNodes)
@@ -42,14 +42,16 @@ buildScene cfg frame st = Scene
     worldH = realToFrac cfg.worldHeight
     centre = v2 (cameraCentreAt frame.time st.camera)
     overlay = case (st.phase, st.overScreen) of
-      _ | Just _ <- st.hangarFrom -> hangarNodes cfg frame st
-      _ | st.settingsOpen -> settingsNodes cfg frame st
-      (Idle, _) -> startNodes cfg frame st
-      (Over, SummaryScreen) -> summaryNodes cfg frame st
+      _ | Just _ <- st.hangarFrom -> hangarNodes cfg frame st <> menuHint
+      _ | st.settingsOpen -> settingsNodes cfg frame st <> menuHint
+      (Idle, _) -> startNodes cfg frame st <> menuHint
+      (Over, SummaryScreen) -> summaryNodes cfg frame st <> menuHint
       _ | Just ch <- st.challenge -> challengeNodes cfg frame st ch <> pauseOverlay
       _ -> hudNodes cfg frame st <> pauseOverlay
+    -- the gray Tab hint at the bottom of the menu screens, as on the live field
+    menuHint = [ Text (Transform (V2 0 (negate (realToFrac hudViewHeight / 2) + 0.42)) 0 (V2 1 1)) AnchorCentre 0.75 [ (ch, Colour 0.55 0.55 0.55 0.8) | ch <- menuHintText ] ]
     pauseOverlay
-      | st.pauseMenu = pauseMenuNodes cfg frame st
+      | st.pauseMenu = pauseMenuNodes cfg frame st <> menuHint
       | st.paused, not st.panelOpen = pausedNodes frame
       | otherwise = []
 

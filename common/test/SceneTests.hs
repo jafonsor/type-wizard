@@ -7,7 +7,7 @@ import Renderer
 import Renderer.Internal (glyphAspect, spriteDirections, spritePixels)
 import Test.HUnit hiding (Node)
 
-import Game.Layout (controlsHintText, chargeLensHeight, chargeLensOffset, hudMargin, dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
+import Game.Layout (controlsHintText, menuHintText, chargeLensHeight, chargeLensOffset, hudMargin, dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
 import Game.Charge (Charge (..))
 import Game.Rhythm (Payout (..), Rhythm (..))
 import Game.Save (emptySave)
@@ -393,7 +393,7 @@ sceneTests = TestLabel "scene" $ TestList
   , "the HUD: top-left \"Points\" above a large number, top-centre the Stage line, bottom-centre \"Streak N\"" ~: do
       let st = (scoredRound tinyCfg emptySave { Sv.bolts = 321 } []) { roundPoints = 8, streak = 12 }
           sc = sceneOf defaultSettings st
-          hud = [ (p, a, h, str) | n <- sc.sceneOverlay, Just (p, a, h, str, _) <- [textOf n], str /= controlsHintText ]
+          hud = [ (p, a, h, str) | n <- sc.sceneOverlay, Just (p, a, h, str, _) <- [textOf n], str /= controlsHintText, str /= menuHintText ]
       map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Charge", "Bonus 0", "Streak 12", "321", "Menu"]
       case hud of
         [(V2 x1 y1, a1, h1, _), (V2 x2 y2, a2, h2, _), (V2 x3 y3, a3, _, _), _, _, (V2 x4 y4, a4, _, _), (V2 x5 y5, a5, h5, _), _] -> do
@@ -419,6 +419,12 @@ sceneTests = TestLabel "scene" $ TestList
           assertBool "gray" (all (\(Colour r g b _) -> r == g && g == b) cs)
         _ -> assertFailure "one hint expected"
       length (hints st { challenge = Nothing, stageStatus = InBreak }) @?= 0
+      -- the menu screens and the Outpost carry the Tab-only hint instead
+      let menuHints s = [ () | n <- (sceneOf defaultSettings s).sceneOverlay, Just (_, _, _, str, _) <- [textOf n], str == menuHintText ]
+      length (menuHints st { stageStatus = InBreak }) @?= 1
+      length (menuHints st { pauseMenu = True }) @?= 1
+      length (menuHints st) @?= 0
+      length (menuHints st { phase = Idle }) @?= 1
 
   , "the Points are large only while they fit: 7 digits are drawn at the HUD's height in the narrowest window" ~: do
       let pointsHeight asp n =
@@ -431,7 +437,7 @@ sceneTests = TestLabel "scene" $ TestList
 
   , "the HUD text uses the letter default colour, the Stage line the Stage's colour" ~:
       sequence_ [ cs @?= replicate (length str) (if take 5 str == "Stage" then stageColour defaultSettings 1 else hexColour defaultSettings.letterDefaultColour)
-                | n <- (sceneOf defaultSettings (scoredRound tinyCfg emptySave [])).sceneOverlay, Just (_, _, _, str, cs) <- [textOf n], str /= controlsHintText ]
+                | n <- (sceneOf defaultSettings (scoredRound tinyCfg emptySave [])).sceneOverlay, Just (_, _, _, str, cs) <- [textOf n], str /= controlsHintText, str /= menuHintText ]
 
   , "the Stage line shows the Round's Stage in that Stage's colour" ~: do
       let st = (scoredRound tinyCfg emptySave []) { currentStage = 7 }

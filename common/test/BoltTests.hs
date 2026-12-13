@@ -11,7 +11,7 @@ import Test.HUnit hiding (Node)
 import Game.Power (builtPowers)
 import Game.Save (Save, emptySave)
 import Game.Save qualified as Sv
-import Game.Layout (controlsHintText)
+import Game.Layout (controlsHintText, menuHintText)
 import Game.Scene (buildScene)
 import Game.Settings (Field (..), Group (..), Settings (..), changes, defaultSettings, encodeSettings, fieldBounds, fields, renderDefaultsFile, savedBoltsSet)
 import Game.Settings qualified as S
@@ -196,7 +196,7 @@ nutRows = TestLabel "hex nuts" $ TestList
     pointsLine sc = case dropWhile (/= "Points") (strs sc) of
       _ : n : _ -> n
       _ -> ""
-    strs sc = [ s | Text _ _ _ cs <- concatMap flatten sc.sceneOverlay, let s = map fst cs, s /= controlsHintText ]
+    strs sc = [ s | Text _ _ _ cs <- concatMap flatten sc.sceneOverlay, let s = map fst cs, s /= controlsHintText, s /= menuHintText ]
     flatNodes = concatMap flatten
     flatten n = case n of
       Group _ ns -> concatMap flatten ns

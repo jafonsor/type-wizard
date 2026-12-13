@@ -60,6 +60,7 @@ module Game.Layout
   , defaultAspect
   , hudMargin
   , controlsHintText
+  , menuHintText
   , hudTextHeight
   , hudBigTextHeight
   , stageBlockWidth
@@ -281,6 +282,11 @@ hudTextHeight = 1
 -- pulls the Enemies closer (the Speed-up), Tab drops the target (the Focus).
 controlsHintText :: String
 controlsHintText = "Hold Space: pull Enemies closer   Tab: drop target"
+
+-- | The same hint on the menu screens (start page, Hangar, Settings, Outpost, Round
+-- Summary, pause menu), where Tab drops the targeted choice.
+menuHintText :: String
+menuHintText = "Tab: drop target"
 
 -- | The text height of the Points, which are large: two of the font's heights,
 -- each font pixel drawn twice as big.

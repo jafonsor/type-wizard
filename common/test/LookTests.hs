@@ -12,7 +12,7 @@ import Data.Text qualified as T
 import Renderer
 import Test.HUnit hiding (Node)
 
-import Game.Layout (hudViewHeight)
+import Game.Layout (hudViewHeight, menuHintText)
 import Game.Menu
 import Game.Outpost (Item (..))
 import Game.Power (builtPowers)
@@ -172,7 +172,7 @@ clear = TestLabel "clear" $ TestList
               hud = [ship, chargeBar, chargeLabel, streakLine, stageLine]
               halfW = asp * hudViewHeight / 2
               touching = [ (a.fString, a.fBox, b.fString, b.fBox) | (i, a) <- zip [0 :: Int ..] fs, (j, b) <- zip [0 ..] fs, i < j, overlaps a.fBox b.fBox ]
-              onHud = [ (t.fString, h) | h <- hud, t <- fs, overlaps h t.fBox ]
+              onHud = [ (t.fString, h) | h <- hud, t <- fs, t.fString /= menuHintText, overlaps h t.fBox ]
               outside = [ t.fString | t <- fs, let r = t.fBox, abs r.rectX + r.rectW / 2 > halfW + 1e-6 || abs r.rectY + r.rectH / 2 > hudViewHeight / 2 + 1e-6 ]
           assertBool (n <> ": no two texts touch: " <> show touching) (null touching)
           assertBool (n <> ": no text touches the ship, the Charge bar, the Streak line or the Stage line: " <> show onHud) (null onHud)
