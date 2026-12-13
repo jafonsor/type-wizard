@@ -79,7 +79,7 @@ import Text.Read (readMaybe)
 import Language.Javascript.JSaddle (JSM, function, jsg, liftJSM, toJSVal, valToNumber, valToText, (!), (#), (<#))
 import Reflex.Dom.Core
 
-import Frontend.Audio (configure, feedbackCode, play, playEvent, setClickMuted)
+import Frontend.Audio (configure, feedbackCode, play, playEvent, setClickMuted, setRush)
 import Frontend.Bench (runBench)
 import Frontend.DevHook (startState, watch)
 import Frontend.GameCore (CoreIn (..), CoreOut (..), gameCore)
@@ -160,6 +160,10 @@ gameCanvas ws settings save newer panelShown hasSettings = do
     -- No key click while a Round is paused or sped up: audio.js is told when that changes.
     clickMuted <- holdUniqDyn (S.keyClickMuted <$> gameState)
     performEvent_ $ ffor (updated clickMuted) (liftJSM . setClickMuted)
+
+    -- The whoosh of a Speed-up loops while Space is held on the live field.
+    rushing <- holdUniqDyn (S.speedUp <$> gameState)
+    performEvent_ $ ffor (updated rushing) (liftJSM . setRush)
 
     -- The only writer of the handoff cell.
     performEvent_ $ ffor (updated gameState) \st -> do

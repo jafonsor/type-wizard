@@ -18,6 +18,8 @@
 //       off, the effects step 0..10, the key-press sound on or off
 //   TypeWizardAudio.setClickMuted(bool)            no key click while true (a paused
 //       Round, a Speed-up; Haskell tells it on every change)
+//   TypeWizardAudio.setRush(bool)                  the Speed-up's looping whoosh (a fast ship), while true
+//       (Haskell tells it on every change of `speedUp`); not a CODE: it has no tier, gap or voice
 //   TypeWizardAudio.stats                          calls per code, unknown codes, played,
 //       dropped by reason (blur, muted, gap, burst, cap)
 //   TypeWizardAudio.mix                            the pure mix (tiers, voice cap, gap,
@@ -40,7 +42,7 @@
   var settings = { master: true, step: 10, typing: true };
   var stats = { calls: {}, unknown: 0, played: 0, dropped: {} };
   var ctx = null, master = null, noiseBuf = null;
-  var blurred = false, clickMuted = false;
+  var blurred = false, clickMuted = false, rushWanted = false, rush = null;
 
   // Layer constructors: osc(wave, f0, f1, dur, gain, at), noise(filter, f0, f1, q, dur, gain, at).
   function osc(wave, f0, f1, dur, g, at) { return { k: "o", wave: wave, f0: f0, f1: f1, dur: dur, g: g, at: at || 0 }; }
@@ -301,6 +303,66 @@
 
   function setClickMuted(m) { clickMuted = !!m; }
 
+  // The Speed-up's whoosh: a ship at speed. Three looped noise layers (a low
+  // rumble, a wind band that sweeps up as the speed builds and wobbles, a thin
+  // high hiss) on one gain that fades in and out. Started and stopped by
+  // setRush; blur or a hidden page silences it (and focus brings it back).
+  var RUSH_GAIN = 0.4, RUSH_IN = 0.3, RUSH_OUT = 0.25;
+
+  function rushStart() {
+    if (rush || !ensure()) return;
+    var t = ctx.currentTime, nodes = [];
+    var out = ctx.createGain();
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(RUSH_GAIN * FAM.progress, t + RUSH_IN);
+    out.connect(master);
+    function band(type, f0, f1, q, g) {
+      var src = ctx.createBufferSource();
+      src.buffer = noiseBuf; src.loop = true;
+      var f = ctx.createBiquadFilter();
+      f.type = type; f.Q.value = q;
+      f.frequency.setValueAtTime(f0, t);
+      if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + 0.8);
+      var lg = ctx.createGain(); lg.gain.value = g;
+      src.connect(f); f.connect(lg); lg.connect(out);
+      src.start(t, Math.random() * 1.5);
+      nodes.push(src);
+      return f;
+    }
+    band("lowpass", 90, 220, 0.9, 1.0);
+    var wind = band("bandpass", 500, 1500, 0.9, 0.7);
+    band("highpass", 3500, 5000, 0.7, 0.18);
+    // the wind wobbles: a slow oscillator on its filter frequency
+    var lfo = ctx.createOscillator(), depth = ctx.createGain();
+    lfo.frequency.value = 0.9; depth.gain.value = 350;
+    lfo.connect(depth); depth.connect(wind.frequency);
+    lfo.start(t);
+    nodes.push(lfo);
+    rush = { out: out, nodes: nodes };
+  }
+
+  function rushStop() {
+    if (!rush) return;
+    var r = rush, t = ctx.currentTime;
+    rush = null;
+    try {
+      r.out.gain.cancelScheduledValues(t);
+      r.out.gain.setValueAtTime(r.out.gain.value, t);
+      r.out.gain.linearRampToValueAtTime(0, t + RUSH_OUT);
+      r.nodes.forEach(function (n) { n.stop(t + RUSH_OUT + 0.02); });
+    } catch (e) { /* already stopped */ }
+  }
+
+  function isBlurred() { return blurred || (typeof document !== "undefined" && document.hidden); }
+
+  function rushSync() {
+    try {
+      if (rushWanted && !isBlurred()) rushStart(); else rushStop();
+    } catch (e) { /* never into the game */ }
+  }
+
+  function setRush(on) { rushWanted = !!on; rushSync(); }
+
   function resume() {
     try {
       if (!ensure()) return;
@@ -321,12 +383,13 @@
   }
 
   // Blur or a hidden page: new play calls are ignored, sounds already started finish.
-  window.addEventListener("blur", function () { blurred = true; });
-  window.addEventListener("focus", function () { blurred = false; });
+  window.addEventListener("blur", function () { blurred = true; rushSync(); });
+  window.addEventListener("focus", function () { blurred = false; rushSync(); });
 
   window.TypeWizardAudio = {
     play: play,
     setClickMuted: setClickMuted,
+    setRush: setRush,
     layers: function (code, param) { return CODES[code][4](param || 0); },
     mix: { create: createMix, createRise: createRise, tier: tierOf, masterGain: masterGain, FAM: FAM },
     keyClick: keyClick,

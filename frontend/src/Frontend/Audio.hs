@@ -11,7 +11,7 @@
 -- * the native dev build (@tools/dev.sh@, flag @hot-reload@): the same call
 --   through jsaddle, so the page there is audible.
 -- * any other native build (@tools/check.sh@, the tests): a no-op.
-module Frontend.Audio (Code (..), codeNumber, play, configure, setClickMuted, feedbackCode, soundCode, playEvent) where
+module Frontend.Audio (Code (..), codeNumber, play, configure, setClickMuted, setRush, feedbackCode, soundCode, playEvent) where
 
 import Game.Save (SoundFeedback (..), SoundPrefs (..))
 import Game.Sound (SoundEvent (..), SoundKind)
@@ -117,6 +117,10 @@ configure :: SoundPrefs -> JSM ()
 -- (@Game.State.keyClickMuted@); the page tells it on every change.
 setClickMuted :: Bool -> JSM ()
 
+-- | @setRush on@: the looping whoosh of a Speed-up (@Game.State.speedUp@), a
+-- ship moving very fast; the page tells it on every change.
+setRush :: Bool -> JSM ()
+
 -- | The sound the Settings menu plays for a change of the choices: a sample
 -- ordinary Impact for a volume step, one key click for typing on, the Bolt
 -- collected two-note for master on (the short chime, its own code at tier 2 so the mix's per-code gap and tier 1 cuts do not drop it).
@@ -136,6 +140,11 @@ foreign import javascript unsafe "if (window.TypeWizardAudio) window.TypeWizardA
 foreign import javascript unsafe "if (window.TypeWizardAudio) window.TypeWizardAudio.setClickMuted($1)"
   jsSetClickMuted :: Bool -> IO ()
 
+foreign import javascript unsafe "if (window.TypeWizardAudio) window.TypeWizardAudio.setRush($1)"
+  jsSetRush :: Bool -> IO ()
+
+setRush on = liftIO (jsSetRush on)
+
 play c p d = liftIO (jsPlay (codeNumber c) p d)
 
 setClickMuted m = liftIO (jsSetClickMuted m)
@@ -144,6 +153,8 @@ configure s = liftIO (jsConfigure s.masterOn s.effectsStep s.typingOn)
 
 #elif defined(HOT_RELOAD)
 play c p d = () <$ (jsg ("TypeWizardAudio" :: Text) # ("play" :: Text) $ (codeNumber c, p, d))
+
+setRush on = () <$ (jsg ("TypeWizardAudio" :: Text) # ("setRush" :: Text) $ [on])
 
 configure s = () <$ (jsg ("TypeWizardAudio" :: Text) # ("configure" :: Text) $ (s.masterOn, s.effectsStep, s.typingOn))
 
@@ -155,5 +166,7 @@ play _ _ _ = pure ()
 configure _ = pure ()
 
 setClickMuted _ = pure ()
+
+setRush _ = pure ()
 
 #endif

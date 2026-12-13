@@ -321,5 +321,11 @@ test("the new sounds sit in the progress family at their tier", () => {
   assert.equal(M.tier(C.speedUpEngage), 2);
 });
 
+test("setRush never throws, with no AudioContext, and is not a code", () => {
+  A.setRush(true); A.setRush(false);
+  assert.equal(typeof A.setRush, "function");
+  assert.ok(!A.codes.includes("rush"));
+});
+
 if (failed) { console.log(failed + " failed"); process.exit(1); }
 console.log("all passed");
