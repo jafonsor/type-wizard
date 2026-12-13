@@ -57,6 +57,7 @@ hudNodes cfg frame st =
   <> timerNodes cfg frame st
   <> grayed (fadeNodes veilAlpha [ line AnchorCentre 0 streakY h ("Streak " <> show st.streak) ])
   <> boltsAndBombs
+  <> controlsHint
   <> menuControlNodes cfg
   <> (if st.stageStatus == InBreak && st.phase == Running then breakNodes cfg frame st else [])
   <> [ Text (Transform (V2 0 (streakY + realToFrac capitalsLineGap)) 0 (V2 1 1)) AnchorCentre h [ (ch, red) | ch <- msg ]
@@ -65,6 +66,11 @@ hudNodes cfg frame st =
     halfH = realToFrac hudViewHeight / 2
     halfW = halfH * frame.viewport.aspect
     m = realToFrac hudMargin
+    -- the controls hint, in gray under the Charge's strip, on the live field only
+    controlsHint
+      | st.phase == Running, st.stageStatus == Fighting, st.challenge == Nothing =
+          [ Text (Transform (V2 0 (negate halfH + 0.42)) 0 (V2 1 1)) AnchorCentre 0.75[ (ch, Colour 0.55 0.55 0.55 0.8) | ch <- controlsHintText ] ]
+      | otherwise = []
     h = realToFrac hudTextHeight
     veilAlpha = V.chargeAlpha cfg st.chargeVeil
     -- a Speed-up: the Charge is disabled, every colour of it a shade of gray, in a rectangle

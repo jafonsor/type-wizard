@@ -59,6 +59,7 @@ module Game.Layout
   , pieceTravel
   , defaultAspect
   , hudMargin
+  , controlsHintText
   , hudTextHeight
   , hudBigTextHeight
   , stageBlockWidth
@@ -275,6 +276,11 @@ defaultAspect = 16 / 9
 hudMargin, hudTextHeight :: Double
 hudMargin = 0.6
 hudTextHeight = 1
+
+-- | The controls hint, drawn in gray at the bottom of the live field: Space (hold)
+-- pulls the Enemies closer (the Speed-up), Tab drops the target (the Focus).
+controlsHintText :: String
+controlsHintText = "Hold Space: pull Enemies closer   Tab: drop target"
 
 -- | The text height of the Points, which are large: two of the font's heights,
 -- each font pixel drawn twice as big.

@@ -7,7 +7,7 @@ import Renderer
 import Renderer.Internal (glyphAspect, spriteDirections, spritePixels)
 import Test.HUnit hiding (Node)
 
-import Game.Layout (chargeLensHeight, chargeLensOffset, hudMargin, dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
+import Game.Layout (controlsHintText, chargeLensHeight, chargeLensOffset, hudMargin, dartScale, fieldPixel, glyphAdvance, hudTextHeight, hudViewHeight, menuGap, spriteSize, stageBlockWidth, starBigSize, starCell, starSize, wordPlatePadX, wordPlatePadY, wordTextSize)
 import Game.Charge (Charge (..))
 import Game.Rhythm (Payout (..), Rhythm (..))
 import Game.Save (emptySave)
@@ -393,7 +393,7 @@ sceneTests = TestLabel "scene" $ TestList
   , "the HUD: top-left \"Points\" above a large number, top-centre the Stage line, bottom-centre \"Streak N\"" ~: do
       let st = (scoredRound tinyCfg emptySave { Sv.bolts = 321 } []) { roundPoints = 8, streak = 12 }
           sc = sceneOf defaultSettings st
-          hud = [ (p, a, h, str) | n <- sc.sceneOverlay, Just (p, a, h, str, _) <- [textOf n] ]
+          hud = [ (p, a, h, str) | n <- sc.sceneOverlay, Just (p, a, h, str, _) <- [textOf n], str /= controlsHintText ]
       map (\(_, _, _, str) -> str) hud @?= ["Points", "8", "Stage 1", "Charge", "Bonus 0", "Streak 12", "321", "Menu"]
       case hud of
         [(V2 x1 y1, a1, h1, _), (V2 x2 y2, a2, h2, _), (V2 x3 y3, a3, _, _), _, _, (V2 x4 y4, a4, _, _), (V2 x5 y5, a5, h5, _), _] -> do
@@ -409,6 +409,17 @@ sceneTests = TestLabel "scene" $ TestList
           (a5, h5, x5 > x2, y5 < y2 && y5 > 0) @?= (AnchorLeft, 1, True, True)
         _ -> assertFailure "eight HUD lines expected"
 
+  , "the controls hint is gray, centred under the Charge, on the live field only" ~: do
+      let st = scoredRound tinyCfg emptySave []
+          hints s = [ (p, a, cs) | n <- (sceneOf defaultSettings s).sceneOverlay, Just (p, a, _, str, cs) <- [textOf n], str == controlsHintText ]
+      case hints st of
+        [(V2 x y, a, cs)] -> do
+          (x, a) @?= (0, AnchorCentre)
+          assertBool "at the bottom, in view" (y < 0 && y > -halfH)
+          assertBool "gray" (all (\(Colour r g b _) -> r == g && g == b) cs)
+        _ -> assertFailure "one hint expected"
+      length (hints st { challenge = Nothing, stageStatus = InBreak }) @?= 0
+
   , "the Points are large only while they fit: 7 digits are drawn at the HUD's height in the narrowest window" ~: do
       let pointsHeight asp n =
             [ h | nd <- (buildScene defaultSettings (Frame (Viewport 800 (800 / asp) asp) 12.5)
@@ -420,7 +431,7 @@ sceneTests = TestLabel "scene" $ TestList
 
   , "the HUD text uses the letter default colour, the Stage line the Stage's colour" ~:
       sequence_ [ cs @?= replicate (length str) (if take 5 str == "Stage" then stageColour defaultSettings 1 else hexColour defaultSettings.letterDefaultColour)
-                | n <- (sceneOf defaultSettings (scoredRound tinyCfg emptySave [])).sceneOverlay, Just (_, _, _, str, cs) <- [textOf n] ]
+                | n <- (sceneOf defaultSettings (scoredRound tinyCfg emptySave [])).sceneOverlay, Just (_, _, _, str, cs) <- [textOf n], str /= controlsHintText ]
 
   , "the Stage line shows the Round's Stage in that Stage's colour" ~: do
       let st = (scoredRound tinyCfg emptySave []) { currentStage = 7 }
@@ -511,7 +522,7 @@ sceneTests = TestLabel "scene" $ TestList
       sequence_
         [ do
             let st = (scoredRound tinyCfg { startingLives = 3 } emptySave []) { roundPoints = pts, streak = 123456, currentStage = stg, stageClock = 9, bonus = 12, rhythm = Rhythm 3 (Just 0), bonusPayouts = [Payout 12.3 2 3], charge = Charge 6.5 8 0, lensAt = 8 }
-                items = [ (lbl, r) | (lbl, Just r) <- map (\n -> (take 12 (show n), hudRect n)) (buildScene defaultSettings (Frame (Viewport 800 (800 / asp) asp) 12.5) st).sceneOverlay ]
+                items = [ (lbl, r) | (lbl, Just r) <- map (\n -> (take 12 (show n), hudRect n)) (filter (\n -> fmap (\(_, _, _, str, _) -> str) (textOf n) /= Just controlsHintText) (buildScene defaultSettings (Frame (Viewport 800 (800 / asp) asp) 12.5) st).sceneOverlay) ]
                 hw = halfH * asp
                 menu = (realToFrac (stageBlockWidth / 2 + menuGap), realToFrac (stageBlockWidth / 2 + menuGap + 3.5), halfH - 2.4, halfH)
                 inView (x0, x1, y0, y1) = x0 >= -hw && x1 <= hw && y0 >= -halfH && y1 <= halfH

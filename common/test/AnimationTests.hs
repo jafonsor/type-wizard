@@ -9,7 +9,7 @@ import Data.Maybe (fromMaybe)
 import Renderer
 import Test.HUnit hiding (Node)
 
-import Game.Layout (pieceCount, pieceSize, pieceStart, pieceTravel, piecesTime)
+import Game.Layout (controlsHintText, pieceCount, pieceSize, pieceStart, pieceTravel, piecesTime)
 import Game.Save (emptySave)
 import Game.Scene
 import Game.Settings (Settings (..), defaultSettings)
@@ -565,7 +565,7 @@ flat n = [n]
 
 -- | The overlay's text lines at a frame time.
 hudLines :: Settings -> Double -> GameState -> [String]
-hudLines cfg t st = [ map fst cs | Text _ _ _ cs <- (sceneAt cfg t st).sceneOverlay ]
+hudLines cfg t st = [ s | Text _ _ _ cs <- (sceneAt cfg t st).sceneOverlay, let s = map fst cs, s /= controlsHintText ]
 
 -- | The HUD's "Points N" line (the Points Counter) at a frame time.
 pointsLine :: Settings -> Double -> GameState -> String
